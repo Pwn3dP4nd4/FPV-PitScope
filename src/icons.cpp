@@ -25,6 +25,11 @@ void scan(QPainter &p) {  // radar: dos arcos, el centro y el haz
     p.drawEllipse(QPointF(12, 12), 1.2, 1.2);
 }
 
+void play(QPainter &p) {
+    p.setBrush(p.pen().color());
+    p.drawPolygon(QPolygonF{QPointF(8.5, 6.5), QPointF(17.5, 12), QPointF(8.5, 17.5)});
+}
+
 void stop(QPainter &p) {
     p.setBrush(p.pen().color());
     p.drawRoundedRect(QRectF(7.5, 7.5, 9, 9), 1, 1);
@@ -91,6 +96,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     switch (k) {
     case Kind::Plug: plug(p); break;
     case Kind::Scan: scan(p); break;
+    case Kind::Play: play(p); break;
     case Kind::Stop: stop(p); break;
     case Kind::Camera: camera(p); break;
     case Kind::Record: record(p); break;

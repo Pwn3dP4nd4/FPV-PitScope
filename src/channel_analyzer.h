@@ -16,6 +16,7 @@
 #include "race_monitor.h"
 #include "survey_session.h"
 
+class ActionButton;
 class Collapsible;
 class QCheckBox;
 class QFont;
@@ -146,6 +147,7 @@ private:
     void raceTableMenu(const QPoint &pos);
     void retranslate();
     void toggle();
+    void updateStartButton();  // texto e icono: empezar o, en marcha, parar
     void onStopped();     // el backend lo ha parado (otra orden): solo la ventana
     void showStopped(const QString &state, const QString &why);  // ya parado: boton, estado, carrera
     QByteArray airKey() const;        // los pilotos en el aire, sin la edad (cambia: hay que recomendar de nuevo)
@@ -279,7 +281,7 @@ private:
     QLabel *airTitle_ = nullptr;
     QStringList mine_;            // nombres de canal (o MHz) marcados como mios
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
-    QPushButton *startBtn_ = nullptr;
+    ActionButton *startBtn_ = nullptr;
     QLabel *bandsTitle_ = nullptr, *pilotsTitle_ = nullptr, *analogLbl_ = nullptr, *hdzLbl_ = nullptr;
     QLabel *title_ = nullptr, *hint_ = nullptr, *state_ = nullptr;
     Card *answerCard_ = nullptr;

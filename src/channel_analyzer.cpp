@@ -1,4 +1,5 @@
 #include "channel_analyzer.h"
+#include "action_button.h"
 #include "analyzer_style.h"
 #include "app_settings.h"
 #include "collapsible.h"
@@ -719,9 +720,8 @@ QLayout *ChannelAnalyzer::buildHeader() {
     v->setSpacing(4);
     auto *row = new QHBoxLayout;
     title_ = makeHeading(kPageTitle);
-    startBtn_ = new QPushButton;
+    startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
-    startBtn_->setProperty("primary", true);  // la accion principal, como Scan en el video (src/theme.cpp)
     startBtn_->setEnabled(false);
     connect(startBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::toggle);
     row->addWidget(title_, 1);
@@ -1100,7 +1100,7 @@ void ChannelAnalyzer::retranslate() {
     air_->setToolTip(tr("Pilots the analyzer has seen. Those on a pinned channel are already yours. Tick the other "
                         "ones that are yours: their channel is not treated as taken and the advice may give them "
                         "another one."));
-    startBtn_->setText(session_.running() ? tr("Stop") : tr("Start analysis"));
+    updateStartButton();
     hint_->setText(tr("Anything on the air is treated as taken, unless it is on a pinned channel or you tick it "
                       "in the list (only for this analysis). It averages the last sweeps (Remember). No video "
                       "while it runs."));
@@ -1343,6 +1343,12 @@ void ChannelAnalyzer::range(double &lo, double &hi) const {
     hi += kMargin;
 }
 
+void ChannelAnalyzer::updateStartButton() {
+    const bool on = session_.running();
+    startBtn_->setAction(on ? ActionButton::Action::Stop : ActionButton::Action::Start);
+    startBtn_->setText(on ? tr("Stop") : tr("Start analysis"));
+}
+
 void ChannelAnalyzer::toggle() {
     if (session_.running()) {
         stop();
@@ -1358,7 +1364,7 @@ void ChannelAnalyzer::toggle() {
     surveyT_ = session_.now();
     lastSweep_ = -1;
     updateAir();
-    startBtn_->setText(tr("Stop"));
+    updateStartButton();
     state_->setText(tr("Analysing %1-%2 MHz...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
     emit requestMemory(memory_->currentData().toInt());  // el backend puede tener la del analizador de 2,4 GHz
     emit requestStart(lo, hi);
@@ -1378,7 +1384,7 @@ void ChannelAnalyzer::stop() {
 
 // El analisis se ha acabado (ya no esta en marcha): la ventana y la carrera. state vacio: el texto de estado se queda
 void ChannelAnalyzer::showStopped(const QString &state, const QString &why) {
-    startBtn_->setText(tr("Start analysis"));
+    updateStartButton();
     if (!state.isEmpty()) state_->setText(state);
     setArmed(false);
     setRace(false, why);

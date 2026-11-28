@@ -1,4 +1,5 @@
 #include "nav_bar.h"
+#include "action_button.h"
 #include "analyzer_style.h"
 #include "app_settings.h"
 #include "icons.h"
@@ -12,7 +13,7 @@
 #include <QVBoxLayout>
 
 namespace {
-constexpr int kWide = 168, kNarrow = 52, kIcon = 20;
+constexpr int kWide = 168, kNarrow = 52;
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:video", "nav:channels", "nav:elrs"};
@@ -20,7 +21,7 @@ constexpr icons::Kind kIcons[kSections] = {icons::Kind::Video, icons::Kind::Bars
 
 // con la paleta, como la hoja de los temas propios (src/theme.cpp): vale tambien con el del sistema
 const char kSheet[] = R"(
-QToolButton { border: none; border-radius: 5px; padding: 7px 8px; }
+QToolButton { border: none; border-radius: %1px; padding: 7px 8px; }
 QToolButton:hover { background: palette(midlight); }
 QToolButton:focus { border: 1px solid palette(highlight); }
 QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); }
@@ -31,14 +32,15 @@ QToolButton:checked { background: palette(highlight); color: palette(highlighted
 
 NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("nav"));
-    setStyleSheet(QString::fromLatin1(kSheet));
+    setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(6, 6, 6, 6);
     v->setSpacing(2);
     const auto addButton = [this, v](const char *name) {
         auto *b = new QToolButton;
         b->setObjectName(QString::fromLatin1(name));
-        b->setIconSize(QSize(kIcon, kIcon));
+        b->setIconSize(QSize(kButtonIcon, kButtonIcon));
+        b->setFixedHeight(kButtonHeight);
         b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         b->setFocusPolicy(Qt::TabFocus);  // con un clic, el foco (y las teclas) se queda donde estaba
         v->addWidget(b);
@@ -145,7 +147,7 @@ void NavBar::updateIcons() {
         const QIcon icon = icons::make(kIcons[i], c);
         b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, kGoodColour) : icon);
     }
-    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, kGoodColour).pixmap(QSize(kIcon, kIcon)));
+    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, kGoodColour).pixmap(QSize(kButtonIcon, kButtonIcon)));
 }
 
 void NavBar::changeEvent(QEvent *e) {

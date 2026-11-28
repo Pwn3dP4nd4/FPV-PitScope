@@ -1,3 +1,4 @@
+#include "action_button.h"
 #include "analyzer_style.h"
 #include "channel_analyzer.h"
 #include "elrs_analyzer.h"
@@ -186,7 +187,7 @@ QWidget *MainWindow::buildVideoPage() {
     row->setContentsMargins(6, 2, 0, 2);
     busyText_ = new QLabel;
     busyText_->setWordWrap(true);
-    busyStopBtn_ = new QPushButton;
+    busyStopBtn_ = new ActionButton(ActionButton::Action::Stop);
     busyStopBtn_->setObjectName(QStringLiteral("stopAnalysis"));
     connect(busyStopBtn_, &QPushButton::clicked, this, [this] {
         analyzer_->stop();  // el que no este en marcha no hace nada

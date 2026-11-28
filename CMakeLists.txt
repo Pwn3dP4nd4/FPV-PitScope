@@ -136,7 +136,7 @@ set(KP_GUI_SRC
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
-  src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h
+  src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
   src/app_settings.h src/survey_session.h
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
@@ -229,6 +229,7 @@ endif()
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
 add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src/channel_analyzer.h
                src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
@@ -237,6 +238,7 @@ target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
                src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/elrs_advisor.cpp src/backend.h)
 target_include_directories(elrs_window_test PRIVATE src)
 target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h (KP_LOGI)
@@ -244,6 +246,7 @@ target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h
 # Captura del analizador de 2,4 GHz (ELRS) con el backend de demo: QT_QPA_PLATFORM=offscreen elrs_shot salida.png [s]
 add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp
                src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/stub_backend.cpp src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(elrs_shot PRIVATE src)
 target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
@@ -252,6 +255,7 @@ target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
 add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp src/channel_analyzer.cpp
                src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
                src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src)

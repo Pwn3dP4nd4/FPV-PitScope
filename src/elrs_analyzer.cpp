@@ -1,4 +1,5 @@
 #include "elrs_analyzer.h"
+#include "action_button.h"
 #include "analyzer_style.h"
 #include "app_settings.h"
 #include "card.h"
@@ -316,9 +317,8 @@ QLayout *ElrsAnalyzer::buildHeader() {
     v->setSpacing(4);
     auto *row = new QHBoxLayout;
     title_ = makeHeading(kPageTitle);
-    startBtn_ = new QPushButton;
+    startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
-    startBtn_->setProperty("primary", true);  // la accion principal, como Scan en el video (src/theme.cpp)
     startBtn_->setEnabled(false);
     autoStop_ = new QCheckBox;
     autoStop_->setObjectName(QStringLiteral("autoStop"));
@@ -603,7 +603,7 @@ void ElrsAnalyzer::retranslate() {
         memory_->setItemText(i, tr("last %n sweep(s)", nullptr, memory_->itemData(i).toInt()));
     memory_->setToolTip(tr("How many recent sweeps the graph and the advice average. Fewer: it follows changes "
                            "sooner; more: it also catches WiFi that only transmits now and then."));
-    startBtn_->setText(session_.running() ? tr("Stop") : tr("Start analysis"));
+    updateStartButton();
     autoStop_->setText(tr("Stop when the result is steady"));
     updateAutoStopTip();
     detectedTitle_->setText(tr("On the air"));
@@ -649,11 +649,17 @@ void ElrsAnalyzer::setAdapterOpen(bool open) {
     if (!session_.setAdapterOpen(open, &lostRun)) return;
     startBtn_->setEnabled(open);
     if (lostRun) {
-        startBtn_->setText(tr("Start analysis"));
+        updateStartButton();
         emit runningChanged(false);
     }
     if (!session_.running())
         state_->setText(open ? tr("Ready: press Start analysis.") : tr("Connect the adapter first."));
+}
+
+void ElrsAnalyzer::updateStartButton() {
+    const bool on = session_.running();
+    startBtn_->setAction(on ? ActionButton::Action::Stop : ActionButton::Action::Start);
+    startBtn_->setText(on ? tr("Stop") : tr("Start analysis"));
 }
 
 void ElrsAnalyzer::toggle() {
@@ -663,7 +669,7 @@ void ElrsAnalyzer::toggle() {
     }
     run_ = Run{};
     session_.start();
-    startBtn_->setText(tr("Stop"));
+    updateStartButton();
     state_->setText(tr("Analysing %1-%2 MHz...").arg(kSurveyLo, 0, 'f', 0).arg(kSurveyHi, 0, 'f', 0));
     // primero runningChanged: la ventana principal deja al otro analizador (abandon) antes de pedir este barrido
     emit runningChanged(true);
@@ -681,7 +687,7 @@ void ElrsAnalyzer::stop() {
 }
 
 void ElrsAnalyzer::showStopped(const QString &state) {
-    startBtn_->setText(tr("Start analysis"));
+    updateStartButton();
     state_->setText(state);
 }
 

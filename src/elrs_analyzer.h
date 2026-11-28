@@ -15,6 +15,7 @@
 #include "survey_session.h"
 
 class Card;
+class ActionButton;
 class Collapsible;
 class QCheckBox;
 class QComboBox;
@@ -116,6 +117,7 @@ private:
     void connectSettings();
     void retranslate();
     void toggle();
+    void updateStartButton();  // texto e icono: empezar o, en marcha, parar
     void onSurvey(const SurveyData &d);
     void onStopped();
     void recompute();
@@ -146,7 +148,7 @@ private:
     QComboBox *use_ = nullptr, *region_ = nullptr, *memory_ = nullptr;
     QSpinBox *pilots_ = nullptr;  // otros pilotos con ELRS de 2,4 GHz a la vez
     QLabel *useLbl_ = nullptr, *regionLbl_ = nullptr, *memoryLbl_ = nullptr, *pilotsLbl_ = nullptr;
-    QPushButton *startBtn_ = nullptr;
+    ActionButton *startBtn_ = nullptr;
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
     QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
     Card *verdictCard_ = nullptr, *luaCard_ = nullptr;

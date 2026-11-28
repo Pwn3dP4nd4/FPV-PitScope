@@ -18,6 +18,7 @@ class QLabel;
 class QSettings;
 class QStackedWidget;
 class QTimer;
+class ActionButton;
 class ChannelAnalyzer;
 class ElrsAnalyzer;
 class QJsonObject;
@@ -124,7 +125,7 @@ private:
     QWidget *side_;
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
-    QPushButton *busyStopBtn_;
+    ActionButton *busyStopBtn_;
     QList<QAction *> videoShortcuts_;  // los atajos de una tecla: solo en Video
     QWidget *devBox_;  // muestreo y ganancia (solo en modo desarrollador)
     bool devMode_ = false;

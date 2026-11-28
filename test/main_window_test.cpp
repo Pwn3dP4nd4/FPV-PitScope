@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QWheelEvent>
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -86,6 +87,15 @@ int main(int argc, char **argv) {
         const auto *list = drive::find<QTreeWidget>(&w, "detected");
         check(list->height() >= 100 && list->parentWidget()->rect().contains(list->geometry()),
               "ELRS sin medir: la lista de En el aire cabe en su tarjeta");
+        {
+            // apagado, el icono no es del color de encima del azul (blanco: en el tema claro no se veia)
+            const auto *off = drive::find<QPushButton>(w.findChild<ElrsAnalyzer *>(), "start");
+            const QImage icon = off->icon().pixmap(off->iconSize()).toImage();
+            const QColor ink = icon.pixelColor(icon.width() / 2, icon.height() / 2);
+            check(!off->isEnabled() && ink.alpha() > 0 &&
+                      std::abs(ink.lightness() - QApplication::palette().color(QPalette::Window).lightness()) > 60,
+                  "sin adaptador: el icono de Empezar, apagado, se distingue del fondo");
+        }
         w.toggleFullScreen();
         check(!alert->isVisible(), "sin adaptador: en pantalla completa, solo el video");
         w.toggleFullScreen();
@@ -113,6 +123,31 @@ int main(int argc, char **argv) {
         check(channels->isVisible() && channels->window() == &w && !elrs->isVisible(), "Canales 5,8: en la misma ventana");
         go(w, "nav:video");
         check(video->isVisible() && enabled(w, Qt::Key_S) && enabled(w, Qt::Key_F), "Video: los atajos, otra vez");
+
+        // los botones de empezar y parar, como los de la barra; el icono dice lo mismo que el texto
+        const auto *navBtn = drive::find<QToolButton>(&w, "nav:elrs");
+        const auto image = [](const QAbstractButton *btn) { return btn->icon().pixmap(btn->iconSize()).toImage(); };
+        const auto likeNav = [&](const QAbstractButton *btn) {
+            return btn->height() == navBtn->height() && btn->iconSize() == navBtn->iconSize() && !btn->icon().isNull();
+        };
+        go(w, "nav:channels");
+        w.grab();  // coloca la ventana
+        bool same = likeNav(drive::find<QPushButton>(channels, "start"));
+        go(w, "nav:elrs");
+        w.grab();
+        const auto *startBtn = drive::find<QPushButton>(elrs, "start");
+        same &= likeNav(startBtn);
+        const QImage startIcon = image(startBtn);
+        drive::start(*elrs);
+        const QImage stopIcon = image(startBtn);
+        go(w, "nav:video");
+        w.grab();
+        same &= likeNav(drive::find<QPushButton>(&w, "stopAnalysis"));
+        drive::stop(*elrs);
+        QCoreApplication::processEvents();
+        check(same, "Empezar, Parar y Parar el analisis: alto e icono como los de la barra");
+        check(stopIcon != startIcon && image(startBtn) == startIcon, "el icono cambia al empezar y vuelve al parar");
+        b.stops = 0;
 
         // el analisis sigue al cambiar de seccion, y desde Video se puede parar
         go(w, "nav:elrs");
