@@ -66,8 +66,8 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 # El analizador resintoniza cada ~15 ms y en continuo el firmware del 8812BU termina bancos tarde ("deadline:
 # bank N ended X us after due"): unos 3.5 reinicios del flujo por segundo frente a ~1.2 escaneando (medido). A
 # huecos no hay plazo que cumplir (wifi-sdr no comprueba el deadline). RxSettings::allow_gapped ya existia
-# (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad. Sin tocar
-# receiver.h: solo se parchea receiver.cpp (ver CMakeLists.txt).
+# (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad. Este
+# cambio no necesita tocar receiver.h (ver CMakeLists.txt).
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
   [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
 ]=]
