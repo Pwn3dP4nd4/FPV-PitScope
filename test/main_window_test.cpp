@@ -80,6 +80,12 @@ int main(int argc, char **argv) {
               "sin adaptador: aviso de lado a lado, encima de la barra y la pagina");
         go(w, "nav:elrs");
         check(alert->isVisible(), "sin adaptador: tambien en los analizadores");
+        // antes de medir, sin la tarjeta del Lua al lado (solo se veia dentro del area de desplazamiento)
+        w.resize(1280, 760);
+        w.grab();  // coloca la ventana
+        const auto *list = drive::find<QTreeWidget>(&w, "detected");
+        check(list->height() >= 100 && list->parentWidget()->rect().contains(list->geometry()),
+              "ELRS sin medir: la lista de En el aire cabe en su tarjeta");
         w.toggleFullScreen();
         check(!alert->isVisible(), "sin adaptador: en pantalla completa, solo el video");
         w.toggleFullScreen();

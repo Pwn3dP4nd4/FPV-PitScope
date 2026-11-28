@@ -411,7 +411,9 @@ QLayout *ElrsAnalyzer::buildResults() {
     detected_->setColumnCount(4);
     // tan alta como la tarjeta de al lado: la altura que pide una lista por defecto dejaba hueco en las dos
     detected_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
-    detected_->setMinimumHeight(130);
+    // el minimo, en la tarjeta: con Ignored y textos que se parten en lineas, Qt no tiene en cuenta el de la lista,
+    // y sin el Lua al lado (antes de medir) salia aplastada
+    air->setMinimumHeight(180);
     detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     av->addWidget(detectedTitle_);
     av->addWidget(detected_, 1);
