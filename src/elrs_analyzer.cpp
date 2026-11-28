@@ -321,6 +321,7 @@ QHBoxLayout *ElrsAnalyzer::buildControls() {
     auto *row = new QHBoxLayout;
     useLbl_ = new QLabel;
     use_ = new QComboBox;
+    use_->setObjectName(QStringLiteral("use"));
     for (int i = 0; i < 3; i++) use_->addItem(QString(), i);
     use_->setCurrentIndex(qBound(0, appSettings().value("elrs/use", 1).toInt(), 2));
     regionLbl_ = new QLabel;
@@ -978,6 +979,32 @@ QString ElrsAnalyzer::modeTable() const {
         .arg(tr("Mode"), tr("Modulation"), tr("Sensitivity"), tr("Packets lost (estimate)"), rows, note);
 }
 
+// Las etiquetas y los valores del menu del Lua no se traducen: en la emisora salen asi
+QString ElrsAnalyzer::luaTable(const elrs::LuaSetup &s) const {
+    QString rows;
+    const auto add = [&rows](const QString &name, const QString &value, const QString &note = {}) {
+        rows += QStringLiteral("<tr><td>%1</td><td><b>%2</b></td><td>%3</td></tr>").arg(name, value, note);
+    };
+    const QString folder = QStringLiteral("TX Power &gt; ");
+    add(QStringLiteral("Packet Rate"), QString::fromStdString(elrs::lua_rate(elrs::mode(s.rate))));
+    add(QStringLiteral("Telem Ratio"), s.telem == elrs::Telem::Race ? QStringLiteral("Race") : QStringLiteral("Std"));
+    if (s.gemini)
+        add(QStringLiteral("Antenna Mode"), QStringLiteral("Gemini"),
+            tr("only Gemini TX modules; Switch if the receiver is not true diversity"));
+    add(folder + QStringLiteral("Max Power"), QStringLiteral("%1 mW").arg(s.max_mw),
+        tr("a starting point, not from the ELRS documentation: never above your legal limit"));
+    add(folder + QStringLiteral("Dynamic"), s.dynamic() ? QStringLiteral("Dyn") : QStringLiteral("Off"),
+        s.dynamic() ? QString() : tr("Race turns telemetry off while armed"));
+    return QStringLiteral("<p><b>%1</b></p><table cellspacing='0' cellpadding='3' style='margin-left:12px'>%2</table>"
+                          "<p style='margin-left:12px'><small>%3</small></p>")
+        .arg(tr("In your radio's ExpressLRS Lua script:"), rows,
+             tr("Set it on the ground, never in flight: changing the packet rate drops the link. If you come from a "
+                "Full rate, turn the receiver off first, because Switch Mode changes too. The script hides the rates "
+                "your radio cannot use: pick another one from the table below. These are the names for SX1280 "
+                "modules; LR1121 modules have DK250 and DK500 instead of D250 and D500, and no F500 (use 500Hz). "
+                "Leave the other settings as they are: they do not depend on how busy the band is."));
+}
+
 QString ElrsAnalyzer::tipText(elrs::Tip t) const {
     using elrs::Tip;
     switch (t) {
@@ -1083,6 +1110,11 @@ void ElrsAnalyzer::updateTips() {
         const auto isRate = [](elrs::Tip x) {
             return x == elrs::Tip::RateClean || x == elrs::Tip::RateModerate || x == elrs::Tip::RateHeavy;
         };
+        // estas solo dependen del veredicto mostrado y de los ajustes, como la tabla del Lua: sin esperas, para que
+        // no la contradigan
+        const auto isSetup = [&isRate](elrs::Tip x) {
+            return isRate(x) || x == elrs::Tip::Gemini || x == elrs::Tip::DynamicPower;
+        };
         std::vector<elrs::Tip> tips;
         // midiendo, lo que lleva kKeepS sin salir se olvida; parado, se queda lo que habia al parar
         if (session_.running())
@@ -1091,13 +1123,14 @@ void ElrsAnalyzer::updateTips() {
         for (auto it = run_.tipSeen.cbegin(); it != run_.tipSeen.cend(); ++it) {
             const auto tip = static_cast<elrs::Tip>(it.key());
             const bool current = std::find(now.begin(), now.end(), tip) != now.end();
-            if (current || !isRate(tip)) tips.push_back(tip);
+            if (current || !isSetup(tip)) tips.push_back(tip);
         }
         std::sort(tips.begin(), tips.end(), [](elrs::Tip a, elrs::Tip b) { return elrs::tip_order(a) < elrs::tip_order(b); });
         key = QString::number(int(run_.shownVerdict)) + QLatin1Char('|') + QString::number(int(use())) + QLatin1Char('|') +
               QString::number(run_.report.others);
         for (const auto tip : tips) key += QLatin1Char(',') + QString::number(int(tip));
-        html = QStringLiteral("<p>%1</p><ul>").arg(
+        if (const auto lua = elrs::lua_setup(shown, region())) html = luaTable(*lua);
+        html += QStringLiteral("<p>%1</p><ul>").arg(
             tr("ELRS hops over all 80 channels in an order set by the binding phrase, and no channel can be left out: "
                "what you can choose is how robust each packet is, the power and where the antennas go."));
         for (const auto tip : tips) {

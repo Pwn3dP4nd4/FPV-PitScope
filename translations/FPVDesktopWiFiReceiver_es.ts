@@ -945,6 +945,26 @@
         <translation>Paquetes perdidos (estimación)</translation>
     </message>
     <message>
+        <source>only Gemini TX modules; Switch if the receiver is not true diversity</source>
+        <translation>solo en módulos TX Gemini; Switch si el receptor no es true diversity</translation>
+    </message>
+    <message>
+        <source>a starting point, not from the ELRS documentation: never above your legal limit</source>
+        <translation>un punto de partida, no sale de la documentación de ELRS: nunca por encima de tu límite legal</translation>
+    </message>
+    <message>
+        <source>Race turns telemetry off while armed</source>
+        <translation>Race apaga la telemetría con el dron armado</translation>
+    </message>
+    <message>
+        <source>In your radio&apos;s ExpressLRS Lua script:</source>
+        <translation>En el script Lua de ExpressLRS de tu emisora:</translation>
+    </message>
+    <message>
+        <source>Set it on the ground, never in flight: changing the packet rate drops the link. If you come from a Full rate, turn the receiver off first, because Switch Mode changes too. The script hides the rates your radio cannot use: pick another one from the table below. These are the names for SX1280 modules; LR1121 modules have DK250 and DK500 instead of D250 and D500, and no F500 (use 500Hz). Leave the other settings as they are: they do not depend on how busy the band is.</source>
+        <translation>Cámbialo en tierra, nunca en vuelo: al cambiar la tasa de paquetes se corta el enlace. Si vienes de una tasa Full, apaga antes el receptor, porque también cambia Switch Mode. El script oculta las tasas que tu emisora no admite: elige otra de la tabla de más abajo. Son los nombres de los módulos SX1280; los LR1121 tienen DK250 y DK500 en lugar de D250 y D500, y no tienen F500 (usa 500Hz). Deja los demás ajustes como están: no dependen de lo ocupada que esté la banda.</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Gemini:&lt;/b&gt; with a Gemini TX module and a true-diversity receiver, every packet goes out at once on two frequencies 40 MHz apart: a hop that lands on a WiFi burst or on another pilot&apos;s packet is not lost. It raises LQ, not range. The ELRS documentation recommends it for events with 6-8 pilots. With a single-antenna receiver, leave the TX in Switch mode.</source>
         <translation>&lt;b&gt;Gemini:&lt;/b&gt; con un módulo TX Gemini y un receptor true diversity, cada paquete sale a la vez en dos frecuencias separadas 40 MHz: un salto que cae en una ráfaga de WiFi o en el paquete de otro piloto no se pierde. Sube el LQ, no el alcance. La documentación de ELRS lo recomienda para eventos de 6-8 pilotos. Con un receptor de una sola antena, deja el TX en modo Switch.</translation>
     </message>

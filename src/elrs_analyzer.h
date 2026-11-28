@@ -122,6 +122,7 @@ private:
     QString tipText(elrs::Tip t) const;
     QString rateAdvice(elrs::Verdict v) const;
     QString modeTable() const;  // perdida estimada de los modos del uso elegido
+    QString luaTable(const elrs::LuaSetup &s) const;  // que poner en el script Lua, en el orden de su menu
     QString verdictText() const;
     void showStopped(const QString &state);  // ya parado: boton y estado
     // El veredicto que se muestra: cambia solo si el nuevo dura kHoldS (no salta a cada barrido). immediate: ya

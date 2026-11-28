@@ -145,6 +145,35 @@ int main(int argc, char **argv) {
               "en el aire: saltos, emision continua y transmisor cerca");
     }
 
+    // que poner en el script Lua, con las etiquetas y valores de su menu; al cambiar de uso, ya parado, al momento
+    {
+        NullBackend backend_l;
+        ElrsAnalyzer l(&backend_l);
+        l.setAdapterOpen(true);
+        l.setTimeForTest(0);
+        check(!drive::tips(l).contains(QStringLiteral("Packet Rate")), "Lua: antes de medir no dice nada");
+        auto *use = drive::find<QComboBox>(&l, "use");
+        use->setCurrentIndex(1);  // freestyle
+        drive::start(l);
+        l.setTimeForTest(0.5);
+        emit backend_l.surveyUpdated(band(0, true));
+        const auto has = [&l](const char *row) {
+            return drive::tips(l).simplified().contains(QString::fromLatin1(row));
+        };
+        const QString text = drive::tips(l).simplified();
+        qsizetype at = 0;
+        for (const char *row : {"Packet Rate D250(-104dBm)", "Telem Ratio Std", "Antenna Mode Gemini",
+                                "TX Power > Max Power 100 mW", "TX Power > Dynamic Dyn"})
+            if (at >= 0) at = text.indexOf(QString::fromLatin1(row), at);  // cada fila, despues de la anterior
+        check(at >= 0, "Lua: freestyle con mucha interferencia, en el orden del menu");
+        drive::find<QPushButton>(&l, "start")->click();  // parar
+        use->setCurrentIndex(0);                         // carreras
+        check(has("Telem Ratio Race") && has("TX Power > Dynamic Off"), "Lua: carreras: Race, sin potencia dinamica");
+        check(!has("Dynamic Power: set Max Power"), "carreras, ya parado: se va el consejo de potencia dinamica");
+        use->setCurrentIndex(2);  // largo alcance
+        check(has("Packet Rate 50Hz(-115dBm)"), "Lua: largo alcance con mucha interferencia: 50Hz");
+    }
+
     // parar solo: banda estable, 20 barridos en la media, al menos 30 s y 15 s sin cambios
     {
         NullBackend backend_a;

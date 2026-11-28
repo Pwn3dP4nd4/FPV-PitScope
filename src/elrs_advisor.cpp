@@ -238,6 +238,7 @@ Verdict verdict_for(const Report &r) {
 
 Report analyse(const std::vector<Bin> &bins, Use use, Region region, int others) {
     Report r;
+    r.use = use;
     r.others = std::max(0, others);
     r.pilot_hit = 1 - static_cast<float>(std::pow(1 - pilot_collision(mode(ModeId::Hz500)), r.others));
     r.modes = modes_for(use);
@@ -263,6 +264,35 @@ constexpr Tip kTipOrder[] = {Tip::RateClean, Tip::RateModerate, Tip::RateHeavy, 
                              Tip::LbtBusy,   Tip::DynamicPower, Tip::Telemetry, Tip::WifiOnTx,  Tip::Antennas};
 }  // namespace
 
+namespace {
+// la primera tasa que aconseja el texto de la ventana (ElrsAnalyzer::rateAdvice); en carreras con la banda limpia,
+// F500 y no F1000: la admiten mas emisoras
+ModeId rate_for(Use use, Verdict v) {
+    const bool clean = v == Verdict::Clean, heavy = v == Verdict::Heavy;
+    switch (use) {
+    case Use::Racing: return clean ? ModeId::F500 : heavy ? ModeId::D250 : ModeId::Hz500;
+    case Use::Freestyle: return heavy ? ModeId::D250 : ModeId::Hz250;
+    case Use::LongRange: return clean ? ModeId::Hz150 : ModeId::Hz50;
+    }
+    return ModeId::Hz250;
+}
+
+// CE_LBT no pasa de 100 mW en 2,4 GHz ("100mW CE LIMIT" en el Lua)
+constexpr int kMaxMw = 100, kLongRangeMw = 250;
+}  // namespace
+
+std::optional<LuaSetup> lua_setup(const Report &r, Region region) {
+    if (r.verdict == Verdict::Unknown) return std::nullopt;
+    return LuaSetup{
+        .rate = rate_for(r.use, r.verdict),
+        .telem = r.use == Use::Racing ? Telem::Race : Telem::Std,
+        .gemini = r.verdict != Verdict::Clean || r.others >= kManyPilots,
+        .max_mw = r.use == Use::LongRange && region == Region::Fcc ? kLongRangeMw : kMaxMw,
+    };
+}
+
+std::string lua_rate(const Mode &m) { return std::string(m.name) + "(" + std::to_string(m.sensitivity) + "dBm)"; }
+
 int tip_order(Tip t) {
     for (size_t i = 0; i < std::size(kTipOrder); i++)
         if (kTipOrder[i] == t) return static_cast<int>(i);
@@ -271,7 +301,8 @@ int tip_order(Tip t) {
 
 std::vector<Tip> tips_for(const Report &r, Region region) {
     std::vector<Tip> t;
-    if (r.verdict == Verdict::Unknown) return t;
+    const auto lua = lua_setup(r, region);
+    if (!lua) return t;
     const auto has = [&](Other k) {
         return std::any_of(r.other.begin(), r.other.end(), [&](const Emission &e) { return e.kind == k; });
     };
@@ -280,18 +311,15 @@ std::vector<Tip> tips_for(const Report &r, Region region) {
     };
     switch (r.verdict) {
     case Verdict::Clean: add(Tip::RateClean); break;
-    case Verdict::Moderate: add(Tip::RateModerate); add(Tip::Gemini); break;
+    case Verdict::Moderate: add(Tip::RateModerate); break;
     case Verdict::Heavy:
         add(Tip::RateHeavy);
-        add(Tip::Gemini);
         if (r.hit >= kHopelessHit) add(Tip::Band900);
         break;
     case Verdict::Unknown: break;
     }
-    if (r.others > 0) {
-        add(Tip::Pilots);
-        if (r.others >= kManyPilots) add(Tip::Gemini);
-    }
+    if (lua->gemini) add(Tip::Gemini);
+    if (r.others > 0) add(Tip::Pilots);
     if (has(Other::Strong)) add(Tip::Strong);
     if (std::any_of(r.wifi.begin(), r.wifi.end(), [](const Wifi &w) { return w.peak_db >= kWifiStrongDb || w.traffic; }))
         add(Tip::OwnWifi);
@@ -299,7 +327,7 @@ std::vector<Tip> tips_for(const Report &r, Region region) {
     if (has(Other::Hoppers)) add(Tip::Hoppers);
     if (r.verdict != Verdict::Clean) {
         if (region == Region::EuLbt) add(Tip::LbtBusy);
-        add(Tip::DynamicPower);
+        if (lua->dynamic()) add(Tip::DynamicPower);
     }
     add(Tip::Telemetry);
     add(Tip::WifiOnTx);  // la WiFi del propio ELRS (TX, receptor, backpack): vale siempre, haya otras redes o no
