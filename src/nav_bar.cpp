@@ -13,6 +13,7 @@
 
 namespace {
 constexpr int kWide = 168, kNarrow = 52, kIcon = 20;
+constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:video", "nav:channels", "nav:elrs"};
 constexpr icons::Kind kIcons[kSections] = {icons::Kind::Video, icons::Kind::Bars, icons::Kind::Antenna};
@@ -23,6 +24,8 @@ QToolButton { border: none; border-radius: 5px; padding: 7px 8px; }
 QToolButton:hover { background: palette(midlight); }
 QToolButton:focus { border: 1px solid palette(highlight); }
 QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); }
+#navToggle { background: palette(button); border: 1px solid palette(mid); padding: 6px 7px; }
+#navToggle:hover, #navToggle:focus { border-color: palette(highlight); }
 )";
 }  // namespace
 
@@ -50,6 +53,7 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     };
     toggle_ = addButton("navToggle");
     toggle_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // como los iconos con la barra plegada
+    v->addSpacing(2 * kToggleGap);  // en medio, la raya (paintEvent)
     auto *group = new QButtonGroup(this);  // una seccion elegida, siempre
     const auto addSection = [&](Section s) {
         QToolButton *b = addButton(kNames[size_t(s)]);
@@ -104,6 +108,7 @@ void NavBar::setCollapsed(bool on) {
     for (QLabel *l : {receiveTitle_, analyseTitle_}) l->setVisible(!on);
     setAdapterOpen(adapterOpen_);
     updateTips();
+    updateIcons();
 }
 
 void NavBar::retranslate() {
@@ -131,7 +136,9 @@ void NavBar::updateTips() {
 // los iconos, del color del texto de su boton (src/icons.h): se rehacen al cambiar de seccion o de tema
 void NavBar::updateIcons() {
     const QPalette pal = palette();
-    toggle_->setIcon(icons::make(icons::Kind::Menu, pal.color(QPalette::ButtonText)));
+    // el de plegar no es una seccion: recuadro, color de enlace (se lee tambien en oscuro) y flechas
+    toggle_->setIcon(icons::make(collapsed_ ? icons::Kind::Expand : icons::Kind::Collapse,
+                                 pal.color(QPalette::Link)));
     for (int i = 0; i < kSections; i++) {
         QToolButton *b = buttons_[size_t(i)];
         const QColor c = pal.color(b->isChecked() ? QPalette::HighlightedText : QPalette::ButtonText);
@@ -147,9 +154,11 @@ void NavBar::changeEvent(QEvent *e) {
     QWidget::changeEvent(e);
 }
 
-// una raya la separa de la pagina
+// una raya la separa de la pagina, y otra el boton de plegar de las secciones
 void NavBar::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setPen(palette().color(QPalette::Mid));
     p.drawLine(width() - 1, 0, width() - 1, height());
+    const int y = toggle_->geometry().bottom() + kToggleGap;
+    p.drawLine(toggle_->x(), y, width() - 1 - toggle_->x(), y);
 }

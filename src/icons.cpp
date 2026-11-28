@@ -54,8 +54,9 @@ void wave(QPainter &p) {  // senal en bruto (IQ): una onda
     p.drawPath(w);
 }
 
-void menu(QPainter &p) {
-    for (int y : {6, 12, 18}) p.drawLine(QPointF(4, y), QPointF(20, y));
+void chevrons(QPainter &p, int dir) {  // dos flechas: -1 a la izquierda (plegar), 1 a la derecha (desplegar)
+    for (const double x : {8.5, 15.5})
+        p.drawPolyline(QPolygonF{QPointF(x - 2.5 * dir, 6), QPointF(x + 2.5 * dir, 12), QPointF(x - 2.5 * dir, 18)});
 }
 
 void video(QPainter &p) {  // camara de video: cuerpo y visor
@@ -94,7 +95,8 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Camera: camera(p); break;
     case Kind::Record: record(p); break;
     case Kind::Wave: wave(p); break;
-    case Kind::Menu: menu(p); break;
+    case Kind::Collapse: chevrons(p, -1); break;
+    case Kind::Expand: chevrons(p, 1); break;
     case Kind::Video: video(p); break;
     case Kind::Bars: bars(p); break;
     case Kind::Antenna: antenna(p); break;

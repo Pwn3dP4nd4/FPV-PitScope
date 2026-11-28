@@ -7,7 +7,7 @@
 // reproducir son negros y no se ven en el tema oscuro).
 namespace icons {
 
-enum class Kind { Plug, Scan, Stop, Camera, Record, Wave, Menu, Video, Bars, Antenna };
+enum class Kind { Plug, Scan, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna };
 
 QIcon make(Kind k, const QColor &colour);
 // El mismo icono con un punto de ese color arriba a la derecha (en marcha)
