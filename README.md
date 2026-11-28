@@ -64,8 +64,9 @@ FPVDesktopWiFiReceiver/
   from `Radio::status_json()`, with the same keys as kepyur's.
 - The submodules are never modified. The little that still changes in kepyur is applied at build time to copies
   in the build folder, as text replacements listed in `cmake/kepyur_patches.cmake`: `rxdma` (unwedging the
-  8822B RX DMA in wifi-sdr) and `gapped` (gapped capture for the analyser, also in wifi-sdr). The NTSC chroma comb
-  filter is now in kepyur. If upstream changes one of those lines, CMake stops with a message saying which.
+  8822B RX DMA in wifi-sdr), `gapped` (gapped capture for the analyser, also in wifi-sdr) and `linksys` (the
+  Linksys WUSB6300 V2 in wifi-sdr's adapter list). The NTSC chroma comb filter is now in kepyur. If upstream
+  changes one of those lines, CMake stops with a message saying which.
 - Without an adapter: `cmake --build build/msys2 --target radio_sim` and
   `KP_SIM_FILE=recording.cs16 build/msys2/radio_sim --scan [--digital]` (or `--watch MHZ`), which plays back a
   40 MS/s recording centred on 5770 MHz as if it were the adapter (kepyur's `sim_receiver.cpp`).
