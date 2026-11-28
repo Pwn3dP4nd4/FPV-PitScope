@@ -14,6 +14,7 @@
 #include <QRegularExpression>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTextDocument>
 #include <QTextBrowser>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -230,10 +231,18 @@ template <class W>
 QString tips(const W &w) {
     return find<QTextBrowser>(&w, "tips")->toPlainText();
 }
-// el veredicto que se muestra (al principio del resumen: "Clean band", "Heavy interference"...)
+// la tarjeta del script Lua, sin HTML; vacia si no se muestra
+template <class W>
+QString lua(const W &w) {
+    if (!find<QWidget>(&w, "luaCard")->isVisibleTo(&w)) return {};
+    QTextDocument d;
+    d.setHtml(find<QLabel>(&w, "lua")->text());
+    return d.toPlainText().simplified();
+}
+// el veredicto que se muestra, en grande ("Clean band", "Heavy interference"...)
 template <class W>
 bool shows(const W &w, const QString &verdict) {
-    return find<QLabel>(&w, "summary")->text().startsWith(verdict);
+    return find<QLabel>(&w, "verdict")->text() == verdict;
 }
 // las filas de "En el aire": "senal | frecuencia | pico | actividad", con " (tenue)" si lleva un rato sin verse
 template <class W>

@@ -1,10 +1,11 @@
 #include "elrs_analyzer.h"
 #include "analyzer_style.h"
 #include "app_settings.h"
+#include "card.h"
 #include "collapsible.h"
 #include "log.h"
 
-#include <QCloseEvent>
+#include <QAbstractTextDocumentLayout>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
@@ -23,8 +24,8 @@
 #include <QSet>
 #include <QSettings>
 #include <QSpinBox>
-#include <QSplitter>
 #include <QTextBrowser>
+#include <QTextDocument>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -281,22 +282,16 @@ void ElrsView::drawChannels(QPainter &p, const Geometry &g) const {
 ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
 
-    auto *row = buildControls();
-    v->addLayout(row);
-
-    state_ = new QLabel;
-    state_->setWordWrap(true);
-    v->addWidget(state_);
-
-    auto *split = new QSplitter(Qt::Vertical);
-    QWidget *top = buildGraph();
-    split->addWidget(top);
-
-    QWidget *bottom = buildBottom();
-    split->addWidget(bottom);
-    split->setStretchFactor(0, 3);
-    split->setStretchFactor(1, 2);
-    v->addWidget(split, 1);
+    v->setContentsMargins(12, 12, 12, 12);
+    v->setSpacing(10);
+    v->addLayout(buildHeader());
+    v->addLayout(buildControls());
+    v->addWidget(buildVerdict());
+    v->addLayout(buildResults());
+    view_ = new ElrsView;
+    v->addWidget(view_, 1);
+    v->addWidget(buildLegendBlock());
+    v->addWidget(buildWhy());
 
     connect(startBtn_, &QPushButton::clicked, this, &ElrsAnalyzer::toggle);
     connectSettings();
@@ -311,12 +306,35 @@ ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) 
 
     retranslate();
     state_->setText(tr("Connect the adapter first."));
-    resize(1000, 700);
+    resize(1000, 800);
     recompute();
 }
 
-// arriba: lo que vuelas, dominio, pilotos, media, parar solo y Empezar
-QHBoxLayout *ElrsAnalyzer::buildControls() {
+// arriba: el titulo, parar solo y Empezar; debajo, como va el analisis
+QLayout *ElrsAnalyzer::buildHeader() {
+    auto *v = new QVBoxLayout;
+    v->setSpacing(4);
+    auto *row = new QHBoxLayout;
+    title_ = makeHeading(kPageTitle);
+    startBtn_ = new QPushButton;
+    startBtn_->setObjectName(QStringLiteral("start"));
+    startBtn_->setProperty("primary", true);  // la accion principal, como Scan en el video (src/theme.cpp)
+    startBtn_->setEnabled(false);
+    autoStop_ = new QCheckBox;
+    autoStop_->setObjectName(QStringLiteral("autoStop"));
+    autoStop_->setChecked(appSettings().value("elrs/autoStop", true).toBool());
+    row->addWidget(title_, 1);
+    row->addWidget(autoStop_);
+    row->addWidget(startBtn_);
+    v->addLayout(row);
+    state_ = new QLabel;
+    state_->setWordWrap(true);
+    v->addWidget(state_);
+    return v;
+}
+
+// los ajustes: lo que vuelas, dominio, pilotos y media
+QLayout *ElrsAnalyzer::buildControls() {
     auto *row = new QHBoxLayout;
     useLbl_ = new QLabel;
     use_ = new QComboBox;
@@ -336,12 +354,6 @@ QHBoxLayout *ElrsAnalyzer::buildControls() {
     memory_ = new QComboBox;
     for (int n : {5, 10, 20, 40}) memory_->addItem(QString(), n);
     memory_->setCurrentIndex(qBound(0, memory_->findData(appSettings().value("elrs/memory", 20).toInt()), 3));
-    startBtn_ = new QPushButton;
-    startBtn_->setObjectName(QStringLiteral("start"));
-    startBtn_->setEnabled(false);
-    autoStop_ = new QCheckBox;
-    autoStop_->setObjectName(QStringLiteral("autoStop"));
-    autoStop_->setChecked(appSettings().value("elrs/autoStop", true).toBool());
     row->addWidget(useLbl_);
     row->addWidget(use_);
     row->addSpacing(12);
@@ -354,12 +366,76 @@ QHBoxLayout *ElrsAnalyzer::buildControls() {
     row->addWidget(memoryLbl_);
     row->addWidget(memory_);
     row->addStretch(1);
-    row->addWidget(autoStop_);
-    row->addWidget(startBtn_);
     return row;
 }
 
-// la grafica, su leyenda y el resumen
+// el veredicto, en grande y con su color, y debajo las cifras
+QWidget *ElrsAnalyzer::buildVerdict() {
+    verdictCard_ = new Card;
+    auto *v = new QVBoxLayout(verdictCard_);
+    v->setSpacing(2);
+    verdict_ = makeHeading(kResult);
+    verdict_->setObjectName(QStringLiteral("verdict"));
+    summary_ = new QLabel;
+    summary_->setObjectName(QStringLiteral("summary"));
+    summary_->setWordWrap(true);
+    v->addWidget(verdict_);
+    v->addWidget(summary_);
+    return verdictCard_;
+}
+
+// que poner en el Lua y, al lado, lo que hay en el aire
+QLayout *ElrsAnalyzer::buildResults() {
+    auto *row = new QHBoxLayout;
+    row->setSpacing(10);
+    luaCard_ = new Card(Card::Tone::Accent);
+    luaCard_->setObjectName(QStringLiteral("luaCard"));
+    auto *lv = new QVBoxLayout(luaCard_);
+    luaTitle_ = makeHeading(kCardTitle);
+    lua_ = new QLabel;
+    lua_->setObjectName(QStringLiteral("lua"));
+    lua_->setTextFormat(Qt::RichText);
+    lua_->setWordWrap(true);
+    lv->addWidget(luaTitle_);
+    lv->addWidget(lua_);
+    lv->addStretch(1);
+    row->addWidget(luaCard_, 1);
+
+    auto *air = new Card;
+    auto *av = new QVBoxLayout(air);
+    detectedTitle_ = makeHeading(kCardTitle);
+    detected_ = new QTreeWidget;
+    detected_->setObjectName(QStringLiteral("detected"));
+    detected_->setFrameShape(QFrame::NoFrame);  // el marco es la tarjeta
+    detected_->setRootIsDecorated(false);
+    detected_->setColumnCount(4);
+    // tan alta como la tarjeta de al lado: la altura que pide una lista por defecto dejaba hueco en las dos
+    detected_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+    detected_->setMinimumHeight(130);
+    detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    av->addWidget(detectedTitle_);
+    av->addWidget(detected_, 1);
+    row->addWidget(air, 1);
+    return row;
+}
+
+// las explicaciones, plegadas la primera vez. Enteras (tan altas como su texto): se desplaza la pagina
+QWidget *ElrsAnalyzer::buildWhy() {
+    tips_ = new QTextBrowser;
+    tips_->setOpenExternalLinks(true);
+    tips_->setFrameShape(QFrame::NoFrame);
+    tips_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    connect(tips_->document()->documentLayout(), &QAbstractTextDocumentLayout::documentSizeChanged, tips_,
+            [this](const QSizeF &s) { tips_->setFixedHeight(int(std::ceil(s.height()))); });
+    auto *body = new QWidget;  // Collapsible le pone su nombre al bloque
+    auto *v = new QVBoxLayout(body);
+    v->setContentsMargins(0, 0, 0, 0);
+    tips_->setObjectName(QStringLiteral("tips"));
+    v->addWidget(tips_);
+    why_ = new Collapsible(body, QStringLiteral("why"), QStringLiteral("elrs/why"), Collapsible::Initial::Closed);
+    return why_;
+}
+
 namespace {
 // las muestras de la leyenda de la grafica (22x12)
 enum class GraphKey { Mean, Peaks, Bursts, Wifi, Sweep };
@@ -429,13 +505,7 @@ int ElrsAnalyzer::addLegendRow(QGridLayout *legend, int row, const QVector<QPixm
     return col;
 }
 
-QWidget *ElrsAnalyzer::buildGraph() {
-    auto *top = new QWidget;
-    auto *tv = new QVBoxLayout(top);
-    tv->setContentsMargins(0, 0, 0, 0);
-    view_ = new ElrsView;
-    tv->addWidget(view_, 1);
-    buildLegend();
+Collapsible *ElrsAnalyzer::buildLegendBlock() {
     auto *legend = new QGridLayout;
     legend->setContentsMargins(4, 2, 4, 0);
     legend->setHorizontalSpacing(6);
@@ -471,45 +541,7 @@ QWidget *ElrsAnalyzer::buildGraph() {
     }
     lv->addWidget(legendNote_);
     legend_ = new Collapsible(legendBox, QStringLiteral("legend"), QStringLiteral("elrs/legend"));
-    tv->addWidget(legend_);
-    summary_ = new QLabel;
-    summary_->setObjectName(QStringLiteral("summary"));
-    summary_->setWordWrap(true);
-    QFont bold = summary_->font();
-    bold.setBold(true);
-    summary_->setFont(bold);
-    tv->addWidget(summary_);
-    return top;
-}
-
-// abajo: lo que hay en el aire y como configurar ELRS
-QWidget *ElrsAnalyzer::buildBottom() {
-    QFont bold = summary_->font();  // la de los titulos, como el resumen (buildGraph)
-    bold.setBold(true);
-    auto *bottom = new QWidget;
-    auto *bh = new QHBoxLayout(bottom);
-    bh->setContentsMargins(0, 0, 0, 0);
-    auto *dl = new QVBoxLayout;
-    detectedTitle_ = new QLabel;
-    detectedTitle_->setFont(bold);
-    detected_ = new QTreeWidget;
-    detected_->setObjectName(QStringLiteral("detected"));
-    detected_->setRootIsDecorated(false);
-    detected_->setColumnCount(4);
-    detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    dl->addWidget(detectedTitle_);
-    dl->addWidget(detected_, 1);
-    bh->addLayout(dl, 2);
-    auto *tl = new QVBoxLayout;
-    tipsTitle_ = new QLabel;
-    tipsTitle_->setFont(bold);
-    tips_ = new QTextBrowser;
-    tips_->setObjectName(QStringLiteral("tips"));
-    tips_->setOpenExternalLinks(true);
-    tl->addWidget(tipsTitle_);
-    tl->addWidget(tips_, 1);
-    bh->addLayout(tl, 3);
-    return bottom;
+    return legend_;
 }
 
 // los ajustes: se guardan y se aplican al momento
@@ -548,6 +580,7 @@ void ElrsAnalyzer::changeEvent(QEvent *e) {
 }
 
 void ElrsAnalyzer::retranslate() {
+    title_->setText(tr("ELRS 2.4 GHz"));
     useLbl_->setText(tr("I fly"));
     use_->setItemText(0, tr("Racing"));
     use_->setItemText(1, tr("Freestyle"));
@@ -572,7 +605,8 @@ void ElrsAnalyzer::retranslate() {
     autoStop_->setText(tr("Stop when the result is steady"));
     updateAutoStopTip();
     detectedTitle_->setText(tr("On the air"));
-    tipsTitle_->setText(tr("How to set up ELRS here"));
+    luaTitle_->setText(tr("In your radio's ExpressLRS Lua script:"));
+    why_->setTitle(tr("Why, and more advice"));
     detected_->setHeaderLabels({tr("Signal"), tr("Frequency"), tr("Peak"), tr("Activity")});
     buildLegend();
     run_.tipsT = -1e9;
@@ -690,12 +724,29 @@ void ElrsAnalyzer::recompute() {
         run_.shownSweep = run_.sweeps;
     }
     view_->setData(run_.last.bins, run_.shownReport);  // el espectro, al momento; WiFi y canales, del informe mostrado
+    updateVerdict();
+    updateLua();
+    updateDetected();
+    updateTips();
+    checkSteady();
+}
+
+void ElrsAnalyzer::updateVerdict() {
     const elrs::Report &r = run_.shownReport;
+    switch (run_.shownVerdict) {
+    case elrs::Verdict::Clean: verdictCard_->setTone(Card::Tone::Good); break;
+    case elrs::Verdict::Moderate: verdictCard_->setTone(Card::Tone::Warn); break;
+    case elrs::Verdict::Heavy: verdictCard_->setTone(Card::Tone::Bad); break;
+    case elrs::Verdict::Unknown: verdictCard_->setTone(Card::Tone::Neutral); break;
+    }
+    verdict_->setText(r.measured == 0 && !session_.running() ? tr("Not measured yet") : verdictText());
     if (r.measured == 0) {
-        summary_->setText(session_.running() ? tr("Measuring...") : QString());
+        summary_->setText(session_.running()
+                              ? tr("Wait for a few sweeps: the suggestions need most of the band measured.")
+                              : tr("Press Start analysis. In a couple of sweeps (a few seconds) you will see how busy "
+                                   "each ELRS channel is and how to set up ELRS for it."));
     } else {
-        summary_->setText(verdictText() + QStringLiteral(" — ") +
-                          tr("%1 of 80 ELRS channels measured: %2 clean, %3 busy at times, %4 busy often. About %5 "
+        summary_->setText(tr("%1 of 80 ELRS channels measured: %2 clean, %3 busy at times, %4 busy often. About %5 "
                              "of the hops land on a busy moment.")
                               .arg(r.measured)
                               .arg(r.clean)
@@ -707,9 +758,15 @@ void ElrsAnalyzer::recompute() {
                                                           r.others).arg(pct(r.pilot_hit))
                                : QString()));
     }
-    updateDetected();
-    updateTips();
-    checkSteady();
+}
+
+// solo depende del veredicto mostrado y de los ajustes: no salta con cada barrido
+void ElrsAnalyzer::updateLua() {
+    elrs::Report shown = run_.report;
+    shown.verdict = run_.shownVerdict;
+    const auto setup = elrs::lua_setup(shown, region());
+    luaCard_->setVisible(setup.has_value());
+    if (setup) lua_->setText(luaTable(*setup));
 }
 
 namespace {
@@ -988,14 +1045,9 @@ QString ElrsAnalyzer::luaTable(const elrs::LuaSetup &s) const {
         tr("a starting point, not from the ELRS documentation: never above your legal limit"));
     add(folder + QStringLiteral("Dynamic"), s.dynamic() ? QStringLiteral("Dyn") : QStringLiteral("Off"),
         s.dynamic() ? QString() : tr("Race turns telemetry off while armed"));
-    return QStringLiteral("<p><b>%1</b></p><table cellspacing='0' cellpadding='3' style='margin-left:12px'>%2</table>"
-                          "<p style='margin-left:12px'><small>%3</small></p>")
-        .arg(tr("In your radio's ExpressLRS Lua script:"), rows,
-             tr("Set it on the ground, never in flight: changing the packet rate drops the link. If you come from a "
-                "Full rate, turn the receiver off first, because Switch Mode changes too. The script hides the rates "
-                "your radio cannot use: pick another one from the table below. These are the names for SX1280 "
-                "modules; LR1121 modules have DK250 and DK500 instead of D250 and D500, and no F500 (use 500Hz). "
-                "Leave the other settings as they are: they do not depend on how busy the band is."));
+    return QStringLiteral("<table cellspacing='0' cellpadding='3'>%1</table><p>%2</p>")
+        .arg(rows, tr("Set it on the ground, never in flight: changing the packet rate drops the link. If you come "
+                      "from a Full rate, turn the receiver off first, because Switch Mode changes too."));
 }
 
 QString ElrsAnalyzer::tipText(elrs::Tip t) const {
@@ -1090,10 +1142,6 @@ void ElrsAnalyzer::updateTips() {
     QString html, key;
     if (run_.shownVerdict == elrs::Verdict::Unknown) {
         key = session_.running() ? QStringLiteral("wait") : QStringLiteral("idle");
-        html = QStringLiteral("<p>%1</p>")
-                   .arg(session_.running() ? tr("Wait for a few sweeps: the suggestions need most of the band measured.")
-                                 : tr("Press Start analysis. In a couple of sweeps (a few seconds) you will see how busy "
-                                      "each ELRS channel is and how to set up ELRS for it."));
     } else {
         // las del veredicto que se muestra; las demas (WiFi fuerte, emision continua...) siguen kKeepS tras dejar de salir
         elrs::Report shown = run_.report;
@@ -1122,8 +1170,7 @@ void ElrsAnalyzer::updateTips() {
         key = QString::number(int(run_.shownVerdict)) + QLatin1Char('|') + QString::number(int(use())) + QLatin1Char('|') +
               QString::number(run_.report.others);
         for (const auto tip : tips) key += QLatin1Char(',') + QString::number(int(tip));
-        if (const auto lua = elrs::lua_setup(shown, region())) html = luaTable(*lua);
-        html += QStringLiteral("<p>%1</p><ul>").arg(
+        html = QStringLiteral("<p>%1</p><ul>").arg(
             tr("ELRS hops over all 80 channels in an order set by the binding phrase, and no channel can be left out: "
                "what you can choose is how robust each packet is, the power and where the antennas go."));
         for (const auto tip : tips) {
@@ -1131,6 +1178,11 @@ void ElrsAnalyzer::updateTips() {
             if (text.isEmpty()) continue;
             html += QStringLiteral("<li style='margin-bottom:6px'>%1%2</li>").arg(text, isRate(tip) ? modeTable() : QString());
         }
+        html += QStringLiteral("<li>%1</li>")
+                    .arg(tr("<b>About the Lua settings:</b> the script hides the rates your radio cannot use: pick "
+                            "another one from the table. The names are for SX1280 modules; LR1121 modules have DK250 "
+                            "and DK500 instead of D250 and D500, and no F500 (use 500Hz). Leave the other settings "
+                            "as they are: they do not depend on how busy the band is."));
         html += QStringLiteral("</ul><p><small>%1 <a href='https://www.expresslrs.org/info/signal-health/'>Signal health</a>"
                                " · <a href='https://www.expresslrs.org/quick-start/transmitters/lua-howto/'>Lua</a>"
                                " · <a href='https://www.expresslrs.org/software/gemini/'>Gemini</a>"
@@ -1139,12 +1191,11 @@ void ElrsAnalyzer::updateTips() {
                     .arg(tr("From the ExpressLRS documentation:"));
     }
     run_.currentTipsKey = key;
-    // mismas sugerencias: sus cifras se rehacen como mucho cada kRenderS; nunca se mueve lo que se esta leyendo
+    why_->setVisible(!html.isEmpty());  // sin veredicto, que hacer lo dice updateVerdict
+    // mismas sugerencias: sus cifras se rehacen como mucho cada kRenderS
     if (html == run_.tipsHtml) return;
     if (key == run_.tipsKey && t - run_.tipsT < kRenderS) return;
-    const int scroll = tips_->verticalScrollBar()->value();
     tips_->setHtml(html);
-    tips_->verticalScrollBar()->setValue(scroll);
     run_.tipsHtml = html;
     run_.tipsKey = key;
     run_.tipsT = t;

@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
             drive::moveMouse(v, int(cursor * v->width()));
         }
         w.grab().save(out);
-        std::printf("%s\n", qPrintable(drive::tips(w)));
+        std::printf("%s\n\n%s\n", qPrintable(drive::lua(w)), qPrintable(drive::tips(w)));
         app.quit();
     });
     const int rc = app.exec();

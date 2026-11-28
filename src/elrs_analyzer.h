@@ -14,11 +14,13 @@
 #include "elrs_advisor.h"
 #include "survey_session.h"
 
+class Card;
 class Collapsible;
 class QCheckBox;
 class QComboBox;
 class QGridLayout;
 class QHBoxLayout;
+class QLayout;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -103,16 +105,22 @@ protected:
 
 private:
     // ---- el constructor, por bloques de la ventana ----
-    QHBoxLayout *buildControls();
-    QWidget *buildGraph();
+    // ---- de mas a menos importante: titulo y Empezar, ajustes, veredicto, Lua y en el aire, grafica y el porque
+    QLayout *buildHeader();
+    QLayout *buildControls();
+    QWidget *buildVerdict();
+    QLayout *buildResults();
+    QWidget *buildWhy();
+    Collapsible *buildLegendBlock();
     int addLegendRow(QGridLayout *legend, int row, const QVector<QPixmap> &swatches);
-    QWidget *buildBottom();
     void connectSettings();
     void retranslate();
     void toggle();
     void onSurvey(const SurveyData &d);
     void onStopped();
     void recompute();
+    void updateVerdict();  // el veredicto, en grande, y su resumen (o que hacer, si no lo hay)
+    void updateLua();
     void updateDetected();
     void holdReport(double t);
     void setDetectedRows(const QStringList &keys, double t);
@@ -140,7 +148,10 @@ private:
     QLabel *useLbl_ = nullptr, *regionLbl_ = nullptr, *memoryLbl_ = nullptr, *pilotsLbl_ = nullptr;
     QPushButton *startBtn_ = nullptr;
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
-    QLabel *state_ = nullptr, *summary_ = nullptr, *detectedTitle_ = nullptr, *tipsTitle_ = nullptr;
+    QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
+    Card *verdictCard_ = nullptr, *luaCard_ = nullptr;
+    QLabel *verdict_ = nullptr, *summary_ = nullptr, *luaTitle_ = nullptr, *lua_ = nullptr;
+    Collapsible *why_ = nullptr;  // "Por que y mas consejos": tips_, plegado la primera vez
     // leyenda: muestras de color con su texto (dos filas) y una nota debajo
     QVector<QLabel *> legendText_;
     Collapsible *legend_ = nullptr;  // la leyenda y su nota, plegables (src/collapsible.h)

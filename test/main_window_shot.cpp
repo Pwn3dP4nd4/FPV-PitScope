@@ -1,8 +1,9 @@
 // Captura de la ventana principal con el backend de demostracion (sin adaptador), para revisar la ventana: conecta,
 // escanea y se queda viendo el piloto de demo, como al abrir la app con --demo.
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
-//                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO]
-// --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada.
+//                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
+// --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
+// --why: el porque de ELRS, desplegado.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
@@ -32,7 +33,7 @@ int main(int argc, char **argv) {
     QDir(ini).removeRecursively();
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
-    bool measure = false, collapsed = false;
+    bool measure = false, collapsed = false, why = false;
     QSize size;
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
@@ -42,6 +43,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--section")) section = next;
         else if (a == QLatin1String("--measure")) measure = true;
         else if (a == QLatin1String("--collapsed")) collapsed = true;
+        else if (a == QLatin1String("--why")) why = true;
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);
         else if (a == QLatin1String("--size"))
             size = QSize(next.section(QLatin1Char('x'), 0, 0).toInt(), next.section(QLatin1Char('x'), 1, 1).toInt());
@@ -63,6 +65,7 @@ int main(int argc, char **argv) {
         if (collapsed) drive::find<QToolButton>(&w, "navToggle")->click();
         drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();
         QTimer::singleShot(0, &w, [&w] { w.startup(true, 0, true); });
+        if (why) drive::find<QToolButton>(&w, "whyToggle")->click();
         if (measure) QTimer::singleShot(1500, &w, [&] {  // ya conectado
             if (section == QLatin1String("channels")) drive::start(*w.findChild<ChannelAnalyzer *>());
             else drive::start(*w.findChild<ElrsAnalyzer *>());

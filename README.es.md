@@ -308,10 +308,11 @@ más pilotos, cuántas veces uno de sus paquetes cae en el mismo canal y en el m
 en el aire de cada modo; es un máximo, porque el paquete más fuerte suele llegar igual). Los modos, tiempos en el aire,
 sensibilidades, repeticiones de DVDA y lo demás salen de la documentación y del código de ExpressLRS (`common.cpp`,
 `FHSS.cpp`, `LBT.cpp`).
-Encima de las sugerencias, una tabla dice **qué poner en el script Lua de ExpressLRS de la emisora**, con los nombres y
+Lo primero es el veredicto. Debajo, una tarjeta destacada dice **qué poner en el script Lua de ExpressLRS de la emisora**, con los nombres y
 valores de su menú: Packet Rate, Telem Ratio, Antenna Mode (cuando Gemini ayuda), Max Power y Dynamic. Los nombres son
 los de los módulos SX1280 en ELRS 3.5.3 y 4.1.0. Max Power es un punto de partida de esta app, no una recomendación de
-ELRS: no pases de tu límite legal.
+ELRS: no pases de tu límite legal. Las explicaciones y la tabla de modos están en **Por qué y más consejos**, plegado al
+principio.
 Mide donde está el adaptador, no en el dron; los dos canales de ELRS más bajos (2400,4 y 2401,4 MHz) quedan por debajo
 de lo que alcanza el adaptador a 40 MS/s. La lógica está en `src/elrs_advisor.cpp` (banco: `elrs_advisor_test`).
 

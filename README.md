@@ -300,10 +300,10 @@ that fit what you fly it shows a table with an **estimate of the packets lost**:
 pilots, how often one of their packets lands on the same channel at the same moment as yours (from each mode's time on
 air; an upper bound, since the stronger packet usually still gets through). Modes, time on air, sensitivities, DVDA
 repeats and the rest come from the ExpressLRS documentation and source (`common.cpp`, `FHSS.cpp`, `LBT.cpp`).
-Above the suggestions, a table says **what to set in the radio's ExpressLRS Lua script**, with the names and values of
+The verdict comes first. Below it, a highlighted card says **what to set in the radio's ExpressLRS Lua script**, with the names and values of
 its menu: Packet Rate, Telem Ratio, Antenna Mode (when Gemini helps), Max Power and Dynamic. The names are those of
 SX1280 modules in ELRS 3.5.3 and 4.1.0. Max Power is this app's starting point, not an ELRS recommendation: keep to
-your legal limit.
+your legal limit. The explanations and the table of modes are under **Why, and more advice**, collapsed at first.
 It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are below
 what the adapter can reach at 40 MS/s. The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
 
