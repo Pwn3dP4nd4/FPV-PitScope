@@ -16,8 +16,8 @@
         <translation>Pilotos que vuelan a la vez</translation>
     </message>
     <message>
-        <source>5.8 GHz analyzer (video)</source>
-        <translation>Analizador de 5,8 GHz (vídeo)</translation>
+        <source>5.8 GHz channels</source>
+        <translation>Canales 5,8 GHz</translation>
     </message>
     <message>
         <source>Analog</source>
@@ -138,6 +138,14 @@
     <message>
         <source>Stops race tracking by itself when no pinned pilot has been seen for about a minute and a half (VTXs off). A pilot that leaves its VTX on after landing keeps it going.</source>
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
+    </message>
+    <message>
+        <source>Measuring...</source>
+        <translation>Midiendo...</translation>
+    </message>
+    <message>
+        <source>Not measured yet</source>
+        <translation>Aún sin medir</translation>
     </message>
     <message>
         <source>History</source>
@@ -650,8 +658,8 @@
         <translation>Conecta antes el adaptador.</translation>
     </message>
     <message>
-        <source>2.4 GHz analyzer (ELRS)</source>
-        <translation>Analizador de 2,4 GHz (ELRS)</translation>
+        <source>ELRS 2.4 GHz</source>
+        <translation>ELRS 2,4 GHz</translation>
     </message>
     <message>
         <source>I fly</source>
@@ -727,10 +735,6 @@
     <message>
         <source>On the air</source>
         <translation>En el aire</translation>
-    </message>
-    <message>
-        <source>How to set up ELRS here</source>
-        <translation>Cómo configurar ELRS aquí</translation>
     </message>
     <message>
         <source>Signal</source>
@@ -825,10 +829,6 @@
             <numerusform>Analizando %1-%2 MHz: %n barrido hasta ahora.</numerusform>
             <numerusform>Analizando %1-%2 MHz: %n barridos hasta ahora.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Measuring...</source>
-        <translation>Midiendo...</translation>
     </message>
     <message>
         <source>%1 of 80 ELRS channels measured: %2 clean, %3 busy at times, %4 busy often. About %5 of the hops land on a busy moment.</source>
@@ -945,6 +945,22 @@
         <translation>Paquetes perdidos (estimación)</translation>
     </message>
     <message>
+        <source>only Gemini TX modules; Switch if the receiver is not true diversity</source>
+        <translation>solo en módulos TX Gemini; Switch si el receptor no es true diversity</translation>
+    </message>
+    <message>
+        <source>a starting point, not from the ELRS documentation: never above your legal limit</source>
+        <translation>un punto de partida, no sale de la documentación de ELRS: nunca por encima de tu límite legal</translation>
+    </message>
+    <message>
+        <source>Race turns telemetry off while armed</source>
+        <translation>Race apaga la telemetría con el dron armado</translation>
+    </message>
+    <message>
+        <source>In your radio&apos;s ExpressLRS Lua script:</source>
+        <translation>En el script Lua de ExpressLRS de tu emisora:</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Gemini:&lt;/b&gt; with a Gemini TX module and a true-diversity receiver, every packet goes out at once on two frequencies 40 MHz apart: a hop that lands on a WiFi burst or on another pilot&apos;s packet is not lost. It raises LQ, not range. The ELRS documentation recommends it for events with 6-8 pilots. With a single-antenna receiver, leave the TX in Switch mode.</source>
         <translation>&lt;b&gt;Gemini:&lt;/b&gt; con un módulo TX Gemini y un receptor true diversity, cada paquete sale a la vez en dos frecuencias separadas 40 MHz: un salto que cae en una ráfaga de WiFi o en el paquete de otro piloto no se pierde. Sube el LQ, no el alcance. La documentación de ELRS lo recomienda para eventos de 6-8 pilotos. Con un receptor de una sola antena, deja el TX en modo Switch.</translation>
     </message>
@@ -991,6 +1007,10 @@
         <translation>&lt;b&gt;Otra banda:&lt;/b&gt; aquí los 2,4 GHz están muy ocupados. Si siempre vuelas en este sitio, ELRS de 900 MHz (868/915) no comparte banda con la WiFi; con hardware LR1121, GemX transmite a la vez en 900 MHz y en 2,4 GHz.</translation>
     </message>
     <message>
+        <source>&lt;b&gt;About the Lua settings:&lt;/b&gt; the script hides the rates your radio cannot use: pick another one from the table. The names are for SX1280 modules; LR1121 modules have DK250 and DK500 instead of D250 and D500, and no F500 (use 500Hz). Leave the other settings as they are: they do not depend on how busy the band is.</source>
+        <translation>&lt;b&gt;Sobre los ajustes del Lua:&lt;/b&gt; el script oculta las tasas que tu emisora no admite: elige otra de la tabla. Son los nombres de los módulos SX1280; los LR1121 tienen DK250 y DK500 en lugar de D250 y D500, y no tienen F500 (usa 500Hz). Deja los demás ajustes como están: no dependen de lo ocupada que esté la banda.</translation>
+    </message>
+    <message>
         <source>From the ExpressLRS documentation:</source>
         <translation>De la documentación de ExpressLRS:</translation>
     </message>
@@ -998,12 +1018,20 @@
         <source>&lt;b&gt;Packet rate:&lt;/b&gt; &lt;b&gt;250 Hz&lt;/b&gt; or &lt;b&gt;500 Hz&lt;/b&gt; (LoRa): good range and response. F500 also works in a clean band.</source>
         <translation>&lt;b&gt;Tasa de paquetes:&lt;/b&gt; &lt;b&gt;250 Hz&lt;/b&gt; o &lt;b&gt;500 Hz&lt;/b&gt; (LoRa): buen alcance y buena respuesta. Con la banda limpia, F500 también va bien.</translation>
     </message>
+    <message>
+        <source>Why, and more advice</source>
+        <translation>Por qué y más consejos</translation>
+    </message>
     <message numerus="yes">
         <source>Stop the analysis by itself once the average holds %n sweeps, it has run for at least %1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s in any case.</source>
         <translation>
             <numerusform>Para el análisis solo cuando la media ya tiene %n barrido, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
             <numerusform>Para el análisis solo cuando la media ya tiene %n barridos, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Not measured yet</source>
+        <translation>Aún sin medir</translation>
     </message>
     <message>
         <source>the verdict</source>
@@ -1035,6 +1063,10 @@
     <message>
         <source>&lt;b&gt;Packet rate:&lt;/b&gt; &lt;b&gt;50 Hz&lt;/b&gt;. For long range here, consider ELRS on 900 MHz instead.</source>
         <translation>&lt;b&gt;Tasa de paquetes:&lt;/b&gt; &lt;b&gt;50 Hz&lt;/b&gt;. Para largo alcance aquí, plantéate ELRS de 900 MHz.</translation>
+    </message>
+    <message>
+        <source>Set it on the ground, never in flight: changing the packet rate drops the link. If you come from a Full rate, turn the receiver off first, because Switch Mode changes too.</source>
+        <translation>Cámbialo en tierra, nunca en vuelo: al cambiar la tasa de paquetes se corta el enlace. Si vienes de una tasa Full, apaga antes el receptor, porque también cambia Switch Mode.</translation>
     </message>
     <message>
         <source>&lt;b&gt;Other radios:&lt;/b&gt; short bursts all over the band: Bluetooth, other radio links or other pilots&apos; ELRS. ELRS hops past them; make sure every pilot uses their own binding phrase. If it is your own radio, turn it and the receiver off while measuring: your own link is not interference, but it hides what else is on the air (it hid two WiFi networks in a test).</source>
@@ -1085,6 +1117,14 @@
     <message>
         <source>Stop</source>
         <translation>Parar</translation>
+    </message>
+    <message>
+        <source>An analyzer is using the adapter to measure: there is no video until it stops.</source>
+        <translation>Un analizador está usando el adaptador para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Stop the analysis</source>
+        <translation>Parar el análisis</translation>
     </message>
     <message>
         <source>Press &quot;Connect adapter&quot; and then &quot;Scan&quot;.
@@ -1301,20 +1341,8 @@ S: captura   R: grabar vídeo</translation>
         <translation>Idioma del &amp;sistema</translation>
     </message>
     <message>
-        <source>&amp;Tools</source>
-        <translation>&amp;Herramientas</translation>
-    </message>
-    <message>
-        <source>Find the cleanest channels for several analog and HDZero pilots flying together</source>
-        <translation>Busca los canales más limpios para varios pilotos analógicos y HDZero que vuelan a la vez</translation>
-    </message>
-    <message>
-        <source>2.4 GHz analyzer (&amp;ELRS)...</source>
-        <translation>Analizador de 2,4 GHz (&amp;ELRS)...</translation>
-    </message>
-    <message>
-        <source>See how busy the 2.4 GHz band is (WiFi, Bluetooth...) and how to set up ELRS for it</source>
-        <translation>Mira lo ocupada que está la banda de 2,4 GHz (WiFi, Bluetooth...) y cómo configurar ELRS para ello</translation>
+        <source>No adapter connected</source>
+        <translation>No hay ningún adaptador conectado</translation>
     </message>
     <message>
         <source>&amp;Help</source>
@@ -1599,10 +1627,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Analizador parado</translation>
     </message>
     <message>
-        <source>5.8 GHz analyzer (&amp;video)...</source>
-        <translation>Analizador de 5,8 GHz (&amp;vídeo)...</translation>
-    </message>
-    <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>
         <translation>%1 MHz está entre varios canales estándar (%2): solo con la frecuencia no se puede saber cuál es. Clic derecho para decir cuál es el tuyo.</translation>
     </message>
@@ -1681,6 +1705,45 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>WARNING: USB 2, no 40 MS/s. Use a USB 3 port.</source>
         <translation>AVISO: USB 2, sin 40 MS/s. Usa un puerto USB 3.</translation>
+    </message>
+</context>
+<context>
+    <name>NavBar</name>
+    <message>
+        <source>Receive</source>
+        <translation>Recibir</translation>
+    </message>
+    <message>
+        <source>Analyze</source>
+        <translation>Analizar</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Vídeo</translation>
+    </message>
+    <message>
+        <source>5.8 GHz channels</source>
+        <translation>Canales 5,8 GHz</translation>
+    </message>
+    <message>
+        <source>ELRS 2.4 GHz</source>
+        <translation>ELRS 2,4 GHz</translation>
+    </message>
+    <message>
+        <source>Expand the sidebar</source>
+        <translation>Desplegar la barra lateral</translation>
+    </message>
+    <message>
+        <source>Collapse the sidebar</source>
+        <translation>Plegar la barra lateral</translation>
+    </message>
+    <message>
+        <source>%1 (measuring)</source>
+        <translation>%1 (midiendo)</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
     </message>
 </context>
 <context>

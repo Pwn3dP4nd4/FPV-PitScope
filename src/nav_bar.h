@@ -1,0 +1,44 @@
+#pragma once
+#include <QWidget>
+
+#include <array>
+#include <optional>
+
+class QLabel;
+class QToolButton;
+
+// Las secciones de la ventana principal, en el orden de la barra (y de las paginas de la ventana).
+enum class Section { Video, Channels, Elrs };
+inline constexpr int kSections = 3;
+
+// Barra lateral de la ventana principal: un boton por seccion, en grupos, y abajo "Conectado" si hay adaptador (si
+// no, lo avisa la ventana, arriba). Se pliega a solo iconos (con el nombre en la ayuda) y lo recuerda en el .ini.
+// Solo muestra y avisa: la pagina la cambia la ventana. objectName de los botones, para las pruebas: "nav:video", "nav:channels", "nav:elrs" y "navToggle".
+class NavBar : public QWidget {
+    Q_OBJECT
+public:
+    explicit NavBar(QWidget *parent = nullptr);
+    void setCurrent(Section s);
+    void setMeasuring(std::optional<Section> s);  // la que tiene el barrido (solo puede una): con un punto verde
+    void setAdapterOpen(bool open);
+
+signals:
+    void chosen(Section s);
+
+protected:
+    void changeEvent(QEvent *e) override;
+    void paintEvent(QPaintEvent *e) override;
+
+private:
+    QToolButton *button(Section s) const { return buttons_[size_t(s)]; }
+    void setCollapsed(bool on);
+    void retranslate();
+    void updateTips();
+    void updateIcons();
+
+    QToolButton *toggle_;
+    std::array<QToolButton *, kSections> buttons_{};
+    QLabel *receiveTitle_, *analyseTitle_, *adapterIcon_, *adapterText_;
+    std::optional<Section> measuring_;
+    bool collapsed_ = false, adapterOpen_ = false;
+};

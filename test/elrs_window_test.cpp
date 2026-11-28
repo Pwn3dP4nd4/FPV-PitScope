@@ -3,6 +3,7 @@
 //   elrs_window_test        sale con 1 si algun caso falla (sin pantalla: offscreen)
 #include <QApplication>
 #include <QDir>
+#include <QScrollBar>
 #include <QSettings>
 
 #include <cmath>
@@ -62,6 +63,7 @@ int main(int argc, char **argv) {
         st.setValue("elrs/pilots", 0);
         st.setValue("elrs/memory", 20);
         st.setValue("elrs/autoStop", false);
+        st.remove("elrs/why");
         st.remove("elrs/legend");  // la leyenda, como la primera vez (desplegada)
     }
     qRegisterMetaType<SurveyData>();
@@ -143,6 +145,54 @@ int main(int argc, char **argv) {
                               QStringLiteral("Continuous signal | 2448.6-2451.5 MHz | 22 dB | always on"),
                               QStringLiteral("Very strong signal nearby | 2464.6 MHz | 45 dB | ")},
               "en el aire: saltos, emision continua y transmisor cerca");
+    }
+
+    // que poner en el script Lua, con las etiquetas y valores de su menu; al cambiar de uso, ya parado, al momento
+    {
+        NullBackend backend_l;
+        ElrsAnalyzer l(&backend_l);
+        l.setAdapterOpen(true);
+        l.setTimeForTest(0);
+        l.resize(1000, 900);
+        check(drive::lua(l).isEmpty() && drive::shows(l, QStringLiteral("Not measured yet")),
+              "Lua: antes de medir no dice nada, y el veredicto, que falta medir");
+        check(drive::find<QLabel>(&l, "summary")->text().contains(QStringLiteral("Press Start analysis")),
+              "antes de medir: que hay que hacer, a la vista");
+        auto *use = drive::find<QComboBox>(&l, "use");
+        use->setCurrentIndex(1);  // freestyle
+        drive::start(l);
+        l.setTimeForTest(0.5);
+        emit backend_l.surveyUpdated(band(0, true));
+        const auto has = [&l](const char *row) {
+            return drive::lua(l).contains(QString::fromLatin1(row));
+        };
+        const QString text = drive::lua(l);
+        qsizetype at = 0;
+        for (const char *row : {"Packet Rate D250(-104dBm)", "Telem Ratio Std", "Antenna Mode Gemini",
+                                "TX Power > Max Power 100 mW", "TX Power > Dynamic Dyn"})
+            if (at >= 0) at = text.indexOf(QString::fromLatin1(row), at);  // cada fila, despues de la anterior
+        check(at >= 0, "Lua: freestyle con mucha interferencia, en el orden del menu");
+        check(has("never in flight") && has("legal limit"), "Lua: los avisos de vuelo y de potencia, en su tarjeta");
+        // de mas a menos importante: el veredicto, el Lua, la grafica y, plegado, el porque
+        l.grab();  // coloca la ventana
+        const auto top = [&l](const QWidget *c) { return c->mapTo(&l, QPoint(0, 0)).y(); };
+        const auto *why = drive::find<QWidget>(&l, "why");
+        check(top(drive::find<QLabel>(&l, "verdict")) < top(drive::find<QWidget>(&l, "luaCard")) &&
+                  top(drive::find<QWidget>(&l, "luaCard")) < top(l.findChild<ElrsView *>()),
+              "orden: el veredicto, el Lua y la grafica");
+        check(!why->isVisibleTo(&l), "el porque y los consejos: plegados la primera vez");
+        drive::find<QToolButton>(&l, "whyToggle")->click();
+        check(why->isVisibleTo(&l) && drive::tips(l).contains(QStringLiteral("Packets lost")),
+              "el porque: su boton lo despliega, con la tabla de modos");
+        l.grab();
+        auto *tips = drive::find<QTextBrowser>(&l, "tips");
+        check(tips->verticalScrollBar()->maximum() == 0, "el porque, entero: se desplaza la pagina, no un cuadro dentro");
+        drive::find<QPushButton>(&l, "start")->click();  // parar
+        use->setCurrentIndex(0);                         // carreras
+        check(has("Telem Ratio Race") && has("TX Power > Dynamic Off"), "Lua: carreras: Race, sin potencia dinamica");
+        check(!drive::tips(l).contains(QStringLiteral("Dynamic Power: set Max Power")), "carreras, ya parado: se va el consejo de potencia dinamica");
+        use->setCurrentIndex(2);  // largo alcance
+        check(has("Packet Rate 50Hz(-115dBm)"), "Lua: largo alcance con mucha interferencia: 50Hz");
     }
 
     // parar solo: banda estable, 20 barridos en la media, al menos 30 s y 15 s sin cambios

@@ -7,6 +7,8 @@
 namespace icons {
 
 namespace {
+constexpr int kSizes[] = {16, 20, 24, 32, 48};
+
 // Cada icono, en una rejilla de 24 x 24 (se escala al tamano pedido), con trazo de 2.
 void plug(QPainter &p) {  // conector: cuerpo, dos patas y el cable
     p.drawRoundedRect(QRectF(7, 8, 10, 8), 2, 2);
@@ -21,6 +23,11 @@ void scan(QPainter &p) {  // radar: dos arcos, el centro y el haz
     p.drawLine(QPointF(12, 12), QPointF(20, 7));
     p.setBrush(p.pen().color());
     p.drawEllipse(QPointF(12, 12), 1.2, 1.2);
+}
+
+void play(QPainter &p) {
+    p.setBrush(p.pen().color());
+    p.drawPolygon(QPolygonF{QPointF(8.5, 6.5), QPointF(17.5, 12), QPointF(8.5, 17.5)});
 }
 
 void stop(QPainter &p) {
@@ -52,6 +59,33 @@ void wave(QPainter &p) {  // senal en bruto (IQ): una onda
     p.drawPath(w);
 }
 
+void chevrons(QPainter &p, int dir) {  // dos flechas: -1 a la izquierda (plegar), 1 a la derecha (desplegar)
+    for (const double x : {8.5, 15.5})
+        p.drawPolyline(QPolygonF{QPointF(x - 2.5 * dir, 6), QPointF(x + 2.5 * dir, 12), QPointF(x - 2.5 * dir, 18)});
+}
+
+void video(QPainter &p) {  // camara de video: cuerpo y visor
+    p.drawRoundedRect(QRectF(2, 6, 13, 12), 2, 2);
+    p.drawPolygon(QPolygonF{QPointF(15, 11), QPointF(22, 7), QPointF(22, 17), QPointF(15, 13)});
+}
+
+void bars(QPainter &p) {  // espectro: barras
+    p.drawLine(QPointF(4, 20), QPointF(4, 14));
+    p.drawLine(QPointF(9, 20), QPointF(9, 5));
+    p.drawLine(QPointF(14, 20), QPointF(14, 10));
+    p.drawLine(QPointF(19, 20), QPointF(19, 16));
+}
+
+void antenna(QPainter &p) {  // mastil y dos ondas a cada lado
+    p.drawLine(QPointF(12, 11), QPointF(12, 21));
+    p.drawEllipse(QPointF(12, 9), 1.5, 1.5);
+    for (const double r : {5.0, 9.0}) {
+        const QRectF box(12 - r, 9 - r, 2 * r, 2 * r);
+        p.drawArc(box, -40 * 16, 80 * 16);
+        p.drawArc(box, 140 * 16, 80 * 16);
+    }
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -62,10 +96,16 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     switch (k) {
     case Kind::Plug: plug(p); break;
     case Kind::Scan: scan(p); break;
+    case Kind::Play: play(p); break;
     case Kind::Stop: stop(p); break;
     case Kind::Camera: camera(p); break;
     case Kind::Record: record(p); break;
     case Kind::Wave: wave(p); break;
+    case Kind::Collapse: chevrons(p, -1); break;
+    case Kind::Expand: chevrons(p, 1); break;
+    case Kind::Video: video(p); break;
+    case Kind::Bars: bars(p); break;
+    case Kind::Antenna: antenna(p); break;
     }
     return px;
 }
@@ -73,8 +113,23 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
 
 QIcon make(Kind k, const QColor &colour) {
     QIcon icon;
-    for (int s : {16, 20, 24, 32, 48}) icon.addPixmap(draw(k, colour, s));
+    for (int s : kSizes) icon.addPixmap(draw(k, colour, s));
     return icon;
+}
+
+QIcon withDot(const QIcon &icon, const QColor &colour) {
+    QIcon out;
+    for (int s : kSizes) {
+        QPixmap px = icon.pixmap(QSize(s, s), 1.0);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(Qt::white, s / 24.0));
+        p.setBrush(colour);
+        p.drawEllipse(QPointF(s * 0.8, s * 0.2), s * 0.18, s * 0.18);
+        p.end();
+        out.addPixmap(px);
+    }
+    return out;
 }
 
 }  // namespace icons

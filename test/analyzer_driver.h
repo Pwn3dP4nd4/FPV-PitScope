@@ -14,6 +14,7 @@
 #include <QRegularExpression>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTextDocument>
 #include <QTextBrowser>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -43,6 +44,12 @@ inline void setChecked(QAbstractButton *b, bool on) {
 template <class W>
 void start(W &w) {
     if (!w.isRunning()) find<QPushButton>(&w, "start")->click();
+}
+
+// Pararlo (el mismo boton), si esta en marcha
+template <class W>
+void stop(W &w) {
+    if (w.isRunning()) find<QPushButton>(&w, "start")->click();
 }
 
 // El raton sobre una grafica en x (a media altura), sin pulsar
@@ -82,6 +89,11 @@ inline void setCounts(ChannelAnalyzer &w, int analog, int hdzero) {
 }
 
 inline SpectrumView *view(const ChannelAnalyzer &w) { return w.findChild<SpectrumView *>(); }
+
+// La tarjeta de la respuesta, entera: los canales y, debajo, los avisos (con su HTML)
+inline QString answer(const ChannelAnalyzer &w) {
+    return find<QLabel>(&w, "headline")->text() + QLatin1Char(' ') + find<QLabel>(&w, "summary")->text();
+}
 
 // Los canales fijados, como en la grafica (clic derecho): quitar todos y fijar estos ("R3", "hdz:R3")
 inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
@@ -224,10 +236,18 @@ template <class W>
 QString tips(const W &w) {
     return find<QTextBrowser>(&w, "tips")->toPlainText();
 }
-// el veredicto que se muestra (al principio del resumen: "Clean band", "Heavy interference"...)
+// la tarjeta del script Lua, sin HTML; vacia si no se muestra
+template <class W>
+QString lua(const W &w) {
+    if (!find<QWidget>(&w, "luaCard")->isVisibleTo(&w)) return {};
+    QTextDocument d;
+    d.setHtml(find<QLabel>(&w, "lua")->text());
+    return d.toPlainText().simplified();
+}
+// el veredicto que se muestra, en grande ("Clean band", "Heavy interference"...)
 template <class W>
 bool shows(const W &w, const QString &verdict) {
-    return find<QLabel>(&w, "summary")->text().startsWith(verdict);
+    return find<QLabel>(&w, "verdict")->text() == verdict;
 }
 // las filas de "En el aire": "senal | frecuencia | pico | actividad", con " (tenue)" si lleva un rato sin verse
 template <class W>

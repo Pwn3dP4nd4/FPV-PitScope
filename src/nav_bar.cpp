@@ -1,0 +1,166 @@
+#include "nav_bar.h"
+#include "action_button.h"
+#include "analyzer_style.h"
+#include "app_settings.h"
+#include "icons.h"
+
+#include <QButtonGroup>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPainter>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+namespace {
+constexpr int kWide = 168, kNarrow = 52;
+constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
+const char *const kCollapsedKey = "nav/collapsed";
+const char *const kNames[kSections] = {"nav:video", "nav:channels", "nav:elrs"};
+constexpr icons::Kind kIcons[kSections] = {icons::Kind::Video, icons::Kind::Bars, icons::Kind::Antenna};
+
+// con la paleta, como la hoja de los temas propios (src/theme.cpp): vale tambien con el del sistema
+const char kSheet[] = R"(
+QToolButton { border: none; border-radius: %1px; padding: 7px 8px; }
+QToolButton:hover { background: palette(midlight); }
+QToolButton:focus { border: 1px solid palette(highlight); }
+QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); }
+#navToggle { background: palette(button); border: 1px solid palette(mid); padding: 6px 7px; }
+#navToggle:hover, #navToggle:focus { border-color: palette(highlight); }
+)";
+}  // namespace
+
+NavBar::NavBar(QWidget *parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("nav"));
+    setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
+    auto *v = new QVBoxLayout(this);
+    v->setContentsMargins(6, 6, 6, 6);
+    v->setSpacing(2);
+    const auto addButton = [this, v](const char *name) {
+        auto *b = new QToolButton;
+        b->setObjectName(QString::fromLatin1(name));
+        b->setIconSize(QSize(kButtonIcon, kButtonIcon));
+        b->setFixedHeight(kButtonHeight);
+        b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        b->setFocusPolicy(Qt::TabFocus);  // con un clic, el foco (y las teclas) se queda donde estaba
+        v->addWidget(b);
+        return b;
+    };
+    const auto addTitle = [this, v] {
+        auto *l = new QLabel;
+        l->setForegroundRole(QPalette::PlaceholderText);
+        l->setContentsMargins(8, 8, 0, 2);
+        v->addWidget(l);
+        return l;
+    };
+    toggle_ = addButton("navToggle");
+    toggle_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // como los iconos con la barra plegada
+    v->addSpacing(2 * kToggleGap);  // en medio, la raya (paintEvent)
+    auto *group = new QButtonGroup(this);  // una seccion elegida, siempre
+    const auto addSection = [&](Section s) {
+        QToolButton *b = addButton(kNames[size_t(s)]);
+        b->setCheckable(true);
+        group->addButton(b);
+        buttons_[size_t(s)] = b;
+        connect(b, &QToolButton::clicked, this, [this, s] { emit chosen(s); });
+    };
+    receiveTitle_ = addTitle();
+    addSection(Section::Video);
+    analyseTitle_ = addTitle();
+    addSection(Section::Channels);
+    addSection(Section::Elrs);
+    v->addStretch(1);
+    auto *row = new QHBoxLayout;
+    row->setContentsMargins(10, 0, 0, 4);
+    adapterIcon_ = new QLabel;
+    adapterText_ = new QLabel;
+    row->addWidget(adapterIcon_);
+    row->addWidget(adapterText_, 1);
+    v->addLayout(row);
+
+    connect(toggle_, &QToolButton::clicked, this, [this] {
+        appSettings().setValue(kCollapsedKey, !collapsed_);
+        setCollapsed(!collapsed_);
+    });
+    connect(group, &QButtonGroup::buttonToggled, this, &NavBar::updateIcons);
+    setCollapsed(appSettings().value(kCollapsedKey, false).toBool());
+    retranslate();
+    setCurrent(Section::Video);
+    updateIcons();
+}
+
+void NavBar::setCurrent(Section s) { button(s)->setChecked(true); }
+
+void NavBar::setMeasuring(std::optional<Section> s) {
+    measuring_ = s;
+    updateTips();
+    updateIcons();
+}
+
+void NavBar::setAdapterOpen(bool open) {
+    adapterOpen_ = open;
+    adapterIcon_->setVisible(open);
+    adapterText_->setVisible(open && !collapsed_);
+}
+
+void NavBar::setCollapsed(bool on) {
+    collapsed_ = on;
+    setFixedWidth(on ? kNarrow : kWide);
+    for (QToolButton *b : buttons_) b->setToolButtonStyle(on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    for (QLabel *l : {receiveTitle_, analyseTitle_}) l->setVisible(!on);
+    setAdapterOpen(adapterOpen_);
+    updateTips();
+    updateIcons();
+}
+
+void NavBar::retranslate() {
+    receiveTitle_->setText(tr("Receive"));
+    analyseTitle_->setText(tr("Analyze"));
+    button(Section::Video)->setText(tr("Video"));
+    button(Section::Channels)->setText(tr("5.8 GHz channels"));
+    button(Section::Elrs)->setText(tr("ELRS 2.4 GHz"));
+    updateTips();
+}
+
+// la ayuda de cada boton (plegada, es donde se lee el nombre) y el texto del adaptador
+void NavBar::updateTips() {
+    toggle_->setToolTip(collapsed_ ? tr("Expand the sidebar") : tr("Collapse the sidebar"));
+    toggle_->setAccessibleName(toggle_->toolTip());
+    for (int i = 0; i < kSections; i++) {
+        QToolButton *b = buttons_[size_t(i)];
+        b->setToolTip(measuring_ == Section(i) ? tr("%1 (measuring)").arg(b->text()) : b->text());
+        b->setAccessibleName(b->toolTip());
+    }
+    adapterText_->setText(tr("Connected"));
+    adapterIcon_->setToolTip(adapterText_->text());
+}
+
+// los iconos, del color del texto de su boton (src/icons.h): se rehacen al cambiar de seccion o de tema
+void NavBar::updateIcons() {
+    const QPalette pal = palette();
+    // el de plegar no es una seccion: recuadro, color de enlace (se lee tambien en oscuro) y flechas
+    toggle_->setIcon(icons::make(collapsed_ ? icons::Kind::Expand : icons::Kind::Collapse,
+                                 pal.color(QPalette::Link)));
+    for (int i = 0; i < kSections; i++) {
+        QToolButton *b = buttons_[size_t(i)];
+        const QColor c = pal.color(b->isChecked() ? QPalette::HighlightedText : QPalette::ButtonText);
+        const QIcon icon = icons::make(kIcons[i], c);
+        b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, kGoodColour) : icon);
+    }
+    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, kGoodColour).pixmap(QSize(kButtonIcon, kButtonIcon)));
+}
+
+void NavBar::changeEvent(QEvent *e) {
+    if (e->type() == QEvent::LanguageChange) retranslate();
+    if (e->type() == QEvent::PaletteChange && buttons_.back()) updateIcons();  // cambio de tema
+    QWidget::changeEvent(e);
+}
+
+// una raya la separa de la pagina, y otra el boton de plegar de las secciones
+void NavBar::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    p.setPen(palette().color(QPalette::Mid));
+    p.drawLine(width() - 1, 0, width() - 1, height());
+    const int y = toggle_->geometry().bottom() + kToggleGap;
+    p.drawLine(toggle_->x(), y, width() - 1 - toggle_->x(), y);
+}

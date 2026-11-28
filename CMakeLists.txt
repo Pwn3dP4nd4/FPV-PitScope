@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FPVDesktopWiFiReceiver VERSION 0.13.0 LANGUAGES C CXX)
+project(FPVDesktopWiFiReceiver VERSION 0.14.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -130,13 +130,13 @@ set(KP_GUI_SRC
   src/scan_plan.cpp src/scan_plan.h
   src/scan_channels_dialog.cpp src/scan_channels_dialog.h
   src/channel_analyzer.cpp src/channel_analyzer.h src/channel_advisor.cpp src/channel_advisor.h
-  src/collapsible.cpp src/collapsible.h
+  src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
-  src/icons.cpp src/icons.h
+  src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
   src/app_settings.h src/survey_session.h
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
@@ -228,7 +228,8 @@ endif()
 
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
 add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src/channel_analyzer.h
-               src/collapsible.cpp
+               src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
@@ -236,14 +237,16 @@ target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
 
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
-               src/collapsible.cpp
+               src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/elrs_advisor.cpp src/backend.h)
 target_include_directories(elrs_window_test PRIVATE src)
 target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h (KP_LOGI)
 
 # Captura del analizador de 2,4 GHz (ELRS) con el backend de demo: QT_QPA_PLATFORM=offscreen elrs_shot salida.png [s]
 add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp
-               src/collapsible.cpp
+               src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/stub_backend.cpp src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(elrs_shot PRIVATE src)
 target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
@@ -251,7 +254,8 @@ target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
 # Logica de la ventana del analizador (ritmo de barridos, parar/empezar, auto-inicio y fin de la carrera) con un
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
 add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp src/channel_analyzer.cpp
-               src/collapsible.cpp
+               src/collapsible.cpp src/card.cpp src/card.h
+               src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
                src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src)
@@ -326,6 +330,16 @@ target_compile_definitions(main_window_shot PRIVATE KP_VERSION="${PROJECT_VERSIO
 target_link_libraries(main_window_shot PRIVATE Qt6::Widgets kepyur_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_shot PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
+                             KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
+endif()
+
+# Ventana principal y su barra lateral (secciones, analisis en marcha, atajos), sin pantalla: --target main_window_test
+add_executable(main_window_test EXCLUDE_FROM_ALL test/main_window_test.cpp ${KP_GUI_SRC} ${KP_VIDEO_SRC})
+target_include_directories(main_window_test PRIVATE src)
+target_compile_definitions(main_window_test PRIVATE KP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(main_window_test PRIVATE Qt6::Widgets kepyur_dsp ${KP_VIDEO_LIBS})
+if(WIN32)
+  target_compile_definitions(main_window_test PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
 endif()
 

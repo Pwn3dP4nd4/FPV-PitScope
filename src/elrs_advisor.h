@@ -7,6 +7,8 @@
 // puede "elegir canal" como con el video. Lo que se puede elegir es como de robusto es cada paquete (tasa de paquetes y
 // modulacion: LoRa, FLRC, DVDA, Gemini), la potencia y donde se ponen las antenas. Por eso lo que importa es que parte
 // de los saltos cae en un momento ocupado: la media de la ocupacion de los 80 canales.
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace elrs {
@@ -116,6 +118,7 @@ struct Report {
     int measured = 0, clean = 0, busy = 0, bad = 0;
     float hit = 0;        // fraccion media del tiempo ocupada (en los medidos): parte de los saltos que caen ocupados
     float worst_peak = 0;
+    Use use = Use::Freestyle;
     int others = 0;       // otros pilotos con ELRS de 2,4 GHz a la vez (lo dice el usuario)
     float pilot_hit = 0;  // parte de los envios que pisa alguno de ellos (a 500 Hz; pilot_collision)
     Verdict verdict = Verdict::Unknown;
@@ -124,6 +127,22 @@ struct Report {
 };
 
 constexpr int kManyPilots = 5;  // con 6-8 pilotos la documentacion recomienda Gemini (software/gemini)
+
+// Lo que se pone en el script Lua de la emisora. Las etiquetas del menu son las mismas en ELRS 3.5.3
+// (src/lib/LUA/tx_devLUA.cpp) y 4.1.0 (src/lib/tx-crsf/TXModuleParameters.cpp), con modulos SX1280; los LR1121 tienen
+// otras tasas (DK250 y DK500 en lugar de D250 y D500, y sin F500)
+enum class Telem { Std, Race };
+struct LuaSetup {
+    ModeId rate;
+    Telem telem;
+    bool gemini;  // Antenna Mode (modulos de dos radios): Gemini, si el receptor es true diversity
+    int max_mw;   // Max Power: un punto de partida, no sale de la documentacion de ELRS
+    // la potencia dinamica necesita telemetria, y Race la quita al armar
+    bool dynamic() const { return telem != Telem::Race; }
+};
+// Para el veredicto, el uso y los pilotos de un Report; nada si aun no hay veredicto
+std::optional<LuaSetup> lua_setup(const Report &r, Region region);
+std::string lua_rate(const Mode &m);  // la tasa, escrita como en Packet Rate: "500Hz(-105dBm)"
 
 Report analyse(const std::vector<Bin> &bins, Use use, Region region, int others = 0);
 // Las sugerencias de un Report segun su veredicto (analyse ya las pone; la ventana las rehace con el veredicto que

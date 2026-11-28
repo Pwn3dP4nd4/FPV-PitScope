@@ -110,7 +110,7 @@ sudo cp packaging/linux/60-kepyur.rules /etc/udev/rules.d/ && sudo udevadm contr
 
 The kernel driver `rtw88_8822bu` is detached automatically when the adapter is opened.
 
-The menu bar (*File*, *View*, *Tools → 5.8 GHz analyzer (video)*...) is always drawn inside the window, also on desktops
+The menu bar (*File*, *View*, *Options*...) is always drawn inside the window, also on desktops
 with a global menu on the top panel (KDE Plasma's *Global Menu*, as on Garuda): there Qt would otherwise move it to
 the panel and the window would show no menu. `KP_GLOBAL_MENU=1` keeps the global menu.
 
@@ -236,7 +236,7 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
 
 ## 5.8 GHz analyzer (video)
 
-**Tools → 5.8 GHz analyzer (video)** (called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
+**5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
 
 1. Choose the **bands** to analyse (A, B, E, F, R, L) and how many **analog** and **HDZero** pilots will fly (and
    whether the HDZero ones use narrow mode, about 17 MHz). The ▾ next to each band leaves out single channels
@@ -282,7 +282,7 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 
 ## 2.4 GHz analyzer (ELRS)
 
-**Tools → 2.4 GHz analyzer (ELRS)** sweeps 2402–2482 MHz nonstop with the same adapter (the RTL8812BU is dual
+**ELRS 2.4 GHz**, in the sidebar, sweeps 2402–2482 MHz nonstop with the same adapter (the RTL8812BU is dual
 band) and shows how busy the band is for an ExpressLRS 2.4 GHz link: the spectrum, the WiFi networks on channels
 1–13 (with traffic or only beacons), other emissions (short hopping bursts such as Bluetooth or other pilots'
 radios, signals that never stop such as a 2.4 GHz analog video sender, and anything very strong close by) and the
@@ -300,6 +300,10 @@ that fit what you fly it shows a table with an **estimate of the packets lost**:
 pilots, how often one of their packets lands on the same channel at the same moment as yours (from each mode's time on
 air; an upper bound, since the stronger packet usually still gets through). Modes, time on air, sensitivities, DVDA
 repeats and the rest come from the ExpressLRS documentation and source (`common.cpp`, `FHSS.cpp`, `LBT.cpp`).
+The verdict comes first. Below it, a highlighted card says **what to set in the radio's ExpressLRS Lua script**, with the names and values of
+its menu: Packet Rate, Telem Ratio, Antenna Mode (when Gemini helps), Max Power and Dynamic. The names are those of
+SX1280 modules in ELRS 3.5.3 and 4.1.0. Max Power is this app's starting point, not an ELRS recommendation: keep to
+your legal limit. The explanations and the table of modes are under **Why, and more advice**, collapsed at first.
 It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are below
 what the adapter can reach at 40 MS/s. The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
 

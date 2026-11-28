@@ -178,6 +178,43 @@ int main(int argc, char **argv) {
         check(r0.verdict == Verdict::Clean && r7.verdict == Verdict::Moderate, "7 pilotos en banda limpia: algo de interferencia");
         check(hasTip(r7, Tip::Telemetry) && !r7.modes.empty(), "siempre: telemetria y tabla de modos");
     }
+    {
+        // lo que hay que poner en el script Lua: con las etiquetas del menu (iguales en ELRS 3.5.3 y 4.1.0, SX1280)
+        check(lua_rate(mode(ModeId::Hz500)) == "500Hz(-105dBm)" && lua_rate(mode(ModeId::D250)) == "D250(-104dBm)" &&
+                  lua_rate(mode(ModeId::Hz100Full)) == "100Hz Full(-112dBm)",
+              "Lua: las tasas, escritas como en el menu");
+        const auto setup = [](Verdict v, Use use, Region region = Region::Fcc, int others = 0) {
+            Report r;
+            r.verdict = v;
+            r.use = use;
+            r.others = others;
+            return lua_setup(r, region);
+        };
+        check(!setup(Verdict::Unknown, Use::Racing), "Lua: sin veredicto, nada que poner");
+        const auto race = setup(Verdict::Heavy, Use::Racing);
+        check(race && race->rate == ModeId::D250 && race->telem == Telem::Race && !race->dynamic() && race->gemini,
+              "Lua: carreras con mucha interferencia: D250, Race (sin Dyn) y Gemini");
+        const auto free = setup(Verdict::Clean, Use::Freestyle);
+        check(free && free->rate == ModeId::Hz250 && free->telem == Telem::Std && free->dynamic() && !free->gemini,
+              "Lua: freestyle en banda limpia: 250 Hz, Std y Dyn");
+        check(setup(Verdict::Clean, Use::Racing, Region::Fcc, kManyPilots)->gemini, "Lua: muchos pilotos: Gemini");
+        check(setup(Verdict::Clean, Use::LongRange)->max_mw == 250 &&
+                  setup(Verdict::Clean, Use::LongRange, Region::EuLbt)->max_mw == 100,
+              "Lua: largo alcance: 250 mW, y 100 con CE_LBT (su limite)");
+        bool inTable = true;
+        for (const Use use : {Use::Racing, Use::Freestyle, Use::LongRange}) {
+            const auto modes = analyse(noisy(), use, Region::Fcc).modes;
+            for (const Verdict v : {Verdict::Clean, Verdict::Moderate, Verdict::Heavy})
+                inTable &= std::find(modes.begin(), modes.end(), setup(v, use)->rate) != modes.end();
+        }
+        check(inTable, "Lua: la tasa esta siempre en la tabla de modos del uso");
+        // Dyn necesita telemetria y Race la quita al armar: no se pueden aconsejar a la vez
+        auto b = noisy();
+        for (int ch : {1, 6, 11}) wifi(b, ch, 8, 28, 0.5f);
+        check(!hasTip(analyse(b, Use::Racing, Region::Fcc), Tip::DynamicPower) &&
+                  hasTip(analyse(b, Use::Freestyle, Region::Fcc), Tip::DynamicPower),
+              "potencia dinamica: en freestyle si, en carreras (Race) no");
+    }
 #ifdef KP_TEST_DATA
     {
         // medidas de verdad (RTL8812BU, radio_live --survey 2402 2482 --seconds 40, 2026-11-25): la misma casa con la

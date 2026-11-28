@@ -1,0 +1,246 @@
+// Ventana principal (src/main_window.cpp) y su barra lateral (src/nav_bar.h), sin adaptador ni pantalla: cambiar de
+// seccion, que el analisis siga al cambiar, parar desde Video y los atajos.
+//   main_window_test        sale con 1 si algun caso falla (sin pantalla: offscreen)
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QKeyEvent>
+#include <QSettings>
+#include <QWheelEvent>
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "analyzer_driver.h"
+#include "elrs_analyzer.h"
+#include "main_window.h"
+#include "video_widget.h"
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    std::printf("%-66s %s\n", what.c_str(), ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
+// backend sin radio que apunta lo que le piden; como el de verdad, contesta a cada stopSurvey() en cola
+class FakeBackend : public Backend {
+public:
+    QString name() const override { return QStringLiteral("demo"); }
+    void openDevice() override { opens++; }
+    void closeDevice() override {}
+    void startScan() override {}
+    void setScanChannels(const QVector<double> &) override {}
+    void watch(double) override {}
+    void stop() override {}
+    void startSurvey(double, double) override { memoryAtStart = memory; }
+    void stopSurvey() override {
+        stops++;
+        QMetaObject::invokeMethod(this, [this] { emit surveyStopped(); }, Qt::QueuedConnection);
+    }
+    void setSurveyMemory(int sweeps) override { memory = sweeps; }
+    void connectAdapter() {
+        RadioStatus s;
+        s.open = true;
+        s.mode = QStringLiteral("idle");
+        emit opened(true, QString());
+        emit statusChanged(s);
+    }
+    int opens = 0, stops = 0, memory = 0, memoryAtStart = 0;
+};
+
+void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
+bool enabled(const MainWindow &w, Qt::Key k) {
+    for (const QAction *a : w.actions())
+        if (a->shortcuts().contains(QKeySequence(k))) return a->isEnabled();
+    std::fprintf(stderr, "main_window_test: no hay atajo\n");
+    std::abort();
+}
+}  // namespace
+
+int main(int argc, char **argv) {
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    const QString ini = QDir::tempPath() + QStringLiteral("/main_window_test");
+    QDir(ini).removeRecursively();
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
+    qRegisterMetaType<SurveyData>();
+    qRegisterMetaType<RadioStatus>();
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        // sin adaptador: un aviso de lado a lado, arriba, en todas las secciones
+        auto *alert = drive::find<QWidget>(&w, "noAdapter");
+        const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+        QCoreApplication::processEvents();
+        check(alert->isVisible() && alert->width() == w.width() &&
+                  top(alert) + alert->height() <= top(drive::find<QWidget>(&w, "nav")),
+              "sin adaptador: aviso de lado a lado, encima de la barra y la pagina");
+        go(w, "nav:elrs");
+        check(alert->isVisible(), "sin adaptador: tambien en los analizadores");
+        // antes de medir, sin la tarjeta del Lua al lado (solo se veia dentro del area de desplazamiento)
+        w.resize(1280, 760);
+        w.grab();  // coloca la ventana
+        const auto *list = drive::find<QTreeWidget>(&w, "detected");
+        check(list->height() >= 100 && list->parentWidget()->rect().contains(list->geometry()),
+              "ELRS sin medir: la lista de En el aire cabe en su tarjeta");
+        {
+            // apagado, el icono no es del color de encima del azul (blanco: en el tema claro no se veia)
+            const auto *off = drive::find<QPushButton>(w.findChild<ElrsAnalyzer *>(), "start");
+            const QImage icon = off->icon().pixmap(off->iconSize()).toImage();
+            const QColor ink = icon.pixelColor(icon.width() / 2, icon.height() / 2);
+            check(!off->isEnabled() && ink.alpha() > 0 &&
+                      std::abs(ink.lightness() - QApplication::palette().color(QPalette::Window).lightness()) > 60,
+                  "sin adaptador: el icono de Empezar, apagado, se distingue del fondo");
+        }
+        w.toggleFullScreen();
+        check(!alert->isVisible(), "sin adaptador: en pantalla completa, solo el video");
+        w.toggleFullScreen();
+        check(alert->isVisible(), "sin adaptador: al salir de pantalla completa, vuelve");
+        drive::find<QPushButton>(&w, "alertConnect")->click();
+        check(b.opens == 1 && !alert->isVisible(), "su boton conecta, y conectando no hay aviso");
+        b.connectAdapter();
+        check(!alert->isVisible(), "conectado: sin aviso");
+        auto *video = w.findChild<VideoWidget *>();
+        auto *channels = w.findChild<ChannelAnalyzer *>();
+        auto *elrs = w.findChild<ElrsAnalyzer *>();
+        auto *pilots = drive::find<QListWidget>(&w, "pilots");
+        auto *busy = drive::find<QWidget>(&w, "busy");
+        check(video->isVisible() && pilots->isVisible() && !channels->isVisible() && !elrs->isVisible(),
+              "al abrir: Video, con los pilotos");
+        go(w, "nav:elrs");
+        check(elrs->isVisible() && elrs->window() == &w && !video->isVisible() && !pilots->isVisible(),
+              "ELRS: en la misma ventana, sin el panel de los pilotos");
+        QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(elrs, &esc);
+        check(elrs->isVisible(), "ELRS: Escape no la esconde");
+        check(!enabled(w, Qt::Key_S) && !enabled(w, Qt::Key_R) && !enabled(w, Qt::Key_F),
+              "fuera de Video, los atajos de una letra no actuan");
+        go(w, "nav:channels");
+        check(channels->isVisible() && channels->window() == &w && !elrs->isVisible(), "Canales 5,8: en la misma ventana");
+        go(w, "nav:video");
+        check(video->isVisible() && enabled(w, Qt::Key_S) && enabled(w, Qt::Key_F), "Video: los atajos, otra vez");
+
+        // los botones de empezar y parar, como los de la barra; el icono dice lo mismo que el texto
+        const auto *navBtn = drive::find<QToolButton>(&w, "nav:elrs");
+        const auto image = [](const QAbstractButton *btn) { return btn->icon().pixmap(btn->iconSize()).toImage(); };
+        const auto likeNav = [&](const QAbstractButton *btn) {
+            return btn->height() == navBtn->height() && btn->iconSize() == navBtn->iconSize() && !btn->icon().isNull();
+        };
+        go(w, "nav:channels");
+        w.grab();  // coloca la ventana
+        bool same = likeNav(drive::find<QPushButton>(channels, "start"));
+        go(w, "nav:elrs");
+        w.grab();
+        const auto *startBtn = drive::find<QPushButton>(elrs, "start");
+        same &= likeNav(startBtn);
+        const QImage startIcon = image(startBtn);
+        drive::start(*elrs);
+        const QImage stopIcon = image(startBtn);
+        go(w, "nav:video");
+        w.grab();
+        same &= likeNav(drive::find<QPushButton>(&w, "stopAnalysis"));
+        drive::stop(*elrs);
+        QCoreApplication::processEvents();
+        check(same, "Empezar, Parar y Parar el analisis: alto e icono como los de la barra");
+        check(stopIcon != startIcon && image(startBtn) == startIcon, "el icono cambia al empezar y vuelve al parar");
+        // y no cambia de tamano al empezar ni al parar (movia lo de al lado), en ninguno de los dos
+        const auto steady = [&](auto &page, const char *section) {
+            go(w, section);
+            auto *btn = drive::find<QPushButton>(&page, "start");
+            // con la ventana a la vista, Qt recoloca en el siguiente ciclo de eventos (grab() no lo hace)
+            QCoreApplication::processEvents();
+            const QSize stopped = btn->size();
+            drive::start(page);
+            QCoreApplication::processEvents();
+            const QSize running = btn->size();
+            drive::stop(page);
+            QCoreApplication::processEvents();
+            return running == stopped && btn->size() == stopped;
+        };
+        const bool steadyElrs = steady(*elrs, "nav:elrs"), steadyChannels = steady(*channels, "nav:channels");
+        check(steadyElrs && steadyChannels, "Empezar y Parar ocupan lo mismo");
+        b.stops = 0;
+
+        // el analisis sigue al cambiar de seccion, y desde Video se puede parar
+        go(w, "nav:elrs");
+        drive::start(*elrs);
+        go(w, "nav:video");
+        check(elrs->isRunning() && busy->isVisible(), "cambiar de seccion no para el analisis; Video lo explica");
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")) &&
+                  !drive::find<QToolButton>(&w, "nav:channels")->toolTip().contains(QStringLiteral("measuring")),
+              "la barra marca cual esta midiendo");
+        drive::find<QPushButton>(&w, "stopAnalysis")->click();
+        QCoreApplication::processEvents();
+        check(!elrs->isRunning() && b.stops == 1 && !busy->isVisible() && pilots->isEnabled(),
+              "Parar analisis en Video: para, y vuelve el panel");
+        check(!drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")),
+              "parado: la barra ya no lo marca");
+
+        // el barrido es uno: el que empieza se lo queda, con su propia media
+        drive::start(*elrs);
+        b.memory = 5;  // la que ha pedido el de ELRS
+        drive::start(*channels);
+        check(channels->isRunning() && !elrs->isRunning(), "empezar el de 5,8 para el de ELRS");
+        check(b.memoryAtStart == 20, "el de 5,8 empieza con su media (20), no con la de ELRS");
+        check(drive::find<QToolButton>(&w, "nav:channels")->toolTip().contains(QStringLiteral("measuring")) &&
+                  !drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")),
+              "y la barra marca el de 5,8");
+        emit b.lost(QStringLiteral("lost"));
+        emit b.statusChanged(RadioStatus{});
+        check(!channels->isRunning() && !busy->isVisible(), "adaptador perdido: ya no mide nadie");
+        check(alert->isVisible(), "adaptador perdido: vuelve el aviso");
+        b.connectAdapter();
+        check(!alert->isVisible(), "reconectado solo: el aviso se va");
+
+        // pantalla completa: solo el video
+        auto *nav = drive::find<QWidget>(&w, "nav");
+        go(w, "nav:elrs");
+        w.toggleFullScreen();
+        check(video->isVisible() && !nav->isVisible() && !pilots->isVisible(),
+              "pantalla completa desde ELRS: el video, sin barra ni panel");
+        w.toggleFullScreen();
+        check(nav->isVisible() && pilots->isVisible(), "al salir vuelven la barra y el panel");
+
+        // los analizadores tienen mas controles que el video: no pueden obligar a una ventana grande
+        check(w.minimumSizeHint().width() < 900 && w.minimumSizeHint().height() < 600,
+              "la ventana sigue cabiendo en una pantalla pequena");
+
+        // la rueda desplaza la pagina: al pasar por encima de un desplegable o un numero no los cambia
+        go(w, "nav:elrs");
+        auto *use = drive::find<QComboBox>(elrs, "use");
+        auto *others = drive::find<QSpinBox>(elrs, "pilots");
+        const int use0 = use->currentIndex(), others0 = others->value();
+        for (QWidget *over : {static_cast<QWidget *>(use), static_cast<QWidget *>(others)})
+            for (const int dy : {120, -120, -120}) {
+                const QPointF at(over->rect().center());
+                QWheelEvent wheel(at, over->mapToGlobal(at), QPoint(), QPoint(0, dy), Qt::NoButton, Qt::NoModifier,
+                                  Qt::NoScrollPhase, false);
+                QApplication::sendEvent(over, &wheel);
+            }
+        check(use->currentIndex() == use0 && others->value() == others0, "la rueda no cambia los ajustes al pasar");
+
+        // plegada: solo los iconos, con su nombre en la ayuda
+        const int wide = nav->width();
+        auto *elrsBtn = drive::find<QToolButton>(&w, "nav:elrs");
+        drive::find<QToolButton>(&w, "navToggle")->click();
+        QCoreApplication::processEvents();
+        check(nav->width() < wide / 2 && elrsBtn->toolButtonStyle() == Qt::ToolButtonIconOnly &&
+                  elrsBtn->toolTip().contains(QStringLiteral("ELRS")),
+              "barra plegada: mas estrecha, solo iconos con ayuda");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonIconOnly,
+              "barra plegada: se recuerda al volver a abrir");
+        drive::find<QToolButton>(&w, "navToggle")->click();
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
+              "y su boton la despliega");
+    }
+    std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
+    return failures ? 1 : 0;
+}

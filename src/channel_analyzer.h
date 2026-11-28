@@ -1,20 +1,22 @@
 #pragma once
 #include <QDateTime>
-#include <QDialog>
 #include <QElapsedTimer>
 #include <QHash>
 #include <algorithm>
 #include <QFontMetrics>
 #include <QVector>
+#include <QWidget>
 
 #include <optional>
 
 #include "backend.h"
+#include "card.h"
 #include "channel_advisor.h"
 #include "race_history.h"
 #include "race_monitor.h"
 #include "survey_session.h"
 
+class ActionButton;
 class Collapsible;
 class QCheckBox;
 class QFont;
@@ -103,9 +105,9 @@ private:
     bool scanning_ = false;
 };
 
-// Analizador de canales (Herramientas): barre las bandas elegidas sin parar y recomienda canales para N pilotos
+// Analizador de canales (seccion de la ventana principal): barre las bandas elegidas sin parar y recomienda canales para N pilotos
 // analogicos y M HDZero (src/channel_advisor.h). No se ve video mientras esta en marcha.
-class ChannelAnalyzer : public QDialog {
+class ChannelAnalyzer : public QWidget {
     Q_OBJECT
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
@@ -113,6 +115,7 @@ public:
     bool isRunning() const { return session_.running(); }
     // el analizador de 2,4 GHz se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
+    void stop();  // si esta en marcha (tambien desde la seccion de video)
     // Las pruebas manejan la ventana por sus controles (test/analyzer_driver.h). Esto no se ve en ellos: el reloj del
     // analisis (s; < 0: el real) y cuantas veces se ha recalculado la recomendacion (una por barrido, no por
     // actualizacion: test/analyzer_logic_test.cpp)
@@ -126,11 +129,12 @@ signals:
     void runningChanged(bool running);
 
 protected:
-    void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
 
 private:
     // ---- el constructor, por bloques de la ventana ----
+    QLayout *buildHeader();
+    QWidget *buildAnswer();
     QWidget *buildSide();
     void addBandsPanel(QVBoxLayout *side);
     void addPilotsPanel(QVBoxLayout *side);
@@ -143,7 +147,7 @@ private:
     void raceTableMenu(const QPoint &pos);
     void retranslate();
     void toggle();
-    void stop();
+    void updateStartButton();  // texto e icono: empezar o, en marcha, parar
     void onStopped();     // el backend lo ha parado (otra orden): solo la ventana
     void showStopped(const QString &state, const QString &why);  // ya parado: boton, estado, carrera
     QByteArray airKey() const;        // los pilotos en el aire, sin la edad (cambia: hay que recomendar de nuevo)
@@ -157,7 +161,13 @@ private:
     void showUnmeasured(const advisor::Advice &a);  // tabla y resumen sin barridos
     // fila de un canal recomendado; mineHere: mis pilotos que ya estan en el (race::already_on)
     void addAdviceRow(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi, const QStringList &mineHere);
-    QString summaryText(const advisor::Advice &a, const QStringList &toMove) const;
+    // la respuesta: que canales usar, en grande; debajo, los avisos; y el color de la tarjeta por el mas grave
+    struct Answer {
+        QString headline, details;
+        Card::Tone tone = Card::Tone::Accent;
+    };
+    Answer answerFor(const advisor::Advice &a, const QStringList &toMove) const;
+    void showAnswer(const Answer &a);
     static QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash);  // "1", "5-7"
     void logAdvice(const advisor::Advice &a, const QStringList &moving);  // al log, solo si cambia
     QString bands() const;
@@ -271,9 +281,11 @@ private:
     QLabel *airTitle_ = nullptr;
     QStringList mine_;            // nombres de canal (o MHz) marcados como mios
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
-    QPushButton *startBtn_ = nullptr;
+    ActionButton *startBtn_ = nullptr;
     QLabel *bandsTitle_ = nullptr, *pilotsTitle_ = nullptr, *analogLbl_ = nullptr, *hdzLbl_ = nullptr;
-    QLabel *hint_ = nullptr, *state_ = nullptr, *summary_ = nullptr;
+    QLabel *title_ = nullptr, *hint_ = nullptr, *state_ = nullptr;
+    Card *answerCard_ = nullptr;
+    QLabel *headline_ = nullptr, *summary_ = nullptr;
     QVector<QLabel *> legendText_;
     Collapsible *legend_ = nullptr;  // la leyenda, plegable (src/collapsible.h)
     SpectrumView *view_ = nullptr;

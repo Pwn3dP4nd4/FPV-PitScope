@@ -4,8 +4,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-Collapsible::Collapsible(QWidget *body, const QString &name, const QString &settingsKey, QWidget *parent)
-    : QWidget(parent), toggle_(new QToolButton), body_(body), key_(settingsKey) {
+Collapsible::Collapsible(QWidget *body, const QString &name, const QString &settingsKey, Initial initial)
+    : toggle_(new QToolButton), body_(body), key_(settingsKey) {
     body_->setObjectName(name);
     toggle_->setObjectName(name + QStringLiteral("Toggle"));
     toggle_->setAutoRaise(true);
@@ -15,7 +15,7 @@ Collapsible::Collapsible(QWidget *body, const QString &name, const QString &sett
     v->setSpacing(0);
     v->addWidget(toggle_, 0, Qt::AlignLeft);
     v->addWidget(body_);
-    setOpen(appSettings().value(key_, true).toBool());
+    setOpen(appSettings().value(key_, initial == Initial::Open).toBool());
     // no checkable: con autoRaise, un boton marcado se ve hundido
     connect(toggle_, &QToolButton::clicked, this, [this] {
         appSettings().setValue(key_, !open_);

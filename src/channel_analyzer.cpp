@@ -1,4 +1,5 @@
 #include "channel_analyzer.h"
+#include "action_button.h"
 #include "analyzer_style.h"
 #include "app_settings.h"
 #include "collapsible.h"
@@ -661,23 +662,22 @@ void SpectrumView::contextMenuEvent(QContextMenuEvent *e) {
 
 // ---- ventana ------------------------------------------------------------------------------------------------
 
-ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QDialog(parent) {
-    setWindowFlag(Qt::WindowContextHelpButtonHint, false);
-    setWindowFlag(Qt::WindowMaximizeButtonHint, true);
-    auto *h = new QHBoxLayout(this);
+ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
+    auto *page = new QVBoxLayout(this);
+    page->setContentsMargins(12, 12, 12, 12);
+    page->setSpacing(10);
+    page->addLayout(buildHeader());
+    auto *h = new QHBoxLayout;
+    page->addLayout(h, 1);
 
     h->addWidget(buildSide());
 
     auto *main = new QVBoxLayout;
+    main->addWidget(buildAnswer());
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
     legend_ = new Collapsible(buildLegend(), QStringLiteral("legend"), QStringLiteral("analyzer/legend"));
     main->addWidget(legend_);
-    summary_ = new QLabel;
-    summary_->setObjectName(QStringLiteral("summary"));
-    summary_->setWordWrap(true);
-    summary_->setTextFormat(Qt::RichText);
-    main->addWidget(summary_);
     // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
     tabs_ = new QTabWidget;
     tabs_->setObjectName(QStringLiteral("tabs"));
@@ -712,6 +712,49 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QDialog(pa
     state_->setText(tr("Connect the adapter first."));  // hasta el primer estado del backend
     resize(1000, 640);
     recompute();
+}
+
+// arriba: el titulo y Empezar; debajo, como va el analisis
+QLayout *ChannelAnalyzer::buildHeader() {
+    auto *v = new QVBoxLayout;
+    v->setSpacing(4);
+    auto *row = new QHBoxLayout;
+    title_ = makeHeading(kPageTitle);
+    startBtn_ = new ActionButton(ActionButton::Action::Start);
+    startBtn_->setObjectName(QStringLiteral("start"));
+    startBtn_->setEnabled(false);
+    connect(startBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::toggle);
+    row->addWidget(title_, 1);
+    row->addWidget(startBtn_);
+    v->addLayout(row);
+    state_ = new QLabel;
+    state_->setWordWrap(true);
+    v->addWidget(state_);
+    return v;
+}
+
+// la respuesta: que canales usar y, debajo, los avisos
+QWidget *ChannelAnalyzer::buildAnswer() {
+    answerCard_ = new Card;
+    auto *v = new QVBoxLayout(answerCard_);
+    v->setSpacing(2);
+    headline_ = makeHeading(kResult);
+    headline_->setObjectName(QStringLiteral("headline"));
+    headline_->setTextFormat(Qt::RichText);
+    summary_ = new QLabel;
+    summary_->setObjectName(QStringLiteral("summary"));
+    summary_->setWordWrap(true);
+    summary_->setTextFormat(Qt::RichText);
+    v->addWidget(headline_);
+    v->addWidget(summary_);
+    return answerCard_;
+}
+
+void ChannelAnalyzer::showAnswer(const Answer &a) {
+    headline_->setText(a.headline);
+    summary_->setText(a.details);
+    summary_->setVisible(!a.details.isEmpty());
+    answerCard_->setTone(a.tone);
 }
 
 // las bandas a analizar: una casilla por banda y, al lado, el desplegable de sus canales
@@ -815,7 +858,7 @@ void ChannelAnalyzer::regionChanged() {
     recompute();
 }
 
-// panel de la izquierda: bandas, pilotos, en el aire, Empezar y el estado
+// panel de la izquierda: bandas, pilotos, en el aire y memoria
 QWidget *ChannelAnalyzer::buildSide() {
     auto *side = new QVBoxLayout;
     addBandsPanel(side);
@@ -836,16 +879,7 @@ QWidget *ChannelAnalyzer::buildSide() {
     });
     side->addWidget(air_);
     side->addSpacing(8);
-    startBtn_ = new QPushButton;
-    startBtn_->setObjectName(QStringLiteral("start"));
-    startBtn_->setEnabled(false);
-    connect(startBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::toggle);
-    side->addWidget(startBtn_);
-    state_ = new QLabel;
-    state_->setWordWrap(true);
-    side->addWidget(state_);
     {
-        // memoria junto al contador de barridos: cambia como se leen
         auto *row = new QHBoxLayout;
         row->addWidget(memoryLbl_);
         row->addWidget(memory_, 1);
@@ -1044,7 +1078,7 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
 }
 
 void ChannelAnalyzer::retranslate() {
-    setWindowTitle(tr("5.8 GHz analyzer (video)"));
+    title_->setText(tr("5.8 GHz channels"));
     bandsTitle_->setText(tr("Bands to analyse"));
     updateBandTexts();
     pilotsTitle_->setText(tr("Pilots flying together"));
@@ -1066,7 +1100,7 @@ void ChannelAnalyzer::retranslate() {
     air_->setToolTip(tr("Pilots the analyzer has seen. Those on a pinned channel are already yours. Tick the other "
                         "ones that are yours: their channel is not treated as taken and the advice may give them "
                         "another one."));
-    startBtn_->setText(session_.running() ? tr("Stop") : tr("Start analysis"));
+    updateStartButton();
     hint_->setText(tr("Anything on the air is treated as taken, unless it is on a pinned channel or you tick it "
                       "in the list (only for this analysis). It averages the last sweeps (Remember). No video "
                       "while it runs."));
@@ -1136,7 +1170,7 @@ void ChannelAnalyzer::retranslate() {
 
 void ChannelAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    QDialog::changeEvent(e);
+    QWidget::changeEvent(e);
 }
 
 void ChannelAnalyzer::setAdapterOpen(bool open) {
@@ -1309,6 +1343,14 @@ void ChannelAnalyzer::range(double &lo, double &hi) const {
     hi += kMargin;
 }
 
+void ChannelAnalyzer::updateStartButton() {
+    const bool on = session_.running();
+    startBtn_->setAction(on ? ActionButton::Action::Stop : ActionButton::Action::Start);
+    const QString start = tr("Start analysis"), stop = tr("Stop");
+    startBtn_->reserveWidthFor({start, stop});
+    startBtn_->setText(on ? stop : start);
+}
+
 void ChannelAnalyzer::toggle() {
     if (session_.running()) {
         stop();
@@ -1324,8 +1366,9 @@ void ChannelAnalyzer::toggle() {
     surveyT_ = session_.now();
     lastSweep_ = -1;
     updateAir();
-    startBtn_->setText(tr("Stop"));
+    updateStartButton();
     state_->setText(tr("Analysing %1-%2 MHz...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
+    emit requestMemory(memory_->currentData().toInt());  // el backend puede tener la del analizador de 2,4 GHz
     emit requestStart(lo, hi);
     emit runningChanged(true);
     recompute();
@@ -1343,7 +1386,7 @@ void ChannelAnalyzer::stop() {
 
 // El analisis se ha acabado (ya no esta en marcha): la ventana y la carrera. state vacio: el texto de estado se queda
 void ChannelAnalyzer::showStopped(const QString &state, const QString &why) {
-    startBtn_->setText(tr("Start analysis"));
+    updateStartButton();
     if (!state.isEmpty()) state_->setText(state);
     setArmed(false);
     setRace(false, why);
@@ -1405,12 +1448,6 @@ void ChannelAnalyzer::updateAir() {
         it->setFlags(Qt::NoItemFlags);
     }
 }
-
-void ChannelAnalyzer::closeEvent(QCloseEvent *e) {
-    stop();
-    QDialog::closeEvent(e);
-}
-
 
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!session_.running()) return;
@@ -1604,7 +1641,7 @@ void ChannelAnalyzer::recompute() {
         addAdviceRow(a.picks[i], a.wifi, here);
     }
     for (int c = 0; c < 6; c++) table_->resizeColumnToContents(c);
-    summary_->setText(summaryText(a, toMove));
+    showAnswer(answerFor(a, toMove));
     logAdvice(a, toMove);
 }
 
@@ -1662,7 +1699,7 @@ void ChannelAnalyzer::showUnmeasured(const advisor::Advice &a) {
         for (const Pin &p : pinned_) pins << pinLabel(p.name, p.hdzero);
         s += QStringLiteral(" ") + tr("Pinned: %1.").arg(pins.join(QStringLiteral(", ")));
     }
-    summary_->setText(s);
+    showAnswer({session_.running() ? tr("Measuring...") : tr("Not measured yet"), s, Card::Tone::Neutral});
     for (const auto &p : a.picks) {
         QTreeWidgetItem *it = addPickRow(p);
         it->setText(4, QStringLiteral("-"));
@@ -1692,7 +1729,7 @@ void ChannelAnalyzer::addAdviceRow(const advisor::Pick &p, const std::vector<adv
     it->setForeground(4, ratingColour(p.r));
 }
 
-QString ChannelAnalyzer::summaryText(const advisor::Advice &a, const QStringList &toMove) const {
+ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, const QStringList &toMove) const {
     QStringList names, pinnedNames;
     for (const auto &p : a.picks)
         (p.pinned ? pinnedNames : names) << pinLabel(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero);
@@ -1700,39 +1737,40 @@ QString ChannelAnalyzer::summaryText(const advisor::Advice &a, const QStringList
     float worstSuggested = 0;
     for (const auto &p : a.picks)
         if (!p.pinned) worstSuggested = std::max(worstSuggested, p.r.noise_db);
-    const auto span = [](const QColor &colour, const QString &text) {
-        return QStringLiteral(" <span style='color:%1'>").arg(colour.name()) + text +
-               QStringLiteral("</span>");
-    };
-    QString s;
+    Answer out;
+    QString &s = out.headline;
+    QStringList details;  // sin color: el de la tarjeta (un aviso amarillo sobre fondo amarillo no se lee)
     if (a.picks.empty()) s = tr("Set how many pilots will fly.");
     else if (pinnedNames.isEmpty()) s = tr("Recommended: %1.").arg(names.join(QStringLiteral(", ")));
     else if (names.isEmpty()) s = tr("Pinned: %1.").arg(pinnedNames.join(QStringLiteral(", ")));
     else s = tr("Pinned: %1. Suggested for the rest: %2.").arg(pinnedNames.join(QStringLiteral(", ")),
                                                                   names.join(QStringLiteral(", ")));
+    const bool move = !toMove.isEmpty() && !a.picks.empty();
+    if (!a.complete) out.tone = Card::Tone::Bad;
+    else if (worstSuggested >= 8 || move) out.tone = Card::Tone::Warn;
     if (!a.complete)
-        s += span(kBadColour, pinnedNames.isEmpty()
-                                 ? tr("Not enough room for that many pilots in these bands with safe spacing: add "
-                                      "bands or fly fewer at once.")
-                                 : tr("Not enough room for that many pilots with safe spacing next to the pinned "
-                                      "channels: unpin some, add bands or fly fewer at once."));
+        details << (pinnedNames.isEmpty()
+                        ? tr("Not enough room for that many pilots in these bands with safe spacing: add "
+                             "bands or fly fewer at once.")
+                        : tr("Not enough room for that many pilots with safe spacing next to the pinned "
+                             "channels: unpin some, add bands or fly fewer at once."));
     else if (worstSuggested >= 8)
-        s += span(kWarnColour, tr("Even the best channels have noticeable interference here."));
+        details << tr("Even the best channels have noticeable interference here.");
     if (!a.wifi.empty())
-        s += QStringLiteral(" ") + tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "
+        details << tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "
                                       "even while quiet.").arg(wifiChannels(a.wifi, QStringLiteral("\u2013"))
                                                                    .join(QStringLiteral(", ")));
-    if (!toMove.isEmpty() && !a.picks.empty()) {
+    if (move) {
         QStringList bold;
         for (const QString &m : toMove) bold << QStringLiteral("<b>%1</b>").arg(m);
-        s += span(kWarnColour,
-                  (toMove.size() == 1
-                       ? tr("%1 must change to one of the suggested channels (or pin its channel if it stays).")
-                       : tr("%1 must change to the suggested channels (or pin their channels if they stay)."))
-                      .arg(bold.join(QStringLiteral(", "))));
+        details << (toMove.size() == 1
+                        ? tr("%1 must change to one of the suggested channels (or pin its channel if it stays).")
+                        : tr("%1 must change to the suggested channels (or pin their channels if they stay)."))
+                       .arg(bold.join(QStringLiteral(", ")));
     }
-    if (last_.sweeps < 3) s += QStringLiteral(" ") + tr("(still learning: let it run a few sweeps)");
-    return s;
+    if (last_.sweeps < 3) details << tr("(still learning: let it run a few sweeps)");
+    out.details = details.join(QLatin1Char(' '));
+    return out;
 }
 
 QStringList ChannelAnalyzer::wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) {
