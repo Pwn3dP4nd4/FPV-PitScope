@@ -93,15 +93,16 @@ void NavBar::setMeasuring(std::optional<Section> s) {
 
 void NavBar::setAdapterOpen(bool open) {
     adapterOpen_ = open;
-    updateTips();
-    updateIcons();
+    adapterIcon_->setVisible(open);
+    adapterText_->setVisible(open && !collapsed_);
 }
 
 void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
     setFixedWidth(on ? kNarrow : kWide);
     for (QToolButton *b : buttons_) b->setToolButtonStyle(on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    for (QLabel *l : {receiveTitle_, analyseTitle_, adapterText_}) l->setVisible(!on);
+    for (QLabel *l : {receiveTitle_, analyseTitle_}) l->setVisible(!on);
+    setAdapterOpen(adapterOpen_);
     updateTips();
 }
 
@@ -123,7 +124,7 @@ void NavBar::updateTips() {
         b->setToolTip(measuring_ == Section(i) ? tr("%1 (measuring)").arg(b->text()) : b->text());
         b->setAccessibleName(b->toolTip());
     }
-    adapterText_->setText(adapterOpen_ ? tr("Connected") : tr("No adapter"));
+    adapterText_->setText(tr("Connected"));
     adapterIcon_->setToolTip(adapterText_->text());
 }
 
@@ -137,8 +138,7 @@ void NavBar::updateIcons() {
         const QIcon icon = icons::make(kIcons[i], c);
         b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, kGoodColour) : icon);
     }
-    adapterIcon_->setPixmap(
-        icons::make(icons::Kind::Plug, adapterOpen_ ? kGoodColour : kNeutralColour).pixmap(QSize(kIcon, kIcon)));
+    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, kGoodColour).pixmap(QSize(kIcon, kIcon)));
 }
 
 void NavBar::changeEvent(QEvent *e) {

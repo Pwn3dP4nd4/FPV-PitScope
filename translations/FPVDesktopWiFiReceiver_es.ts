@@ -1341,6 +1341,10 @@ S: captura   R: grabar vídeo</translation>
         <translation>Idioma del &amp;sistema</translation>
     </message>
     <message>
+        <source>No adapter connected</source>
+        <translation>No hay ningún adaptador conectado</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>A&amp;yuda</translation>
     </message>
@@ -1740,10 +1744,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Connected</source>
         <translation>Conectado</translation>
-    </message>
-    <message>
-        <source>No adapter</source>
-        <translation>Sin adaptador</translation>
     </message>
 </context>
 <context>

@@ -23,6 +23,8 @@
 inline const QColor kAnalogColour(0x2f, 0x80, 0xed), kHdzColour(0x7b, 0x5c, 0xd6);
 // estado de un canal o de un aviso: limpio / tuyo / bien, algo de interferencia / aviso, ocupado / grave
 inline const QColor kGoodColour(0x3a, 0xa8, 0x5a), kWarnColour(0xe0, 0xa0, 0x20), kBadColour(0xd9, 0x48, 0x3b);
+// fondo con texto blanco encima (grabando, sin adaptador): mas oscuro que kBadColour, para que se lea
+inline const QColor kAlertColour(0xc6, 0x28, 0x28);
 // cambios aplicados en el historial de carrera
 inline const QColor kInfoColour(0x2f, 0x80, 0xed);
 // sin dato o de fondo (sin medir, inicio de carrera)

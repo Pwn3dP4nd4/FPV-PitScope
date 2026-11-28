@@ -55,6 +55,8 @@ protected:
 private:
     enum class Screen { Idle, Connecting, Ready, Error, Lost };
     // ---- el constructor, por partes ----
+    QWidget *buildAlert();
+    void updateAlert();
     QWidget *buildVideoPage();
     void buildPages();
     QWidget *buildSide();
@@ -114,6 +116,9 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
+    QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
+    QLabel *alertText_;
+    QPushButton *alertBtn_;
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;

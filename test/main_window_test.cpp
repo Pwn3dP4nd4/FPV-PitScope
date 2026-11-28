@@ -28,7 +28,7 @@ void check(bool ok, const std::string &what) {
 class FakeBackend : public Backend {
 public:
     QString name() const override { return QStringLiteral("demo"); }
-    void openDevice() override {}
+    void openDevice() override { opens++; }
     void closeDevice() override {}
     void startScan() override {}
     void setScanChannels(const QVector<double> &) override {}
@@ -47,7 +47,7 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    int stops = 0, memory = 0, memoryAtStart = 0;
+    int opens = 0, stops = 0, memory = 0, memoryAtStart = 0;
 };
 
 void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
@@ -71,7 +71,23 @@ int main(int argc, char **argv) {
         FakeBackend b;
         MainWindow w(&b);
         w.show();
+        // sin adaptador: un aviso de lado a lado, arriba, en todas las secciones
+        auto *alert = drive::find<QWidget>(&w, "noAdapter");
+        const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+        QCoreApplication::processEvents();
+        check(alert->isVisible() && alert->width() == w.width() &&
+                  top(alert) + alert->height() <= top(drive::find<QWidget>(&w, "nav")),
+              "sin adaptador: aviso de lado a lado, encima de la barra y la pagina");
+        go(w, "nav:elrs");
+        check(alert->isVisible(), "sin adaptador: tambien en los analizadores");
+        w.toggleFullScreen();
+        check(!alert->isVisible(), "sin adaptador: en pantalla completa, solo el video");
+        w.toggleFullScreen();
+        check(alert->isVisible(), "sin adaptador: al salir de pantalla completa, vuelve");
+        drive::find<QPushButton>(&w, "alertConnect")->click();
+        check(b.opens == 1 && !alert->isVisible(), "su boton conecta, y conectando no hay aviso");
         b.connectAdapter();
+        check(!alert->isVisible(), "conectado: sin aviso");
         auto *video = w.findChild<VideoWidget *>();
         auto *channels = w.findChild<ChannelAnalyzer *>();
         auto *elrs = w.findChild<ElrsAnalyzer *>();
@@ -119,6 +135,9 @@ int main(int argc, char **argv) {
         emit b.lost(QStringLiteral("lost"));
         emit b.statusChanged(RadioStatus{});
         check(!channels->isRunning() && !busy->isVisible(), "adaptador perdido: ya no mide nadie");
+        check(alert->isVisible(), "adaptador perdido: vuelve el aviso");
+        b.connectAdapter();
+        check(!alert->isVisible(), "reconectado solo: el aviso se va");
 
         // pantalla completa: solo el video
         auto *nav = drive::find<QWidget>(&w, "nav");

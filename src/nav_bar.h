@@ -11,9 +11,9 @@ class QToolButton;
 enum class Section { Video, Channels, Elrs };
 inline constexpr int kSections = 3;
 
-// Barra lateral de la ventana principal: un boton por seccion, en grupos, y abajo si hay adaptador. Se pliega a
-// solo iconos (con el nombre en la ayuda) y lo recuerda en el .ini. Solo muestra y avisa: la pagina la cambia la
-// ventana. objectName de los botones, para las pruebas: "nav:video", "nav:channels", "nav:elrs" y "navToggle".
+// Barra lateral de la ventana principal: un boton por seccion, en grupos, y abajo "Conectado" si hay adaptador (si
+// no, lo avisa la ventana, arriba). Se pliega a solo iconos (con el nombre en la ayuda) y lo recuerda en el .ini.
+// Solo muestra y avisa: la pagina la cambia la ventana. objectName de los botones, para las pruebas: "nav:video", "nav:channels", "nav:elrs" y "navToggle".
 class NavBar : public QWidget {
     Q_OBJECT
 public:

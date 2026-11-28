@@ -1,3 +1,4 @@
+#include "analyzer_style.h"
 #include "channel_analyzer.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
@@ -93,9 +94,12 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
 
     auto *central = new QWidget;
-    auto *h = new QHBoxLayout(central);
-    h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(0);
+    auto *v = new QVBoxLayout(central);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(0);
+    v->addWidget(buildAlert());
+    auto *h = new QHBoxLayout;
+    v->addLayout(h, 1);
     nav_ = new NavBar;
     h->addWidget(nav_);
     buildPages();
@@ -121,6 +125,31 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     onOpened(false, {});
     if (!restoreGeometry(appSettings().value("geometry").toByteArray())) resize(1280, 760);
 }
+
+// sin adaptador no funciona nada: se avisa arriba, de lado a lado, y se puede conectar desde cualquier seccion
+QWidget *MainWindow::buildAlert() {
+    alert_ = new QWidget;
+    alert_->setObjectName(QStringLiteral("noAdapter"));
+    alert_->setAttribute(Qt::WA_StyledBackground);  // un QWidget no pinta el fondo de su hoja de estilo sin esto
+    alert_->setStyleSheet(QStringLiteral("#noAdapter { background: %1; }"
+                                         "QLabel { color: white; font-weight: bold; }"
+                                         "QPushButton { color: white; background: transparent; padding: 3px 12px;"
+                                         " border: 1px solid white; border-radius: 5px; }"
+                                         "QPushButton:hover, QPushButton:focus { color: %1; background: white; }")
+                              .arg(kAlertColour.name()));
+    auto *row = new QHBoxLayout(alert_);
+    row->setContentsMargins(12, 6, 12, 6);
+    alertText_ = new QLabel;
+    alertBtn_ = new QPushButton;
+    alertBtn_->setObjectName(QStringLiteral("alertConnect"));
+    connect(alertBtn_, &QPushButton::clicked, this, [this] { connectAdapter(true); });
+    row->addWidget(alertText_, 1);
+    row->addWidget(alertBtn_);
+    return alert_;
+}
+
+// conectando (~5 s) aun no se sabe si falta; en pantalla completa, solo el video (que ya dice que se ha perdido)
+void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !isFullScreen()); }
 
 // las paginas, en el orden de Section. Los analizadores, con barras de desplazamiento: si no, la ventana no podria
 // ser mas pequena que el mayor de los dos, tampoco viendo el video
@@ -624,6 +653,8 @@ void MainWindow::retranslate() {
     langSystemAct_->setText(tr("&System default"));
     busyText_->setText(tr("An analyzer is using the adapter to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
+    alertText_->setText(tr("No adapter connected"));
+    alertBtn_->setText(tr("Connect adapter"));
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
@@ -659,6 +690,7 @@ QIcon MainWindow::dvrIcon() const {
 
 void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);
+    updateAlert();
     connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : tr("Connect adapter"));
 }
 
@@ -917,7 +949,8 @@ void MainWindow::updateMediaButtons() {
         const qint64 s = dvr_->elapsedMs() / 1000;
         const QString t = QStringLiteral("%1:%2").arg(s / 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'));
         dvrBtn_->setText(t);
-        static const QString red = QStringLiteral("QPushButton{color:white;background:#c62828;font-weight:bold;}");
+        static const QString red =
+            QStringLiteral("QPushButton{color:white;background:%1;font-weight:bold;}").arg(kAlertColour.name());
         if (dvrBtn_->styleSheet() != red) {  // cada 250 ms: no repolir si no cambia
             dvrBtn_->setStyleSheet(red);
             dvrBtn_->setIcon(dvrIcon());
@@ -1297,6 +1330,7 @@ void MainWindow::toggleFullScreen() {
     menuBar()->setVisible(!fs);
     if (fs) showFullScreen();
     else showNormal();
+    updateAlert();
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
