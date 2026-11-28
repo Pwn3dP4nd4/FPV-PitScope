@@ -1,5 +1,6 @@
 #pragma once
 #include "backend.h"
+#include "nav_bar.h"
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QMainWindow>
@@ -15,6 +16,7 @@ class QToolButton;
 class QComboBox;
 class QLabel;
 class QSettings;
+class QStackedWidget;
 class QTimer;
 class ChannelAnalyzer;
 class ElrsAnalyzer;
@@ -53,12 +55,15 @@ protected:
 private:
     enum class Screen { Idle, Connecting, Ready, Error, Lost };
     // ---- el constructor, por partes ----
+    QWidget *buildVideoPage();
+    void buildPages();
     QWidget *buildSide();
     QComboBox *buildChannelPicker();
     QWidget *buildDevBox();
     void setupVideo();
     void connectBackend(Backend *backend);
     void connectControls();
+    void showSection(Section s);
     void buildMenus();
     void buildFileMenu();
     void buildViewMenu();
@@ -109,7 +114,13 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
+    NavBar *nav_;
+    QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
+    QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
+    QLabel *busyText_;
+    QPushButton *busyStopBtn_;
+    QList<QAction *> videoShortcuts_;  // los atajos de una tecla: solo en Video
     QWidget *devBox_;  // muestreo y ganancia (solo en modo desarrollador)
     bool devMode_ = false;
     QPushButton *connectBtn_, *scanBtn_, *stopBtn_, *recBtn_, *snapBtn_, *dvrBtn_;
@@ -129,16 +140,11 @@ private:
     QAction *snapDirOpenAct_ = nullptr, *snapDirChangeAct_ = nullptr, *videoDirOpenAct_ = nullptr, *videoDirChangeAct_ = nullptr;
     QAction *recDirAct_ = nullptr, *logDirAct_ = nullptr, *shortcutAct_ = nullptr, *driverAct_ = nullptr, *quitAct_ = nullptr;
     QAction *devModeAct_ = nullptr;
-    QMenu *toolsMenu_ = nullptr;
-    QAction *analyzerAct_ = nullptr;
-    QAction *elrsAct_ = nullptr;
-    ChannelAnalyzer *analyzer_ = nullptr;  // se crea al abrirlo
-    ElrsAnalyzer *elrs_ = nullptr;         // analizador de 2,4 GHz (ELRS), se crea al abrirlo
-    void openElrsAnalyzer();
+    ChannelAnalyzer *analyzer_ = nullptr;  // analizador de 5,8 GHz (video)
+    ElrsAnalyzer *elrs_ = nullptr;         // analizador de 2,4 GHz (ELRS)
     // uno de los dos analizadores ha empezado o parado: el otro deja el barrido; sin video mientras alguno barre
     void analyzerRunning(QObject *who, bool on);
     bool analyzing_ = false;               // el analizador barre: sin escaneo ni video
-    void openAnalyzer();
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): senales digitales (HDZero) al escanear
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;

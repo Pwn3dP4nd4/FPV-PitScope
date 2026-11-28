@@ -1,0 +1,155 @@
+// Ventana principal (src/main_window.cpp) y su barra lateral (src/nav_bar.h), sin adaptador ni pantalla: cambiar de
+// seccion, que el analisis siga al cambiar, parar desde Video y los atajos.
+//   main_window_test        sale con 1 si algun caso falla (sin pantalla: offscreen)
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QKeyEvent>
+#include <QSettings>
+
+#include <cstdio>
+#include <string>
+
+#include "analyzer_driver.h"
+#include "elrs_analyzer.h"
+#include "main_window.h"
+#include "video_widget.h"
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    std::printf("%-66s %s\n", what.c_str(), ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
+// backend sin radio que apunta lo que le piden; como el de verdad, contesta a cada stopSurvey() en cola
+class FakeBackend : public Backend {
+public:
+    QString name() const override { return QStringLiteral("demo"); }
+    void openDevice() override {}
+    void closeDevice() override {}
+    void startScan() override {}
+    void setScanChannels(const QVector<double> &) override {}
+    void watch(double) override {}
+    void stop() override {}
+    void startSurvey(double, double) override { memoryAtStart = memory; }
+    void stopSurvey() override {
+        stops++;
+        QMetaObject::invokeMethod(this, [this] { emit surveyStopped(); }, Qt::QueuedConnection);
+    }
+    void setSurveyMemory(int sweeps) override { memory = sweeps; }
+    void connectAdapter() {
+        RadioStatus s;
+        s.open = true;
+        s.mode = QStringLiteral("idle");
+        emit opened(true, QString());
+        emit statusChanged(s);
+    }
+    int stops = 0, memory = 0, memoryAtStart = 0;
+};
+
+void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
+bool enabled(const MainWindow &w, Qt::Key k) {
+    for (const QAction *a : w.actions())
+        if (a->shortcuts().contains(QKeySequence(k))) return a->isEnabled();
+    std::fprintf(stderr, "main_window_test: no hay atajo\n");
+    std::abort();
+}
+}  // namespace
+
+int main(int argc, char **argv) {
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    const QString ini = QDir::tempPath() + QStringLiteral("/main_window_test");
+    QDir(ini).removeRecursively();
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
+    qRegisterMetaType<SurveyData>();
+    qRegisterMetaType<RadioStatus>();
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        b.connectAdapter();
+        auto *video = w.findChild<VideoWidget *>();
+        auto *channels = w.findChild<ChannelAnalyzer *>();
+        auto *elrs = w.findChild<ElrsAnalyzer *>();
+        auto *pilots = drive::find<QListWidget>(&w, "pilots");
+        auto *busy = drive::find<QWidget>(&w, "busy");
+        check(video->isVisible() && pilots->isVisible() && !channels->isVisible() && !elrs->isVisible(),
+              "al abrir: Video, con los pilotos");
+        go(w, "nav:elrs");
+        check(elrs->isVisible() && elrs->window() == &w && !video->isVisible() && !pilots->isVisible(),
+              "ELRS: en la misma ventana, sin el panel de los pilotos");
+        QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(elrs, &esc);
+        check(elrs->isVisible(), "ELRS: Escape no la esconde");
+        check(!enabled(w, Qt::Key_S) && !enabled(w, Qt::Key_R) && !enabled(w, Qt::Key_F),
+              "fuera de Video, los atajos de una letra no actuan");
+        go(w, "nav:channels");
+        check(channels->isVisible() && channels->window() == &w && !elrs->isVisible(), "Canales 5,8: en la misma ventana");
+        go(w, "nav:video");
+        check(video->isVisible() && enabled(w, Qt::Key_S) && enabled(w, Qt::Key_F), "Video: los atajos, otra vez");
+
+        // el analisis sigue al cambiar de seccion, y desde Video se puede parar
+        go(w, "nav:elrs");
+        drive::start(*elrs);
+        go(w, "nav:video");
+        check(elrs->isRunning() && busy->isVisible(), "cambiar de seccion no para el analisis; Video lo explica");
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")) &&
+                  !drive::find<QToolButton>(&w, "nav:channels")->toolTip().contains(QStringLiteral("measuring")),
+              "la barra marca cual esta midiendo");
+        drive::find<QPushButton>(&w, "stopAnalysis")->click();
+        QCoreApplication::processEvents();
+        check(!elrs->isRunning() && b.stops == 1 && !busy->isVisible() && pilots->isEnabled(),
+              "Parar analisis en Video: para, y vuelve el panel");
+        check(!drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")),
+              "parado: la barra ya no lo marca");
+
+        // el barrido es uno: el que empieza se lo queda, con su propia media
+        drive::start(*elrs);
+        b.memory = 5;  // la que ha pedido el de ELRS
+        drive::start(*channels);
+        check(channels->isRunning() && !elrs->isRunning(), "empezar el de 5,8 para el de ELRS");
+        check(b.memoryAtStart == 20, "el de 5,8 empieza con su media (20), no con la de ELRS");
+        check(drive::find<QToolButton>(&w, "nav:channels")->toolTip().contains(QStringLiteral("measuring")) &&
+                  !drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")),
+              "y la barra marca el de 5,8");
+        emit b.lost(QStringLiteral("lost"));
+        emit b.statusChanged(RadioStatus{});
+        check(!channels->isRunning() && !busy->isVisible(), "adaptador perdido: ya no mide nadie");
+
+        // pantalla completa: solo el video
+        auto *nav = drive::find<QWidget>(&w, "nav");
+        go(w, "nav:elrs");
+        w.toggleFullScreen();
+        check(video->isVisible() && !nav->isVisible() && !pilots->isVisible(),
+              "pantalla completa desde ELRS: el video, sin barra ni panel");
+        w.toggleFullScreen();
+        check(nav->isVisible() && pilots->isVisible(), "al salir vuelven la barra y el panel");
+
+        // los analizadores tienen mas controles que el video: no pueden obligar a una ventana grande
+        check(w.minimumSizeHint().width() < 900 && w.minimumSizeHint().height() < 600,
+              "la ventana sigue cabiendo en una pantalla pequena");
+
+        // plegada: solo los iconos, con su nombre en la ayuda
+        const int wide = nav->width();
+        auto *elrsBtn = drive::find<QToolButton>(&w, "nav:elrs");
+        drive::find<QToolButton>(&w, "navToggle")->click();
+        QCoreApplication::processEvents();
+        check(nav->width() < wide / 2 && elrsBtn->toolButtonStyle() == Qt::ToolButtonIconOnly &&
+                  elrsBtn->toolTip().contains(QStringLiteral("ELRS")),
+              "barra plegada: mas estrecha, solo iconos con ayuda");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonIconOnly,
+              "barra plegada: se recuerda al volver a abrir");
+        drive::find<QToolButton>(&w, "navToggle")->click();
+        check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
+              "y su boton la despliega");
+    }
+    std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
+    return failures ? 1 : 0;
+}

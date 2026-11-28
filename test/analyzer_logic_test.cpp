@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
         open(b);
         drive::start(w);
         emit b.surveyUpdated(survey(0, {}));
-        w.close();  // stop(): requestStop; su surveyStopped llega en cola
+        drive::stop(w);  // stop(): requestStop; su surveyStopped llega en cola
         drive::start(w);
         QCoreApplication::processEvents();
         check(b.stops == 1 && b.starts == 2 && w.isRunning(),
@@ -120,7 +120,7 @@ int main(int argc, char **argv) {
         check(!w.isRunning(), "una parada que no ha pedido la ventana si la para");
         b.queued = false;  // respuesta inmediata (backend en el mismo hilo)
         drive::start(w);
-        w.close();
+        drive::stop(w);
         drive::start(w);
         check(w.isRunning(), "con respuesta inmediata tambien");
     }
@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
         check(!h2.isEmpty() && *std::min_element(h2.begin(), h2.end()) >= 5700 &&
                   *std::max_element(h2.begin(), h2.end()) < 5800,
               "barrido: avanza a 5700-5800 (lo de antes no cuenta como nuevo)");
-        w.close();
+        drive::stop(w);
         drive::start(w);
         check(drive::view(w)->sweepCellsForTest() == 0, "barrido: al volver a empezar se olvida lo de antes");
     }

@@ -278,8 +278,7 @@ void ElrsView::drawChannels(QPainter &p, const Geometry &g) const {
 
 // ---- ventana --------------------------------------------------------------------------------------------------
 
-ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QDialog(parent) {
-    setWindowFlag(Qt::WindowMaximizeButtonHint);
+ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
 
     auto *row = buildControls();
@@ -545,16 +544,10 @@ void ElrsAnalyzer::connectSettings() {
 
 void ElrsAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    QDialog::changeEvent(e);
-}
-
-void ElrsAnalyzer::closeEvent(QCloseEvent *e) {
-    stop();
-    QDialog::closeEvent(e);
+    QWidget::changeEvent(e);
 }
 
 void ElrsAnalyzer::retranslate() {
-    setWindowTitle(tr("2.4 GHz analyzer (ELRS)"));
     useLbl_->setText(tr("I fly"));
     use_->setItemText(0, tr("Racing"));
     use_->setItemText(1, tr("Freestyle"));

@@ -2,7 +2,7 @@
 
 *[English](Channel-analyzer) · **Español***
 
-El analizador (*Herramientas → Analizador de 5,8 GHz (vídeo)*; hasta la v0.12, *Analizador de canales*) barre la banda de 5,8 GHz con el adaptador y recomienda
+El analizador (*Canales 5,8 GHz* en la barra lateral; en versiones anteriores, *Herramientas → Analizador de 5,8 GHz (vídeo)*; hasta la v0.12, *Analizador de canales*) barre la banda de 5,8 GHz con el adaptador y recomienda
 qué canales usar para varios pilotos analógicos y HDZero a la vez, de forma que no se pisen entre sí ni con lo que
 ya hay en el aire.
 

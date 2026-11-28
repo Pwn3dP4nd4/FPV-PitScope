@@ -2,7 +2,7 @@
 
 ***English** · [Español](Analizador-de-canales)*
 
-The analyzer (*Tools → 5.8 GHz analyzer (video)*; *Channel analyzer* up to v0.12) sweeps the 5.8 GHz band with the adapter and recommends which channels
+The analyzer (*5.8 GHz channels* in the sidebar; *Tools → 5.8 GHz analyzer (video)* in earlier versions, *Channel analyzer* up to v0.12) sweeps the 5.8 GHz band with the adapter and recommends which channels
 to use for several analog and HDZero pilots at once, so that they do not step on each other or on whatever is
 already on the air.
 

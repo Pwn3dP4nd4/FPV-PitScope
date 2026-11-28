@@ -45,6 +45,12 @@ void start(W &w) {
     if (!w.isRunning()) find<QPushButton>(&w, "start")->click();
 }
 
+// Pararlo (el mismo boton), si esta en marcha
+template <class W>
+void stop(W &w) {
+    if (w.isRunning()) find<QPushButton>(&w, "start")->click();
+}
+
 // El raton sobre una grafica en x (a media altura), sin pulsar
 inline void moveMouse(QWidget *view, int x) {
     const QPointF at(x, view->height() / 2);

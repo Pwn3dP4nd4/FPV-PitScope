@@ -34,7 +34,9 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QUrl>
@@ -71,15 +73,17 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
 
     auto *central = new QWidget;
     auto *h = new QHBoxLayout(central);
-    h->setContentsMargins(6, 6, 6, 6);
-
-    h->addWidget(buildSide());
-
-    setupVideo();
-    h->addWidget(video_, 1);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(0);
+    nav_ = new NavBar;
+    h->addWidget(nav_);
+    buildPages();
+    h->addWidget(pages_, 1);
     setCentralWidget(central);
     buildMenus();
     setupShortcuts();
+    connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
+    showSection(Section::Video);
 
     connectBackend(backend);
     connectControls();
@@ -94,7 +98,61 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     updateIcons();
     retranslate();
     onOpened(false, {});
-    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) resize(1100, 660);
+    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) resize(1280, 760);
+}
+
+// las paginas, en el orden de Section. Los analizadores, con barras de desplazamiento: si no, la ventana no podria
+// ser mas pequena que el mayor de los dos, tampoco viendo el video
+void MainWindow::buildPages() {
+    pages_ = new QStackedWidget;
+    pages_->addWidget(buildVideoPage());
+    analyzer_ = new ChannelAnalyzer(backend_);
+    elrs_ = new ElrsAnalyzer(backend_);
+    connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
+    connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
+    for (QWidget *w : {static_cast<QWidget *>(analyzer_), static_cast<QWidget *>(elrs_)}) {
+        auto *scroll = new QScrollArea;
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setWidget(w);
+        pages_->addWidget(scroll);
+    }
+}
+
+// Video: el panel de pilotos y la imagen; encima de ella, el aviso mientras un analizador mide
+QWidget *MainWindow::buildVideoPage() {
+    auto *page = new QWidget;
+    auto *h = new QHBoxLayout(page);
+    h->setContentsMargins(6, 6, 6, 6);
+    h->addWidget(buildSide());
+    setupVideo();
+    auto *v = new QVBoxLayout;
+    busy_ = new QWidget;
+    busy_->setObjectName(QStringLiteral("busy"));
+    auto *row = new QHBoxLayout(busy_);
+    row->setContentsMargins(6, 2, 0, 2);
+    busyText_ = new QLabel;
+    busyText_->setWordWrap(true);
+    busyStopBtn_ = new QPushButton;
+    busyStopBtn_->setObjectName(QStringLiteral("stopAnalysis"));
+    connect(busyStopBtn_, &QPushButton::clicked, this, [this] {
+        analyzer_->stop();  // el que no este en marcha no hace nada
+        elrs_->stop();
+    });
+    row->addWidget(busyText_, 1);
+    row->addWidget(busyStopBtn_);
+    busy_->hide();
+    v->addWidget(busy_);
+    v->addWidget(video_, 1);
+    h->addLayout(v, 1);
+    return page;
+}
+
+void MainWindow::showSection(Section s) {
+    pages_->setCurrentIndex(static_cast<int>(s));
+    nav_->setCurrent(s);
+    for (QAction *a : videoShortcuts_) a->setEnabled(s == Section::Video);
+    pages_->currentWidget()->setFocus();  // si no, va al primer boton de la barra y parece el elegido
 }
 
 // panel de la izquierda: conectar, escanear, pilotos, canal manual, ajustes de desarrollador y la grabacion
@@ -278,7 +336,7 @@ MainWindow::~MainWindow() { snapPool_.waitForDone(); }  // por si se destruye si
 void MainWindow::buildMenus() {
 #if defined(Q_OS_LINUX)
     // Barra de menu siempre dentro de la ventana: con el menu global de KDE (Garuda, KDE neon...) Qt la exporta
-    // al panel superior y en la ventana no aparece (Archivo, Ver, Herramientas -> Analizador...). Con Qt 6.12 +
+    // al panel superior y en la ventana no aparece (Archivo, Ver...). Con Qt 6.12 +
     // plasma-integration Qt::AA_DontUseNativeMenuBar no basta; esto si. KP_GLOBAL_MENU=1 deja el menu global.
     if (qEnvironmentVariableIntValue("KP_GLOBAL_MENU") != 1) menuBar()->setNativeMenuBar(false);
 #endif
@@ -286,10 +344,6 @@ void MainWindow::buildMenus() {
     buildViewMenu();
     buildOptionsMenu();
     buildLanguageMenu();
-    toolsMenu_ = menuBar()->addMenu(QString());
-    analyzerAct_ = toolsMenu_->addAction(QString(), this, &MainWindow::openAnalyzer);
-    elrsAct_ = toolsMenu_->addAction(QString(), this, &MainWindow::openElrsAnalyzer);
-
     helpMenu_ = menuBar()->addMenu(QString());
     manualAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kRepoUrl))); });
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
@@ -451,38 +505,21 @@ void MainWindow::buildLanguageMenu() {
     connect(langGroup_, &QActionGroup::triggered, this, [](QAction *a) { i18n::apply(a->data().toString()); });
 }
 
-void MainWindow::openAnalyzer() {
-    if (!analyzer_) {
-        analyzer_ = new ChannelAnalyzer(backend_, this);
-        connect(analyzer_, &ChannelAnalyzer::runningChanged, this,
-                [this](bool on) { analyzerRunning(analyzer_, on); });
-    }
-    analyzer_->setAdapterOpen(open_);
-    analyzer_->show();
-    analyzer_->raise();
-    analyzer_->activateWindow();
-}
-
-void MainWindow::openElrsAnalyzer() {
-    if (!elrs_) {
-        elrs_ = new ElrsAnalyzer(backend_, this);
-        connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
-    }
-    elrs_->show();
-    elrs_->raise();
-    elrs_->activateWindow();
-}
-
 void MainWindow::analyzerRunning(QObject *who, bool on) {
     // los dos usan el mismo barrido del backend: el que empieza se lo queda (el otro para sin pedir nada: el
     // startSurvey nuevo ya cambia la banda)
-    if (on && who == analyzer_ && elrs_)
+    if (on && who == analyzer_)
         elrs_->abandon(tr("Stopped: the 5.8 GHz analyzer (video) is using the adapter."));
-    if (on && who == elrs_ && analyzer_)
+    if (on && who == elrs_)
         analyzer_->abandon(tr("Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter."));
-    const bool any = (analyzer_ && analyzer_->isRunning()) || (elrs_ && elrs_->isRunning());
+    const bool any = analyzer_->isRunning() || elrs_->isRunning();
+    nav_->setMeasuring(analyzer_->isRunning() ? std::optional(Section::Channels)
+                       : elrs_->isRunning()   ? std::optional(Section::Elrs)
+                                              : std::nullopt);
     if (any == analyzing_) return;
     analyzing_ = any;
+    busy_->setVisible(any);
+    updatePlaceholder();
     if (any) {
         video_->clear();
         statusBar()->showMessage(tr("Analyzer running: no video until it stops"));
@@ -561,11 +598,8 @@ void MainWindow::retranslate() {
     scanAct_->setText(tr("&Scan the bands"));
     langMenu_->setTitle(tr("&Language"));
     langSystemAct_->setText(tr("&System default"));
-    toolsMenu_->setTitle(tr("&Tools"));
-    analyzerAct_->setText(tr("5.8 GHz analyzer (&video)..."));
-    analyzerAct_->setToolTip(tr("Find the cleanest channels for several analog and HDZero pilots flying together"));
-    elrsAct_->setText(tr("2.4 GHz analyzer (&ELRS)..."));
-    elrsAct_->setToolTip(tr("See how busy the 2.4 GHz band is (WiFi, Bluetooth...) and how to set up ELRS for it"));
+    busyText_->setText(tr("An analyzer is using the adapter to measure: there is no video until it stops."));
+    busyStopBtn_->setText(tr("Stop the analysis"));
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
@@ -600,10 +634,15 @@ QIcon MainWindow::dvrIcon() const {
 }
 
 void MainWindow::updateConnectButton() {
+    nav_->setAdapterOpen(open_);
     connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : tr("Connect adapter"));
 }
 
 void MainWindow::updatePlaceholder() {
+    if (analyzing_) {  // lo explica el aviso de encima (busy_)
+        video_->setPlaceholder(QString());
+        return;
+    }
     switch (screen_) {
     case Screen::Idle:
         video_->setPlaceholder(tr("Press \"Connect adapter\" and then \"Scan\".\n\n"
@@ -1227,6 +1266,8 @@ void MainWindow::onStatus(const RadioStatus &s) {
 
 void MainWindow::toggleFullScreen() {
     const bool fs = !isFullScreen();
+    if (fs) showSection(Section::Video);
+    nav_->setVisible(!fs);
     side_->setVisible(!fs);
     statusBar()->setVisible(!fs);
     menuBar()->setVisible(!fs);
@@ -1250,12 +1291,14 @@ void MainWindow::setupShortcuts() {
     // Acciones de la ventana (no keyPressEvent): Qt resuelve los atajos antes de entregar la tecla al widget con
     // foco, asi funcionan aunque el foco este en la lista de pilotos o en un desplegable (que buscan por letra).
     // Anadidas a la propia ventana y no a un menu: la barra de menus se oculta en pantalla completa.
+    // Solo en Video (showSection): en los analizadores una letra es para sus listas y desplegables.
     auto add = [this](std::initializer_list<QKeySequence> keys, auto fn) {
         auto *a = new QAction(this);
         a->setShortcuts(QList<QKeySequence>(keys));
         a->setShortcutContext(Qt::WindowShortcut);
         connect(a, &QAction::triggered, this, fn);
         addAction(a);
+        videoShortcuts_ << a;
     };
     add({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)}, [this] { toggleFullScreen(); });
     add({QKeySequence(Qt::Key_Escape)}, [this] { if (isFullScreen()) toggleFullScreen(); });

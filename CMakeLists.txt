@@ -136,7 +136,7 @@ set(KP_GUI_SRC
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
-  src/icons.cpp src/icons.h
+  src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h
   src/app_settings.h src/survey_session.h
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
@@ -326,6 +326,16 @@ target_compile_definitions(main_window_shot PRIVATE KP_VERSION="${PROJECT_VERSIO
 target_link_libraries(main_window_shot PRIVATE Qt6::Widgets kepyur_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_shot PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
+                             KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
+endif()
+
+# Ventana principal y su barra lateral (secciones, analisis en marcha, atajos), sin pantalla: --target main_window_test
+add_executable(main_window_test EXCLUDE_FROM_ALL test/main_window_test.cpp ${KP_GUI_SRC} ${KP_VIDEO_SRC})
+target_include_directories(main_window_test PRIVATE src)
+target_compile_definitions(main_window_test PRIVATE KP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(main_window_test PRIVATE Qt6::Widgets kepyur_dsp ${KP_VIDEO_LIBS})
+if(WIN32)
+  target_compile_definitions(main_window_test PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
 endif()
 

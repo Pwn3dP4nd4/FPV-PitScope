@@ -661,9 +661,7 @@ void SpectrumView::contextMenuEvent(QContextMenuEvent *e) {
 
 // ---- ventana ------------------------------------------------------------------------------------------------
 
-ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QDialog(parent) {
-    setWindowFlag(Qt::WindowContextHelpButtonHint, false);
-    setWindowFlag(Qt::WindowMaximizeButtonHint, true);
+ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
     auto *h = new QHBoxLayout(this);
 
     h->addWidget(buildSide());
@@ -1044,7 +1042,6 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
 }
 
 void ChannelAnalyzer::retranslate() {
-    setWindowTitle(tr("5.8 GHz analyzer (video)"));
     bandsTitle_->setText(tr("Bands to analyse"));
     updateBandTexts();
     pilotsTitle_->setText(tr("Pilots flying together"));
@@ -1136,7 +1133,7 @@ void ChannelAnalyzer::retranslate() {
 
 void ChannelAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    QDialog::changeEvent(e);
+    QWidget::changeEvent(e);
 }
 
 void ChannelAnalyzer::setAdapterOpen(bool open) {
@@ -1326,6 +1323,7 @@ void ChannelAnalyzer::toggle() {
     updateAir();
     startBtn_->setText(tr("Stop"));
     state_->setText(tr("Analysing %1-%2 MHz...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
+    emit requestMemory(memory_->currentData().toInt());  // el backend puede tener la del analizador de 2,4 GHz
     emit requestStart(lo, hi);
     emit runningChanged(true);
     recompute();
@@ -1405,12 +1403,6 @@ void ChannelAnalyzer::updateAir() {
         it->setFlags(Qt::NoItemFlags);
     }
 }
-
-void ChannelAnalyzer::closeEvent(QCloseEvent *e) {
-    stop();
-    QDialog::closeEvent(e);
-}
-
 
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!session_.running()) return;

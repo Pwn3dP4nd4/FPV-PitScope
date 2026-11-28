@@ -110,7 +110,7 @@ sudo cp packaging/linux/60-kepyur.rules /etc/udev/rules.d/ && sudo udevadm contr
 
 The kernel driver `rtw88_8822bu` is detached automatically when the adapter is opened.
 
-The menu bar (*File*, *View*, *Tools → 5.8 GHz analyzer (video)*...) is always drawn inside the window, also on desktops
+The menu bar (*File*, *View*, *Options*...) is always drawn inside the window, also on desktops
 with a global menu on the top panel (KDE Plasma's *Global Menu*, as on Garuda): there Qt would otherwise move it to
 the panel and the window would show no menu. `KP_GLOBAL_MENU=1` keeps the global menu.
 
@@ -236,7 +236,7 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
 
 ## 5.8 GHz analyzer (video)
 
-**Tools → 5.8 GHz analyzer (video)** (called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
+**5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
 
 1. Choose the **bands** to analyse (A, B, E, F, R, L) and how many **analog** and **HDZero** pilots will fly (and
    whether the HDZero ones use narrow mode, about 17 MHz). The ▾ next to each band leaves out single channels
@@ -282,7 +282,7 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 
 ## 2.4 GHz analyzer (ELRS)
 
-**Tools → 2.4 GHz analyzer (ELRS)** sweeps 2402–2482 MHz nonstop with the same adapter (the RTL8812BU is dual
+**ELRS 2.4 GHz**, in the sidebar, sweeps 2402–2482 MHz nonstop with the same adapter (the RTL8812BU is dual
 band) and shows how busy the band is for an ExpressLRS 2.4 GHz link: the spectrum, the WiFi networks on channels
 1–13 (with traffic or only beacons), other emissions (short hopping bursts such as Bluetooth or other pilots'
 radios, signals that never stop such as a 2.4 GHz analog video sender, and anything very strong close by) and the

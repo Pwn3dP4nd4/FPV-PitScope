@@ -1,11 +1,11 @@
 #pragma once
 #include <QDateTime>
-#include <QDialog>
 #include <QElapsedTimer>
 #include <QHash>
 #include <algorithm>
 #include <QFontMetrics>
 #include <QVector>
+#include <QWidget>
 
 #include <optional>
 
@@ -103,9 +103,9 @@ private:
     bool scanning_ = false;
 };
 
-// Analizador de canales (Herramientas): barre las bandas elegidas sin parar y recomienda canales para N pilotos
+// Analizador de canales (seccion de la ventana principal): barre las bandas elegidas sin parar y recomienda canales para N pilotos
 // analogicos y M HDZero (src/channel_advisor.h). No se ve video mientras esta en marcha.
-class ChannelAnalyzer : public QDialog {
+class ChannelAnalyzer : public QWidget {
     Q_OBJECT
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
@@ -113,6 +113,7 @@ public:
     bool isRunning() const { return session_.running(); }
     // el analizador de 2,4 GHz se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
+    void stop();  // si esta en marcha (tambien desde la seccion de video)
     // Las pruebas manejan la ventana por sus controles (test/analyzer_driver.h). Esto no se ve en ellos: el reloj del
     // analisis (s; < 0: el real) y cuantas veces se ha recalculado la recomendacion (una por barrido, no por
     // actualizacion: test/analyzer_logic_test.cpp)
@@ -126,7 +127,6 @@ signals:
     void runningChanged(bool running);
 
 protected:
-    void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
 
 private:
@@ -143,7 +143,6 @@ private:
     void raceTableMenu(const QPoint &pos);
     void retranslate();
     void toggle();
-    void stop();
     void onStopped();     // el backend lo ha parado (otra orden): solo la ventana
     void showStopped(const QString &state, const QString &why);  // ya parado: boton, estado, carrera
     QByteArray airKey() const;        // los pilotos en el aire, sin la edad (cambia: hay que recomendar de nuevo)

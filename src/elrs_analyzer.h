@@ -1,11 +1,11 @@
 #pragma once
-#include <QDialog>
 #include <QElapsedTimer>
 #include <QHash>
 #include <QFontMetrics>
 #include <QMap>
 #include <QPixmap>
 #include <QVector>
+#include <QWidget>
 
 #include <algorithm>
 #include <optional>
@@ -77,10 +77,10 @@ private:
     std::optional<double> mouseX_;  // el raton, si esta sobre la grafica
 };
 
-// Analizador de 2,4 GHz (Herramientas): barre 2402-2482 MHz sin parar y dice que canales de ELRS estan ocupados, que
+// Analizador de 2,4 GHz (seccion de la ventana principal): barre 2402-2482 MHz sin parar y dice que canales de ELRS estan ocupados, que
 // redes WiFi y otras emisiones hay, y como configurar ELRS para aguantarlo (src/elrs_advisor.h). No se ve video
 // mientras esta en marcha. Usa el mismo barrido que el analizador de canales de 5,8 GHz: no pueden ir a la vez.
-class ElrsAnalyzer : public QDialog {
+class ElrsAnalyzer : public QWidget {
     Q_OBJECT
 public:
     ElrsAnalyzer(Backend *backend, QWidget *parent = nullptr);
@@ -88,6 +88,7 @@ public:
     void setAdapterOpen(bool open);  // tambien llega solo, con el estado del backend
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
+    void stop();  // si esta en marcha (tambien desde la seccion de video)
     // el reloj del analisis (s; < 0: el real); lo demas, por sus controles (test/analyzer_driver.h)
     void setTimeForTest(double s) { session_.setTimeForTest(s); }
 
@@ -98,7 +99,6 @@ signals:
     void runningChanged(bool running);
 
 protected:
-    void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
 
 private:
@@ -110,7 +110,6 @@ private:
     void connectSettings();
     void retranslate();
     void toggle();
-    void stop();
     void onSurvey(const SurveyData &d);
     void onStopped();
     void recompute();

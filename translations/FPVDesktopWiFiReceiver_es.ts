@@ -16,10 +16,6 @@
         <translation>Pilotos que vuelan a la vez</translation>
     </message>
     <message>
-        <source>5.8 GHz analyzer (video)</source>
-        <translation>Analizador de 5,8 GHz (vídeo)</translation>
-    </message>
-    <message>
         <source>Analog</source>
         <translation>Analógico</translation>
     </message>
@@ -650,10 +646,6 @@
         <translation>Conecta antes el adaptador.</translation>
     </message>
     <message>
-        <source>2.4 GHz analyzer (ELRS)</source>
-        <translation>Analizador de 2,4 GHz (ELRS)</translation>
-    </message>
-    <message>
         <source>I fly</source>
         <translation>Vuelo</translation>
     </message>
@@ -1107,6 +1099,14 @@
         <translation>Parar</translation>
     </message>
     <message>
+        <source>An analyzer is using the adapter to measure: there is no video until it stops.</source>
+        <translation>Un analizador está usando el adaptador para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Stop the analysis</source>
+        <translation>Parar el análisis</translation>
+    </message>
+    <message>
         <source>Press &quot;Connect adapter&quot; and then &quot;Scan&quot;.
 
 F / double-click: full screen   O: OSD   Esc: leave full screen
@@ -1319,22 +1319,6 @@ S: captura   R: grabar vídeo</translation>
     <message>
         <source>&amp;System default</source>
         <translation>Idioma del &amp;sistema</translation>
-    </message>
-    <message>
-        <source>&amp;Tools</source>
-        <translation>&amp;Herramientas</translation>
-    </message>
-    <message>
-        <source>Find the cleanest channels for several analog and HDZero pilots flying together</source>
-        <translation>Busca los canales más limpios para varios pilotos analógicos y HDZero que vuelan a la vez</translation>
-    </message>
-    <message>
-        <source>2.4 GHz analyzer (&amp;ELRS)...</source>
-        <translation>Analizador de 2,4 GHz (&amp;ELRS)...</translation>
-    </message>
-    <message>
-        <source>See how busy the 2.4 GHz band is (WiFi, Bluetooth...) and how to set up ELRS for it</source>
-        <translation>Mira lo ocupada que está la banda de 2,4 GHz (WiFi, Bluetooth...) y cómo configurar ELRS para ello</translation>
     </message>
     <message>
         <source>&amp;Help</source>
@@ -1619,10 +1603,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Analizador parado</translation>
     </message>
     <message>
-        <source>5.8 GHz analyzer (&amp;video)...</source>
-        <translation>Analizador de 5,8 GHz (&amp;vídeo)...</translation>
-    </message>
-    <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>
         <translation>%1 MHz está entre varios canales estándar (%2): solo con la frecuencia no se puede saber cuál es. Clic derecho para decir cuál es el tuyo.</translation>
     </message>
@@ -1701,6 +1681,49 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>WARNING: USB 2, no 40 MS/s. Use a USB 3 port.</source>
         <translation>AVISO: USB 2, sin 40 MS/s. Usa un puerto USB 3.</translation>
+    </message>
+</context>
+<context>
+    <name>NavBar</name>
+    <message>
+        <source>Receive</source>
+        <translation>Recibir</translation>
+    </message>
+    <message>
+        <source>Analyze</source>
+        <translation>Analizar</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Vídeo</translation>
+    </message>
+    <message>
+        <source>5.8 GHz channels</source>
+        <translation>Canales 5,8 GHz</translation>
+    </message>
+    <message>
+        <source>ELRS 2.4 GHz</source>
+        <translation>ELRS 2,4 GHz</translation>
+    </message>
+    <message>
+        <source>Expand the sidebar</source>
+        <translation>Desplegar la barra lateral</translation>
+    </message>
+    <message>
+        <source>Collapse the sidebar</source>
+        <translation>Plegar la barra lateral</translation>
+    </message>
+    <message>
+        <source>%1 (measuring)</source>
+        <translation>%1 (midiendo)</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
+    <message>
+        <source>No adapter</source>
+        <translation>Sin adaptador</translation>
     </message>
 </context>
 <context>
