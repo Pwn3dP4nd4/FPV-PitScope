@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QKeyEvent>
 #include <QSettings>
+#include <QWheelEvent>
 
 #include <cstdio>
 #include <string>
@@ -131,6 +132,20 @@ int main(int argc, char **argv) {
         // los analizadores tienen mas controles que el video: no pueden obligar a una ventana grande
         check(w.minimumSizeHint().width() < 900 && w.minimumSizeHint().height() < 600,
               "la ventana sigue cabiendo en una pantalla pequena");
+
+        // la rueda desplaza la pagina: al pasar por encima de un desplegable o un numero no los cambia
+        go(w, "nav:elrs");
+        auto *use = drive::find<QComboBox>(elrs, "use");
+        auto *others = drive::find<QSpinBox>(elrs, "pilots");
+        const int use0 = use->currentIndex(), others0 = others->value();
+        for (QWidget *over : {static_cast<QWidget *>(use), static_cast<QWidget *>(others)})
+            for (const int dy : {120, -120, -120}) {
+                const QPointF at(over->rect().center());
+                QWheelEvent wheel(at, over->mapToGlobal(at), QPoint(), QPoint(0, dy), Qt::NoButton, Qt::NoModifier,
+                                  Qt::NoScrollPhase, false);
+                QApplication::sendEvent(over, &wheel);
+            }
+        check(use->currentIndex() == use0 && others->value() == others0, "la rueda no cambia los ajustes al pasar");
 
         // plegada: solo los iconos, con su nombre en la ayuda
         const int wide = nav->width();

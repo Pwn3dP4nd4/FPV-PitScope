@@ -34,6 +34,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QAbstractSpinBox>
 #include <QScrollArea>
 #include <QSettings>
 #include <QStackedWidget>
@@ -64,6 +65,26 @@ constexpr int kDefaultRateIndex = 1;  // 20 MS/s
 #else
 constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 #endif
+}  // namespace
+
+namespace {
+// La rueda desplaza la pagina. Un desplegable o un numero sin el foco no la usa (Qt la usa siempre): al pasar por
+// encima cambiaba un ajuste sin querer. Con event->ignore() sigue hasta el area de desplazamiento.
+class WheelToPage : public QObject {
+public:
+    using QObject::QObject;
+    void guard(QWidget *w) {
+        w->setFocusPolicy(Qt::StrongFocus);  // por defecto tambien la rueda da el foco
+        w->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override {
+        if (e->type() != QEvent::Wheel || static_cast<QWidget *>(o)->hasFocus()) return false;
+        e->ignore();
+        return true;
+    }
+};
 }  // namespace
 
 MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent), backend_(backend) {
@@ -110,7 +131,10 @@ void MainWindow::buildPages() {
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
+    auto *wheel = new WheelToPage(this);
     for (QWidget *w : {static_cast<QWidget *>(analyzer_), static_cast<QWidget *>(elrs_)}) {
+        for (auto *c : w->findChildren<QComboBox *>()) wheel->guard(c);
+        for (auto *c : w->findChildren<QAbstractSpinBox *>()) wheel->guard(c);
         auto *scroll = new QScrollArea;
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
