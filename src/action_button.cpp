@@ -4,6 +4,8 @@
 #include <QApplication>
 #include <QEvent>
 
+#include <algorithm>
+
 namespace {
 // con la paleta, como la de la barra (src/nav_bar.cpp): vale con los tres temas
 const char kOutlined[] = R"(
@@ -32,6 +34,22 @@ void ActionButton::setAction(Action action) {
     const QString sheet = action == Action::Start ? outlined + QString::fromLatin1(kFilled) : outlined;
     if (styleSheet() != sheet) setStyleSheet(sheet);  // no repolir si no cambia
     updateIcon();
+}
+
+void ActionButton::reserveWidthFor(const QStringList &texts) {
+    texts_ = texts;
+    updateGeometry();
+}
+
+// lo que pide el boton con su texto, mas lo que le falte para el mas largo: vale con cualquier idioma, letra y tema
+QSize ActionButton::sizeHint() const {
+    QSize s = QPushButton::sizeHint();
+    const auto width = [this](const QString &t) { return fontMetrics().size(Qt::TextShowMnemonic, t).width(); };
+    const int now = width(text());
+    int widest = now;
+    for (const QString &t : texts_) widest = std::max(widest, width(t));
+    s.rwidth() += widest - now;
+    return s;
 }
 
 void ActionButton::updateIcon() {

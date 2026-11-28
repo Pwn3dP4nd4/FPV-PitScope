@@ -147,6 +147,22 @@ int main(int argc, char **argv) {
         QCoreApplication::processEvents();
         check(same, "Empezar, Parar y Parar el analisis: alto e icono como los de la barra");
         check(stopIcon != startIcon && image(startBtn) == startIcon, "el icono cambia al empezar y vuelve al parar");
+        // y no cambia de tamano al empezar ni al parar (movia lo de al lado), en ninguno de los dos
+        const auto steady = [&](auto &page, const char *section) {
+            go(w, section);
+            auto *btn = drive::find<QPushButton>(&page, "start");
+            // con la ventana a la vista, Qt recoloca en el siguiente ciclo de eventos (grab() no lo hace)
+            QCoreApplication::processEvents();
+            const QSize stopped = btn->size();
+            drive::start(page);
+            QCoreApplication::processEvents();
+            const QSize running = btn->size();
+            drive::stop(page);
+            QCoreApplication::processEvents();
+            return running == stopped && btn->size() == stopped;
+        };
+        const bool steadyElrs = steady(*elrs, "nav:elrs"), steadyChannels = steady(*channels, "nav:channels");
+        check(steadyElrs && steadyChannels, "Empezar y Parar ocupan lo mismo");
         b.stops = 0;
 
         // el analisis sigue al cambiar de seccion, y desde Video se puede parar

@@ -1346,7 +1346,9 @@ void ChannelAnalyzer::range(double &lo, double &hi) const {
 void ChannelAnalyzer::updateStartButton() {
     const bool on = session_.running();
     startBtn_->setAction(on ? ActionButton::Action::Stop : ActionButton::Action::Start);
-    startBtn_->setText(on ? tr("Stop") : tr("Start analysis"));
+    const QString start = tr("Start analysis"), stop = tr("Stop");
+    startBtn_->reserveWidthFor({start, stop});
+    startBtn_->setText(on ? stop : start);
 }
 
 void ChannelAnalyzer::toggle() {

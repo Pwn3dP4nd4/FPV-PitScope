@@ -1,5 +1,6 @@
 #pragma once
 #include <QPushButton>
+#include <QStringList>
 
 // Las medidas que comparten los botones de la barra lateral (src/nav_bar.cpp) y los de empezar y parar un analisis
 inline constexpr int kButtonHeight = 38, kButtonIcon = 20, kButtonRadius = 5;
@@ -12,6 +13,9 @@ public:
     enum class Action { Start, Stop };
     explicit ActionButton(Action action, QWidget *parent = nullptr);
     void setAction(Action action);
+    // los textos que puede llevar: ocupa siempre lo del mas largo, para no cambiar de tamano (y mover lo de al lado)
+    void reserveWidthFor(const QStringList &texts);
+    QSize sizeHint() const override;
 
 protected:
     void changeEvent(QEvent *e) override;
@@ -19,4 +23,5 @@ protected:
 private:
     void updateIcon();  // del color del texto: cambia con la accion, el tema y si esta activo
     Action action_;
+    QStringList texts_;
 };
