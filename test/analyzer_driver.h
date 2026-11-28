@@ -90,6 +90,11 @@ inline void setCounts(ChannelAnalyzer &w, int analog, int hdzero) {
 
 inline SpectrumView *view(const ChannelAnalyzer &w) { return w.findChild<SpectrumView *>(); }
 
+// La tarjeta de la respuesta, entera: los canales y, debajo, los avisos (con su HTML)
+inline QString answer(const ChannelAnalyzer &w) {
+    return find<QLabel>(&w, "headline")->text() + QLatin1Char(' ') + find<QLabel>(&w, "summary")->text();
+}
+
 // Los canales fijados, como en la grafica (clic derecho): quitar todos y fijar estos ("R3", "hdz:R3")
 inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
     SpectrumView *v = view(w);

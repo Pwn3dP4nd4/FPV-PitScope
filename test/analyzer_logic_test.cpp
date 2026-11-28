@@ -104,6 +104,32 @@ int main(int argc, char **argv) {
               "un piloto nuevo a medio barrido: se recomienda de nuevo, sin contar otro barrido");
     }
     {
+        // la respuesta (que canales usar), en grande encima de la grafica; los avisos, debajo y aparte
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        drive::setCounts(w, 2, 0);
+        auto *headline = drive::find<QLabel>(&w, "headline");
+        auto *summary = drive::find<QLabel>(&w, "summary");
+        check(headline->text() == QStringLiteral("Not measured yet") &&
+                  summary->text().startsWith(QStringLiteral("Choose the bands")),
+              "sin medir: lo dice en grande, y debajo que hacer");
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {}));
+        check(headline->text().startsWith(QStringLiteral("Recommended: ")) &&
+                  !summary->text().contains(QStringLiteral("Recommended")) &&
+                  summary->text().contains(QStringLiteral("still learning")),
+              "midiendo: los canales en grande, y debajo los avisos");
+        w.resize(1000, 800);
+        w.grab();  // coloca la ventana
+        const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+        check(top(drive::find<QPushButton>(&w, "start")) < top(headline) && top(headline) < top(drive::view(w)),
+              "orden: Empezar, la recomendacion y la grafica");
+        drive::setCounts(w, 8, 8);
+        check(summary->text().contains(QStringLiteral("Not enough room")), "si no caben, lo avisa debajo");
+    }
+    {
         // parar y volver a empezar antes de que llegue la respuesta del backend: sigue en marcha
         FakeBackend b;
         ChannelAnalyzer w(&b);
@@ -286,10 +312,8 @@ int main(int argc, char **argv) {
         QTreeWidget *table = nullptr;
         for (auto *t : w.findChildren<QTreeWidget *>())
             if (t->headerItem()->text(6) == QStringLiteral("Notes")) table = t;
-        QString summary;
-        for (auto *l : w.findChildren<QLabel *>())
-            if (l->text().startsWith(QStringLiteral("Recommended:"))) summary = l->text();
-        check(table && table->topLevelItemCount() == 3 && !summary.isEmpty(),
+        QString summary = drive::answer(w);
+        check(table && table->topLevelItemCount() == 3 && summary.startsWith(QStringLiteral("Recommended:")),
               "mios: la tabla con 3 recomendados y el resumen");
         // cada recomendado, en una pastilla del color de su sistema (analogico: kAnalogColour translucido)
         const QString chip = QStringLiteral("background-color:rgba(%1,%2,%3,")
@@ -314,9 +338,7 @@ int main(int argc, char **argv) {
         for (const QString &ch : mine) others.removeAll(ch);
         drive::setExcluded(w, others);
         for (int k = 4; k < 8; k++) emit b.surveyUpdated(survey(k, air));
-        summary.clear();
-        for (auto *l : w.findChildren<QLabel *>())
-            if (l->text().startsWith(QStringLiteral("Recommended:"))) summary = l->text();
+        summary = drive::answer(w);
         int here = 0;
         for (int i = 0; table && i < table->topLevelItemCount(); i++)
             here += table->topLevelItem(i)->text(6).contains(QStringLiteral("is already here"));

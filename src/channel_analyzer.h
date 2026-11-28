@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "backend.h"
+#include "card.h"
 #include "channel_advisor.h"
 #include "race_history.h"
 #include "race_monitor.h"
@@ -131,6 +132,8 @@ protected:
 
 private:
     // ---- el constructor, por bloques de la ventana ----
+    QLayout *buildHeader();
+    QWidget *buildAnswer();
     QWidget *buildSide();
     void addBandsPanel(QVBoxLayout *side);
     void addPilotsPanel(QVBoxLayout *side);
@@ -156,7 +159,13 @@ private:
     void showUnmeasured(const advisor::Advice &a);  // tabla y resumen sin barridos
     // fila de un canal recomendado; mineHere: mis pilotos que ya estan en el (race::already_on)
     void addAdviceRow(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi, const QStringList &mineHere);
-    QString summaryText(const advisor::Advice &a, const QStringList &toMove) const;
+    // la respuesta: que canales usar, en grande; debajo, los avisos; y el color de la tarjeta por el mas grave
+    struct Answer {
+        QString headline, details;
+        Card::Tone tone = Card::Tone::Accent;
+    };
+    Answer answerFor(const advisor::Advice &a, const QStringList &toMove) const;
+    void showAnswer(const Answer &a);
     static QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash);  // "1", "5-7"
     void logAdvice(const advisor::Advice &a, const QStringList &moving);  // al log, solo si cambia
     QString bands() const;
@@ -272,7 +281,9 @@ private:
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
     QPushButton *startBtn_ = nullptr;
     QLabel *bandsTitle_ = nullptr, *pilotsTitle_ = nullptr, *analogLbl_ = nullptr, *hdzLbl_ = nullptr;
-    QLabel *hint_ = nullptr, *state_ = nullptr, *summary_ = nullptr;
+    QLabel *title_ = nullptr, *hint_ = nullptr, *state_ = nullptr;
+    Card *answerCard_ = nullptr;
+    QLabel *headline_ = nullptr, *summary_ = nullptr;
     QVector<QLabel *> legendText_;
     Collapsible *legend_ = nullptr;  // la leyenda, plegable (src/collapsible.h)
     SpectrumView *view_ = nullptr;

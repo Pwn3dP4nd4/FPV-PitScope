@@ -16,6 +16,10 @@
         <translation>Pilotos que vuelan a la vez</translation>
     </message>
     <message>
+        <source>5.8 GHz channels</source>
+        <translation>Canales 5,8 GHz</translation>
+    </message>
+    <message>
         <source>Analog</source>
         <translation>Analógico</translation>
     </message>
@@ -134,6 +138,14 @@
     <message>
         <source>Stops race tracking by itself when no pinned pilot has been seen for about a minute and a half (VTXs off). A pilot that leaves its VTX on after landing keeps it going.</source>
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
+    </message>
+    <message>
+        <source>Measuring...</source>
+        <translation>Midiendo...</translation>
+    </message>
+    <message>
+        <source>Not measured yet</source>
+        <translation>Aún sin medir</translation>
     </message>
     <message>
         <source>History</source>
