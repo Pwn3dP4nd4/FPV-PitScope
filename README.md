@@ -257,7 +257,7 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
    follows each pinned channel (SNR, dropouts, intruders, interference) and, per channel, says whether to move its
    pilot and where (*R3 → F3*) when another free channel would clearly be better. It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings to review or save as CSV
-   afterwards ([details](docs/wiki/Channel-analyzer.md#pinned-channels-and-race-tracking)).
+   afterwards ([details](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Channel-analyzer#pinned-channels-and-race-tracking)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
 step, that step is measured with 10 dB less and corrected). Each step is measured over its
@@ -275,7 +275,7 @@ every network seen is **remembered for 5 minutes**. Each network adds according 
 6 dB) on the channels it covers and, while no traffic has been seen on it (its width is unknown), half that on the
 rest of its block; with traffic, whatever it uses lights up and shows. Blocks follow the chosen **WiFi rules**
 (Europe: no channels 144 or 169–177). The graph shows them as *WiFi 149* or *WiFi 100–112*. What it is based on:
-[docs/wiki/Channel-analyzer.md](docs/wiki/Channel-analyzer.md).
+[5.8 GHz analyzer](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Channel-analyzer), in the wiki.
 Between the chosen ones it requires a minimum spacing (25 MHz between analog; with HDZero, edges must not touch),
 penalises going under the ideal (37, 40 and 37 MHz), avoids 3rd-order intermodulation (2·f1 − f2 of two analog pilots
 on another chosen channel, HDZero too) and, with a
