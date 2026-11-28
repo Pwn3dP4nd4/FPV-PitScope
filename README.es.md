@@ -264,7 +264,7 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    dice si mover a su piloto y a dónde (*R3 → F3*) cuando otro canal libre sería claramente mejor. Puede empezar
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos para
    repasarlo o guardarlo en CSV al acabar
-   ([detalles](docs/wiki/Analizador-de-canales.md#canales-fijados-y-seguimiento-de-carrera)).
+   ([detalles](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Analizador-de-canales#canales-fijados-y-seguimiento-de-carrera)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su
@@ -281,7 +281,7 @@ en cuanto alguien usa esa red se lo come. Como un AP callado se pilla a ratos, c
 minutos**. Cada red suma según su ráfaga más fuerte (hasta 6 dB) en los canales que pisa y, mientras no se le ha
 visto tráfico (no se sabe su ancho), la mitad en el resto de su bloque; con tráfico, lo que usa se enciende y se ve.
 Los bloques siguen las **Reglas WiFi** elegidas (Europa: sin los canales 144 ni 169–177). En la gráfica salen como
-*WiFi 149* o *WiFi 100–112*. En qué se basa: [docs/wiki/Analizador-de-canales.md](docs/wiki/Analizador-de-canales.md). Entre los elegidos exige una separación mínima (25 MHz entre analógicos; con HDZero, que no se toquen
+*WiFi 149* o *WiFi 100–112*. En qué se basa: [Analizador de 5,8 GHz](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Analizador-de-canales), en la wiki. Entre los elegidos exige una separación mínima (25 MHz entre analógicos; con HDZero, que no se toquen
 los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la intermodulación de 3.er orden
 (2·f1 − f2 de dos analógicos sobre otro canal elegido, también HDZero) y,
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
