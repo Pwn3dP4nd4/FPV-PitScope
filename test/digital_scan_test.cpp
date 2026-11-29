@@ -299,7 +299,8 @@ void djiWidthCases() {
             }
             return log;
         };
-        const std::string wifi = asked({Sig::Ofdm, 5792, 36e6, 20, 0.3}), dji = asked({Sig::Ofdm, 5792, 36e6, 15, 1, 1});
+        const std::string wifi = asked({Sig::Ofdm, 5792, 36e6, 20, 0.3});
+        const std::string dji = asked({Sig::Ofdm, 5792, 36e6, 15, 1, 1});
         const bool ok = wifi == "1100000100" && dji == "1111111111";
         std::printf("%-44s %s  WiFi %s, DJI %s\n", "paso lleno: pasos repetidos en 10 barridos", ok ? "ok  " : "FAIL",
                     wifi.c_str(), dji.c_str());
@@ -459,7 +460,8 @@ void djiCloseCases() {
             std::snprintf(name, sizeof name, "DJI 40 MHz en %.1f, eco cada %.0f MHz", mhz, echo / 1e6);
             const auto got = run(full_plan(mhz * 1e6, mhz * 1e6), {s});
             // aqui el paso de 5792 coge un borde y, con esta ondulacion, baja 14.3-14.5 dB (mas que kRippleDb): puede
-            // no verse. Subir el limite lo acerca a los hombros de un DJI real de 20 MHz (17.6 dB)
+            // no verse. Subir el limite lo acerca a lo que baja un paso con un DJI real de 20 MHz (p90 - p10: 16.3 dB
+            // como poco en 3742 ventanas; los 17.6 de take4 son mediana - p10)
             const bool edge = echo == 12e6 && (mhz == 5787 || mhz == 5797);
             if (edge && got.empty()) expect(name, got, K::None, 0);
             else expect(name, got, K::DJI, mhz, 34e6, 41e6);

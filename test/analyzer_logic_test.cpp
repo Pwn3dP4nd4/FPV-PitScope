@@ -68,7 +68,8 @@ QStringList mineShown(const ChannelAnalyzer &w) {
     QStringList out;
     const auto *air = drive::find<QListWidget>(&w, "onTheAir");
     for (int i = 0; i < air->count(); i++)
-        if (air->item(i)->checkState() == Qt::Checked) out << air->item(i)->text().section(QStringLiteral(" MHz"), 0, 0);
+        if (air->item(i)->checkState() == Qt::Checked)
+            out << air->item(i)->text().section(QStringLiteral(" MHz"), 0, 0);
     return out;
 }
 

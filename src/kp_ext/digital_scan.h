@@ -2,7 +2,8 @@
 // llama desde el hilo DSP en cada paso del escaneo, con Radio::set_digital_scan(). No decodifica nada: solo dice que hay una senal digital, su centro y su ancho.
 //
 // Que se busca: un bloque ancho y plano en el espectro (OFDM: todas las subportadoras con la misma potencia,
-// bordes casi verticales), continuo en el tiempo (HDZero emite sin parar; el WiFi va a rafagas), de 12 a 31 MHz.
+// bordes casi verticales), continuo en el tiempo (HDZero emite sin parar; el WiFi va a rafagas), de 12 a 31 MHz. Un
+// DJI va a rafagas con una trama propia (tdd_frame): con ella, de 7 a 41 MHz.
 // El video analogico en FM no es plano (su espectro es el histograma de niveles de la imagen, con picos en el
 // sincronismo y el nivel de negro) y ademas pasa antes por la comprobacion de sincronismo de kepyur.
 //
