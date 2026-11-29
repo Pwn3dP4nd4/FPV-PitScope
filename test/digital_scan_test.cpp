@@ -390,10 +390,10 @@ void djiNextToWifiCases() {
         }
 }
 
-// Un DJI de 20 MHz con hombros y un WiFi a cada lado, a wifi dB del DJI mientras emite
-std::vector<Signal> dji_between_wifi(double mhz, double wifi, double duty, int tdd) {
+// Un DJI de 20 MHz con hombros (0: sin ellos) y un WiFi a cada lado, a wifi dB del DJI mientras emite
+std::vector<Signal> dji_between_wifi(double mhz, double wifi, double duty, int tdd, double shoulder = 17.5) {
     Signal dji{Sig::Ofdm, mhz, 18e6, 40, 1, tdd};
-    dji.shoulder = 17.5;
+    dji.shoulder = shoulder;
     return {dji, {Sig::Ofdm, mhz - 20, 20e6, 40 + wifi, duty}, {Sig::Ofdm, mhz + 20, 20e6, 40 + wifi, duty}};
 }
 
@@ -415,6 +415,28 @@ void djiBetweenWifiCases() {
                 const auto plan = mhz == 5792 ? std::vector<double>{5792e6} : full_plan(mhz * 1e6, mhz * 1e6);
                 expect(name, run(plan, sigs, take), kpx::Kind::DJI, mhz, 17e6, 22e6);
             }
+}
+
+// El WiFi de al lado no sale como otra senal. En esos pasos, gap_floor lo separa del DJI, y en el vecino lo que se
+// cuela del DJI hace que parezca continuo (salia como HDZero estrecho) o que lleve su trama (como DJI)
+void wifiNextToDjiCases() {
+    struct Case {
+        double mhz, wifi, duty;
+        int tdd;
+    };
+    constexpr int kTries = 10;
+    // casos en los que el suelo normal no da ninguna falsa (en 300 muestras de cada uno; en otros si, alguna)
+    for (const Case c : {Case{5785, 0, 0.06, 2}, Case{5785, 6, 0.06, 2}, Case{5792, 4, 0.2, 1}}) {
+        int seen = 0, wrong = 0;
+        for (int k = 0; k < kTries; k++)
+            for (const auto &d :
+                 run(full_plan(c.mhz * 1e6, c.mhz * 1e6), dji_between_wifi(c.mhz, c.wifi, c.duty, c.tdd, 0)))
+                (d.kind == kpx::Kind::DJI && std::fabs(d.centre_hz / 1e6 - c.mhz) <= 1 ? seen : wrong)++;
+        const bool ok = seen > 0 && wrong == 0;
+        std::printf("WiFi (%+.0f dB) junto a un DJI en %.0f, trama %d: no  %s  DJI %d de %d, otras %d\n", c.wifi, c.mhz,
+                    c.tdd, ok ? "ok  " : "FAIL", seen, kTries, wrong);
+        if (!ok) failures++;
+    }
 }
 
 // Con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista un trozo de 12 a 31 MHz: no tapa al de
@@ -632,6 +654,7 @@ int main(int argc, char **argv) {
     djiSurveyCases();
     djiNextToWifiCases();
     djiBetweenWifiCases();
+    wifiNextToDjiCases();
     djiWideRippleCases();
     fullStepMemoryCases();
     newAnalysisCases();

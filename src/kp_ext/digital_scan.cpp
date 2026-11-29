@@ -510,6 +510,9 @@ std::vector<DigitalSignal> DigitalScan::step_done(double centre_hz) {
     remember_full(centre_hz);
     log_blocks(normal_.cur, centre_hz);
     if (hasGapFloor_) log_blocks(filled_.cur, centre_hz, " (gap floor)");
+    // gap_floor es solo para un DJI. Sin su trama (un WiFi al lado), el bloque no se une con el del paso vecino: basta
+    // con que una mitad parezca continua o lleve la trama, y lo que se cuela del DJI daba un DJI o un HDZero falso
+    if (hasGapFloor_) std::erase_if(filled_.cur, [](const WideRegion &r) { return !dji_frame(r.frame_s); });
     std::vector<DigitalSignal> out = merge_views(view_done(normal_, centre_hz), view_done(filled_, centre_hz));
     prevCentre_ = centre_hz;
     havePrev_ = true;
