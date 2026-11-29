@@ -287,6 +287,30 @@ size_t repeat_lag(const std::vector<char> &up, double q, size_t lagLo, size_t la
     return 0;
 }
 
+// Con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista solo trozos suyos: de ahi salen las
+// senales de kMinWidth a kMaxWidth, menos un DJI dentro de otro mas ancho de filled (que tiene su trama en todos los
+// pasos: no es un DJI de 20 MHz unido a un WiFi). Las de filled, si no se solapan con ellas
+std::vector<DigitalSignal> merge_views(const std::vector<DigitalSignal> &normal,
+                                       const std::vector<DigitalSignal> &filled) {
+    std::vector<DigitalSignal> sure;
+    for (const auto &s : normal) {
+        const auto piece_of = [&](const DigitalSignal &wide) {
+            return s.kind == Kind::DJI && wide.width_hz > kMaxWidth &&
+                   std::fabs(s.centre_hz - wide.centre_hz) < wide.width_hz / 2;
+        };
+        if (s.width_hz >= kMinWidth && s.width_hz <= kMaxWidth && std::none_of(filled.begin(), filled.end(), piece_of))
+            sure.push_back(s);
+    }
+    std::vector<DigitalSignal> out = sure;
+    for (const auto &s : filled) {
+        const auto overlaps = [&](const DigitalSignal &o) {
+            return std::fabs(o.centre_hz - s.centre_hz) < (o.width_hz + s.width_hz) / 2;
+        };
+        if (std::none_of(sure.begin(), sure.end(), overlaps)) out.push_back(s);
+    }
+    return out;
+}
+
 void log_blocks(const std::vector<WideRegion> &blocks, double centre_hz) {
     for (const auto &r : blocks)
         KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
@@ -482,18 +506,7 @@ std::vector<DigitalSignal> DigitalScan::step_done(double centre_hz) {
     remember_full(centre_hz);
     log_blocks(normal_.cur, centre_hz);
     if (hasGapFloor_) log_blocks(filled_.cur, centre_hz);
-    // con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista trozos como de uno de 10: de ahi
-    // solo salen las senales de kMinWidth a kMaxWidth. Las demas, si no se solapan con ellas
-    std::vector<DigitalSignal> out;
-    for (const auto &s : view_done(normal_, centre_hz))
-        if (s.width_hz >= kMinWidth && s.width_hz <= kMaxWidth) out.push_back(s);
-    const std::vector<DigitalSignal> sure = out;
-    for (const auto &s : view_done(filled_, centre_hz)) {
-        const auto overlaps = [&](const DigitalSignal &o) {
-            return std::fabs(o.centre_hz - s.centre_hz) < (o.width_hz + s.width_hz) / 2;
-        };
-        if (std::none_of(sure.begin(), sure.end(), overlaps)) out.push_back(s);
-    }
+    std::vector<DigitalSignal> out = merge_views(view_done(normal_, centre_hz), view_done(filled_, centre_hz));
     prevCentre_ = centre_hz;
     havePrev_ = true;
     for (const auto &s : out)

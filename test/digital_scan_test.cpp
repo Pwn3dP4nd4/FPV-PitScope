@@ -10,6 +10,7 @@
 // Las senales son modelos, no capturas reales: HDZero se modela como OFDM continuo y plano de 27 (o 17) MHz porque
 // es lo que se sabe de el (hoja de datos del DM5680: OFDM; 27 MHz segun Divimath). Con una captura real hay que
 // repetir las medidas (Grabar IQ en modo desarrollador).
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <cstdio>
@@ -196,10 +197,11 @@ std::vector<kpx::DigitalSignal> run(const std::vector<double> &plan, const std::
     for (double c : plan) {
         if (take == Take::Survey) analyse(ds, gapped_samples(c, sigs));
         if (take == Take::Scan || ds.wants_timing(c)) analyse(ds, step_samples(c, sigs));
-        for (const auto &d : ds.step_done(c)) {
-            bool dup = false;
-            for (const auto &e : all) dup = dup || std::fabs(e.centre_hz - d.centre_hz) < 4e6;
-            if (!dup) all.push_back(d);
+        for (const auto &d : ds.step_done(c)) {  // como Radio::merge_pilots
+            const auto same = [&](const kpx::DigitalSignal &e) { return std::fabs(e.centre_hz - d.centre_hz) < 4e6; };
+            const auto it = std::find_if(all.begin(), all.end(), same);
+            if (it == all.end()) all.push_back(d);
+            else if (d.snr_db >= it->snr_db - 3) *it = d;
         }
     }
     return all;
@@ -388,6 +390,13 @@ void djiNextToWifiCases() {
         }
 }
 
+// Un DJI de 20 MHz con hombros y un WiFi a cada lado, a wifi dB del DJI mientras emite
+std::vector<Signal> dji_between_wifi(double mhz, double wifi, double duty, int tdd) {
+    Signal dji{Sig::Ofdm, mhz, 18e6, 40, 1, tdd};
+    dji.shoulder = 17.5;
+    return {dji, {Sig::Ofdm, mhz - 20, 20e6, 40 + wifi, duty}, {Sig::Ofdm, mhz + 20, 20e6, 40 + wifi, duty}};
+}
+
 // Con hombros y un WiFi a cada lado que emite poco (6 %): sube la media del espectro, pero casi no cambia cuando emite
 // y calla lo mas bajo, que son los hombros (same_rhythm no lo distingue). Con IQ reales de los dos mezclados se perdian
 // 39 DJI. Entero en un paso (5792), cortado entre dos (5782) y como lo toma el analizador
@@ -400,15 +409,25 @@ void djiBetweenWifiCases() {
     for (const Level l : {Level{-6, 1}, Level{0, 1}, Level{-6, 2}})
         for (double mhz : {5792.0, 5782.0})
             for (Take take : {Take::Scan, Take::Survey}) {
-                Signal dji{Sig::Ofdm, mhz, 18e6, 40, 1, l.tdd};
-                dji.shoulder = 17.5;
-                const Signal below{Sig::Ofdm, mhz - 20, 20e6, 40 + l.wifi, 0.06};
-                const Signal above{Sig::Ofdm, mhz + 20, 20e6, 40 + l.wifi, 0.06};
+                const auto sigs = dji_between_wifi(mhz, l.wifi, 0.06, l.tdd);
                 std::snprintf(name, sizeof name, "%sDJI en %.0f entre WiFi (%+.0f dB), trama %d",
                               take == Take::Survey ? "analizador: " : "", mhz, l.wifi, l.tdd);
                 const auto plan = mhz == 5792 ? std::vector<double>{5792e6} : full_plan(mhz * 1e6, mhz * 1e6);
-                expect(name, run(plan, {dji, below, above}, take), kpx::Kind::DJI, mhz, 17e6, 22e6);
+                expect(name, run(plan, sigs, take), kpx::Kind::DJI, mhz, 17e6, 22e6);
             }
+}
+
+// Con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista un trozo de 12 a 31 MHz: no tapa al de
+// 40 (con 2160 combinaciones de nivel, flancos, trama, eco y posicion, lo tapaba en 75)
+void djiWideRippleCases() {
+    char name[80];
+    for (double snr : {15.0, 25.0, 35.0})
+        for (double echo : {24e6, 30e6}) {
+            Signal s{Sig::Ofdm, 5789, 36e6, snr, 1, 1};
+            s.echo_hz = echo;
+            std::snprintf(name, sizeof name, "DJI 40 MHz %.0f dB, eco cada %.0f MHz: no un trozo", snr, echo / 1e6);
+            expect(name, run(full_plan(5789e6, 5789e6), {s}), kpx::Kind::DJI, 5789, 34e6, 41e6);
+        }
 }
 
 // Cada analisis empieza de cero: ni lo que se dejo de repetir en el anterior ni una repeticion que quedo a medias
@@ -579,6 +598,7 @@ int main(int argc, char **argv) {
     djiSurveyCases();
     djiNextToWifiCases();
     djiBetweenWifiCases();
+    djiWideRippleCases();
     newAnalysisCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
