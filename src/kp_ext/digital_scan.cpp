@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "log.h"       // kepyur: KP_LOGI
 #include "spectrum.h"  // kepyur: kp::fft_inplace
@@ -16,15 +17,40 @@ constexpr double kJoinGap = 0.5e6;     // huecos estrechos dentro del bloque (po
 constexpr double kClipMargin = 0.3e6;  // a menos de esto del borde del margen util: cortado
 constexpr float kMinFlat = 0.8f;       // OFDM ~0.95; FM con imagen, menos
 constexpr float kMinFlatTdd = 0.3f;    // con la trama de DJI (ver step_done)
+constexpr float kMinFlatNarrow = 0.45f;  // y a 10 MHz (ver min_flat_dji)
 constexpr float kMinDuty = 0.9f;       // HDZero emite sin parar; el WiFi va a rafagas
 constexpr double kMinWidth = 12e6, kMaxWidth = 31e6;
+constexpr double kDjiMinWidth = 7e6, kDjiMaxWidth = 41e6;  // con la trama de DJI: a 10 MHz ocupa ~9; a 40, ~36
+constexpr double kMinOverlap = 1e6;    // dos trozos de una senal, en pasos vecinos, se solapan al menos esto
+constexpr float kSkirtDb = 20;         // con gap_floor, los flancos cuentan hasta esto por debajo del nivel del paso
+constexpr float kValleyDb = 14;        // un valle asi separa dos senales; la ondulacion de una real de cerca, ~11 dB
+// Un DJI de 10 MHz no lo es si tiene algo a menos de kAloneGap (el otro trozo de uno de 20 con un corte del
+// multitrayecto; los canales de DJI dejan mas) ni si acaba a menos de kAloneEdge del margen util, donde no se ve que
+// hay al lado. Entero y con ese margen esta siempre en algun paso: se solapan 13 MHz y ocupa ~10
+constexpr double kAloneGap = 3e6, kAloneEdge = 1.5e6, kAloneMinWidth = 0.3e6;
+constexpr int kFullRejects = 2, kFullSkip = 5;  // ver wants_timing()
 constexpr double kHdzWideMin = 22e6, kHdzNarrowMin = 14e6;  // 27 y 17 MHz nominales
 constexpr double kHdzMaxOffMHz = 2;    // centro medido frente al canal (cristales del VTX y del adaptador)
 // tramas TDD (tdd_frame)
+constexpr int kTddFrames = 2, kTddSlice = 256 * kTddFrames;  // rodajas de 2 FFT de 256 (12.8 us a 40 MS/s)
+constexpr size_t kMinSlices = 64;  // para mirar las pausas (gap_floor)
 constexpr double kTddMinFrame = 1e-3, kTddMaxFrame = 4e-3;  // al menos 3 tramas en los 12 ms de un paso
 constexpr double kTddOnMin = 0.15, kTddOnMax = 0.95;        // ni casi callado ni continuo (HDZero)
 constexpr double kTddMinRepeat = 0.7;  // cuanto se repite el patron un periodo despues, descontado el azar (0..1)
 constexpr double kDjiFrame = 2.5e-3, kDjiFrameTol = 0.1e-3;
+
+bool dji_frame(double frame_s) { return std::fabs(frame_s - kDjiFrame) <= kDjiFrameTol; }
+
+// Planitud que se pide a un DJI. A 10 MHz, mas: mide lo mismo de ancho que el FM analogico, que tambien puede dar un
+// "periodo" y es menos plano (un VTX real: 0.14-0.38)
+float min_flat_dji(double width_hz) { return width_hz < kMinWidth ? kMinFlatNarrow : kMinFlatTdd; }
+
+float percentile(std::vector<float> v, size_t pct) {
+    if (v.empty()) return 0;
+    const auto at = v.begin() + static_cast<std::ptrdiff_t>(v.size() * pct / 100);
+    std::nth_element(v.begin(), at, v.end());
+    return *at;
+}
 
 std::vector<float> median_smooth(const std::vector<float> &db, double bin) {
     // como el suavizado de kepyur (spectrum.cpp): mediana en +-0.3 MHz, quita espurias estrechas
@@ -40,37 +66,128 @@ std::vector<float> median_smooth(const std::vector<float> &db, double bin) {
     return sm;
 }
 
-float median_of(std::vector<float> v) {
-    if (v.empty()) return 0;
-    std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
-    return v[v.size() / 2];
+float median_of(std::vector<float> v) { return percentile(std::move(v), 50); }
+
+// Espectro suavizado y los bins de su margen util [lo, hi]: fuera, el filtro del chip cae y bajaria el suelo
+struct Passband {
+    std::vector<float> sm;
+    double bin = 0;
+    int lo = 0, hi = -1;
+    double freq(int i) const { return (i - static_cast<int>(sm.size()) / 2) * bin; }
+    bool usable() const { return hi - lo >= 16; }
+    std::vector<float> levels() const { return {sm.begin() + lo, sm.begin() + hi + 1}; }
+};
+
+Passband passband(const std::vector<float> &db, double fs, double edge_hz) {
+    Passband b;
+    const int n = static_cast<int>(db.size());
+    if (n < 64) return b;
+    b.bin = fs / n;
+    b.sm = median_smooth(db, b.bin);
+    b.lo = n;
+    for (int i = 0; i < n; i++)
+        if (std::fabs(b.freq(i)) < edge_hz) {
+            b.lo = std::min(b.lo, i);
+            b.hi = std::max(b.hi, i);
+        }
+    return b;
+}
+
+// tramos [i, j) por encima del umbral, uniendo los separados por huecos estrechos
+std::vector<std::pair<int, int>> runs_above(const Passband &b, float thr) {
+    std::vector<std::pair<int, int>> runs;
+    for (int i = b.lo; i <= b.hi;) {
+        if (b.sm[i] <= thr) {
+            i++;
+            continue;
+        }
+        int j = i;
+        while (j <= b.hi && b.sm[j] > thr) j++;
+        if (!runs.empty() && (i - runs.back().second) * b.bin <= kJoinGap) runs.back().second = j;
+        else runs.emplace_back(i, j);
+        i = j;
+    }
+    return runs;
+}
+
+// Hay un punto kValleyDb por debajo de lo mas alto que tiene a cada lado
+bool has_valley(const std::vector<float> &v) {
+    if (v.empty()) return false;
+    std::vector<float> right(v);  // lo mas alto desde cada punto hasta el final
+    for (size_t i = v.size() - 1; i-- > 0;) right[i] = std::max(right[i], right[i + 1]);
+    float left = v[0];
+    for (size_t i = 0; i < v.size(); i++) {
+        left = std::max(left, v[i]);
+        if (std::min(left, right[i]) - v[i] >= kValleyDb) return true;
+    }
+    return false;
+}
+
+// El bloque del tramo [i, j): su banda, si esta cortado y su planitud, con snr_db sobre floor
+WideRegion make_region(const Passband &b, int i, int j, double edge_hz, float floor) {
+    WideRegion r;
+    r.f0_hz = b.freq(i) - b.bin / 2;
+    r.f1_hz = b.freq(j - 1) + b.bin / 2;
+    r.clip_lo = r.f0_hz <= -edge_hz + kClipMargin;
+    r.clip_hi = r.f1_hz >= edge_hz - kClipMargin;
+    const std::vector<float> in(b.sm.begin() + i, b.sm.begin() + j);
+    const float top = median_of(in);
+    r.snr_db = top - floor;
+    int flat = 0;
+    for (float v : in) flat += std::fabs(v - top) <= 3.f;
+    r.flat = static_cast<float>(flat) / static_cast<float>(in.size());
+    r.valley = has_valley(in);
+    return r;
+}
+
+// El tramo k no tiene otro (que no sea una espuria) pegado, ni el borde del margen util
+bool is_alone(const Passband &b, const std::vector<std::pair<int, int>> &runs, size_t k, double edge_hz) {
+    const auto [i, j] = runs[k];
+    if (b.freq(i) < -edge_hz + kAloneEdge || b.freq(j - 1) > edge_hz - kAloneEdge) return false;
+    for (size_t o = 0; o < runs.size(); o++) {
+        if (o == k || (runs[o].second - runs[o].first) * b.bin < kAloneMinWidth) continue;
+        const int gap = o < k ? i - runs[o].second : runs[o].first - j;
+        if (gap * b.bin < kAloneGap) return false;
+    }
+    return true;
+}
+
+// Una FFT de 256 (Hann, sin fftshift) tras otra, por rodajas de `frames`: each(rodaja, espectro)
+constexpr int kFft = 256;
+template <class Each>
+void for_each_fft(const cf *x, size_t slices, int frames, Each each) {
+    std::vector<float> win(kFft);
+    for (int i = 0; i < kFft; i++) win[i] = static_cast<float>(0.5 - 0.5 * std::cos(2 * M_PI * i / kFft));
+    std::vector<kp::cf> buf(kFft);
+    for (size_t s = 0; s < slices; s++)
+        for (int fr = 0; fr < frames; fr++) {
+            const cf *src = x + (s * static_cast<size_t>(frames) + static_cast<size_t>(fr)) * kFft;
+            for (int i = 0; i < kFft; i++) buf[i] = src[i] * win[i];
+            kp::fft_inplace(buf.data(), kFft);
+            each(s, buf);
+        }
+}
+
+// Bins de esas FFT entre a y b (Hz)
+std::vector<int> fft_bins(double fs, double a, double b) {
+    std::vector<int> bins;
+    for (int k = 0; k < kFft; k++) {
+        const double f = (k < kFft / 2 ? k : k - kFft) * fs / kFft;
+        if (f >= a && f <= b) bins.push_back(k);
+    }
+    return bins;
 }
 
 // Potencia de x en la banda [f0, f1] (sin el 10 % de cada lado: los bordes caen) por rodajas de `frames` FFT de 256
 // (Hann) seguidas. Vacio si la banda no cae en ningun bin.
 std::vector<double> band_power(const cf *x, size_t slices, int frames, double fs, double f0_hz, double f1_hz) {
-    constexpr int kN = 256;
     const double w = f1_hz - f0_hz;
-    const double a = f0_hz + 0.1 * w, b = f1_hz - 0.1 * w;
-    std::vector<int> bins;
-    for (int k = 0; k < kN; k++) {
-        const double f = (k < kN / 2 ? k : k - kN) * fs / kN;  // sin fftshift
-        if (f >= a && f <= b) bins.push_back(k);
-    }
+    const std::vector<int> bins = fft_bins(fs, f0_hz + 0.1 * w, f1_hz - 0.1 * w);
     if (bins.empty()) return {};
-    std::vector<float> win(kN);
-    for (int i = 0; i < kN; i++) win[i] = static_cast<float>(0.5 - 0.5 * std::cos(2 * M_PI * i / kN));
-    std::vector<kp::cf> buf(kN);
     std::vector<double> p(slices, 0);
-    const size_t slice = static_cast<size_t>(kN) * frames;
-    for (size_t s = 0; s < slices; s++) {
-        for (int fr = 0; fr < frames; fr++) {
-            const cf *src = x + s * slice + static_cast<size_t>(fr) * kN;
-            for (int i = 0; i < kN; i++) buf[i] = src[i] * win[i];
-            kp::fft_inplace(buf.data(), kN);
-            for (int k : bins) p[s] += std::norm(buf[k]);
-        }
-    }
+    for_each_fft(x, slices, frames, [&](size_t s, const std::vector<kp::cf> &spec) {
+        for (int k : bins) p[s] += std::norm(spec[k]);
+    });
     return p;
 }
 
@@ -134,56 +251,53 @@ size_t repeat_lag(const std::vector<char> &up, double q, size_t lagLo, size_t la
 }
 }  // namespace
 
-std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz) {
+std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
+                                          std::optional<float> gap_floor) {
     std::vector<WideRegion> out;
-    const int n = static_cast<int>(db.size());
-    if (n < 64) return out;
-    const double bin = fs / n;
-    const std::vector<float> sm = median_smooth(db, bin);
-    auto freq = [&](int i) { return (i - n / 2) * bin; };
-    // solo dentro del margen util: fuera, el filtro del chip cae y bajaria el suelo
-    int lo = n, hi = -1;
-    for (int i = 0; i < n; i++)
-        if (std::fabs(freq(i)) < edge_hz) {
-            lo = std::min(lo, i);
-            hi = std::max(hi, i);
-        }
-    if (hi - lo < 16) return out;
+    const Passband b = passband(db, fs, edge_hz);
+    if (!b.usable()) return out;
     // suelo: percentil 10 del margen util (una senal de 27 MHz ocupa ~80 % de los 33 MHz)
-    std::vector<float> pb(sm.begin() + lo, sm.begin() + hi + 1);
-    std::nth_element(pb.begin(), pb.begin() + pb.size() / 10, pb.end());
-    const float floor = pb[pb.size() / 10];
-    const float thr = floor + kAboveFloorDb;
-
-    // tramos por encima del umbral, uniendo los separados por huecos estrechos
-    std::vector<std::pair<int, int>> runs;  // [i, j)
-    for (int i = lo; i <= hi;) {
-        if (sm[i] <= thr) {
-            i++;
-            continue;
-        }
-        int j = i;
-        while (j <= hi && sm[j] > thr) j++;
-        if (!runs.empty() && (i - runs.back().second) * bin <= kJoinGap) runs.back().second = j;
-        else runs.emplace_back(i, j);
-        i = j;
+    float floor = percentile(b.levels(), 10);
+    float thr = floor + kAboveFloorDb;
+    if (gap_floor && floor - *gap_floor > kAboveFloorDb) {
+        floor = *gap_floor;
+        thr = std::max(floor + kAboveFloorDb, median_of(b.levels()) - kSkirtDb);
     }
-    for (const auto &[i, j] : runs) {
-        WideRegion r;
-        r.f0_hz = freq(i) - bin / 2;
-        r.f1_hz = freq(j - 1) + bin / 2;
-        if (r.f1_hz - r.f0_hz < kMinVisible) continue;
-        r.clip_lo = r.f0_hz <= -edge_hz + kClipMargin;
-        r.clip_hi = r.f1_hz >= edge_hz - kClipMargin;
-        const std::vector<float> in(sm.begin() + i, sm.begin() + j);
-        const float top = median_of(in);
-        r.snr_db = top - floor;
-        int flat = 0;
-        for (float v : in) flat += std::fabs(v - top) <= 3.f;
-        r.flat = static_cast<float>(flat) / static_cast<float>(in.size());
-        out.push_back(r);
+    const auto runs = runs_above(b, thr);
+    for (size_t k = 0; k < runs.size(); k++) {
+        WideRegion r = make_region(b, runs[k].first, runs[k].second, edge_hz, floor);
+        r.alone = is_alone(b, runs, k, edge_hz);
+        if (r.f1_hz - r.f0_hz >= kMinVisible) out.push_back(r);
     }
     return out;
+}
+
+std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz) {
+    const Passband b = passband(db, fs, edge_hz);
+    const size_t slices = n / kTddSlice;
+    if (!b.usable() || slices < kMinSlices) return std::nullopt;
+    const std::vector<char> up = on_off(band_power(x, slices, kTddFrames, fs, -edge_hz, edge_hz));
+    if (up.empty()) return std::nullopt;
+    std::vector<double> all(kFft, 0), gaps(kFft, 0);
+    size_t quiet = 0;
+    // las rodajas de los bordes de una pausa pueden llevar parte de la rafaga
+    const auto inside_gap = [&](size_t s) { return s > 0 && s + 1 < slices && !up[s - 1] && !up[s] && !up[s + 1]; };
+    for (size_t s = 0; s < slices; s++) quiet += inside_gap(s);
+    if (quiet == 0) return std::nullopt;
+    for_each_fft(x, slices, kTddFrames, [&](size_t s, const std::vector<kp::cf> &spec) {
+        const bool gap = inside_gap(s);
+        for (int k = 0; k < kFft; k++) {
+            all[k] += std::norm(spec[k]) / static_cast<double>(slices);
+            if (gap) gaps[k] += std::norm(spec[k]) / static_cast<double>(quiet);
+        }
+    });
+    // a la escala de db: lo que baja el espectro en las pausas frente al de todo el paso, que es el de db
+    std::vector<float> whole, silent;
+    for (int k : fft_bins(fs, -edge_hz, edge_hz)) {
+        whole.push_back(static_cast<float>(10 * std::log10(all[k] + 1e-9)));
+        silent.push_back(static_cast<float>(10 * std::log10(gaps[k] + 1e-9)));
+    }
+    return median_of(b.levels()) - median_of(whole) + percentile(silent, 10);
 }
 
 float band_duty(const cf *x, size_t n, double fs, double f0_hz, double f1_hz) {
@@ -203,12 +317,10 @@ float band_duty(const cf *x, size_t n, double fs, double f0_hz, double f1_hz) {
 }
 
 double tdd_frame(const cf *x, size_t n, double fs, double f0_hz, double f1_hz) {
-    // potencia en la banda en rodajas de 2 FFT de 256 (12.8 us a 40 MS/s)
-    constexpr int kFrames = 2, kSlice = 256 * kFrames;
-    const size_t slices = n / kSlice;
-    const double sliceS = kSlice / fs;
+    const size_t slices = n / kTddSlice;
+    const double sliceS = kTddSlice / fs;
     if (slices * sliceS < 3 * kTddMinFrame) return 0;
-    const std::vector<double> power = band_power(x, slices, kFrames, fs, f0_hz, f1_hz);
+    const std::vector<double> power = band_power(x, slices, kTddFrames, fs, f0_hz, f1_hz);
     if (power.empty()) return 0;
     std::vector<char> up = on_off(power);
     if (up.empty()) return 0;
@@ -230,8 +342,9 @@ const std::vector<double> &hdzero_channels_mhz() {
 }
 
 Kind classify(double centre_hz, double width_hz, double frame_s) {
-    if (width_hz < kMinWidth || width_hz > kMaxWidth) return Kind::None;
-    if (std::fabs(frame_s - kDjiFrame) <= kDjiFrameTol) return Kind::DJI;
+    const bool dji = dji_frame(frame_s);
+    if (width_hz < (dji ? kDjiMinWidth : kMinWidth) || width_hz > (dji ? kDjiMaxWidth : kMaxWidth)) return Kind::None;
+    if (dji) return Kind::DJI;
     if (frame_s > 0) return Kind::Other;  // HDZero no tiene huecos
     bool onChannel = false;
     for (double c : hdzero_channels_mhz()) onChannel = onChannel || std::fabs(centre_hz / 1e6 - c) <= kHdzMaxOffMHz;
@@ -259,24 +372,54 @@ void DigitalScan::reset() {
 
 void DigitalScan::analyse(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz) {
     edge_ = edge_hz;
-    cur_ = find_wide_regions(db, fs, edge_hz);
+    cur_ = find_wide_regions(db, fs, edge_hz, gap_floor(db, x, n, fs, edge_hz));
     for (auto &r : cur_) {
         r.duty = band_duty(x, n, fs, r.f0_hz, r.f1_hz);
         r.frame_s = tdd_frame(x, n, fs, r.f0_hz, r.f1_hz);
     }
 }
 
-bool DigitalScan::wants_timing() const {
+bool DigitalScan::wants_timing(double centre_hz) {
     for (const auto &r : cur_) {
+        if (r.snr_db < kMinSnrDb) continue;
         const double w = r.f1_hz - r.f0_hz;
+        if (r.through()) {
+            FullStep &f = full_step(centre_hz);
+            askedFull_ = f.skip == 0;
+            if (f.skip > 0) f.skip--;
+            return askedFull_;
+        }
+        if (w > kMaxWidth) continue;
         const bool cut = r.clip_lo || r.clip_hi;  // la otra parte, en el paso vecino
-        if (r.snr_db >= kMinSnrDb && r.flat >= kMinFlatTdd && w <= kMaxWidth && (cut || w >= kMinWidth)) return true;
+        const bool narrow = !cut && w < kMinWidth;
+        if (r.flat < (narrow ? kMinFlatNarrow : kMinFlatTdd)) continue;
+        if (!narrow || (w >= kDjiMinWidth && r.alone)) return true;
     }
     return false;
 }
 
+DigitalScan::FullStep &DigitalScan::full_step(double centre_hz) {
+    for (auto &f : fullSteps_)
+        if (std::fabs(f.centre_hz - centre_hz) < 1e6) return f;
+    fullSteps_.push_back({centre_hz});
+    return fullSteps_.back();
+}
+
+// lo que salio al repetir un paso lleno: si era un DJI, se seguira repitiendo siempre. Una lectura mala no basta para
+// dejar de mirarlo (se perderia un DJI que se esta viendo)
+void DigitalScan::remember_full(double centre_hz) {
+    if (!askedFull_) return;
+    askedFull_ = false;
+    bool dji = false;
+    for (const auto &r : cur_) dji = dji || (r.through() && dji_frame(r.frame_s));
+    FullStep &f = full_step(centre_hz);
+    f.rejected = dji ? 0 : f.rejected + 1;
+    if (f.rejected >= kFullRejects) f.skip = kFullSkip;
+}
+
 std::vector<DigitalSignal> DigitalScan::step_done(double centre_hz) {
-    const std::vector<Abs> now = absolute(centre_hz);
+    remember_full(centre_hz);
+    std::vector<Abs> now = absolute(centre_hz);
     cur_.clear();
     std::vector<Abs> whole;
     for (const auto &a : now)
@@ -296,7 +439,7 @@ std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
     std::vector<Abs> now;
     for (const auto &r : cur_) {
         now.push_back(Abs{centre_hz + r.f0_hz, centre_hz + r.f1_hz, r.clip_lo, r.clip_hi, r.snr_db, r.flat, r.duty,
-                          r.frame_s});
+                          r.frame_s, r.valley, r.alone});
         KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
                 centre_hz / 1e6, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
                 r.clip_lo ? " [cut low]" : "", r.clip_hi ? " [cut high]" : "", r.snr_db, r.flat, r.duty,
@@ -305,21 +448,33 @@ std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
     return now;
 }
 
-// cortada aqui y en el paso anterior, por lados opuestos, y solapadas: una sola senal (se anade a whole)
-void DigitalScan::join_halves(const std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const {
+// Cortada aqui y en el paso anterior, por lados opuestos, y solapadas: una sola senal. Si ya se ve entera, a whole;
+// si aqui tambien sigue por el otro lado (un paso en medio de un DJI de 40 MHz), el trozo de now pasa a ser todo lo
+// visto y lo completa el paso siguiente. Mas ancha que kMaxWidth solo puede ser un DJI: con su trama en los dos, y
+// sin un valle dentro (dos de 20 MHz vecinos y fuertes, con los flancos tapando el hueco).
+void DigitalScan::join_halves(std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const {
     if (!havePrev_ || std::fabs(centre_hz - prevCentre_) > 2 * edge_) return;
     const bool up = centre_hz > prevCentre_;
-    for (const auto &a : now)
+    for (auto &a : now)
         for (const auto &p : prev_) {
             const Abs &lo = up ? p : a, &hi = up ? a : p;
-            if (!lo.clip_hi || lo.clip_lo || !hi.clip_lo || hi.clip_hi) continue;
-            if (std::min(lo.f1, hi.f1) - std::max(lo.f0, hi.f0) < 1e6) continue;
+            if (!lo.clip_hi || !hi.clip_lo || (up ? p.clip_lo : p.clip_hi)) continue;
+            if (std::min(lo.f1, hi.f1) - std::max(lo.f0, hi.f0) < kMinOverlap) continue;
             // plano y continuo: el de la mitad mejor. Cada mitad ve la senal junto al borde de su filtro y uno
             // de los dos pasos la tiene encima de su DC: con un VTX HDZero real en R1 el paso de 5650 MHz media
             // flat 0.6-0.8 y duty 0.5-0.9 y el de 5670 MHz 0.96 y 1.00 en cada escaneo. El WiFi sigue fuera:
             // va a rafagas en las dos mitades.
-            whole.push_back(Abs{lo.f0, hi.f1, false, false, std::max(lo.snr, hi.snr), std::max(lo.flat, hi.flat),
-                                std::max(lo.duty, hi.duty), lo.frame_s > 0 ? lo.frame_s : hi.frame_s});
+            const Abs both{lo.f0, hi.f1, lo.clip_lo, hi.clip_hi, std::max(lo.snr, hi.snr), std::max(lo.flat, hi.flat),
+                           std::max(lo.duty, hi.duty), lo.frame_s > 0 ? lo.frame_s : hi.frame_s,
+                           lo.valley || hi.valley, false};
+            const bool goesOn = both.clip_lo || both.clip_hi;
+            const bool dji = dji_frame(lo.frame_s) && dji_frame(hi.frame_s);
+            if ((!dji || both.valley) && (goesOn || both.f1 - both.f0 > kMaxWidth)) continue;
+            if (goesOn) {
+                a = both;
+                break;
+            }
+            whole.push_back(both);
         }
 }
 
@@ -332,8 +487,10 @@ std::optional<DigitalSignal> DigitalScan::accept(const Abs &a) {
     // Solo con la trama de DJI: el FM analogico tambien puede dar un "periodo" (el contenido de la imagen; un VTX
     // real en R4 daba 1.0-1.3 ms con flat 0.14-0.38), asi que cualquier otra trama tiene que ser plana como siempre
     const bool tdd = a.frame_s > 0;
-    const bool dji = std::fabs(a.frame_s - kDjiFrame) <= kDjiFrameTol;
-    if (a.snr < kMinSnrDb || a.flat < (dji ? kMinFlatTdd : kMinFlat) || (!tdd && a.duty < kMinDuty)) return std::nullopt;
+    const bool dji = dji_frame(a.frame_s);
+    const float min_flat = dji ? min_flat_dji(a.f1 - a.f0) : kMinFlat;
+    if (dji && a.f1 - a.f0 < kMinWidth && !a.alone) return std::nullopt;
+    if (a.snr < kMinSnrDb || a.flat < min_flat || (!tdd && a.duty < kMinDuty)) return std::nullopt;
     DigitalSignal s;
     s.centre_hz = (a.f0 + a.f1) / 2;
     s.width_hz = a.f1 - a.f0;

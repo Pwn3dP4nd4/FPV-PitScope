@@ -764,7 +764,7 @@ bool Radio::spectrum_step(double req) {
   // spectrum only (2.4 GHz): no video sync or digital checks, just the spectrum of every step
   if (sv.spectrum_only) _humps.clear();
   if (_digital && !sv.spectrum_only) _digital->analyse(psd_db, x.data(), x.size(), kFs, kEdge);
-  const bool digital_timing = gapped && !sv.spectrum_only && _digital && _digital->wants_timing();
+  const bool digital_timing = gapped && !sv.spectrum_only && _digital && _digital->wants_timing(_cap_centre);
   if (digital_timing) KP_LOGI("survey: %.1f MHz taken again streaming, for the digital scan", req / 1e6);
   if (_pass == SurveyPass::DigitalRecheck) _humps.clear();  // already checked: no second sync check
   if (!sv.survey) {  // the survey keeps its fixed steps: they tile its spectrum

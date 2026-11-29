@@ -320,9 +320,11 @@ does:
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
    marked *HDZero* (22-31 MHz centred on an HDZero channel: R1-R8, E1, F1, F2, F4, L1-L8), *HDZero narrow* (14-22
-   MHz on an HDZero channel) or another digital signal. Each scan step sees ±16.5 MHz and steps are 20 MHz apart,
+   MHz on an HDZero channel) or another digital signal. *DJI* (10, 20 or 40 MHz mode: about 9, 18 or 36 MHz wide) is
+   told apart by its frame, which repeats every 2.5 ms. Each scan step sees ±16.5 MHz and steps are 20 MHz apart,
    so a 27 MHz signal hardly ever fits in one: when a step sees it cut by one edge and the previous step by the
-   other, the two are joined. After a scan the strongest **analog** pilot is tuned, never a digital one.
+   other, the two are joined (a 40 MHz DJI may take three steps, all of them with its frame). After a scan the
+   strongest **analog** pilot is tuned, never a digital one.
 2. **Records its signal** for analysis: click the HDZero pilot (a notice replaces the picture) and, in developer
    mode, **Record IQ 5 s** at **40 MS/s** (at 20 MS/s, the Windows default, only part of the 27 MHz fits). The
    `.json` lists the stream gaps (`gaps`, `gap_at`: the file sample after each one) and the `.sigmf-meta` marks them
@@ -330,7 +332,12 @@ does:
 
 Known limits: the detector has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
 and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **not with a real HDZero VTX**; the
-thresholds may need tuning with real captures. A 17 MHz signal from another system centred on an HDZero channel
+thresholds may need tuning with real captures. The DJI frame was measured with a real VTX in 20 MHz mode only: the
+10 and 40 MHz modes are tested with synthetic signals that assume the same frame (with the skirts and ripple measured
+on a close 20 MHz one), and 60 MHz (O4) is not detected. A 10 MHz DJI with strong multipath (ripple that repeats every
+6 MHz or so) is missed: it looks as uneven as analog FM. Two 20 MHz DJI side by side (O4 channels 1 and 2) came out as
+one of 40 MHz in none of the synthetic tests, but depending on where the scan steps fall one of them, or both, may be
+missed. A 17 MHz signal from another system centred on an HDZero channel
 would be marked *HDZero narrow*. A channel selection that does not centre a step on the HDZero channel (e.g. the
 whole F band), or L1 at the end of the sweep, may miss it.
 

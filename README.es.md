@@ -328,9 +328,11 @@ Lo que hace:
 1. **Lo detecta al escanear.** Busca bloques anchos y planos en el espectro (así es una señal OFDM), presentes todo
    el tiempo (HDZero emite sin parar; el WiFi va a ráfagas). Por ancho y frecuencia los marca como *HDZero*
    (22-31 MHz centrado en un canal de HDZero: R1-R8, E1, F1, F2, F4, L1-L8), *HDZero estrecho* (14-22 MHz en un canal
-   de HDZero) u otra señal digital. Cada paso del escaneo ve ±16,5 MHz y los pasos van cada 20 MHz, así que una
+   de HDZero) u otra señal digital. *DJI* (modos de 10, 20 o 40 MHz: ocupa unos 9, 18 o 36 MHz) se distingue por su
+   trama, que se repite cada 2,5 ms. Cada paso del escaneo ve ±16,5 MHz y los pasos van cada 20 MHz, así que una
    señal de 27 MHz casi nunca cabe en uno: si un paso la ve cortada por un borde y el anterior por el otro, se
-   unen. Al terminar el escaneo se sintoniza el piloto **analógico** más fuerte, nunca uno digital.
+   unen (un DJI de 40 MHz puede ocupar tres pasos, todos con su trama). Al terminar el escaneo se sintoniza el
+   piloto **analógico** más fuerte, nunca uno digital.
 2. **Graba su señal** para analizarla: clic en el piloto HDZero (en lugar de imagen sale un aviso) y, en modo
    desarrollador, **Grabar IQ 5 s** a **40 MS/s** (a 20 MS/s, lo que usa Windows por defecto, solo cabe parte de los
    27 MHz). El `.json` anota los huecos del flujo (`gaps`, `gap_at`: muestra del fichero tras cada uno) y el
@@ -338,7 +340,12 @@ Lo que hace:
 
 Límites conocidos: el detector se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
 de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **no con un VTX HDZero real**; los
-umbrales pueden necesitar ajuste con capturas de verdad. Una señal de 17 MHz de otro sistema centrada en un canal de
+umbrales pueden necesitar ajuste con capturas de verdad. La trama de DJI solo se ha medido con un VTX real en el modo
+de 20 MHz: los de 10 y 40 MHz se han probado con señales sintéticas que suponen la misma (con los flancos y la
+ondulación medidos en uno de 20 MHz de cerca), y el de 60 MHz (O4) no se detecta. Un DJI de 10 MHz con mucho
+multitrayecto (ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Dos DJI de
+20 MHz seguidos (canales 1 y 2 del O4) no han salido como uno de 40 MHz en ninguna prueba sintética, pero según dónde
+caigan los pasos puede no verse uno de ellos, o ninguno. Una señal de 17 MHz de otro sistema centrada en un canal de
 HDZero se marcaría como *HDZero estrecho*. Con una selección de canales que no centre un paso en el canal HDZero
 (p. ej. la banda F entera) o en L1, en el extremo del barrido, puede no verse.
 

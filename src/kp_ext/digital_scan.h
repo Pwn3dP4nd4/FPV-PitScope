@@ -7,7 +7,8 @@
 // sincronismo y el nivel de negro) y ademas pasa antes por la comprobacion de sincronismo de kepyur.
 //
 // Cada paso del escaneo ve +-16.5 MHz y los pasos van cada 20 MHz: una senal de 27 MHz casi nunca cabe entera
-// en uno. Si un paso la ve cortada por un borde y el paso anterior la vio cortada por el otro, se unen.
+// en uno. Si un paso la ve cortada por un borde y el paso anterior la vio cortada por el otro, se unen. Un DJI de
+// 40 MHz (~36) puede llenar ademas el paso de en medio (gap_floor): se unen los tres, si todos tienen su trama.
 #pragma once
 #include <complex>
 #include <cstddef>
@@ -26,10 +27,20 @@ struct WideRegion {
     float flat = 0;                         // fraccion del bloque a menos de 3 dB de su nivel mediano
     float duty = 0;                         // fraccion de rodajas de ~0.1 ms en las que el bloque esta presente
     double frame_s = 0;                     // periodo de trama TDD (tdd_frame), 0 = sin huecos regulares
+    bool valley = false;                    // un valle hondo dentro: dos senales vecinas con los flancos juntos
+    bool alone = false;                     // sin otra cosa pegada (ni el borde del margen util): no es un trozo
+    bool through() const { return clip_lo && clip_hi; }  // llena el paso de lado a lado
 };
 
 // db: espectro en dB con fftshift (kp::Psd::db()), fs: muestreo, edge_hz: margen util (+-) alrededor del centro.
-std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz);
+// gap_floor: si el suelo que se ve en el espectro lo supera en mas de 6 dB es la propia senal, y se usa este.
+std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
+                                          std::optional<float> gap_floor = std::nullopt);
+
+// Suelo de ruido (dB, en la escala de db) medido en las pausas de lo que emite a rafagas, nullopt si nada lo hace. Una
+// senal que llena el paso (DJI de 40 MHz) no deja ruido a la vista en frecuencia, pero si en el tiempo, entre sus
+// rafagas. Vale tambien con muestras a huecos.
+std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
 
 // Continuidad en el tiempo de la banda [f0, f1] (relativa al centro) en las muestras x.
 float band_duty(const cf *x, size_t n, double fs, double f0_hz, double f1_hz);
@@ -42,7 +53,8 @@ float band_duty(const cf *x, size_t n, double fs, double f0_hz, double f1_hz);
 double tdd_frame(const cf *x, size_t n, double fs, double f0_hz, double f1_hz);
 
 enum class Kind { None, HDZero, HDZeroNarrow, DJI, Other };
-// Que parece por ancho, frecuencia y trama: con trama TDD de 2.5 ms, DJI (aunque este en un canal de HDZero); sin
+// Que parece por ancho, frecuencia y trama: con trama TDD de 2.5 ms, DJI (de 10, 20 o 40 MHz: ocupa ~9, ~18 o ~36;
+// la trama solo se ha medido a 20), aunque este en un canal de HDZero; sin
 // trama, HDZero (27 MHz, "wide") o HDZero estrecho (17 MHz, 540p60) si esta centrado en un canal de HDZero; si no,
 // "otra senal digital" (Walksnail...).
 Kind classify(double centre_hz, double width_hz, double frame_s = 0);
@@ -63,7 +75,9 @@ public:
     void analyse(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
     // Hay en el ultimo analyse() un bloque que podria ser una senal digital: su duty y su trama solo valen con
     // muestras seguidas (el survey las toma a huecos y repite el paso seguido si esto dice que si)
-    bool wants_timing() const;
+    // Un paso lleno de lado a lado que no era un DJI (WiFi de 40-80 MHz con trafico) no se repite en cada barrido: tras
+    // dos seguidos sin su trama, se deja kFullSkip barridos. Se recuerda de un barrido a otro (reset() no lo borra).
+    bool wants_timing(double centre_hz);
     // Senales completas en este paso, o uniendo este paso con el anterior. centre_hz: centro real del paso.
     std::vector<DigitalSignal> step_done(double centre_hz);
 
@@ -73,12 +87,22 @@ private:
         bool clip_lo, clip_hi;
         float snr, flat, duty;
         double frame_s;
+        bool valley, alone;
     };
+    struct FullStep {  // un paso que se vio lleno de lado a lado y se repitio
+        double centre_hz;
+        int rejected = 0;  // veces seguidas que no era un DJI
+        int skip = 0;      // barridos que quedan sin repetirlo
+    };
+    FullStep &full_step(double centre_hz);
+    void remember_full(double centre_hz);
     std::vector<Abs> absolute(double centre_hz) const;
-    void join_halves(const std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const;
+    void join_halves(std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const;
     static std::optional<DigitalSignal> accept(const Abs &a);
     std::vector<WideRegion> cur_;
     std::vector<Abs> prev_;
+    std::vector<FullStep> fullSteps_;
+    bool askedFull_ = false;  // wants_timing() pidio repetir este paso por estar lleno
     double prevCentre_ = 0, edge_ = 16.5e6;
     bool havePrev_ = false;
 };
