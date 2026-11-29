@@ -374,6 +374,19 @@ void djiSurveyCases() {
         }
 }
 
+// Un DJI de 20 MHz con un WiFi pegado, unos dB por debajo, que ocupa el resto del paso: entre los dos lo llenan, pero
+// son dos senales
+void djiNextToWifiCases() {
+    char name[80];
+    for (double wifi : {22.0, 24.0, 26.0})  // a rafagas (30 %): su media, ~5 dB menos
+        for (int tdd : {1, 2}) {
+            if (wifi == 26 && tdd == 2) continue;  // con esa trama, de media, el DJI no llega a 8 dB sobre el WiFi
+            std::snprintf(name, sizeof name, "DJI 20 MHz 33 dB y WiFi %.0f dB pegado, trama %d", wifi, tdd);
+            expect(name, run({5792e6}, {{Sig::Ofdm, 5785, 18e6, 33, 1, tdd}, {Sig::Ofdm, 5805, 20e6, wifi, 0.3}}),
+                   kpx::Kind::DJI, 5785, 17e6, 22e6);
+        }
+}
+
 // De cerca: flancos, ondulacion y cortes del multitrayecto
 void djiCloseCases() {
     using K = kpx::Kind;
@@ -512,6 +525,7 @@ int main(int argc, char **argv) {
     djiShoulderCases();
     djiWideShoulderCases();
     djiSurveyCases();
+    djiNextToWifiCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
     expect("WiFi 40 MHz continuo en 5775: no", run(full_plan(5775e6, 5775e6), {{Sig::Ofdm, 5775, 38e6, 20, 1}}),

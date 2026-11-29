@@ -33,14 +33,13 @@ struct WideRegion {
 };
 
 // db: espectro en dB con fftshift (kp::Psd::db()), fs: muestreo, edge_hz: margen util (+-) alrededor del centro.
-// gap_floor: si una senal llena el paso (el espectro es casi igual de alto en todo el paso y su suelo supera a este en
-// mas de 6 dB), el suelo que se ve es la propia senal, y se usa este.
+// gap_floor: el de abajo. Si el suelo que se ve lo supera en mas de 6 dB, es la propia senal, y se usa este.
 std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
                                           std::optional<float> gap_floor = std::nullopt);
 
-// Suelo de ruido (dB, en la escala de db) medido en las pausas de lo que emite a rafagas, nullopt si nada lo hace. Una
-// senal que llena el paso (DJI de 40 MHz) no deja ruido a la vista en frecuencia, pero si en el tiempo, entre sus
-// rafagas. Vale tambien con muestras a huecos.
+// Suelo de ruido (dB, en la escala de db) medido en las pausas de una senal a rafagas que llena el paso (DJI de
+// 40 MHz): no deja ruido a la vista en frecuencia, pero si en el tiempo. Solo si el espectro es casi igual de alto en
+// todo el paso y lo mas bajo emite y calla con el resto; si no, nullopt. Vale tambien con muestras a huecos.
 std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
 
 // Continuidad en el tiempo de la banda [f0, f1] (relativa al centro) en las muestras x.

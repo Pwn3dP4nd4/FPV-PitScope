@@ -38,6 +38,7 @@ constexpr int kTddFrames = 2, kTddSlice = 256 * kTddFrames;  // rodajas de 2 FFT
 constexpr size_t kMinSlices = 64;  // para mirar las pausas (gap_floor)
 constexpr double kTddMinFrame = 1e-3, kTddMaxFrame = 4e-3;  // al menos 3 tramas en los 12 ms de un paso
 constexpr double kTddOnMin = 0.15, kTddOnMax = 0.95;        // ni casi callado ni continuo (HDZero)
+constexpr double kSameRhythm = 0.8;    // dos partes del paso son la misma senal (same_rhythm, 0..1)
 constexpr double kTddMinRepeat = 0.7;  // cuanto se repite el patron un periodo despues, descontado el azar (0..1)
 constexpr double kDjiFrame = 2.5e-3, kDjiFrameTol = 0.1e-3;
 
@@ -188,17 +189,21 @@ std::vector<int> fft_bins(double fs, double a, double b) {
     return bins;
 }
 
-// Potencia de x en la banda [f0, f1] (sin el 10 % de cada lado: los bordes caen) por rodajas de `frames` FFT de 256
-// (Hann) seguidas. Vacio si la banda no cae en ningun bin.
-std::vector<double> band_power(const cf *x, size_t slices, int frames, double fs, double f0_hz, double f1_hz) {
-    const double w = f1_hz - f0_hz;
-    const std::vector<int> bins = fft_bins(fs, f0_hz + 0.1 * w, f1_hz - 0.1 * w);
+// Potencia de x en esos bins por rodajas de `frames` FFT de 256 seguidas. Vacio si no hay bins
+std::vector<double> bins_power(const cf *x, size_t slices, int frames, const std::vector<int> &bins) {
     if (bins.empty()) return {};
     std::vector<double> p(slices, 0);
     for_each_fft(x, slices, frames, [&](size_t s, const std::vector<kp::cf> &spec) {
         for (int k : bins) p[s] += std::norm(spec[k]);
     });
     return p;
+}
+
+// Potencia de x en la banda [f0, f1] (sin el 10 % de cada lado: los bordes caen) por rodajas de `frames` FFT de 256
+// (Hann) seguidas. Vacio si la banda no cae en ningun bin.
+std::vector<double> band_power(const cf *x, size_t slices, int frames, double fs, double f0_hz, double f1_hz) {
+    const double w = f1_hz - f0_hz;
+    return bins_power(x, slices, frames, fft_bins(fs, f0_hz + 0.1 * w, f1_hz - 0.1 * w));
 }
 
 // Emitiendo (1) / hueco (0) por rodaja: a medio camino (en dB) entre el ruido (percentil 5: los huecos) y el nivel
@@ -215,6 +220,28 @@ std::vector<char> on_off(const std::vector<double> &power) {
     std::vector<char> up(n);
     for (size_t i = 0; i < n; i++) up[i] = p[i] > thr;
     return up;
+}
+
+// El 10 % de los bins con menos potencia: de donde sale el suelo aparente
+std::vector<int> lowest(const std::vector<double> &power, std::vector<int> bins) {
+    std::sort(bins.begin(), bins.end(), [&](int a, int b) { return power[a] < power[b]; });
+    bins.resize(bins.size() / 10);
+    return bins;
+}
+
+// Los dos emiten y callan a la vez (coincidencias, descontado el azar). Si lo mas bajo de un paso lleno no lo hace con
+// el resto, son dos senales (un DJI de 20 MHz y un WiFi pegado), no una que lo llena
+bool same_rhythm(const std::vector<char> &a, const std::vector<char> &b) {
+    if (a.empty() || a.size() != b.size()) return false;
+    double same = 0, qa = 0, qb = 0;
+    for (size_t i = 0; i < a.size(); i++) {
+        same += a[i] == b[i];
+        qa += a[i];
+        qb += b[i];
+    }
+    const double n = static_cast<double>(a.size());
+    const double chance = (qa * qb + (n - qa) * (n - qb)) / (n * n);
+    return chance < 1 && (same / n - chance) / (1 - chance) >= kSameRhythm;
 }
 
 // Con poca SNR alguna rodaja de ruido cae bajo el umbral en mitad de una rafaga: huecos de menos de 3 rodajas
@@ -269,10 +296,7 @@ std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double f
     // suelo: percentil 10 del margen util (una senal de 27 MHz ocupa ~80 % de los 33 MHz)
     float floor = percentile(b.levels(), 10);
     float thr = floor + kAboveFloorDb;
-    // Paso lleno: lo mas bajo no es ruido y, ademas, es casi tan alto como lo mas alto. Sin lo segundo, los hombros de
-    // un DJI de 20 MHz fuerte (a 17.8 dB de su nivel, medido) pasaban por senal y el bloque llegaba a los dos bordes
-    const bool full = percentile(b.levels(), 90) - floor < kRippleDb;
-    if (full && gap_floor && floor - *gap_floor > kAboveFloorDb) {
+    if (gap_floor && floor - *gap_floor > kAboveFloorDb) {
         floor = *gap_floor;
         thr = std::max(floor + kAboveFloorDb, median_of(b.levels()) - kSkirtDb);
     }
@@ -289,6 +313,9 @@ std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t
     const Passband b = passband(db, fs, edge_hz);
     const size_t slices = n / kTddSlice;
     if (!b.usable() || slices < kMinSlices) return std::nullopt;
+    // Paso lleno: lo mas bajo es casi tan alto como lo mas alto. Si no, los hombros de un DJI de 20 MHz fuerte (a
+    // 17.8 dB de su nivel, medido) pasaban por senal y el bloque llegaba a los dos bordes
+    if (percentile(b.levels(), 90) - percentile(b.levels(), 10) >= kRippleDb) return std::nullopt;
     const std::vector<char> up = on_off(band_power(x, slices, kTddFrames, fs, -edge_hz, edge_hz));
     if (up.empty()) return std::nullopt;
     std::vector<double> all(kFft, 0), gaps(kFft, 0);
@@ -304,9 +331,11 @@ std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t
             if (gap) gaps[k] += std::norm(spec[k]) / static_cast<double>(quiet);
         }
     });
+    const std::vector<int> bins = fft_bins(fs, -edge_hz, edge_hz);
+    if (!same_rhythm(up, on_off(bins_power(x, slices, kTddFrames, lowest(all, bins))))) return std::nullopt;
     // a la escala de db: lo que baja el espectro en las pausas frente al de todo el paso, que es el de db
     std::vector<float> whole, silent;
-    for (int k : fft_bins(fs, -edge_hz, edge_hz)) {
+    for (int k : bins) {
         whole.push_back(static_cast<float>(10 * std::log10(all[k] + 1e-9)));
         silent.push_back(static_cast<float>(10 * std::log10(gaps[k] + 1e-9)));
     }
