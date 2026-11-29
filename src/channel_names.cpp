@@ -40,10 +40,10 @@ double channelMHz(const QString &name) {
     return 0;
 }
 
-Resolved resolve(double mhz, bool digital) {
+Resolved resolve(double mhz, VideoSystem system) {
     Resolved r;
-    if (mhz <= 0) return r;
-    if (digital) {
+    if (mhz <= 0 || (system != VideoSystem::Analog && system != VideoSystem::HDZero)) return r;
+    if (system == VideoSystem::HDZero) {
         const kp::FpvChannel *best = nullptr;
         double bd = 3.0;
         for (const auto &c : kp::fpv_channels()) {
@@ -86,7 +86,7 @@ Resolved resolve(double mhz, bool digital) {
 }
 
 void apply(Pilot &p) {
-    const Resolved r = resolve(p.freqMHz, p.isDigital());
+    const Resolved r = resolve(p.freqMHz, p.system());
     p.name = r.name;
     p.altNames = r.alternatives;
     p.nameChosen = r.chosen;

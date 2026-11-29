@@ -200,7 +200,8 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
   With **Options → Experimental mode (HDZero)** on, **digital signals** are listed too, in italics: *HDZero* (27 MHz), *HDZero narrow* (17 MHz, 540p60 mode) or
-  another digital signal with its width (DJI, Walksnail...). Their video can't be shown (see
+  another digital signal with its width (DJI, Walksnail...). Only HDZero ones get a channel name; the others show
+  their MHz. Their video can't be shown (see
   [HDZero](#hdzero-experimental)); they tell you which channels are taken and can be recorded.
 - **Options → Developer mode** (off by default, remembered) shows the tools a normal user doesn't need:
   sample rate 40/20 MS/s and gain (AGC or fixed), **Record IQ 5 s** (saves

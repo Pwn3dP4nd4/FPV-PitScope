@@ -60,8 +60,14 @@ void osdCases() {
     Pilot hdz;
     hdz.digital = QStringLiteral("hdzero");
     hdz.freqMHz = 5769;
-    checkText(statustext::osd(w, &hdz), QStringLiteral("R4/A6/B3  5769 MHz  HDZero (digital, no picture)"),
-              "OSD viendo una senal digital: sin imagen");
+    checkText(statustext::osd(w, &hdz), QStringLiteral("R4  5769 MHz  HDZero (digital, no picture)"),
+              "OSD viendo HDZero: su canal, sin imagen");
+    Pilot dji;
+    dji.digital = QStringLiteral("dji");
+    dji.freqMHz = 5769;
+    dji.bwMHz = 18;
+    checkText(statustext::osd(w, &dji), QStringLiteral("5769 MHz  DJI 18 MHz (digital, no picture)"),
+              "OSD viendo DJI: sin canal, que no es ni analogico ni HDZero");
 
     RadioStatus idle = watching(0);
     idle.mode = QStringLiteral("idle");

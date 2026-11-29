@@ -9,6 +9,9 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+
+#include "video_system.h"
+
 struct Pilot {
     double freqMHz = 0;
     double snrDb = 0;
@@ -23,6 +26,11 @@ struct Pilot {
     QStringList altNames;
     bool nameChosen = false;
     bool isDigital() const { return !digital.isEmpty(); }
+    VideoSystem system() const {
+        if (!isDigital()) return VideoSystem::Analog;
+        if (digital.startsWith(QLatin1String("hdzero"))) return VideoSystem::HDZero;  // ancho o estrecho
+        return digital == QLatin1String("dji") ? VideoSystem::Dji : VideoSystem::OtherDigital;
+    }
 };
 
 // Resumen de fpv::Radio::status_json() para la GUI.

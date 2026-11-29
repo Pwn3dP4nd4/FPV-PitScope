@@ -203,7 +203,8 @@ español, inglés en otro caso).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero
   y el analizador). Elegir un canal en el desplegable cuenta igual.
   Con **Opciones → Modo experimental (HDZero)** activado, las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz), *HDZero estrecho* (17 MHz,
-  modo 540p60) u otra señal digital con su ancho (DJI, Walksnail...). Su vídeo no se puede ver (ver
+  modo 540p60) u otra señal digital con su ancho (DJI, Walksnail...). Solo las HDZero llevan nombre de canal; de las
+  demás salen sus MHz. Su vídeo no se puede ver (ver
   [HDZero](#hdzero-experimental)); sirve para saber qué canales están ocupados y para grabar su señal.
 - **Opciones → Modo desarrollador** (desactivado por defecto, se recuerda) muestra lo que un usuario normal no
   necesita: muestreo 40/20 MS/s y ganancia (AGC o fija), **Grabar IQ 5 s** (guarda

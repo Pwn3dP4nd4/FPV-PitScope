@@ -6,6 +6,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "video_system.h"
+
 struct Pilot;
 
 namespace chnames {
@@ -21,8 +23,10 @@ struct Resolved {
 };
 
 // Analogico: los canales a kWindowMHz, Raceband primero (luego F, A, B, E, L) salvo que el usuario haya elegido
-// uno de ellos. Digital (HDZero): solo los canales que usa HDZero (R, L, E1, F1, F2, F4), a 3 MHz; no hay dudas.
-Resolved resolve(double mhz, bool digital = false);
+// uno de ellos. HDZero: solo los canales que usa (R, L, E1, F1, F2, F4), a 3 MHz; no hay dudas.
+// Las demas digitales (DJI, Walksnail...), ninguno: los suyos son otros, varios a 1-5 MHz de uno de HDZero o analogico
+// (DJI 5705, 5768.5, 5804.5), y cambian con el modelo y la region. Se muestran sus MHz.
+Resolved resolve(double mhz, VideoSystem system = VideoSystem::Analog);
 // Pone name/altNames/nameChosen del piloto segun resolve()
 void apply(Pilot &p);
 // Lo que apply() dejo en el piloto (ambiguous(), label(): "R5/A4" mientras no se elija cual es)
