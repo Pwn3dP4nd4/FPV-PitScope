@@ -170,15 +170,32 @@ std::vector<double> full_plan(double from, double to) {
     return p;
 }
 
-std::vector<kpx::DigitalSignal> run(const std::vector<double> &plan, const std::vector<Signal> &sigs) {
+void analyse(kpx::DigitalScan &ds, const std::vector<cf> &x) {
+    kp::Psd psd(1024);
+    psd.add(x.data(), x.size());
+    ds.analyse(psd.db(), x.data(), x.size(), kFs, kEdge);
+}
+
+// Lo que toma el analizador: ~0.2 ms seguidos y un hueco igual (un DJI real, con su trama de 2.5 ms, daba 1.28)
+std::vector<cf> gapped_samples(double centre_hz, const std::vector<Signal> &sigs) {
+    constexpr size_t kBank = 8192;
+    const auto all = step_samples(centre_hz, sigs, 2 * kStepSamples);
+    std::vector<cf> x;
+    for (size_t i = 0; i < all.size() && x.size() < kStepSamples; i++)
+        if (i / kBank % 2 == 0) x.push_back(all[i]);
+    return x;
+}
+
+enum class Take { Scan, Survey };  // Survey, como el analizador: a huecos, y otra vez seguido si lo pide wants_timing()
+
+std::vector<kpx::DigitalSignal> run(const std::vector<double> &plan, const std::vector<Signal> &sigs,
+                                    Take take = Take::Scan) {
     kpx::DigitalScan ds;
     ds.reset();
     std::vector<kpx::DigitalSignal> all;
     for (double c : plan) {
-        const auto x = step_samples(c, sigs);
-        kp::Psd psd(1024);
-        psd.add(x.data(), x.size());
-        ds.analyse(psd.db(), x.data(), x.size(), kFs, kEdge);
+        if (take == Take::Survey) analyse(ds, gapped_samples(c, sigs));
+        if (take == Take::Scan || ds.wants_timing(c)) analyse(ds, step_samples(c, sigs));
         for (const auto &d : ds.step_done(c)) {
             bool dup = false;
             for (const auto &e : all) dup = dup || std::fabs(e.centre_hz - d.centre_hz) < 4e6;
@@ -345,6 +362,18 @@ void djiWideShoulderCases() {
             }
 }
 
+// En el analizador: en todas las posiciones frente a los pasos. En 5789.5 y 5794.5, el paso de 5792 ve 32 MHz de uno
+// de 40, cortados por un solo borde
+void djiSurveyCases() {
+    char name[80];
+    for (double width : {18e6, 36e6})
+        for (double mhz = 5782; mhz < 5802; mhz += 2.5) {
+            std::snprintf(name, sizeof name, "analizador: DJI de %.0f MHz en %.1f", width / 1e6, mhz);
+            expect(name, run(full_plan(mhz * 1e6, mhz * 1e6), {{Sig::Ofdm, mhz, width, 20, 1, 1}}, Take::Survey),
+                   kpx::Kind::DJI, mhz, width - 2e6, width + 4e6);
+        }
+}
+
 // De cerca: flancos, ondulacion y cortes del multitrayecto
 void djiCloseCases() {
     using K = kpx::Kind;
@@ -482,6 +511,7 @@ int main(int argc, char **argv) {
     djiCloseCases();
     djiShoulderCases();
     djiWideShoulderCases();
+    djiSurveyCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
     expect("WiFi 40 MHz continuo en 5775: no", run(full_plan(5775e6, 5775e6), {{Sig::Ofdm, 5775, 38e6, 20, 1}}),

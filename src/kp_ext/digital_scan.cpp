@@ -396,13 +396,12 @@ bool DigitalScan::wants_timing(double centre_hz) {
     for (const auto &r : cur_) {
         if (r.snr_db < kMinSnrDb) continue;
         const double w = r.f1_hz - r.f0_hz;
-        if (r.through()) {
+        if (w > kMaxWidth) {  // llena el paso, o casi: cortado por un solo borde tambien puede ser uno de 40
             FullStep &f = full_step(centre_hz);
             askedFull_ = f.skip == 0;
             if (f.skip > 0) f.skip--;
             return askedFull_;
         }
-        if (w > kMaxWidth) continue;
         const bool cut = r.clip_lo || r.clip_hi;  // la otra parte, en el paso vecino
         const bool narrow = !cut && w < kMinWidth;
         if (r.flat < (narrow ? kMinFlatNarrow : kMinFlatTdd)) continue;
@@ -424,7 +423,7 @@ void DigitalScan::remember_full(double centre_hz) {
     if (!askedFull_) return;
     askedFull_ = false;
     bool dji = false;
-    for (const auto &r : cur_) dji = dji || (r.through() && dji_frame(r.frame_s));
+    for (const auto &r : cur_) dji = dji || dji_frame(r.frame_s);
     FullStep &f = full_step(centre_hz);
     f.rejected = dji ? 0 : f.rejected + 1;
     if (f.rejected >= kFullRejects) f.skip = kFullSkip;

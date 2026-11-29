@@ -30,7 +30,6 @@ struct WideRegion {
     bool valley = false;                    // un valle hondo dentro: dos senales vecinas con los flancos juntos
     double core0_hz = 0, core1_hz = 0;      // la banda ocupada sin los hombros
     bool alone = false;                     // sin otra cosa pegada (ni el borde del margen util): no es un trozo
-    bool through() const { return clip_lo && clip_hi; }  // llena el paso de lado a lado
 };
 
 // db: espectro en dB con fftshift (kp::Psd::db()), fs: muestreo, edge_hz: margen util (+-) alrededor del centro.
@@ -77,7 +76,7 @@ public:
     void analyse(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
     // Hay en el ultimo analyse() un bloque que podria ser una senal digital: su duty y su trama solo valen con
     // muestras seguidas (el survey las toma a huecos y repite el paso seguido si esto dice que si)
-    // Un paso lleno de lado a lado que no era un DJI (WiFi de 40-80 MHz con trafico) no se repite en cada barrido: tras
+    // Un paso lleno (o casi) que no era un DJI (WiFi de 40-80 MHz con trafico) no se repite en cada barrido: tras
     // dos seguidos sin su trama, se deja kFullSkip barridos. Se recuerda de un barrido a otro (reset() no lo borra).
     bool wants_timing(double centre_hz);
     // Senales completas en este paso, o uniendo este paso con el anterior. centre_hz: centro real del paso.
@@ -92,7 +91,7 @@ private:
         bool valley, alone;
         double core0, core1;
     };
-    struct FullStep {  // un paso que se vio lleno de lado a lado y se repitio
+    struct FullStep {  // un paso que se vio lleno (o casi) y se repitio
         double centre_hz;
         int rejected = 0;  // veces seguidas que no era un DJI
         int skip = 0;      // barridos que quedan sin repetirlo
