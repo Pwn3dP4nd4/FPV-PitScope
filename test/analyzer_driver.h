@@ -129,7 +129,8 @@ inline void setExcluded(ChannelAnalyzer &w, const QStringList &names) {
     }
 }
 
-// Marcar como mios en "En el aire" (clave: el nombre del canal, o sus MHz); los demas, sin marcar
+// Marcar como mios en "En el aire" (clave, Pilot::airId: el canal con que se vio primero, o sus MHz); los demas, sin
+// marcar
 inline void setMine(ChannelAnalyzer &w, const QStringList &keys) {
     auto *air = find<QListWidget>(&w, "onTheAir");
     for (int i = 0; i < air->count(); i++) {

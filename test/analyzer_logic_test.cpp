@@ -16,6 +16,7 @@
 
 #include "analyzer_driver.h"
 #include "analyzer_style.h"  // kAnalogColour
+#include "channel_names.h"
 
 namespace {
 int failures = 0;
@@ -322,7 +323,7 @@ int main(int argc, char **argv) {
         drive::start(w);
         const QVector<Pilot> air{pilot(kR1), pilot(5769), pilot(kR8)};
         for (int k = 0; k < 4; k++) emit b.surveyUpdated(survey(k, air));
-        // la ventana les pone el nombre de su canal (src/channel_names.h): esa es la clave de "mio"
+        // la ventana les pone el nombre de su canal (src/channel_names.h): con el se marca aqui como mio (Pilot::airId)
         const QStringList mine{QStringLiteral("R1"), QStringLiteral("R4"), QStringLiteral("R8")};
         drive::setMine(w, mine);
         QTreeWidget *table = nullptr;
@@ -436,6 +437,30 @@ int main(int argc, char **argv) {
 
         restart({pilot(5769), digital(5769, "hdzero", 27)});
         check(air->count() == 2, "analogico y HDZero en el mismo canal: salen los dos");
+
+        restart({pilot(5880)});  // R7 o F8 (los canales elegidos quedan para el resto de las pruebas)
+        air->item(0)->setCheckState(Qt::Checked);
+        const QString before = air->item(0)->text();
+        chnames::choose(QStringLiteral("F8"));
+        emit b.surveyUpdated(survey(2, {pilot(5880)}));
+        check(air->item(0)->text() != before && mineShown(w).size() == 1,
+              "mio: un analogico lo sigue siendo al elegir cual es su canal");
+
+        // en la frecuencia donde el nombre pasa a ser el de otro canal
+        const auto name = [](double mhz) { return chnames::resolve(mhz).name; };
+        double edge = 0;  // donde cambia el nombre, al subir de frecuencia
+        for (double f = 5740; f < 5900 && edge == 0; f += 0.5)
+            if (name(f) != name(f + 0.5)) edge = f;
+        restart({pilot(edge)});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {pilot(edge + 0.5)}));
+        check(edge > 0 && mineShown(w).size() == 1, "mio: un analogico entre dos canales lo sigue siendo");
+
+        restart({pilot(5766)});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {pilot(5771)}));
+        check(name(5766) == name(5771) && mineShown(w).size() == 1,
+              "mio: un analogico que se mide a 5 MHz, en el mismo canal, lo sigue siendo");
     }
     {
         // cursor: con el raton sobre la grafica, una linea en esa frecuencia; al salir, nada
