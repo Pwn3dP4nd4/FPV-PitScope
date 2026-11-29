@@ -67,26 +67,23 @@ constexpr int kRaceHoldS = 30;
 // en lo que se pasa al seguimiento, que ya los guarda kRaceHoldS: en total ~1,5 min sin verlos)
 constexpr int kLandedS = 60;
 
-// el piloto esta en uno de estos canales fijados (mismo sistema, a menos de kMatchMhz): es de los mios
-bool onPinned(const std::vector<advisor::Candidate> &pins, const Pilot &p) {
-    for (const auto &c : pins)
-        if (c.hdzero == p.isDigital() && std::abs(p.freqMHz - c.mhz) < race::kMatchMhz) return true;
-    return false;
-}
-
 // clave de un piloto en el aire: su canal ("R4") o, si no coincide con ninguno, sus MHz (la de "mio")
 QString pilotKey(const Pilot &p) { return p.name.isEmpty() ? QString::number(p.freqMHz, 'f', 0) : p.name; }
 // como se muestra ("R5/A4" mientras no se elija cual es)
 QString pilotShown(const Pilot &p) { return p.name.isEmpty() ? pilotKey(p) : chnames::resolved(p).label(); }
 bool onAir(const Pilot &p) { return p.ageS < kOnAirS; }
 advisor::Signal toSignal(const Pilot &p) {
-    return advisor::Signal{p.freqMHz, p.bwMHz, p.isDigital(), p.name.toStdString(), float(p.snrDb), p.ageS == 0};
+    return advisor::Signal{p.freqMHz, p.bwMHz, p.system(), p.name.toStdString(), float(p.snrDb), p.ageS == 0};
+}
+// el piloto esta en uno de estos canales fijados: es de los mios
+bool onPinned(const std::vector<advisor::Candidate> &pins, const Pilot &p) {
+    return race::present(pins, {toSignal(p)}) > 0;
 }
 // que senal digital es, para la grafica ("HDZ") y la lista ("HDZero"); vacio = analogica
 QString digitalTag(const Pilot &p, bool shortTag) {
     if (!p.isDigital()) return QString();
-    if (p.digital.startsWith(QLatin1String("hdzero"))) return shortTag ? QStringLiteral("HDZ") : QStringLiteral("HDZero");
-    if (p.digital == QLatin1String("dji")) return QStringLiteral("DJI");
+    if (p.system() == VideoSystem::HDZero) return shortTag ? QStringLiteral("HDZ") : QStringLiteral("HDZero");
+    if (p.system() == VideoSystem::Dji) return QStringLiteral("DJI");
     return shortTag ? QStringLiteral("DIG") : QStringLiteral("digital");
 }
 QString chName(const advisor::Candidate &c) {

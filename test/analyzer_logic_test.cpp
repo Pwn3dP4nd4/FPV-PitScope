@@ -55,6 +55,22 @@ Pilot pilot(double mhz, double snr = 25) {
     return p;
 }
 
+Pilot digital(double mhz, const char *kind, double bw = 18) {
+    Pilot p = pilot(mhz);
+    p.digital = QString::fromLatin1(kind);
+    p.bwMHz = bw;
+    return p;
+}
+
+// los de "En el aire" que cuentan como mios (marcados o en un canal fijado), por su texto
+QStringList mineShown(const ChannelAnalyzer &w) {
+    QStringList out;
+    const auto *air = drive::find<QListWidget>(&w, "onTheAir");
+    for (int i = 0; i < air->count(); i++)
+        if (air->item(i)->checkState() == Qt::Checked) out << air->item(i)->text().section(QStringLiteral(" MHz"), 0, 0);
+    return out;
+}
+
 // un espectro llano con estos pilotos encima
 SurveyData survey(int sweeps, const QVector<Pilot> &pilots) {
     SurveyData d;
@@ -344,6 +360,22 @@ int main(int argc, char **argv) {
             here += table->topLevelItem(i)->text(6).contains(QStringLiteral("is already here"));
         check(here == 3 && !summary.contains(QStringLiteral("must change")),
               "mios: los tres ya en los recomendados (R1, R4, R8): ninguno tiene que cambiar");
+    }
+    {
+        // un DJI junto a un canal HDZero fijado no es su piloto; una digital sin identificar puede serlo (un HDZero
+        // medido a mas de 2 MHz de su canal sale asi)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("hdz:R5")});  // 5806
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {digital(5804.5, "dji", 9)}));
+        check(mineShown(w).isEmpty(), "DJI junto a un HDZero fijado: no es su piloto");
+        emit b.surveyUpdated(survey(2, {digital(5809, "digital", 27)}));
+        check(mineShown(w).size() == 1, "digital sin identificar junto a un HDZero fijado: puede ser el suyo");
+        emit b.surveyUpdated(survey(3, {digital(5806, "hdzero", 27)}));
+        check(mineShown(w).size() == 1, "HDZero en su canal fijado: es el suyo");
+        drive::setPinned(w, {});
     }
     {
         // cursor: con el raton sobre la grafica, una linea en esa frecuencia; al salir, nada

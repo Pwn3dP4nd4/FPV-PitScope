@@ -40,7 +40,7 @@ void fly(std::vector<Bin> &b, std::vector<Signal> &now, double mhz, float snr, b
     Signal s;
     s.mhz = mhz;
     s.bw_mhz = digital ? kHdzBw : 0;
-    s.digital = digital;
+    s.system = digital ? VideoSystem::HDZero : VideoSystem::Analog;
     s.snr_db = snr;
     now.push_back(s);
 }
@@ -79,7 +79,7 @@ bool fits(const race::Monitor &m, const race::Move &mv, const std::vector<Signal
         if (std::fabs(m.health()[i].ch.mhz - mv.to.mhz) < min_spacing(m.health()[i].ch, mv.to)) return false;
     }
     for (const auto &s : foreign) {
-        const Candidate f{"", s.mhz, s.digital, s.digital ? s.bw_mhz : 0};
+        const Candidate f{"", s.mhz, s.digital(), s.digital() ? s.bw_mhz : 0};
         if (std::fabs(s.mhz - mv.to.mhz) < min_spacing(f, mv.to)) return false;
     }
     return true;
@@ -232,7 +232,7 @@ int main() {
         // un intruso: desde el barrido 4, alguien enciende un VTX en 5748 (16 MHz por encima de R3, se solapan)
         race::Monitor m;
         m.start(kRace);
-        const Signal intruder{5748, 0, false, "", 15};
+        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
         const Scene scene = [&](int sw, auto &b, auto &now, auto &) {
             four(b, now);
             if (sw >= 4) {
@@ -287,7 +287,7 @@ int main() {
         m.start(kRace);
         run(m, 20, [](int, auto &b, auto &now, auto &) {
             four(b, now);
-            now.push_back(Signal{5735, 0, false, "", 12});
+            now.push_back(Signal{5735, 0, VideoSystem::Analog, "", 12});
         });
         const auto &h = m.health()[1];
         std::printf("  dos senales en R3: visto %d, SNR %.1f, intrusos %d\n", h.seen, h.snr_med, h.intruders);
@@ -299,7 +299,7 @@ int main() {
         // el canal nuevo guarda igual la separacion con el (se recuerdan las ajenas de los ultimos barridos)
         race::Monitor m;
         m.start(kRace);
-        const Signal intruder{5748, 0, false, "", 15};
+        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
         run(m, 20, [&](int sw, auto &b, auto &now, auto &) {
             four(b, now);
             if (sw % 3 != 1) {
@@ -318,7 +318,7 @@ int main() {
         // (el canal que deja, leaving()), no una ajena: ni intruso de nadie ni su piloto en el canal nuevo
         race::Monitor m;
         m.start(kRace);
-        const Signal intruder{5748, 0, false, "", 15};
+        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
         bool landed = false;
         double to_mhz = 0;
         const Scene scene = [&](int, auto &b, auto &now, auto &) {
@@ -358,7 +358,7 @@ int main() {
         // a otro cada barrido). Sin la anterior cambia; pasandole la anterior (prev), se queda
         race::Monitor m;
         m.start(kRace);
-        const Signal intruder{5748, 0, false, "", 15};
+        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
         int sweep = 0;
         const Scene scene = [&](int, auto &b, auto &now, auto &) {
             four(b, now);
@@ -394,7 +394,7 @@ int main() {
         // canales nuevos compatibles entre si (no los dos al mismo sitio), con los demas fijados y con los intrusos
         race::Monitor m;
         m.start(kRace);
-        const Signal i3{5748, 0, false, "", 15}, i8{5900, 0, false, "", 15};
+        const Signal i3{5748, 0, VideoSystem::Analog, "", 15}, i8{5900, 0, VideoSystem::Analog, "", 15};
         run(m, 20, [&](int, auto &b, auto &now, auto &) {
             four(b, now);
             add_block(b, 5748 - 8, 5748 + 8, 22, 22, 1);
@@ -479,7 +479,7 @@ int main() {
         w140.block_lo = 5690;
         w140.block_hi = 5710;
         w140.traffic = true;
-        const Signal intruder{5859, 0, false, "", 15};
+        const Signal intruder{5859, 0, VideoSystem::Analog, "", 15};
         race::Monitor m;
         m.start(pins);
         run(m, 20, [&](int, auto &b, auto &now, auto &wifi) {
@@ -504,7 +504,7 @@ int main() {
             fly(b, now, 5732, 25);
             fly(b, now, 5843, 20);
             add_block(b, 5917 - 8, 5917 + 8, 22, 22, 1);  // alguien ajeno encima de R8, que no ha salido
-            now.push_back(Signal{5925, 0, false, "", 15});
+            now.push_back(Signal{5925, 0, VideoSystem::Analog, "", 15});
         });
         check(m.health()[3].seen == 0 && m.worst() == 2, "un fijado que no sale no es el peor (el peor es R6)");
         const auto mv = m.suggest(raceband(), {});
@@ -514,7 +514,7 @@ int main() {
         // HDZero fijado (R4, 27 MHz) y un analogico ajeno encima, casi en su centro: otro sistema = intruso
         const Candidate h4{"R4", 5769, true, kHdzBw};
         const std::vector<Candidate> pins{R1, h4, R8};
-        const Signal intruder{5772, 0, false, "", 15};
+        const Signal intruder{5772, 0, VideoSystem::Analog, "", 15};
         race::Monitor m;
         m.start(pins);
         run(m, 20, [&](int sw, auto &b, auto &now, auto &) {
@@ -561,7 +561,7 @@ int main() {
             Signal s;
             s.mhz = mhz;
             s.bw_mhz = 18;
-            s.digital = true;
+            s.system = VideoSystem::Dji;
             s.snr_db = 15;
             return s;
         };
@@ -604,7 +604,7 @@ int main() {
         const auto t0 = std::chrono::steady_clock::now();
         run(m, 20, [](int, auto &b, auto &now, auto &) {
             for (const auto &c : raceband()) fly(b, now, c.mhz, 25);
-            now.push_back(Signal{5748, 0, false, "", 15});
+            now.push_back(Signal{5748, 0, VideoSystem::Analog, "", 15});
         });
         const double up = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 20;
         const auto t1 = std::chrono::steady_clock::now();
@@ -619,12 +619,14 @@ int main() {
         using advisor::Signal;
         const std::vector<Signal> none;
         check(race::present(kRace, none) == 0, "present: nadie en el aire = 0");
-        std::vector<Signal> two{Signal{kRace[0].mhz + 2, 0, false, "", 20}, Signal{kRace[2].mhz, 0, false, "", 20}};
+        std::vector<Signal> two{Signal{kRace[0].mhz + 2, 0, VideoSystem::Analog, "", 20},
+                                Signal{kRace[2].mhz, 0, VideoSystem::Analog, "", 20}};
         check(race::present(kRace, two) == 2, "present: dos pilotos (uno desviado 2 MHz) = 2");
-        two.push_back(Signal{kRace[0].mhz - 1, 0, false, "", 20});  // otro en el mismo canal: no suma
+        two.push_back(Signal{kRace[0].mhz - 1, 0, VideoSystem::Analog, "", 20});  // otro en el mismo canal: no suma
         check(race::present(kRace, two) == 2, "present: dos senales en el mismo canal cuentan una vez");
-        two.push_back(Signal{kRace[1].mhz, 13.5, true, "", 20});  // un digital en un canal analogico: no es el suyo
-        two.push_back(Signal{kRace[3].mhz + 20, 0, false, "", 20});  // lejos de todos
+        // un digital en un canal analogico: no es el suyo
+        two.push_back(Signal{kRace[1].mhz, 13.5, VideoSystem::HDZero, "", 20});
+        two.push_back(Signal{kRace[3].mhz + 20, 0, VideoSystem::Analog, "", 20});  // lejos de todos
         check(race::present(kRace, two) == 2, "present: otro sistema o lejos de los fijados no cuenta");
     }
     {
@@ -632,7 +634,8 @@ int main() {
         // su senal cuenta como suya y esta quitada del espectro, asi que el canal se veria libre y limpio
         race::Monitor m;
         m.start({R1, R8});
-        const auto intruder = [](auto &now) { now.push_back(Signal{5920, 0, false, "", 15}); };  // encima de R8
+        // encima de R8
+        const auto intruder = [](auto &now) { now.push_back(Signal{5920, 0, VideoSystem::Analog, "", 15}); };
         run(m, 12, [&](int, auto &b, auto &now, auto &) {
             fly(b, now, R1.mhz, 25);
             fly(b, now, R8.mhz, 25);
@@ -665,7 +668,8 @@ int main() {
             return [k](int sw, auto &b, auto &now, auto &) {
                 fly(b, now, R1.mhz, 25);
                 fly(b, now, R8.mhz, 25);
-                if (sw < k) now.push_back(Signal{5661, 0, false, "", 15});  // encima de R1 (no el suyo: mas lejos)
+                // encima de R1 (no el suyo: mas lejos)
+                if (sw < k) now.push_back(Signal{5661, 0, VideoSystem::Analog, "", 15});
             };
         };
         const std::vector<Candidate> cands{R1, R3, R8};
@@ -699,7 +703,7 @@ int main() {
         const auto sig = [](double mhz, bool digital = false) {
             Signal s;
             s.mhz = mhz;
-            s.digital = digital;
+            s.system = digital ? VideoSystem::HDZero : VideoSystem::Analog;
             return s;
         };
         const Candidate hdzR3{"R3", 5732, true, kHdzBw};
@@ -712,6 +716,10 @@ int main() {
         check(on.size() == 4 && on[1].empty() && on[2].empty(),
               "already_on: un canal fijado o de otro sistema no cuenta");
         check(on.size() == 4 && on[3] == std::vector<int>({3, 4}), "already_on: dos mios cerca de R6, los dos");
+        Signal dji = sig(5731);
+        dji.system = VideoSystem::Dji;
+        const auto other = race::already_on(picks, {dji});
+        check(other.size() == 4 && other[2].empty(), "already_on: un DJI en el R3 de HDZero no es suyo");
         const auto hdz = race::already_on(picks, {sig(5731, true)});
         check(hdz.size() == 4 && hdz[2] == std::vector<int>{0}, "already_on: un HDZero en el R3 de HDZero");
     }

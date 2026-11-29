@@ -143,7 +143,7 @@ int main() {
         check(a.complete && avoids(a, 5650, 5690), "evita un WiFi a rafagas (5650-5690 MHz)");
     }
     {
-        std::vector<Signal> seen{{5769, 0, false, "R4"}};
+        std::vector<Signal> seen{{5769, 0, VideoSystem::Analog, "R4"}};
         auto b = flat();
         add_block(b, 5759, 5779, 20, 22, 1);
         auto a = advise(b, seen, analog("R"), {}, 4, 0);
@@ -158,7 +158,7 @@ int main() {
         check(a.complete && a.picks.size() == 4 && h == 2 && spaced(a), "2 analogicos + 2 HDZero sin pisarse");
     }
     {
-        std::vector<Signal> seen{{5732, 27, true, "R3"}};
+        std::vector<Signal> seen{{5732, 27, VideoSystem::HDZero, "R3"}};
         auto b = flat();
         add_block(b, 5718.5, 5745.5, 25, 27, 1);
         auto a = advise(b, seen, analog("R"), hdz(), 2, 1);
@@ -182,7 +182,7 @@ int main() {
         add_block(b, 5740.8, 5746, 31, 32, 1);
         const Candidate r3{"R3", 5732, false}, r4{"R4", 5769, false}, r2{"R2", 5695, false};
         const float before = rate(r3, b, {}).noise_db;
-        mask_signal(b, Signal{5731.5, 0, false, "R3"});
+        mask_signal(b, Signal{5731.5, 0, VideoSystem::Analog, "R3"});
         const float after = rate(r3, b, {}).noise_db;
         std::printf("  mi VTX en R3: antes %.1f dB, quitado %.1f dB (R2 %.1f, R4 %.1f)\n", before, after,
                     rate(r2, b, {}).noise_db, rate(r4, b, {}).noise_db);
@@ -192,14 +192,14 @@ int main() {
         auto c = flat();
         add_block(c, 5726.5, 5736.5, 34, 35, 1);
         add_block(c, 5764, 5774, 30, 31, 1);
-        mask_signal(c, Signal{5731.5, 0, false, "R3"});
+        mask_signal(c, Signal{5731.5, 0, VideoSystem::Analog, "R3"});
         check(rate(r4, c, {}).noise_db > 20, "un piloto ajeno al lado no se quita");
         // con un piloto ajeno pegado (5748, se solapan): sin decirle que esta ahi, el nivel de alrededor sale de su
         // senal y R3 queda tapado a ese nivel; diciendoselo (others), R3 queda al nivel del ruido
         auto d = flat();
         add_block(d, 5724, 5740, 25, 25, 1);
         add_block(d, 5740, 5756, 22, 22, 1);
-        const Signal mine{5732, 0, false, "R3"}, near{5748, 0, false, ""};
+        const Signal mine{5732, 0, VideoSystem::Analog, "R3"}, near{5748, 0, VideoSystem::Analog, ""};
         auto e = d;
         mask_signal(d, mine);
         mask_signal(e, mine, {mine, near});
@@ -231,7 +231,7 @@ int main() {
         // WiFi en los canales 124-128 y 136-140; marcado como mio, su canal quedaba a 6-9 dB (sin el VTX, 0.8)
         auto b = flat();
         vtx_sidebands(b, 5658, 37);
-        const Signal r1{5658, 0, false, "R1", 37};
+        const Signal r1{5658, 0, VideoSystem::Analog, "R1", 37};
         const std::vector<Signal> all{r1};
         auto m = b;
         mask_signal(m, r1, all);  // lo que hace la ventana con uno mio antes de buscar redes (feedWifi)
@@ -246,14 +246,14 @@ int main() {
         check(rate(kR1, m, {}, mem.known(0)).cost < 2, "y su canal no paga redes WiFi que son el");
         // sin saber su SNR (0) se hace lo de siempre: su anillo cae sobre las bandas laterales
         auto u = b;
-        const Signal r1u{5658, 0, false, "R1"};
+        const Signal r1u{5658, 0, VideoSystem::Analog, "R1"};
         mask_signal(u, r1u, {r1u});
         check(!find_wifi(u, Region::Eu, {r1u}).empty(), "sin SNR del piloto, sus bordes siguen pareciendo WiFi");
         // una red real junto a un piloto flojo (SNR 12, alcance kMaskSkirt) se sigue viendo
         auto f = flat();
         add_block(f, 5648, 5668, 12, 13, 1);
         add_block(f, 5640 - 8.3, 5640 + 8.3, 0.6f, 20, 0.004f);
-        const Signal weak{5658, 0, false, "R1", 12};
+        const Signal weak{5658, 0, VideoSystem::Analog, "R1", 12};
         mask_signal(f, weak, {weak});
         const auto wf = find_wifi(f, Region::Eu, {weak});
         check(wf.size() == 1 && wf[0].ch == 128, "una red real junto a un piloto flojo se sigue viendo");
@@ -261,7 +261,7 @@ int main() {
         auto g = flat();
         vtx_sidebands(g, 5658, 30);
         add_block(g, 5700 - 8.3, 5700 + 8.3, 0.6f, 25, 0.004f);
-        const Signal r30{5658, 0, false, "R1", 30};
+        const Signal r30{5658, 0, VideoSystem::Analog, "R1", 30};
         mask_signal(g, r30, {r30});
         const auto wg = find_wifi(g, Region::Eu, {r30});
         check(wg.size() == 1 && wg[0].ch == 140, "una red fuerte junto a un VTX fuerte se sigue viendo");
@@ -323,7 +323,7 @@ int main() {
         // un piloto que acaba de llegar (pico por delante de la media) encima de un canal WiFi: no se cuenta
         auto d = flat();
         add_block(d, 5765 - 9, 5765 + 9, 10, 25, 1);
-        std::vector<Signal> seen{{5769, 0, false, "R4"}};
+        std::vector<Signal> seen{{5769, 0, VideoSystem::Analog, "R4"}};
         check(advise(d, seen, analog("R"), {}, 2, 0).wifi.empty(), "un piloto recien llegado no cuenta como WiFi");
     }
     {
@@ -391,7 +391,7 @@ int main() {
         fake.ch = 153;
         fake.mhz = 5765;
         mem.update({fake}, {}, 0);
-        mem.update({}, {{5769, 0, false, "R4"}}, 3);
+        mem.update({}, {{5769, 0, VideoSystem::Analog, "R4"}}, 3);
         check(mem.known(3).empty(), "la memoria olvida un 'WiFi' que resulta ser un piloto");
         // lo que se recuerda sin verse ahora sale marcado
         mem.update({fake}, {}, 6);
@@ -480,7 +480,7 @@ int main() {
     }
     {
         // un fijado donde ya vuela un piloto ajeno: se queda, con la nota de ocupado
-        std::vector<Signal> seen{{5769, 0, false, "R4"}};
+        std::vector<Signal> seen{{5769, 0, VideoSystem::Analog, "R4"}};
         auto b = flat();
         add_block(b, 5759, 5779, 20, 22, 1);
         const auto a = advise(b, seen, analog("R"), {}, 3, 0, nullptr, {kR4});

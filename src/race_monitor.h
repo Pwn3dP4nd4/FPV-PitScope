@@ -22,7 +22,8 @@
 
 namespace race {
 
-// Una senal esta en un canal fijado si es del mismo sistema (analogica / digital) y su centro esta a menos de esto
+// Una senal esta en un canal fijado si es del mismo sistema (analogica / HDZero o digital sin identificar) y su
+// centro esta a menos de esto
 constexpr double kMatchMhz = 5;
 // Una senal digital ajena (DJI, Walksnail, HDZero...) a menos de esto del borde de un canal analogico cuenta como
 // intruso aunque no lo pise: un receptor FM se come el derrame de un OFDM pegado a su canal, y lo que cae dentro

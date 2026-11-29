@@ -189,7 +189,7 @@ std::vector<Candidate> hdzero_channels(const std::string &bands, bool narrow) {
 }
 
 double width(const Candidate &c) { return c.bw_mhz > 0 ? c.bw_mhz : c.hdzero ? kHdzBw : kAnalogBw; }
-double width(const Signal &s) { return s.digital && s.bw_mhz > 0 ? s.bw_mhz : kAnalogBw; }
+double width(const Signal &s) { return s.digital() && s.bw_mhz > 0 ? s.bw_mhz : kAnalogBw; }
 
 double min_spacing(const Candidate &a, const Candidate &b) {
     // dos analogicos FM a 20 MHz se pisan (armonicos, desviacion) a poca distancia: 25 como minimo
