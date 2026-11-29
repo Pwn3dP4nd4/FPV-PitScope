@@ -495,8 +495,9 @@ DigitalScan::FullStep &DigitalScan::full_step(double centre_hz) {
 void DigitalScan::remember_full(double centre_hz) {
     if (!askedFull_) return;
     askedFull_ = false;
-    bool dji = false;
-    for (const auto &r : filled_.cur) dji = dji || dji_frame(r.frame_s);
+    const auto is_dji = [](const WideRegion &r) { return dji_frame(r.frame_s); };
+    const bool dji = std::any_of(normal_.cur.begin(), normal_.cur.end(), is_dji) ||
+                     std::any_of(filled_.cur.begin(), filled_.cur.end(), is_dji);
     FullStep &f = full_step(centre_hz);
     f.rejected = dji ? 0 : f.rejected + 1;
     if (f.rejected >= kFullRejects) f.skip = kFullSkip;

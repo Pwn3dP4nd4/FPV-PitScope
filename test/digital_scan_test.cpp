@@ -430,6 +430,40 @@ void djiWideRippleCases() {
         }
 }
 
+// La memoria de los pasos llenos cuando hay tambien un DJI que se ve con el suelo normal
+void fullStepMemoryCases() {
+    const std::vector<Signal> wifi = {{Sig::Ofdm, 5792, 36e6, 20, 0.3}}, dji40 = {{Sig::Ofdm, 5792, 36e6, 15, 1, 1}};
+    const auto asks = [](kpx::DigitalScan &ds, const std::vector<Signal> &sigs) {
+        ds.next_sweep();
+        analyse(ds, step_samples(5792e6, sigs));
+        return ds.wants_timing(5792e6);
+    };
+    int kept = 0, asked = 0;
+    constexpr int kTries = 20;
+    for (int k = 0; k < kTries; k++) {
+        kpx::DigitalScan ds;
+        bool seen = true;
+        for (int sweep = 0; sweep < 2; sweep++) {
+            asks(ds, dji_between_wifi(5792, -6, 0.3, 1));
+            seen = seen && !ds.step_done(5792e6).empty();
+        }
+        kept += seen && asks(ds, dji40);
+
+        kpx::DigitalScan skipping;
+        for (int sweep = 0; sweep < 2; sweep++) {
+            asks(skipping, wifi);
+            skipping.step_done(5792e6);
+        }
+        asked += asks(skipping, dji_between_wifi(5792, -1, 0.06, 1));  // a 0 dB, alguna vez el DJI no se ve
+    }
+    const auto all = [&](const char *name, int n) {
+        std::printf("%-44s %s  %d de %d\n", name, n == kTries ? "ok  " : "FAIL", n, kTries);
+        if (n != kTries) failures++;
+    };
+    all("paso lleno con un DJI visto: se sigue repitiendo", kept);
+    all("paso lleno sin repetir: si, con otro candidato", asked);
+}
+
 // Cada analisis empieza de cero: ni lo que se dejo de repetir en el anterior ni una repeticion que quedo a medias
 void newAnalysisCases() {
     const Signal wifi{Sig::Ofdm, 5792, 36e6, 20, 0.3};
@@ -599,6 +633,7 @@ int main(int argc, char **argv) {
     djiNextToWifiCases();
     djiBetweenWifiCases();
     djiWideRippleCases();
+    fullStepMemoryCases();
     newAnalysisCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
