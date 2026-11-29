@@ -1002,7 +1002,7 @@ void Radio::scan_step_done() {
   if (restart) {
     _step = 0;
     _phase = StepPhase::Retuned;
-    if (_digital) _digital->reset();
+    if (_digital) _digital->next_sweep();
     tune(_plan[0], 1);
   }
 }

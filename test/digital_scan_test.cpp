@@ -289,7 +289,7 @@ void djiWidthCases() {
             kpx::DigitalScan ds;
             std::string log;
             for (int sweep = 0; sweep < 10; sweep++) {
-                ds.reset();
+                ds.next_sweep();
                 const auto x = step_samples(5792e6, {s});
                 kp::Psd psd(1024);
                 psd.add(x.data(), x.size());
@@ -385,6 +385,33 @@ void djiNextToWifiCases() {
             expect(name, run({5792e6}, {{Sig::Ofdm, 5785, 18e6, 33, 1, tdd}, {Sig::Ofdm, 5805, 20e6, wifi, 0.3}}),
                    kpx::Kind::DJI, 5785, 17e6, 22e6);
         }
+}
+
+// Cada analisis empieza de cero: ni lo que se dejo de repetir en el anterior ni una repeticion que quedo a medias
+void newAnalysisCases() {
+    const Signal wifi{Sig::Ofdm, 5792, 36e6, 20, 0.3};
+    const auto sweep = [&](kpx::DigitalScan &ds) {
+        analyse(ds, step_samples(5792e6, {wifi}));
+        const bool asked = ds.wants_timing(5792e6);
+        ds.step_done(5792e6);
+        return asked;
+    };
+    kpx::DigitalScan ds;
+    for (int k = 0; k < 3; k++) sweep(ds);
+    ds.reset();
+    const bool fresh = sweep(ds);
+    std::printf("%-44s %s\n", "analisis nuevo: un paso lleno se repite", fresh ? "ok  " : "FAIL");
+    if (!fresh) failures++;
+
+    kpx::DigitalScan cut;
+    analyse(cut, step_samples(5792e6, {wifi}));
+    cut.wants_timing(5792e6);  // y se para sin terminar el paso
+    cut.reset();
+    analyse(cut, step_samples(5792e6, {}));
+    cut.step_done(5792e6);
+    const bool first = sweep(cut), second = sweep(cut);
+    std::printf("%-44s %s\n", "analisis nuevo: sin la repeticion a medias", first && second ? "ok  " : "FAIL");
+    if (!first || !second) failures++;
 }
 
 // De cerca: flancos, ondulacion y cortes del multitrayecto
@@ -526,6 +553,7 @@ int main(int argc, char **argv) {
     djiWideShoulderCases();
     djiSurveyCases();
     djiNextToWifiCases();
+    newAnalysisCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
     expect("WiFi 40 MHz continuo en 5775: no", run(full_plan(5775e6, 5775e6), {{Sig::Ofdm, 5775, 38e6, 20, 1}}),

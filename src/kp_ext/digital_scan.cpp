@@ -406,7 +406,9 @@ const char *kind_code(Kind k) {
     return "";
 }
 
-void DigitalScan::reset() {
+void DigitalScan::reset() { *this = DigitalScan{}; }
+
+void DigitalScan::next_sweep() {
     cur_.clear();
     prev_.clear();
     havePrev_ = false;

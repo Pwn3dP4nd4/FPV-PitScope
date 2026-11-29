@@ -68,15 +68,17 @@ struct DigitalSignal {
     Kind kind = Kind::None;
 };
 
-// Estado del escaneo: un analyse() y un step_done() por paso, en orden; reset() al empezar cada escaneo.
+// Estado del escaneo: un analyse() y un step_done() por paso, en orden; reset() al empezar un escaneo o un analisis y
+// next_sweep() entre los barridos de un analisis.
 class DigitalScan {
 public:
     void reset();
+    void next_sweep();
     void analyse(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
     // Hay en el ultimo analyse() un bloque que podria ser una senal digital: su duty y su trama solo valen con
     // muestras seguidas (el survey las toma a huecos y repite el paso seguido si esto dice que si)
     // Un paso lleno (o casi) que no era un DJI (WiFi de 40-80 MHz con trafico) no se repite en cada barrido: tras
-    // dos seguidos sin su trama, se deja kFullSkip barridos. Se recuerda de un barrido a otro (reset() no lo borra).
+    // dos seguidos sin su trama, se deja kFullSkip barridos. Se recuerda de un barrido a otro (reset() lo borra).
     bool wants_timing(double centre_hz);
     // Senales completas en este paso, o uniendo este paso con el anterior. centre_hz: centro real del paso.
     std::vector<DigitalSignal> step_done(double centre_hz);
