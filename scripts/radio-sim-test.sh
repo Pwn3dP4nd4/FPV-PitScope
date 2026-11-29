@@ -53,6 +53,13 @@ run "analizador: DJI 40 MHz" dji40.cs16 25 '"pilots":\[\{"mhz":57(69|70)[^}]*"di
   --survey 5640 5950 --digital
 run "escaneo: DJI 10 MHz" dji10.cs16 20 '"pilots":\[\{"mhz":576[89][^}]*"digital":"dji","bw":(8|9|10)[.,}]' \
   --scan --digital
+# una senal que tampoco cabe en el paso que se le anade (Radio::add_cut_steps): cada paso anadido, una sola vez
+echo "==== escaneo: DJI 40 MHz, pasos anadidos sin repetir"
+steps=$(KP_SIM_FILE="$SIM/dji40.cs16" timeout 50 "$BUILD/radio_sim" --scan --digital --seconds 20 2>&1 |
+        grep -o 'extra step at [0-9.]*' || true)
+sort <<<"$steps" | uniq -c
+if [ -n "$steps" ] && [ -z "$(sort <<<"$steps" | uniq -d)" ]; then echo "ok"
+else echo "FALLO: pasos repetidos (o ninguno)"; failed+=("pasos anadidos"); fi
 run "escaneo: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' --scan --digital
 
 echo

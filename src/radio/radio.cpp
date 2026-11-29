@@ -78,6 +78,7 @@ constexpr int64_t kFallbackWindowMs = 5000;
 // each side of where it was seen fits (find_humps takes humps up to 24 MHz wide)
 constexpr double kCutReach = 12e6;
 constexpr float kCutMinSnrDb = 10;  // weaker cut signals are left alone (a wide WiFi's skirts, noise)
+constexpr double kSameStep = 1e6;   // two extra steps this close are the same one
 constexpr size_t kMaxCutSteps = 8;  // per scan: a band full of WiFi does not double the scan time
 
 // Raise this thread's priority (the USB stream thread must never miss a chip deadline; the DSP thread
@@ -849,14 +850,15 @@ void Radio::add_cut_steps(const std::vector<float> &psd_db) {
   for (const auto &r : kpx::find_wide_regions(psd_db, kFs, kEdge)) {
     if (r.clip_lo == r.clip_hi || r.snr_db < kCutMinSnrDb) continue;
     const double f0 = _cap_centre + r.f0_hz, f1 = _cap_centre + r.f1_hz;  // the part seen in this step
-    // the other half of a signal that already has its step (seen cut at the other edge of the step before), or
+    const double c = r.clip_hi ? f0 + kCutReach : f1 - kCutReach;
+    // the other half of a signal that already has its step (seen cut at the other edge of the step before), one
+    // that does not fit in that step either (a 40 MHz DJI: the same step was added 7 times, of kMaxCutSteps), or
     // the edge of one already seen whole in another step (measured: R3 whole in the 5730 MHz step, its top cut
     // by the 5750 one's low edge)
     bool done = false;
-    for (double c : _cut_steps) done = done || (f0 > c - kEdge && f1 < c + kEdge);
+    for (double s : _cut_steps) done = done || (f0 > s - kEdge && f1 < s + kEdge) || std::fabs(c - s) < kSameStep;
     for (const auto &[w0, w1] : _whole_spans) done = done || std::min(f1, w1) - std::max(f0, w0) > 0.5 * (f1 - f0);
     if (done || _cut_steps.size() >= kMaxCutSteps) continue;
-    const double c = r.clip_hi ? f0 + kCutReach : f1 - kCutReach;
     _cut_steps.push_back(c);
     {
       std::lock_guard<std::mutex> l(_m);  // status_json() reads its size
