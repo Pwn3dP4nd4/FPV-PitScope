@@ -345,9 +345,13 @@ de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **n
 umbrales pueden necesitar ajuste con capturas de verdad. **La detección de DJI de 10 y 40 MHz es experimental**: la
 trama de DJI solo se ha medido con un VTX real en el modo de 20 MHz, y esos dos modos se han probado con señales
 sintéticas que suponen la misma (con los flancos y la ondulación medidos en uno de 20 MHz de cerca). El de 60 MHz (O4)
-no se detecta. Con WiFi cerca, un DJI de 20 MHz puede salir con unos 8-11 MHz de ancho y el centro desviado 2-4 MHz
-(visto al mezclar grabaciones reales de DJI y WiFi). Un DJI de 10 MHz con mucho
-multitrayecto (ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Con mucho
+no se detecta. Con WiFi cerca, un DJI de 20 MHz puede salir con el ancho y el centro equivocados, y pueden parecer
+ocupados canales que están libres. También afecta al analizador de 5,8 GHz con el modo experimental desactivado. En
+mezclas artificiales de grabaciones reales de DJI y WiFi salió demasiado estrecho (unos 8-11 MHz, con el centro
+desviado 2-4 MHz) o demasiado ancho (unos 22-34 MHz, con el centro desviado 2-8 MHz en los casos revisados). El WiFi
+estaba incompleto y una de sus dos grabaciones tenía además un ritmo de 2,5 ms de origen desconocido (el mismo periodo
+que la trama de DJI), así que esto no indica con qué frecuencia pasa. Un DJI de 10 MHz con mucho multitrayecto
+(ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Con mucho
 multitrayecto, uno de 40 MHz también puede no verse, según dónde caigan los pasos. Dos DJI de
 20 MHz seguidos (canales 1 y 2 del O4) no han salido como uno de 40 MHz en ninguna prueba sintética, pero según dónde
 caigan los pasos puede no verse uno de ellos, o ninguno. Una señal de 17 MHz de otro sistema centrada en un canal de
