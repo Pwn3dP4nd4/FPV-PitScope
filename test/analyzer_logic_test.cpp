@@ -362,6 +362,28 @@ int main(int argc, char **argv) {
               "mios: los tres ya en los recomendados (R1, R4, R8): ninguno tiene que cambiar");
     }
     {
+        // una senal sin canal (DJI) se reconoce por sus MHz, y su centro medido baila: los de DJI acaban en .5 y el
+        // redondeo salta de 5768 a 5769. Marcada como mia, lo sigue siendo
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        drive::start(w);
+        Pilot dji = digital(5768.4, "dji");
+        emit b.surveyUpdated(survey(1, {dji}));
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        check(air->count() == 1 && air->item(0)->text().startsWith(QStringLiteral("5768 MHz")),
+              "DJI en el aire: sus MHz, sin canal ni repetirlos");
+        air->item(0)->setCheckState(Qt::Checked);
+        bool kept = true;
+        for (int k = 2; k < 8; k++) {
+            dji.freqMHz = k % 2 ? 5768.4 : 5768.6;
+            emit b.surveyUpdated(survey(k, {dji}));
+            kept = kept && air->count() == 1 && air->item(0)->checkState() == Qt::Checked;
+        }
+        check(kept, "DJI marcado como mio: lo sigue siendo aunque su centro baile entre 5768.4 y 5768.6");
+    }
+    {
         // un DJI junto a un canal HDZero fijado no es su piloto; una digital sin identificar puede serlo (un HDZero
         // medido a mas de 2 MHz de su canal sale asi)
         FakeBackend b;
@@ -376,6 +398,44 @@ int main(int argc, char **argv) {
         emit b.surveyUpdated(survey(3, {digital(5806, "hdzero", 27)}));
         check(mineShown(w).size() == 1, "HDZero en su canal fijado: es el suyo");
         drive::setPinned(w, {});
+    }
+    {
+        // "mio" va con la senal durante todo el analisis
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        const auto restart = [&](const QVector<Pilot> &ps) {
+            drive::stop(w);
+            QCoreApplication::processEvents();
+            drive::start(w);
+            emit b.surveyUpdated(survey(1, ps));
+        };
+        restart({digital(5770.9, "hdzero", 27)});
+        air->item(0)->setCheckState(Qt::Checked);
+        bool kept = true;
+        for (int k = 2; k < 6; k++) {  // a 2 MHz de R4, el limite para decir que es HDZero
+            emit b.surveyUpdated(survey(k, {k % 2 ? digital(5770.9, "hdzero", 27) : digital(5771.1, "digital", 27)}));
+            kept = kept && mineShown(w).size() == 1;
+        }
+        check(kept, "mio: sigue siendolo aunque un barrido la clasifique de otra forma");
+
+        restart({digital(5768.4, "dji")});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {}));
+        emit b.surveyUpdated(survey(3, {digital(5768.6, "dji")}));
+        check(mineShown(w).size() == 1, "mio: un DJI que se apaga y vuelve lo sigue siendo");
+
+        restart({digital(5768, "dji", 9)});
+        air->item(0)->setCheckState(Qt::Checked);
+        for (int k = 2; k < 8; k++) emit b.surveyUpdated(survey(k, {digital(5768 + k, "dji", 9)}));  // hasta 5775
+        emit b.surveyUpdated(survey(8, {digital(5775, "dji", 9), digital(5768, "dji", 9)}));
+        check(air->count() == 2 && mineShown(w) == QStringList{QStringLiteral("5775")},
+              "mio: otra senal donde se vio primero la mia es otra, sin marcar");
+
+        restart({pilot(5769), digital(5769, "hdzero", 27)});
+        check(air->count() == 2, "analogico y HDZero en el mismo canal: salen los dos");
     }
     {
         // cursor: con el raton sobre la grafica, una linea en esa frecuencia; al salir, nada

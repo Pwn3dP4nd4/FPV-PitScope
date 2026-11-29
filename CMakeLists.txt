@@ -149,7 +149,7 @@ set(KP_GUI_SRC
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
-  src/app_settings.h src/survey_session.h src/video_system.h
+  src/app_settings.h src/survey_session.h src/air_ids.h src/video_system.h
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )

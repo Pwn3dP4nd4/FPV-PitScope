@@ -25,6 +25,7 @@ struct Pilot {
     // name; vacia si solo uno. nameChosen: el usuario dijo cual es el suyo. Como se muestra: chnames::resolved()
     QStringList altNames;
     bool nameChosen = false;
+    QString airId;  // el analizador: quien es de un barrido a otro ("mio" va con ella), src/air_ids.h
     bool isDigital() const { return !digital.isEmpty(); }
     VideoSystem system() const {
         if (!isDigital()) return VideoSystem::Analog;

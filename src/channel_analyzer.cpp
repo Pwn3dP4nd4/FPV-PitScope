@@ -67,10 +67,9 @@ constexpr int kRaceHoldS = 30;
 // en lo que se pasa al seguimiento, que ya los guarda kRaceHoldS: en total ~1,5 min sin verlos)
 constexpr int kLandedS = 60;
 
-// clave de un piloto en el aire: su canal ("R4") o, si no coincide con ninguno, sus MHz (la de "mio")
-QString pilotKey(const Pilot &p) { return p.name.isEmpty() ? QString::number(p.freqMHz, 'f', 0) : p.name; }
-// como se muestra ("R5/A4" mientras no se elija cual es)
-QString pilotShown(const Pilot &p) { return p.name.isEmpty() ? pilotKey(p) : chnames::resolved(p).label(); }
+QString pilotMhz(const Pilot &p) { return QString::number(p.freqMHz, 'f', 0); }
+// como se muestra: su canal ("R5/A4" mientras no se elija cual es) o, si no tiene, sus MHz
+QString pilotShown(const Pilot &p) { return p.name.isEmpty() ? pilotMhz(p) : chnames::resolved(p).label(); }
 bool onAir(const Pilot &p) { return p.ageS < kOnAirS; }
 advisor::Signal toSignal(const Pilot &p) {
     return advisor::Signal{p.freqMHz, p.bwMHz, p.system(), p.name.toStdString(), float(p.snrDb), p.ageS == 0};
@@ -555,7 +554,7 @@ void SpectrumView::drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const
 void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
     for (const auto &s : data_.pilots) {
         if (!onAir(s) || s.freqMHz < lo_ || s.freqMHz > hi_) continue;
-        const QString key = pilotKey(s);
+        const QString key = s.airId;
         const bool mine = mine_.contains(key);
         const QString shown = pilotShown(s);  // "R5/A4" mientras no se elija
         const QString t = shown + (s.isDigital() ? QLatin1Char(' ') + digitalTag(s, true) : QString()) +
@@ -1356,6 +1355,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
+    airIds_.reset();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
     adviceLogKey_.clear();  // cada analisis empieza su recomendacion en el log
     wifiMem_.reset();
@@ -1408,13 +1408,14 @@ void ChannelAnalyzer::updateAir() {
     QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
     for (const auto &p : last_.pilots) {
         if (!onAir(p)) continue;
-        const QString key = pilotKey(p);
+        const QString key = p.airId;
         if (keys.contains(key)) continue;
         keys << key;
         onPin << pinnedMine(p);
         const bool leaving = onPin.back() && !onPinned(pinnedCandidates(), p);  // movido, aun en el canal viejo
-        texts << QStringLiteral("%1  %2 MHz%3%4").arg(pilotShown(p)).arg(p.freqMHz, 0, 'f', 0)
-                     .arg(p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString(),
+        texts << QStringLiteral("%1%2 MHz%3%4")
+                     .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
+                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString(),
                           onPin.back() ? QStringLiteral("  (") + (leaving ? tr("changing channel") : tr("pinned")) +
                                              QLatin1Char(')')
                                        : QString());
@@ -1454,6 +1455,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     last_ = d;
     // el mismo nombre que en la ventana principal (y la clave de "mio" no salta entre R5 y A4 de un barrido a otro)
     for (Pilot &p : last_.pilots) chnames::apply(p);
+    airIds_.assign(last_.pilots);
     surveyT_ = session_.now();
     // el backend manda el espectro cada segundo, a medio barrido o no: lo que va por barrido, solo con uno nuevo
     const bool newSweep = d.sweeps != lastSweep_;
@@ -1501,7 +1503,7 @@ QByteArray ChannelAnalyzer::airKey() const {
     QByteArray key;
     for (const Pilot &p : last_.pilots)
         if (onAir(p))
-            key += pilotKey(p).toUtf8() + (p.isDigital() ? "d" : "a") + (p.ageS < kRaceHoldS ? "+" : "-") + ';';
+            key += p.airId.toUtf8() + (p.isDigital() ? "d" : "a") + (p.ageS < kRaceHoldS ? "+" : "-") + ';';
     return key;
 }
 
@@ -1509,7 +1511,7 @@ QStringList ChannelAnalyzer::mineForView() const {
     // mios para la grafica: los marcados y los que estan en un canal fijado
     QStringList mine = mine_;
     for (const Pilot &p : last_.pilots)
-        if (onAir(p) && pinnedMine(p)) mine << pilotKey(p);
+        if (onAir(p) && pinnedMine(p)) mine << p.airId;
     return mine;
 }
 
@@ -1564,7 +1566,7 @@ void ChannelAnalyzer::prepare(std::vector<advisor::Bin> &bins, std::vector<advis
     for (int i = 0; i < last_.pilots.size(); i++) {
         const Pilot &p = last_.pilots[i];
         if (!onAir(p)) continue;
-        const QString key = pilotKey(p);
+        const QString key = p.airId;
         const advisor::Signal sig = toSignal(p);
         if (mine_.contains(key) || onPinned(pins, p)) {
             // mis pilotos: su propia senal (y sus bandas laterales) no es interferencia (advisor::mask_signal)
@@ -1621,7 +1623,7 @@ void ChannelAnalyzer::recompute() {
     QStringList mineShown;
     std::vector<advisor::Signal> mine;
     for (const Pilot &p : last_.pilots) {
-        if (!onAir(p) || pinnedMine(p) || !mine_.contains(pilotKey(p))) continue;
+        if (!onAir(p) || pinnedMine(p) || !mine_.contains(p.airId)) continue;
         mineShown << pilotShown(p);
         mine.push_back(toSignal(p));
     }

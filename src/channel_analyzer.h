@@ -9,6 +9,7 @@
 
 #include <optional>
 
+#include "air_ids.h"
 #include "backend.h"
 #include "card.h"
 #include "channel_advisor.h"
@@ -279,7 +280,8 @@ private:
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)
     QLabel *airTitle_ = nullptr;
-    QStringList mine_;            // nombres de canal (o MHz) marcados como mios
+    AirIds airIds_;
+    QStringList mine_;            // Pilot::airId de los marcados como mios
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
     ActionButton *startBtn_ = nullptr;
     QLabel *bandsTitle_ = nullptr, *pilotsTitle_ = nullptr, *analogLbl_ = nullptr, *hdzLbl_ = nullptr;
