@@ -100,12 +100,20 @@ private:
     };
     FullStep &full_step(double centre_hz);
     void remember_full(double centre_hz);
-    std::vector<Abs> absolute(double centre_hz) const;
-    void join_halves(std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const;
+    struct View {  // lo que se ve con un suelo de ruido, unido de un paso a otro por separado
+        std::vector<WideRegion> cur;
+        std::vector<Abs> prev;
+    };
+    std::vector<DigitalSignal> view_done(View &v, double centre_hz) const;
+    void join_halves(std::vector<Abs> &now, const std::vector<Abs> &prev, double centre_hz,
+                     std::vector<Abs> &whole) const;
+    static std::vector<Abs> absolute(const std::vector<WideRegion> &cur, double centre_hz);
     static std::optional<DigitalSignal> accept(const Abs &a);
-    std::vector<WideRegion> cur_;
-    std::vector<Abs> prev_;
+    // gap_floor no siempre distingue un paso que llena una sola senal de otro con varias, que saldrian en un bloque:
+    // por eso lo que se ve con el suelo normal se sigue aparte
+    View normal_, filled_;  // filled_: con gap_floor; los bloques de normal_ si en ese paso no lo hay
     std::vector<FullStep> fullSteps_;
+    bool hasGapFloor_ = false;  // en el ultimo analyse()
     bool askedFull_ = false;  // wants_timing() pidio repetir este paso por estar lleno
     double prevCentre_ = 0, edge_ = 16.5e6;
     bool havePrev_ = false;

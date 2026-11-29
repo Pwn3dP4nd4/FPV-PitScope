@@ -286,6 +286,14 @@ size_t repeat_lag(const std::vector<char> &up, double q, size_t lagLo, size_t la
     }
     return 0;
 }
+
+void log_blocks(const std::vector<WideRegion> &blocks, double centre_hz) {
+    for (const auto &r : blocks)
+        KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
+                centre_hz / 1e6, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
+                r.clip_lo ? " [cut low]" : "", r.clip_hi ? " [cut high]" : "", r.snr_db, r.flat, r.duty,
+                r.frame_s * 1e3);
+}
 }  // namespace
 
 std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
@@ -409,36 +417,46 @@ const char *kind_code(Kind k) {
 void DigitalScan::reset() { *this = DigitalScan{}; }
 
 void DigitalScan::next_sweep() {
-    cur_.clear();
-    prev_.clear();
+    normal_ = filled_ = View{};
     havePrev_ = false;
 }
 
 void DigitalScan::analyse(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz) {
     edge_ = edge_hz;
-    cur_ = find_wide_regions(db, fs, edge_hz, gap_floor(db, x, n, fs, edge_hz));
-    for (auto &r : cur_) {
-        r.duty = band_duty(x, n, fs, r.f0_hz, r.f1_hz);
-        r.frame_s = tdd_frame(x, n, fs, r.f0_hz, r.f1_hz);
-    }
+    const auto regions = [&](std::optional<float> gapFloor) {
+        std::vector<WideRegion> found = find_wide_regions(db, fs, edge_hz, gapFloor);
+        for (auto &r : found) {
+            r.duty = band_duty(x, n, fs, r.f0_hz, r.f1_hz);
+            r.frame_s = tdd_frame(x, n, fs, r.f0_hz, r.f1_hz);
+        }
+        return found;
+    };
+    normal_.cur = regions(std::nullopt);
+    const auto gapFloor = gap_floor(db, x, n, fs, edge_hz);
+    hasGapFloor_ = gapFloor.has_value();
+    filled_.cur = hasGapFloor_ ? regions(gapFloor) : normal_.cur;
 }
 
 bool DigitalScan::wants_timing(double centre_hz) {
-    for (const auto &r : cur_) {
-        if (r.snr_db < kMinSnrDb) continue;
+    // llena el paso, o casi: cortado por un solo borde tambien puede ser uno de 40
+    const auto full = [](const WideRegion &r) {
+        return r.snr_db >= kMinSnrDb && r.f1_hz - r.f0_hz > kMaxWidth;
+    };
+    const auto candidate = [](const WideRegion &r) {
         const double w = r.f1_hz - r.f0_hz;
-        if (w > kMaxWidth) {  // llena el paso, o casi: cortado por un solo borde tambien puede ser uno de 40
-            FullStep &f = full_step(centre_hz);
-            askedFull_ = f.skip == 0;
-            if (f.skip > 0) f.skip--;
-            return askedFull_;
-        }
         const bool cut = r.clip_lo || r.clip_hi;  // la otra parte, en el paso vecino
         const bool narrow = !cut && w < kMinWidth;
-        if (r.flat < (narrow ? kMinFlatNarrow : kMinFlatTdd)) continue;
-        if (!narrow || (w >= kDjiMinWidth && r.alone)) return true;
+        if (r.snr_db < kMinSnrDb || w > kMaxWidth || r.flat < (narrow ? kMinFlatNarrow : kMinFlatTdd)) return false;
+        return !narrow || (w >= kDjiMinWidth && r.alone);
+    };
+    if (std::any_of(filled_.cur.begin(), filled_.cur.end(), full)) {
+        FullStep &f = full_step(centre_hz);
+        askedFull_ = f.skip == 0;
+        if (f.skip > 0) f.skip--;
+        if (askedFull_) return true;
     }
-    return false;
+    return std::any_of(normal_.cur.begin(), normal_.cur.end(), candidate) ||
+           std::any_of(filled_.cur.begin(), filled_.cur.end(), candidate);
 }
 
 DigitalScan::FullStep &DigitalScan::full_step(double centre_hz) {
@@ -454,7 +472,7 @@ void DigitalScan::remember_full(double centre_hz) {
     if (!askedFull_) return;
     askedFull_ = false;
     bool dji = false;
-    for (const auto &r : cur_) dji = dji || dji_frame(r.frame_s);
+    for (const auto &r : filled_.cur) dji = dji || dji_frame(r.frame_s);
     FullStep &f = full_step(centre_hz);
     f.rejected = dji ? 0 : f.rejected + 1;
     if (f.rejected >= kFullRejects) f.skip = kFullSkip;
@@ -462,32 +480,49 @@ void DigitalScan::remember_full(double centre_hz) {
 
 std::vector<DigitalSignal> DigitalScan::step_done(double centre_hz) {
     remember_full(centre_hz);
-    std::vector<Abs> now = absolute(centre_hz);
-    cur_.clear();
+    log_blocks(normal_.cur, centre_hz);
+    if (hasGapFloor_) log_blocks(filled_.cur, centre_hz);
+    // con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista trozos como de uno de 10: de ahi
+    // solo salen las senales de kMinWidth a kMaxWidth. Las demas, si no se solapan con ellas
+    std::vector<DigitalSignal> out;
+    for (const auto &s : view_done(normal_, centre_hz))
+        if (s.width_hz >= kMinWidth && s.width_hz <= kMaxWidth) out.push_back(s);
+    const std::vector<DigitalSignal> sure = out;
+    for (const auto &s : view_done(filled_, centre_hz)) {
+        const auto overlaps = [&](const DigitalSignal &o) {
+            return std::fabs(o.centre_hz - s.centre_hz) < (o.width_hz + s.width_hz) / 2;
+        };
+        if (std::none_of(sure.begin(), sure.end(), overlaps)) out.push_back(s);
+    }
+    prevCentre_ = centre_hz;
+    havePrev_ = true;
+    for (const auto &s : out)
+        KP_LOGI("digital: %s at %.1f MHz, %.1f MHz wide, %.1f dB", kind_code(s.kind), s.centre_hz / 1e6,
+                s.width_hz / 1e6, s.snr_db);
+    return out;
+}
+
+// Las senales completas de una vista: enteras en este paso o uniendolo con el anterior
+std::vector<DigitalSignal> DigitalScan::view_done(View &v, double centre_hz) const {
+    std::vector<Abs> now = absolute(v.cur, centre_hz);
+    v.cur.clear();
     std::vector<Abs> whole;
     for (const auto &a : now)
         if (!a.clip_lo && !a.clip_hi) whole.push_back(a);
-    join_halves(now, centre_hz, whole);
-    prev_ = now;
-    prevCentre_ = centre_hz;
-    havePrev_ = true;
+    join_halves(now, v.prev, centre_hz, whole);
+    v.prev = now;
     std::vector<DigitalSignal> out;
     for (const auto &a : whole)
         if (const auto sig = accept(a)) out.push_back(*sig);
     return out;
 }
 
-// los bloques del ultimo analyse(), en frecuencia absoluta (centre_hz: centro real del paso)
-std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
+// los bloques de un paso, en frecuencia absoluta (centre_hz: centro real del paso)
+std::vector<DigitalScan::Abs> DigitalScan::absolute(const std::vector<WideRegion> &cur, double centre_hz) {
     std::vector<Abs> now;
-    for (const auto &r : cur_) {
+    for (const auto &r : cur)
         now.push_back(Abs{centre_hz + r.f0_hz, centre_hz + r.f1_hz, r.clip_lo, r.clip_hi, r.snr_db, r.flat, r.duty,
                           r.frame_s, r.valley, r.alone, centre_hz + r.core0_hz, centre_hz + r.core1_hz});
-        KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
-                centre_hz / 1e6, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
-                r.clip_lo ? " [cut low]" : "", r.clip_hi ? " [cut high]" : "", r.snr_db, r.flat, r.duty,
-                r.frame_s * 1e3);
-    }
     return now;
 }
 
@@ -497,11 +532,12 @@ std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
 // sin un valle dentro (dos de 20 MHz vecinos y fuertes, con los flancos tapando el hueco). Se une entonces sin los
 // hombros (core): con ellos uno de 20 MHz fuerte pareceria de 40. No basta con descartarlo, que uno de 40 de cerca
 // tambien los puede llevar (uno real de 20, en todos sus bloques)
-void DigitalScan::join_halves(std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const {
+void DigitalScan::join_halves(std::vector<Abs> &now, const std::vector<Abs> &prev, double centre_hz,
+                              std::vector<Abs> &whole) const {
     if (!havePrev_ || std::fabs(centre_hz - prevCentre_) > 2 * edge_) return;
     const bool up = centre_hz > prevCentre_;
     for (auto &a : now)
-        for (const auto &p : prev_) {
+        for (const auto &p : prev) {
             const Abs &lo = up ? p : a, &hi = up ? a : p;
             if (!lo.clip_hi || !hi.clip_lo || (up ? p.clip_lo : p.clip_hi)) continue;
             if (std::min(lo.f1, hi.f1) - std::max(lo.f0, hi.f0) < kMinOverlap) continue;
@@ -546,8 +582,6 @@ std::optional<DigitalSignal> DigitalScan::accept(const Abs &a) {
     s.snr_db = a.snr;
     s.kind = classify(s.centre_hz, s.width_hz, a.frame_s);
     if (s.kind == Kind::None) return std::nullopt;
-    KP_LOGI("digital: %s at %.1f MHz, %.1f MHz wide, %.1f dB", kind_code(s.kind), s.centre_hz / 1e6,
-            s.width_hz / 1e6, s.snr_db);
     return s;
 }
 

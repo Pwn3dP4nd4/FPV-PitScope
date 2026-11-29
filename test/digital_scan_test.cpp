@@ -388,6 +388,29 @@ void djiNextToWifiCases() {
         }
 }
 
+// Con hombros y un WiFi a cada lado que emite poco (6 %): sube la media del espectro, pero casi no cambia cuando emite
+// y calla lo mas bajo, que son los hombros (same_rhythm no lo distingue). Con IQ reales de los dos mezclados se perdian
+// 39 DJI. Entero en un paso (5792), cortado entre dos (5782) y como lo toma el analizador
+void djiBetweenWifiCases() {
+    struct Level {
+        double wifi;  // frente al DJI, mientras emite
+        int tdd;
+    };
+    char name[80];
+    for (const Level l : {Level{-6, 1}, Level{0, 1}, Level{-6, 2}})
+        for (double mhz : {5792.0, 5782.0})
+            for (Take take : {Take::Scan, Take::Survey}) {
+                Signal dji{Sig::Ofdm, mhz, 18e6, 40, 1, l.tdd};
+                dji.shoulder = 17.5;
+                const Signal below{Sig::Ofdm, mhz - 20, 20e6, 40 + l.wifi, 0.06};
+                const Signal above{Sig::Ofdm, mhz + 20, 20e6, 40 + l.wifi, 0.06};
+                std::snprintf(name, sizeof name, "%sDJI en %.0f entre WiFi (%+.0f dB), trama %d",
+                              take == Take::Survey ? "analizador: " : "", mhz, l.wifi, l.tdd);
+                const auto plan = mhz == 5792 ? std::vector<double>{5792e6} : full_plan(mhz * 1e6, mhz * 1e6);
+                expect(name, run(plan, {dji, below, above}, take), kpx::Kind::DJI, mhz, 17e6, 22e6);
+            }
+}
+
 // Cada analisis empieza de cero: ni lo que se dejo de repetir en el anterior ni una repeticion que quedo a medias
 void newAnalysisCases() {
     const Signal wifi{Sig::Ofdm, 5792, 36e6, 20, 0.3};
@@ -555,6 +578,7 @@ int main(int argc, char **argv) {
     djiWideShoulderCases();
     djiSurveyCases();
     djiNextToWifiCases();
+    djiBetweenWifiCases();
     newAnalysisCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
