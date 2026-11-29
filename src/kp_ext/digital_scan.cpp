@@ -311,10 +311,10 @@ std::vector<DigitalSignal> merge_views(const std::vector<DigitalSignal> &normal,
     return out;
 }
 
-void log_blocks(const std::vector<WideRegion> &blocks, double centre_hz) {
+void log_blocks(const std::vector<WideRegion> &blocks, double centre_hz, const char *view = "") {
     for (const auto &r : blocks)
-        KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
-                centre_hz / 1e6, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
+        KP_LOGI("digital: %.1f MHz step%s, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
+                centre_hz / 1e6, view, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
                 r.clip_lo ? " [cut low]" : "", r.clip_hi ? " [cut high]" : "", r.snr_db, r.flat, r.duty,
                 r.frame_s * 1e3);
 }
@@ -328,7 +328,7 @@ std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double f
     // suelo: percentil 10 del margen util (una senal de 27 MHz ocupa ~80 % de los 33 MHz)
     float floor = percentile(b.levels(), 10);
     float thr = floor + kAboveFloorDb;
-    if (gap_floor && floor - *gap_floor > kAboveFloorDb) {
+    if (gap_floor) {
         floor = *gap_floor;
         thr = std::max(floor + kAboveFloorDb, median_of(b.levels()) - kSkirtDb);
     }
@@ -371,7 +371,10 @@ std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t
         whole.push_back(static_cast<float>(10 * std::log10(all[k] + 1e-9)));
         silent.push_back(static_cast<float>(10 * std::log10(gaps[k] + 1e-9)));
     }
-    return median_of(b.levels()) - median_of(whole) + percentile(silent, 10);
+    const float noise = median_of(b.levels()) - median_of(whole) + percentile(silent, 10);
+    // si no lo supera en mas de esto, lo que se ve abajo ya es el ruido
+    if (percentile(b.levels(), 10) - noise <= kAboveFloorDb) return std::nullopt;
+    return noise;
 }
 
 float band_duty(const cf *x, size_t n, double fs, double f0_hz, double f1_hz) {
@@ -506,7 +509,7 @@ void DigitalScan::remember_full(double centre_hz) {
 std::vector<DigitalSignal> DigitalScan::step_done(double centre_hz) {
     remember_full(centre_hz);
     log_blocks(normal_.cur, centre_hz);
-    if (hasGapFloor_) log_blocks(filled_.cur, centre_hz);
+    if (hasGapFloor_) log_blocks(filled_.cur, centre_hz, " (gap floor)");
     std::vector<DigitalSignal> out = merge_views(view_done(normal_, centre_hz), view_done(filled_, centre_hz));
     prevCentre_ = centre_hz;
     havePrev_ = true;

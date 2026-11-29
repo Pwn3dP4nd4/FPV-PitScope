@@ -34,13 +34,14 @@ struct WideRegion {
 };
 
 // db: espectro en dB con fftshift (kp::Psd::db()), fs: muestreo, edge_hz: margen util (+-) alrededor del centro.
-// gap_floor: el de abajo. Si el suelo que se ve lo supera en mas de 6 dB, es la propia senal, y se usa este.
+// gap_floor: el de abajo. Si lo hay, lo mas bajo que se ve es la propia senal, y se usa en lugar de ese.
 std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
                                           std::optional<float> gap_floor = std::nullopt);
 
 // Suelo de ruido (dB, en la escala de db) medido en las pausas de una senal a rafagas que llena el paso (DJI de
 // 40 MHz): no deja ruido a la vista en frecuencia, pero si en el tiempo. Solo si el espectro es casi igual de alto en
-// todo el paso y lo mas bajo emite y calla con el resto; si no, nullopt. Vale tambien con muestras a huecos.
+// todo el paso, lo mas bajo emite y calla con el resto y supera ese ruido en mas de 6 dB; si no, nullopt. Vale
+// tambien con muestras a huecos.
 std::optional<float> gap_floor(const std::vector<float> &db, const cf *x, size_t n, double fs, double edge_hz);
 
 // Continuidad en el tiempo de la banda [f0, f1] (relativa al centro) en las muestras x.
@@ -79,7 +80,8 @@ public:
     // Hay en el ultimo analyse() un bloque que podria ser una senal digital: su duty y su trama solo valen con
     // muestras seguidas (el survey las toma a huecos y repite el paso seguido si esto dice que si)
     // Un paso lleno (o casi) que no era un DJI (WiFi de 40-80 MHz con trafico) no se repite en cada barrido: tras
-    // dos seguidos sin su trama, se deja kFullSkip barridos. Se recuerda de un barrido a otro (reset() lo borra).
+    // dos seguidos sin su trama, se deja kFullSkip barridos, salvo que otro bloque pueda ser una senal digital. Se
+    // recuerda de un barrido a otro (reset() lo borra).
     bool wants_timing(double centre_hz);
     // Senales completas en este paso, o uniendo este paso con el anterior. centre_hz: centro real del paso.
     std::vector<DigitalSignal> step_done(double centre_hz);
