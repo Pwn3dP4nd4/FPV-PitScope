@@ -288,8 +288,10 @@ size_t repeat_lag(const std::vector<char> &up, double q, size_t lagLo, size_t la
 }
 
 // Con el suelo normal, la ondulacion de un DJI de 40 MHz puede dejar a la vista solo trozos suyos: de ahi salen las
-// senales de kMinWidth a kMaxWidth, menos un DJI dentro de otro mas ancho de filled (que tiene su trama en todos los
-// pasos: no es un DJI de 20 MHz unido a un WiFi). Las de filled, si no se solapan con ellas
+// senales de kMinWidth a kMaxWidth, menos un DJI dentro de otro mas ancho de filled. Que el ancho lleve la trama en
+// todos los pasos no asegura que sea uno de 40 MHz. Medido con IQ real mezclado en dos pasos artificiales: 6 de
+// 20 MHz salieron con 31-33.5 MHz al unirse con un WiFi (incompleto, de una grabacion con un ritmo de 2.5 ms; en 3 de
+// los 6, el WiFi solo no tenia la trama). Las de filled, si no se solapan con ellas
 std::vector<DigitalSignal> merge_views(const std::vector<DigitalSignal> &normal,
                                        const std::vector<DigitalSignal> &filled) {
     std::vector<DigitalSignal> sure;
