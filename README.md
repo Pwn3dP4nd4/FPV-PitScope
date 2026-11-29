@@ -335,7 +335,8 @@ and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **no
 thresholds may need tuning with real captures. The DJI frame was measured with a real VTX in 20 MHz mode only: the
 10 and 40 MHz modes are tested with synthetic signals that assume the same frame (with the skirts and ripple measured
 on a close 20 MHz one), and 60 MHz (O4) is not detected. A 10 MHz DJI with strong multipath (ripple that repeats every
-6 MHz or so) is missed: it looks as uneven as analog FM. Two 20 MHz DJI side by side (O4 channels 1 and 2) came out as
+6 MHz or so) is missed: it looks as uneven as analog FM. With strong multipath a 40 MHz DJI may also be missed,
+depending on where the scan steps fall. Two 20 MHz DJI side by side (O4 channels 1 and 2) came out as
 one of 40 MHz in none of the synthetic tests, but depending on where the scan steps fall one of them, or both, may be
 missed. A 17 MHz signal from another system centred on an HDZero channel
 would be marked *HDZero narrow*. A channel selection that does not centre a step on the HDZero channel (e.g. the

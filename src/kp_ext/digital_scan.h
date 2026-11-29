@@ -27,13 +27,14 @@ struct WideRegion {
     float flat = 0;                         // fraccion del bloque a menos de 3 dB de su nivel mediano
     float duty = 0;                         // fraccion de rodajas de ~0.1 ms en las que el bloque esta presente
     double frame_s = 0;                     // periodo de trama TDD (tdd_frame), 0 = sin huecos regulares
-    bool valley = false;                    // un valle hondo dentro: dos senales vecinas con los flancos juntos
+    bool uneven = false;                    // un valle hondo (dos senales vecinas) u hombros: no es una tan ancha
     bool alone = false;                     // sin otra cosa pegada (ni el borde del margen util): no es un trozo
     bool through() const { return clip_lo && clip_hi; }  // llena el paso de lado a lado
 };
 
 // db: espectro en dB con fftshift (kp::Psd::db()), fs: muestreo, edge_hz: margen util (+-) alrededor del centro.
-// gap_floor: si el suelo que se ve en el espectro lo supera en mas de 6 dB es la propia senal, y se usa este.
+// gap_floor: si una senal llena el paso (el espectro es casi igual de alto en todo el paso y su suelo supera a este en
+// mas de 6 dB), el suelo que se ve es la propia senal, y se usa este.
 std::vector<WideRegion> find_wide_regions(const std::vector<float> &db, double fs, double edge_hz,
                                           std::optional<float> gap_floor = std::nullopt);
 
@@ -87,7 +88,7 @@ private:
         bool clip_lo, clip_hi;
         float snr, flat, duty;
         double frame_s;
-        bool valley, alone;
+        bool uneven, alone;
     };
     struct FullStep {  // un paso que se vio lleno de lado a lado y se repitio
         double centre_hz;

@@ -43,6 +43,7 @@ struct Signal {
     // OFDM, lo que se ve de un VTX de cerca (DJI real a 1-2 m, 30-40 dB: ~2 MHz de flanco por lado y ~11 dB de
     // ondulacion)
     double skirt = 0;       // flancos: de cada borde hacia fuera, hasta caer snr_db
+    double shoulder = 0;    // hombros: lo de fuera, por todo el paso, a estos dB por debajo (0 = sin hombros)
     double echo_hz = 0;     // multitrayecto: un eco de 0.55 (10.7 dB entre maximos y minimos, cada echo_hz)
     double notch = 0;       // un corte de este ancho en el centro
 };
@@ -50,6 +51,7 @@ struct Signal {
 // Lo que le quita a la subportadora a df de su centro (amplitud, 0 = nada ahi)
 double shape(const Signal &s, double df) {
     const double out = std::fabs(df) - s.width / 2;
+    if (out > 0 && s.shoulder > 0) return std::pow(10.0, -s.shoulder / 20);
     if (std::fabs(df) < s.notch / 2 || out > s.skirt) return 0;
     const double skirt = out > 0 ? std::pow(10.0, -s.snr_db * out / s.skirt / 20) : 1;
     const double echo = s.echo_hz > 0 ? std::abs(1.0 + std::polar(0.55, 2 * M_PI * df / s.echo_hz)) : 1;
@@ -294,6 +296,34 @@ void djiWidthCases() {
     }
 }
 
+// DJI de 20 MHz fuerte con hombros que cubren todo el paso: no lo llena, aunque no se vea el ruido. Medido con uno
+// real (dji2/take4): nivel 78.7 dB, hombros (p10) 60.9 y ruido en las pausas 32.1; se perdia en 277 de 416 ventanas
+void djiShoulderCases() {
+    using K = kpx::Kind;
+    struct Level {
+        double snr, shoulder;
+    };
+    char name[80];
+    for (const Level l : {Level{46, 17.5}, Level{46, 19}, Level{24, 17}})  // el ultimo: umbral en gap_floor + 6
+        for (int tdd : {1, 2}) {
+            for (double off : {-5.0, 0.0, 5.0}) {  // en un solo paso, entero
+                Signal s{Sig::Ofdm, 5695 + off, 18e6, l.snr, 1, tdd};
+                s.shoulder = l.shoulder;
+                std::snprintf(name, sizeof name, "DJI 20 MHz %.0f dB, hombros -%.1f, trama %d", l.snr, l.shoulder, tdd);
+                expect(name, run({5695e6}, {s}), K::DJI, 5695 + off, 17e6, 22e6);
+            }
+            for (double mhz = 5782; mhz < 5802; mhz += 5) {  // barrido
+                Signal s{Sig::Ofdm, mhz, 18e6, l.snr, 1, tdd};
+                s.shoulder = l.shoulder;
+                std::snprintf(name, sizeof name, "  barrido %.0f dB, hombros -%.1f, trama %d", l.snr, l.shoulder, tdd);
+                const auto got = run(full_plan(mhz * 1e6, mhz * 1e6), {s});
+                // en 5782 no cabe entero en ningun paso y, unido con sus hombros, puede no verse: nunca como uno de 40
+                if (mhz == 5782 && got.empty()) expect(name, got, K::None, 0);
+                else expect(name, got, K::DJI, mhz, 17e6, 22e6);
+            }
+        }
+}
+
 // De cerca: flancos, ondulacion y cortes del multitrayecto
 void djiCloseCases() {
     using K = kpx::Kind;
@@ -337,7 +367,12 @@ void djiCloseCases() {
             s.echo_hz = echo;
             s.skirt = 1.7e6;
             std::snprintf(name, sizeof name, "DJI 40 MHz en %.1f, eco cada %.0f MHz", mhz, echo / 1e6);
-            expect(name, run(full_plan(mhz * 1e6, mhz * 1e6), {s}), K::DJI, mhz, 34e6, 41e6);
+            const auto got = run(full_plan(mhz * 1e6, mhz * 1e6), {s});
+            // aqui el paso de 5792 coge un borde y, con esta ondulacion, baja 14.3-14.5 dB (mas que kRippleDb): puede
+            // no verse. Subir el limite lo acerca a los hombros de un DJI real de 20 MHz (17.6 dB)
+            const bool edge = echo == 12e6 && (mhz == 5787 || mhz == 5797);
+            if (edge && got.empty()) expect(name, got, K::None, 0);
+            else expect(name, got, K::DJI, mhz, 34e6, 41e6);
         }
 }
 
@@ -424,6 +459,7 @@ int main(int argc, char **argv) {
            K::DJI, 5745);
     djiWidthCases();
     djiCloseCases();
+    djiShoulderCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
     expect("WiFi 40 MHz continuo en 5775: no", run(full_plan(5775e6, 5775e6), {{Sig::Ofdm, 5775, 38e6, 20, 1}}),

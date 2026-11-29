@@ -343,7 +343,8 @@ de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **n
 umbrales pueden necesitar ajuste con capturas de verdad. La trama de DJI solo se ha medido con un VTX real en el modo
 de 20 MHz: los de 10 y 40 MHz se han probado con señales sintéticas que suponen la misma (con los flancos y la
 ondulación medidos en uno de 20 MHz de cerca), y el de 60 MHz (O4) no se detecta. Un DJI de 10 MHz con mucho
-multitrayecto (ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Dos DJI de
+multitrayecto (ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Con mucho
+multitrayecto, uno de 40 MHz también puede no verse, según dónde caigan los pasos. Dos DJI de
 20 MHz seguidos (canales 1 y 2 del O4) no han salido como uno de 40 MHz en ninguna prueba sintética, pero según dónde
 caigan los pasos puede no verse uno de ellos, o ninguno. Una señal de 17 MHz de otro sistema centrada en un canal de
 HDZero se marcaría como *HDZero estrecho*. Con una selección de canales que no centre un paso en el canal HDZero
