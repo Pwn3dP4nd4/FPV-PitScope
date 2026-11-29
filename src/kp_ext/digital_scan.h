@@ -27,7 +27,8 @@ struct WideRegion {
     float flat = 0;                         // fraccion del bloque a menos de 3 dB de su nivel mediano
     float duty = 0;                         // fraccion de rodajas de ~0.1 ms en las que el bloque esta presente
     double frame_s = 0;                     // periodo de trama TDD (tdd_frame), 0 = sin huecos regulares
-    bool uneven = false;                    // un valle hondo (dos senales vecinas) u hombros: no es una tan ancha
+    bool valley = false;                    // un valle hondo dentro: dos senales vecinas con los flancos juntos
+    double core0_hz = 0, core1_hz = 0;      // la banda ocupada sin los hombros
     bool alone = false;                     // sin otra cosa pegada (ni el borde del margen util): no es un trozo
     bool through() const { return clip_lo && clip_hi; }  // llena el paso de lado a lado
 };
@@ -88,7 +89,8 @@ private:
         bool clip_lo, clip_hi;
         float snr, flat, duty;
         double frame_s;
-        bool uneven, alone;
+        bool valley, alone;
+        double core0, core1;
     };
     struct FullStep {  // un paso que se vio lleno de lado a lado y se repitio
         double centre_hz;

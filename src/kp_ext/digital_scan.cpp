@@ -26,7 +26,6 @@ constexpr float kSkirtDb = 20;         // con gap_floor, los flancos cuentan has
 // Lo mas que se toma por ondulacion de una sola senal (una real de cerca, ~11 dB). Un valle mas hondo separa dos; si
 // un paso baja mas que esto, la senal no lo llena: tiene al lado ruido u hombros
 constexpr float kRippleDb = 14;
-constexpr double kMaxSkirt = 3e6;      // mas que esto por debajo de la ondulacion no son flancos (~2 MHz): son hombros
 // Un DJI de 10 MHz no lo es si tiene algo a menos de kAloneGap (el otro trozo de uno de 20 con un corte del
 // multitrayecto; los canales de DJI dejan mas) ni si acaba a menos de kAloneEdge del margen util, donde no se ve que
 // hay al lado. Entero y con ese margen esta siempre en algun paso: se solapan 13 MHz y ocupa ~10
@@ -127,12 +126,6 @@ bool has_valley(const std::vector<float> &v) {
     return false;
 }
 
-// Con hombros: mas de kMaxSkirt a kRippleDb o mas por debajo de lo alto del bloque
-bool has_shoulders(const std::vector<float> &v, double bin) {
-    const float low = percentile(v, 90) - kRippleDb;
-    return static_cast<double>(std::count_if(v.begin(), v.end(), [&](float x) { return x < low; })) * bin > kMaxSkirt;
-}
-
 // El bloque del tramo [i, j): su banda, si esta cortado y su planitud, con snr_db sobre floor
 WideRegion make_region(const Passband &b, int i, int j, double edge_hz, float floor) {
     WideRegion r;
@@ -146,7 +139,14 @@ WideRegion make_region(const Passband &b, int i, int j, double edge_hz, float fl
     int flat = 0;
     for (float v : in) flat += std::fabs(v - top) <= 3.f;
     r.flat = static_cast<float>(flat) / static_cast<float>(in.size());
-    r.uneven = has_valley(in) || has_shoulders(in, b.bin);
+    r.valley = has_valley(in);
+    // sin los hombros: del primer al ultimo punto a menos de kRippleDb de lo mas alto
+    const float low = *std::max_element(in.begin(), in.end()) - kRippleDb;
+    const auto high = [&](float v) { return v >= low; };
+    const auto c0 = std::find_if(in.begin(), in.end(), high) - in.begin();
+    const auto c1 = std::find_if(in.rbegin(), in.rend(), high) - in.rbegin();
+    r.core0_hz = r.f0_hz + static_cast<double>(c0) * b.bin;
+    r.core1_hz = r.f1_hz - static_cast<double>(c1) * b.bin;
     return r;
 }
 
@@ -452,7 +452,7 @@ std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
     std::vector<Abs> now;
     for (const auto &r : cur_) {
         now.push_back(Abs{centre_hz + r.f0_hz, centre_hz + r.f1_hz, r.clip_lo, r.clip_hi, r.snr_db, r.flat, r.duty,
-                          r.frame_s, r.uneven, r.alone});
+                          r.frame_s, r.valley, r.alone, centre_hz + r.core0_hz, centre_hz + r.core1_hz});
         KP_LOGI("digital: %.1f MHz step, block %.1f..%.1f MHz%s%s, %.1f dB, flat %.2f, duty %.2f, frame %.3f ms",
                 centre_hz / 1e6, (centre_hz + r.f0_hz) / 1e6, (centre_hz + r.f1_hz) / 1e6,
                 r.clip_lo ? " [cut low]" : "", r.clip_hi ? " [cut high]" : "", r.snr_db, r.flat, r.duty,
@@ -464,8 +464,9 @@ std::vector<DigitalScan::Abs> DigitalScan::absolute(double centre_hz) const {
 // Cortada aqui y en el paso anterior, por lados opuestos, y solapadas: una sola senal. Si ya se ve entera, a whole;
 // si aqui tambien sigue por el otro lado (un paso en medio de un DJI de 40 MHz), el trozo de now pasa a ser todo lo
 // visto y lo completa el paso siguiente. Mas ancha que kMaxWidth solo puede ser un DJI: con su trama en los dos, y
-// sin un valle dentro (dos de 20 MHz vecinos y fuertes, con los flancos tapando el hueco) ni hombros (uno de 20 MHz
-// fuerte, que con los hombros de los dos pasos pareceria de 40).
+// sin un valle dentro (dos de 20 MHz vecinos y fuertes, con los flancos tapando el hueco). Se une entonces sin los
+// hombros (core): con ellos uno de 20 MHz fuerte pareceria de 40. No basta con descartarlo, que uno de 40 de cerca
+// tambien los puede llevar (uno real de 20, en todos sus bloques)
 void DigitalScan::join_halves(std::vector<Abs> &now, double centre_hz, std::vector<Abs> &whole) const {
     if (!havePrev_ || std::fabs(centre_hz - prevCentre_) > 2 * edge_) return;
     const bool up = centre_hz > prevCentre_;
@@ -478,12 +479,16 @@ void DigitalScan::join_halves(std::vector<Abs> &now, double centre_hz, std::vect
             // de los dos pasos la tiene encima de su DC: con un VTX HDZero real en R1 el paso de 5650 MHz media
             // flat 0.6-0.8 y duty 0.5-0.9 y el de 5670 MHz 0.96 y 1.00 en cada escaneo. El WiFi sigue fuera:
             // va a rafagas en las dos mitades.
-            const Abs both{lo.f0, hi.f1, lo.clip_lo, hi.clip_hi, std::max(lo.snr, hi.snr), std::max(lo.flat, hi.flat),
-                           std::max(lo.duty, hi.duty), lo.frame_s > 0 ? lo.frame_s : hi.frame_s,
-                           lo.uneven || hi.uneven, false};
+            Abs both{lo.f0, hi.f1, lo.clip_lo, hi.clip_hi, std::max(lo.snr, hi.snr), std::max(lo.flat, hi.flat),
+                     std::max(lo.duty, hi.duty), lo.frame_s > 0 ? lo.frame_s : hi.frame_s, lo.valley || hi.valley,
+                     false, lo.core0, hi.core1};
             const bool goesOn = both.clip_lo || both.clip_hi;
-            const bool dji = dji_frame(lo.frame_s) && dji_frame(hi.frame_s);
-            if ((!dji || both.uneven) && (goesOn || both.f1 - both.f0 > kMaxWidth)) continue;
+            if (goesOn || both.f1 - both.f0 > kMaxWidth) {
+                const bool dji = dji_frame(lo.frame_s) && dji_frame(hi.frame_s);
+                if (!dji || both.valley || lo.core1 - hi.core0 < kMinOverlap) continue;
+                both.f0 = both.core0;
+                both.f1 = both.core1;
+            }
             if (goesOn) {
                 a = both;
                 break;

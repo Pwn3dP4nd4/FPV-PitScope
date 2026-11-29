@@ -43,7 +43,8 @@ struct Signal {
     // OFDM, lo que se ve de un VTX de cerca (DJI real a 1-2 m, 30-40 dB: ~2 MHz de flanco por lado y ~11 dB de
     // ondulacion)
     double skirt = 0;       // flancos: de cada borde hacia fuera, hasta caer snr_db
-    double shoulder = 0;    // hombros: lo de fuera, por todo el paso, a estos dB por debajo (0 = sin hombros)
+    double shoulder = 0;    // hombros: lo de fuera, a estos dB por debajo (0 = sin hombros)
+    double reach = 1e9;     // hasta donde llegan los hombros desde el centro: por defecto, todo el paso
     double echo_hz = 0;     // multitrayecto: un eco de 0.55 (10.7 dB entre maximos y minimos, cada echo_hz)
     double notch = 0;       // un corte de este ancho en el centro
 };
@@ -51,7 +52,7 @@ struct Signal {
 // Lo que le quita a la subportadora a df de su centro (amplitud, 0 = nada ahi)
 double shape(const Signal &s, double df) {
     const double out = std::fabs(df) - s.width / 2;
-    if (out > 0 && s.shoulder > 0) return std::pow(10.0, -s.shoulder / 20);
+    if (out > 0 && s.shoulder > 0) return std::fabs(df) < s.reach ? std::pow(10.0, -s.shoulder / 20) : 0;
     if (std::fabs(df) < s.notch / 2 || out > s.skirt) return 0;
     const double skirt = out > 0 ? std::pow(10.0, -s.snr_db * out / s.skirt / 20) : 1;
     const double echo = s.echo_hz > 0 ? std::abs(1.0 + std::polar(0.55, 2 * M_PI * df / s.echo_hz)) : 1;
@@ -103,7 +104,10 @@ void add_ofdm(std::vector<cf> &x, double offset, const Signal &s) {
         }
         if (!on) continue;
         std::fill(sym.begin(), sym.end(), cf(0, 0));
-        for (int k = -N / 2; k < N / 2; k++) {
+        // todo lo que cae en el paso, tambien lejos del centro de la senal (los hombros)
+        const int first = static_cast<int>(std::floor((-18e6 - offset) / df));
+        const int last = static_cast<int>(std::ceil((18e6 - offset) / df));
+        for (int k = first; k <= last; k++) {
             const double f = offset + k * df;
             const float a = amp * static_cast<float>(shape(s, k * df));
             if (k == 0 || a == 0 || std::fabs(f) > 18e6) continue;
@@ -312,16 +316,33 @@ void djiShoulderCases() {
                 std::snprintf(name, sizeof name, "DJI 20 MHz %.0f dB, hombros -%.1f, trama %d", l.snr, l.shoulder, tdd);
                 expect(name, run({5695e6}, {s}), K::DJI, 5695 + off, 17e6, 22e6);
             }
-            for (double mhz = 5782; mhz < 5802; mhz += 5) {  // barrido
-                Signal s{Sig::Ofdm, mhz, 18e6, l.snr, 1, tdd};
-                s.shoulder = l.shoulder;
-                std::snprintf(name, sizeof name, "  barrido %.0f dB, hombros -%.1f, trama %d", l.snr, l.shoulder, tdd);
-                const auto got = run(full_plan(mhz * 1e6, mhz * 1e6), {s});
-                // en 5782 no cabe entero en ningun paso y, unido con sus hombros, puede no verse: nunca como uno de 40
-                if (mhz == 5782 && got.empty()) expect(name, got, K::None, 0);
-                else expect(name, got, K::DJI, mhz, 17e6, 22e6);
-            }
+            // barrido, con los hombros por todo el paso y solo hasta 20 MHz del centro (mas alla, ruido). En 5782 no
+            // cabe entero en ningun paso
+            for (double reach : {1e9, 20e6})
+                for (double mhz = 5782; mhz < 5802; mhz += 5) {
+                    Signal s{Sig::Ofdm, mhz, 18e6, l.snr, 1, tdd};
+                    s.shoulder = l.shoulder;
+                    s.reach = reach;
+                    std::snprintf(name, sizeof name, "  barrido %.0f dB, -%.1f%s, trama %d", l.snr, l.shoulder,
+                                  reach < 1e9 ? " (20 MHz)" : "", tdd);
+                    expect(name, run(full_plan(mhz * 1e6, mhz * 1e6), {s}), K::DJI, mhz, 17e6, 22e6);
+                }
         }
+}
+
+// Un DJI de 40 MHz con hombros: los trozos que ve cada paso los llevan, pero juntos siguen siendo uno de 40
+void djiWideShoulderCases() {
+    char name[80];
+    for (double snr : {30.0, 46.0})
+        for (double reach : {1e9, 28e6})
+            for (double mhz = 5782; mhz < 5802; mhz += 2.5) {
+                Signal s{Sig::Ofdm, mhz, 36e6, snr, 1, 1};
+                s.shoulder = 17.5;
+                s.reach = reach;
+                std::snprintf(name, sizeof name, "DJI 40 MHz en %.1f, %.0f dB, hombros%s", mhz, snr,
+                              reach < 1e9 ? " (10 MHz)" : "");
+                expect(name, run(full_plan(mhz * 1e6, mhz * 1e6), {s}), kpx::Kind::DJI, mhz, 34e6, 41e6);
+            }
 }
 
 // De cerca: flancos, ondulacion y cortes del multitrayecto
@@ -460,6 +481,7 @@ int main(int argc, char **argv) {
     djiWidthCases();
     djiCloseCases();
     djiShoulderCases();
+    djiWideShoulderCases();
     expect("WiFi 20 MHz a rafagas (30 %) en 5745: no", run(full_plan(5745e6, 5745e6), {{Sig::Ofdm, 5745, 16.25e6, 20, 0.3}}),
            K::None, 0);
     expect("WiFi 40 MHz continuo en 5775: no", run(full_plan(5775e6, 5775e6), {{Sig::Ofdm, 5775, 38e6, 20, 1}}),
