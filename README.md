@@ -313,9 +313,10 @@ what the adapter can reach at 40 MS/s. The logic is in `src/elrs_advisor.cpp` (t
 ## HDZero (experimental)
 
 HDZero is a **digital** video system (OFDM about 27 MHz wide, with Divimath's own codec, not publicly
-documented). This program **does not decode its video**. Everything in this section is behind **Options →
-Experimental mode (HDZero)**, off by default and remembered: when off, the scan is kepyur's, unchanged. What it
-does:
+documented). This program **does not decode its video**. **Options → Experimental mode (HDZero)**, off by default
+and remembered, adds digital signals to the **scan**. The **5.8 GHz analyzer** always looks for them, whether this
+mode is on or off. With it off, the scan does not look for digital signals, but it is not exactly kepyur's: it also
+adds extra steps for signals cut by the edge of a step. What it does:
 
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
@@ -332,9 +333,11 @@ does:
 
 Known limits: the detector has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
 and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **not with a real HDZero VTX**; the
-thresholds may need tuning with real captures. The DJI frame was measured with a real VTX in 20 MHz mode only: the
-10 and 40 MHz modes are tested with synthetic signals that assume the same frame (with the skirts and ripple measured
-on a close 20 MHz one), and 60 MHz (O4) is not detected. A 10 MHz DJI with strong multipath (ripple that repeats every
+thresholds may need tuning with real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
+measured with a real VTX in 20 MHz mode only, and those two modes are tested with synthetic signals that assume the
+same frame (with the skirts and ripple measured on a close 20 MHz one). 60 MHz (O4) is not detected. With WiFi close
+to it, a 20 MHz DJI may be listed as about 8-11 MHz wide and 2-4 MHz off its centre (seen when mixing real recordings
+of DJI and WiFi). A 10 MHz DJI with strong multipath (ripple that repeats every
 6 MHz or so) is missed: it looks as uneven as analog FM. With strong multipath a 40 MHz DJI may also be missed,
 depending on where the scan steps fall. Two 20 MHz DJI side by side (O4 channels 1 and 2) came out as
 one of 40 MHz in none of the synthetic tests, but depending on where the scan steps fall one of them, or both, may be

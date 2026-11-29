@@ -321,9 +321,11 @@ de lo que alcanza el adaptador a 40 MS/s. La lógica está en `src/elrs_advisor.
 ## HDZero (experimental)
 
 HDZero es un sistema de vídeo **digital** (OFDM de unos 27 MHz, con un códec propio de Divimath, sin
-documentación pública). Este programa **no decodifica su vídeo**. Todo lo de esta sección va en **Opciones → Modo
-experimental (HDZero)**, desactivado por defecto y que se recuerda: apagado, el escaneo es el de kepyur sin cambios.
-Lo que hace:
+documentación pública). Este programa **no decodifica su vídeo**. **Opciones → Modo experimental (HDZero)**,
+desactivado por defecto y que se recuerda, añade las señales digitales al **escaneo**. El **analizador de 5,8 GHz**
+las busca siempre, esté o no activado este modo. Con el modo desactivado, el escaneo no busca señales digitales, pero
+no es exactamente el de kepyur: también añade pasos extra para las señales cortadas por el borde de un paso. Lo que
+hace:
 
 1. **Lo detecta al escanear.** Busca bloques anchos y planos en el espectro (así es una señal OFDM), presentes todo
    el tiempo (HDZero emite sin parar; el WiFi va a ráfagas). Por ancho y frecuencia los marca como *HDZero*
@@ -340,9 +342,11 @@ Lo que hace:
 
 Límites conocidos: el detector se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
 de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **no con un VTX HDZero real**; los
-umbrales pueden necesitar ajuste con capturas de verdad. La trama de DJI solo se ha medido con un VTX real en el modo
-de 20 MHz: los de 10 y 40 MHz se han probado con señales sintéticas que suponen la misma (con los flancos y la
-ondulación medidos en uno de 20 MHz de cerca), y el de 60 MHz (O4) no se detecta. Un DJI de 10 MHz con mucho
+umbrales pueden necesitar ajuste con capturas de verdad. **La detección de DJI de 10 y 40 MHz es experimental**: la
+trama de DJI solo se ha medido con un VTX real en el modo de 20 MHz, y esos dos modos se han probado con señales
+sintéticas que suponen la misma (con los flancos y la ondulación medidos en uno de 20 MHz de cerca). El de 60 MHz (O4)
+no se detecta. Con WiFi cerca, un DJI de 20 MHz puede salir con unos 8-11 MHz de ancho y el centro desviado 2-4 MHz
+(visto al mezclar grabaciones reales de DJI y WiFi). Un DJI de 10 MHz con mucho
 multitrayecto (ondulación que se repite cada 6 MHz o así) no se ve: es tan poco plano como el FM analógico. Con mucho
 multitrayecto, uno de 40 MHz también puede no verse, según dónde caigan los pasos. Dos DJI de
 20 MHz seguidos (canales 1 y 2 del O4) no han salido como uno de 40 MHz en ninguna prueba sintética, pero según dónde
