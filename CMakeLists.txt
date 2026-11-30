@@ -149,7 +149,7 @@ set(KP_GUI_SRC
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
-  src/app_settings.h src/survey_session.h
+  src/app_settings.h src/survey_session.h src/air_ids.h src/video_system.h
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
@@ -323,6 +323,12 @@ add_executable(status_text_test EXCLUDE_FROM_ALL test/status_text_test.cpp src/s
                src/channel_names.cpp src/backend.h)
 target_include_directories(status_text_test PRIVATE src)
 target_link_libraries(status_text_test PRIVATE Qt6::Gui kepyur_dsp)
+
+# Nombre de canal de un piloto (analogico, HDZero y otras digitales): --target channel_names_test
+add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp src/channel_names.cpp
+               src/channel_names.h src/backend.h)
+target_include_directories(channel_names_test PRIVATE src)
+target_link_libraries(channel_names_test PRIVATE Qt6::Gui kepyur_dsp)
 
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)

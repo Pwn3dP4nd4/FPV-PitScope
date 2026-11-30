@@ -15,7 +15,8 @@ struct T {
 bool is(const RadioStatus &s, const char *mode) { return s.mode == QLatin1String(mode); }
 
 QString watchOsd(const RadioStatus &s, const Pilot *digital) {
-    const QString ch = chnames::resolve(s.watchMHz).label();  // "R5/A4/F4" mientras no se elija
+    const auto system = digital ? digital->system() : VideoSystem::Analog;
+    const QString ch = chnames::resolve(s.watchMHz, system).label();  // "R5/A4/F4" mientras no se elija
     QString osd = QStringLiteral("%1%2 MHz").arg(ch.isEmpty() ? QString() : ch + QStringLiteral("  "))
                       .arg(s.watchMHz, 0, 'f', 0);
     if (s.snrDb >= 0) osd += QStringLiteral("  SNR %1 dB").arg(s.snrDb, 0, 'f', 0);

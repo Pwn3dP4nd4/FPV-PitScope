@@ -21,16 +21,27 @@ float percentile(const std::vector<float> &sorted, double p) {
 
 // Una senal es la del piloto de un fijado si es del mismo sistema y su centro esta cerca: un VTX analogico se
 // desvia unos MHz de su canal y un HDZero se mide con el error del barrido. Un analogico encima de un HDZero (o al
-// reves) no es su piloto aunque este en la misma frecuencia: es otro sistema, un intruso.
+// reves) no es su piloto aunque este en la misma frecuencia: es otro sistema, un intruso. Un DJI tampoco es nunca el
+// de un HDZero (se reconoce por su trama); una digital sin identificar si puede serlo: un HDZero medido a mas de 2 MHz
+// de su canal sale asi.
+bool same_system(VideoSystem s, const advisor::Candidate &c) {
+    switch (s) {
+    case VideoSystem::Analog: return !c.hdzero;
+    case VideoSystem::HDZero:
+    case VideoSystem::OtherDigital: return c.hdzero;
+    case VideoSystem::Dji: break;
+    }
+    return false;
+}
 bool matches(const advisor::Signal &s, const advisor::Candidate &c) {
-    return s.digital == c.hdzero && std::fabs(s.mhz - c.mhz) < kMatchMhz;
+    return same_system(s.system, c) && std::fabs(s.mhz - c.mhz) < kMatchMhz;
 }
 
 // Una senal ajena pisa el canal si sus anchos se solapan (el gap < 0 de advisor::rate); una digital junto a un canal
 // analogico, tambien si queda a menos de kDigitalGuardMhz de su borde
 bool overlaps(const advisor::Signal &s, const advisor::Candidate &c) {
     const double gap = std::fabs(s.mhz - c.mhz) - (advisor::width(s) + advisor::width(c)) / 2;
-    return gap < (s.digital && !c.hdzero ? kDigitalGuardMhz : 0);
+    return gap < (s.digital() && !c.hdzero ? kDigitalGuardMhz : 0);
 }
 }  // namespace
 
@@ -114,7 +125,7 @@ void Monitor::remember_foreign() {
     for (const auto &f : foreign_) {
         bool found = false;
         for (auto &r : recent_)
-            if (r.s.digital == f.digital && std::fabs(r.s.mhz - f.mhz) < kMatchMhz) {
+            if (r.s.digital() == f.digital() && std::fabs(r.s.mhz - f.mhz) < kMatchMhz) {
                 r.s = f;
                 r.sweep = sweeps_;
                 found = true;
@@ -264,7 +275,7 @@ std::vector<advisor::Candidate> Monitor::free_channels(const ChannelHealth &h,
     for (const auto &c : pool) {
         bool ok = c.hdzero == h.ch.hdzero && std::fabs(c.mhz - h.ch.mhz) >= kMatchMhz;
         for (const auto &f : foreign) {
-            const advisor::Candidate fc{f.name, f.mhz, f.digital, f.digital ? f.bw_mhz : 0};
+            const advisor::Candidate fc{f.name, f.mhz, f.digital(), f.digital() ? f.bw_mhz : 0};
             ok = ok && std::fabs(f.mhz - c.mhz) >= advisor::min_spacing(fc, c);
         }
         // ni los que acaba de dejar un piloto movido: hasta que aterrice y cambie sigue emitiendo ahi (su senal

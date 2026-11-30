@@ -9,6 +9,9 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+
+#include "video_system.h"
+
 struct Pilot {
     double freqMHz = 0;
     double snrDb = 0;
@@ -22,7 +25,13 @@ struct Pilot {
     // name; vacia si solo uno. nameChosen: el usuario dijo cual es el suyo. Como se muestra: chnames::resolved()
     QStringList altNames;
     bool nameChosen = false;
+    QString airId;  // el analizador: quien es de un barrido a otro ("mio" va con ella), src/air_ids.h
     bool isDigital() const { return !digital.isEmpty(); }
+    VideoSystem system() const {
+        if (!isDigital()) return VideoSystem::Analog;
+        if (digital.startsWith(QLatin1String("hdzero"))) return VideoSystem::HDZero;  // ancho o estrecho
+        return digital == QLatin1String("dji") ? VideoSystem::Dji : VideoSystem::OtherDigital;
+    }
 };
 
 // Resumen de fpv::Radio::status_json() para la GUI.

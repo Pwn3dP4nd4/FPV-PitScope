@@ -200,7 +200,8 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
   With **Options → Experimental mode (HDZero)** on, **digital signals** are listed too, in italics: *HDZero* (27 MHz), *HDZero narrow* (17 MHz, 540p60 mode) or
-  another digital signal with its width (DJI, Walksnail...). Their video can't be shown (see
+  another digital signal with its width (DJI, Walksnail...). Only HDZero ones get a channel name; the others show
+  their MHz. Their video can't be shown (see
   [HDZero](#hdzero-experimental)); they tell you which channels are taken and can be recorded.
 - **Options → Developer mode** (off by default, remembered) shows the tools a normal user doesn't need:
   sample rate 40/20 MS/s and gain (AGC or fixed), **Record IQ 5 s** (saves
@@ -312,16 +313,19 @@ what the adapter can reach at 40 MS/s. The logic is in `src/elrs_advisor.cpp` (t
 ## HDZero (experimental)
 
 HDZero is a **digital** video system (OFDM about 27 MHz wide, with Divimath's own codec, not publicly
-documented). This program **does not decode its video**. Everything in this section is behind **Options →
-Experimental mode (HDZero)**, off by default and remembered: when off, the scan is kepyur's, unchanged. What it
-does:
+documented). This program **does not decode its video**. **Options → Experimental mode (HDZero)**, off by default
+and remembered, adds digital signals to the **scan**. The **5.8 GHz analyzer** always looks for them, whether this
+mode is on or off. With it off, the scan does not look for digital signals, but it is not exactly kepyur's: it also
+adds extra steps for signals cut by the edge of a step. What it does:
 
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
    marked *HDZero* (22-31 MHz centred on an HDZero channel: R1-R8, E1, F1, F2, F4, L1-L8), *HDZero narrow* (14-22
-   MHz on an HDZero channel) or another digital signal. Each scan step sees ±16.5 MHz and steps are 20 MHz apart,
+   MHz on an HDZero channel) or another digital signal. *DJI* (10, 20 or 40 MHz mode: about 9, 18 or 36 MHz wide) is
+   told apart by its frame, which repeats every 2.5 ms. Each scan step sees ±16.5 MHz and steps are 20 MHz apart,
    so a 27 MHz signal hardly ever fits in one: when a step sees it cut by one edge and the previous step by the
-   other, the two are joined. After a scan the strongest **analog** pilot is tuned, never a digital one.
+   other, the two are joined (a 40 MHz DJI may take three steps, all of them with its frame). After a scan the
+   strongest **analog** pilot is tuned, never a digital one.
 2. **Records its signal** for analysis: click the HDZero pilot (a notice replaces the picture) and, in developer
    mode, **Record IQ 5 s** at **40 MS/s** (at 20 MS/s, the Windows default, only part of the 27 MHz fits). The
    `.json` lists the stream gaps (`gaps`, `gap_at`: the file sample after each one) and the `.sigmf-meta` marks them
@@ -329,7 +333,18 @@ does:
 
 Known limits: the detector has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
 and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **not with a real HDZero VTX**; the
-thresholds may need tuning with real captures. A 17 MHz signal from another system centred on an HDZero channel
+thresholds may need tuning with real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
+measured with a real VTX in 20 MHz mode only, and those two modes are tested with synthetic signals that assume the
+same frame (with the skirts and ripple measured on a close 20 MHz one). 60 MHz (O4) is not detected. With WiFi close
+to it, a 20 MHz DJI may be listed with the wrong width and centre, so free channels may look taken. This also affects
+the 5.8 GHz analyzer with experimental mode off. In artificial mixes of real DJI and WiFi recordings it came out too
+narrow (about 8-11 MHz, centre 2-4 MHz off) or too wide (about 22-34 MHz, centre 2-8 MHz off in the cases checked).
+The WiFi was incomplete, and one of its two recordings also had a 2.5 ms rhythm of unknown origin (the same period as
+the DJI frame), so this does not show how often it happens. A 10 MHz DJI with strong multipath (ripple that
+repeats every 6 MHz or so) is missed: it looks as uneven as analog FM. With strong multipath a 40 MHz DJI may also be
+missed, depending on where the scan steps fall. Two 20 MHz DJI side by side (O4 channels 1 and 2) came out as
+one of 40 MHz in none of the synthetic tests, but depending on where the scan steps fall one of them, or both, may be
+missed. A 17 MHz signal from another system centred on an HDZero channel
 would be marked *HDZero narrow*. A channel selection that does not centre a step on the HDZero channel (e.g. the
 whole F band), or L1 at the end of the sweep, may miss it.
 

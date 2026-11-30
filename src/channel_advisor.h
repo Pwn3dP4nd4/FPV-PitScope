@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+#include "video_system.h"
+
 namespace advisor {
 
 struct Bin {  // fpv::SurveyBin
@@ -24,10 +26,11 @@ struct Bin {  // fpv::SurveyBin
 struct Signal {  // un piloto visto en el aire
     double mhz = 0;
     double bw_mhz = 0;  // ancho ocupado; analogico: 0 (se toma kAnalogBw)
-    bool digital = false;
+    VideoSystem system = VideoSystem::Analog;
     std::string name;   // "R4", "" si no coincide con ninguno
     float snr_db = 0;   // SNR de su senal (Pilot::snrDb); lo usa el seguimiento de carrera (src/race_monitor.h)
     bool fresh = true;  // medida en este barrido (Pilot::ageS == 0); si no, sigue en el aire pero su snr_db es vieja
+    bool digital() const { return system != VideoSystem::Analog; }
 };
 
 struct Candidate {

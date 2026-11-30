@@ -21,6 +21,8 @@ SIM=$(mktemp -d)
 trap 'rm -rf "$SIM"' EXIT
 "$BUILD/digital_scan_test" --write "$SIM/fm.cs16" fm 5769 20 >/dev/null
 "$BUILD/digital_scan_test" --write "$SIM/hdz.cs16" hdzero 5769 15 >/dev/null
+"$BUILD/digital_scan_test" --write "$SIM/dji10.cs16" dji10 5768.5 15 >/dev/null
+"$BUILD/digital_scan_test" --write "$SIM/dji40.cs16" dji40 5770 15 >/dev/null
 
 failed=()
 # caso: nombre, grabacion, segundos, lo que tiene que salir en la ultima linea de estado (grep -E), argumentos
@@ -42,6 +44,22 @@ run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89]
 # HDZero en R4 con las senales digitales: su tiempo de trama, tambien con el paso tomado otra vez sin huecos
 run "analizador: HDZero en R4" hdz.cs16 25 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' \
   --survey 5640 5950 --digital
+# DJI de 10 y 40 MHz: sin el paso tomado otra vez sin huecos no se mide su trama. El de 40, solo en el analizador (que
+# pida otra vez el paso que llena): sim_receiver gira la grabacion sin filtrarla y lo que sale por un borde de sus
+# 40 MHz entra por el otro. En el escaneo esa copia pone un paso de mas en medio (5736); lo prueba digital_scan_test
+run "analizador: DJI 10 MHz" dji10.cs16 25 '"pilots":\[\{"mhz":576[89][^}]*"digital":"dji","bw":(8|9|10)[.,}]' \
+  --survey 5640 5950 --digital
+run "analizador: DJI 40 MHz" dji40.cs16 25 '"pilots":\[\{"mhz":57(69|70)[^}]*"digital":"dji","bw":3[4-9][.}]' \
+  --survey 5640 5950 --digital
+run "escaneo: DJI 10 MHz" dji10.cs16 20 '"pilots":\[\{"mhz":576[89][^}]*"digital":"dji","bw":(8|9|10)[.,}]' \
+  --scan --digital
+# una senal que tampoco cabe en el paso que se le anade (Radio::add_cut_steps): cada paso anadido, una sola vez
+echo "==== escaneo: DJI 40 MHz, pasos anadidos sin repetir"
+steps=$(KP_SIM_FILE="$SIM/dji40.cs16" timeout 50 "$BUILD/radio_sim" --scan --digital --seconds 20 2>&1 |
+        grep -o 'extra step at [0-9.]*' || true)
+sort <<<"$steps" | uniq -c
+if [ -n "$steps" ] && [ -z "$(sort <<<"$steps" | uniq -d)" ]; then echo "ok"
+else echo "FALLO: pasos repetidos (o ninguno)"; failed+=("pasos anadidos"); fi
 run "escaneo: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' --scan --digital
 
 echo

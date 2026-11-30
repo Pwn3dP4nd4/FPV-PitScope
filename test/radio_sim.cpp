@@ -230,7 +230,8 @@ int main(int argc, char **argv) {
     }
     const auto chans = advisor::analog_channels("ABEFR");
     for (const auto &p : radio.pilots()) {
-      const advisor::Signal sig{p.mhz, p.bw_mhz, !p.digital.empty(), p.name};
+      const auto system = p.digital.empty() ? VideoSystem::Analog : VideoSystem::OtherDigital;  // only for its width
+      const advisor::Signal sig{p.mhz, p.bw_mhz, system, p.name};
       auto masked = ab;
       advisor::mask_signal(masked, sig);
       std::fprintf(stderr, "pilot %s %.1f MHz (%.0f dB): channels within 45 MHz, noise without / with \"mine\"\n",

@@ -16,6 +16,7 @@
 
 #include "analyzer_driver.h"
 #include "analyzer_style.h"  // kAnalogColour
+#include "channel_names.h"
 
 namespace {
 int failures = 0;
@@ -53,6 +54,23 @@ Pilot pilot(double mhz, double snr = 25) {
     p.snrDb = snr;
     p.ageS = 0;
     return p;
+}
+
+Pilot digital(double mhz, const char *kind, double bw = 18) {
+    Pilot p = pilot(mhz);
+    p.digital = QString::fromLatin1(kind);
+    p.bwMHz = bw;
+    return p;
+}
+
+// los de "En el aire" que cuentan como mios (marcados o en un canal fijado), por su texto
+QStringList mineShown(const ChannelAnalyzer &w) {
+    QStringList out;
+    const auto *air = drive::find<QListWidget>(&w, "onTheAir");
+    for (int i = 0; i < air->count(); i++)
+        if (air->item(i)->checkState() == Qt::Checked)
+            out << air->item(i)->text().section(QStringLiteral(" MHz"), 0, 0);
+    return out;
 }
 
 // un espectro llano con estos pilotos encima
@@ -306,7 +324,7 @@ int main(int argc, char **argv) {
         drive::start(w);
         const QVector<Pilot> air{pilot(kR1), pilot(5769), pilot(kR8)};
         for (int k = 0; k < 4; k++) emit b.surveyUpdated(survey(k, air));
-        // la ventana les pone el nombre de su canal (src/channel_names.h): esa es la clave de "mio"
+        // la ventana les pone el nombre de su canal (src/channel_names.h): con el se marca aqui como mio (Pilot::airId)
         const QStringList mine{QStringLiteral("R1"), QStringLiteral("R4"), QStringLiteral("R8")};
         drive::setMine(w, mine);
         QTreeWidget *table = nullptr;
@@ -344,6 +362,106 @@ int main(int argc, char **argv) {
             here += table->topLevelItem(i)->text(6).contains(QStringLiteral("is already here"));
         check(here == 3 && !summary.contains(QStringLiteral("must change")),
               "mios: los tres ya en los recomendados (R1, R4, R8): ninguno tiene que cambiar");
+    }
+    {
+        // una senal sin canal (DJI) se reconoce por sus MHz, y su centro medido baila: los de DJI acaban en .5 y el
+        // redondeo salta de 5768 a 5769. Marcada como mia, lo sigue siendo
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        drive::start(w);
+        Pilot dji = digital(5768.4, "dji");
+        emit b.surveyUpdated(survey(1, {dji}));
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        check(air->count() == 1 && air->item(0)->text().startsWith(QStringLiteral("5768 MHz")),
+              "DJI en el aire: sus MHz, sin canal ni repetirlos");
+        air->item(0)->setCheckState(Qt::Checked);
+        bool kept = true;
+        for (int k = 2; k < 8; k++) {
+            dji.freqMHz = k % 2 ? 5768.4 : 5768.6;
+            emit b.surveyUpdated(survey(k, {dji}));
+            kept = kept && air->count() == 1 && air->item(0)->checkState() == Qt::Checked;
+        }
+        check(kept, "DJI marcado como mio: lo sigue siendo aunque su centro baile entre 5768.4 y 5768.6");
+    }
+    {
+        // un DJI junto a un canal HDZero fijado no es su piloto; una digital sin identificar puede serlo (un HDZero
+        // medido a mas de 2 MHz de su canal sale asi)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("hdz:R5")});  // 5806
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {digital(5804.5, "dji", 9)}));
+        check(mineShown(w).isEmpty(), "DJI junto a un HDZero fijado: no es su piloto");
+        emit b.surveyUpdated(survey(2, {digital(5809, "digital", 27)}));
+        check(mineShown(w).size() == 1, "digital sin identificar junto a un HDZero fijado: puede ser el suyo");
+        emit b.surveyUpdated(survey(3, {digital(5806, "hdzero", 27)}));
+        check(mineShown(w).size() == 1, "HDZero en su canal fijado: es el suyo");
+        drive::setPinned(w, {});
+    }
+    {
+        // "mio" va con la senal durante todo el analisis
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        const auto restart = [&](const QVector<Pilot> &ps) {
+            drive::stop(w);
+            QCoreApplication::processEvents();
+            drive::start(w);
+            emit b.surveyUpdated(survey(1, ps));
+        };
+        restart({digital(5770.9, "hdzero", 27)});
+        air->item(0)->setCheckState(Qt::Checked);
+        bool kept = true;
+        for (int k = 2; k < 6; k++) {  // a 2 MHz de R4, el limite para decir que es HDZero
+            emit b.surveyUpdated(survey(k, {k % 2 ? digital(5770.9, "hdzero", 27) : digital(5771.1, "digital", 27)}));
+            kept = kept && mineShown(w).size() == 1;
+        }
+        check(kept, "mio: sigue siendolo aunque un barrido la clasifique de otra forma");
+
+        restart({digital(5768.4, "dji")});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {}));
+        emit b.surveyUpdated(survey(3, {digital(5768.6, "dji")}));
+        check(mineShown(w).size() == 1, "mio: un DJI que se apaga y vuelve lo sigue siendo");
+
+        restart({digital(5768, "dji", 9)});
+        air->item(0)->setCheckState(Qt::Checked);
+        for (int k = 2; k < 8; k++) emit b.surveyUpdated(survey(k, {digital(5768 + k, "dji", 9)}));  // hasta 5775
+        emit b.surveyUpdated(survey(8, {digital(5775, "dji", 9), digital(5768, "dji", 9)}));
+        check(air->count() == 2 && mineShown(w) == QStringList{QStringLiteral("5775")},
+              "mio: otra senal donde se vio primero la mia es otra, sin marcar");
+
+        restart({pilot(5769), digital(5769, "hdzero", 27)});
+        check(air->count() == 2, "analogico y HDZero en el mismo canal: salen los dos");
+
+        restart({pilot(5880)});  // R7 o F8 (los canales elegidos quedan para el resto de las pruebas)
+        air->item(0)->setCheckState(Qt::Checked);
+        const QString before = air->item(0)->text();
+        chnames::choose(QStringLiteral("F8"));
+        emit b.surveyUpdated(survey(2, {pilot(5880)}));
+        check(air->item(0)->text() != before && mineShown(w).size() == 1,
+              "mio: un analogico lo sigue siendo al elegir cual es su canal");
+
+        // en la frecuencia donde el nombre pasa a ser el de otro canal
+        const auto name = [](double mhz) { return chnames::resolve(mhz).name; };
+        double edge = 0;  // donde cambia el nombre, al subir de frecuencia
+        for (double f = 5740; f < 5900 && edge == 0; f += 0.5)
+            if (name(f) != name(f + 0.5)) edge = f;
+        restart({pilot(edge)});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {pilot(edge + 0.5)}));
+        check(edge > 0 && mineShown(w).size() == 1, "mio: un analogico entre dos canales lo sigue siendo");
+
+        restart({pilot(5766)});
+        air->item(0)->setCheckState(Qt::Checked);
+        emit b.surveyUpdated(survey(2, {pilot(5771)}));
+        check(name(5766) == name(5771) && mineShown(w).size() == 1,
+              "mio: un analogico que se mide a 5 MHz, en el mismo canal, lo sigue siendo");
     }
     {
         // cursor: con el raton sobre la grafica, una linea en esa frecuencia; al salir, nada
