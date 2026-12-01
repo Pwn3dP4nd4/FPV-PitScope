@@ -4,12 +4,22 @@
 
 # FPVDesktopWiFiReceiver
 
-Receptor de vídeo FPV analógico de 5,8 GHz para **Windows y Linux** usando un adaptador WiFi USB **RTL8812BU**
-como SDR. Es la versión de escritorio (Qt 6) de [kepyur](https://github.com/gilankpam/kepyur) (de
-gilankpam): usa **exactamente el mismo núcleo nativo que la app Android** (`native/dsp` para decodificar el
-vídeo y `native/radio` con [wifi-sdr](https://github.com/gilankpam/wifi-sdr) +
-[devourer](https://github.com/snokvist/devourer) + libusb). La GUI sustituye a la parte JNI/Kotlin de
-Android.
+Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con un receptor de vídeo **analógico**
+de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
+
+- **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
+- **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
+- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. El vídeo HDZero **no** se decodifica: solo se
+  detecta su señal y se puede grabar en IQ ([detalles](#hdzero-experimental)).
+
+Es una app Qt 6 independiente basada en [kepyur](https://github.com/gilankpam/kepyur) (de gilankpam), no su versión de
+escritorio. El decodificador de vídeo analógico es el de kepyur, en la versión fijada en `third_party/kepyur`; la
+radio (`src/radio`) es propia, derivada de la de kepyur, y maneja el adaptador con
+[wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
+
+**Para ver HDZero, o para usar un móvil o unas gafas, usa kepyur:** recibe analógico y HDZero en Android y Meta Quest
+3 / 3S y puede combinar las dos antenas del adaptador (esta app usa una). También tiene una versión web para Chrome y
+Edge, solo con analógico.
 
 Adaptadores: cualquier RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; la V1,
@@ -31,7 +41,7 @@ Windows 10/11 x64: descarga el `.zip` de la última versión en
 adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario x64 en el mismo sitio (necesita Qt 6,
 libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
 
-## Cómo funciona la integración con kepyur (Android)
+## Cómo usa kepyur esta app
 
 ```
 FPVDesktopWiFiReceiver/
@@ -39,7 +49,7 @@ FPVDesktopWiFiReceiver/
 │   ├── radio/               fpv::Radio: la radio (escaneo, vista, grabación IQ), derivada de la de kepyur
 │   └── kp_ext/              detector de señales digitales (HDZero, experimental)
 ├── third_party/kepyur/      submódulo -> github.com/gilankpam/kepyur  (SIN modificar)
-│   ├── native/dsp           el decodificador de vídeo analógico que también compila la app Android
+│   ├── native/dsp           el decodificador de vídeo analógico de kepyur, en la versión fijada
 │   └── third_party/wifi-sdr, libusb (submódulos fijados por kepyur)
 │       └── external/devourer
 ├── test/                    bancos de prueba; radio_sim.cpp: fpv::Radio sin adaptador (grabación)
@@ -53,16 +63,17 @@ FPVDesktopWiFiReceiver/
 - De kepyur se usa lo difícil y bien ajustado: `native/dsp` (el decodificador de vídeo analógico: `FrontEnd`,
   `Psd`, `find_humps`, `check_video`, la tabla de canales `kp::fpv_channels()`), sin modificar, y wifi-sdr +
   devourer, que llegan como submódulos suyos. Todo se compila con `add_subdirectory(third_party/kepyur/native)`.
-- La radio es propia: `src/radio` (`fpv::Radio`, GPL-2.0-only) deriva de `native/radio/radio.cpp` de kepyur y va
-  directamente sobre `wsdr::Receiver`. Hace lo mismo (escaneo por pasos a 40 MS/s, vista con el decodificador en
-  otro hilo, caída a 20 MS/s, prueba de flujo, grabación IQ) y además, como código normal: escanear solo los
-  canales elegidos (`set_scan_plan`), el filtro peine de croma NTSC (`set_comb`), las señales digitales en el
-  escaneo (`set_digital_scan`, detector en `src/kp_ext/digital_scan.cpp`) y los huecos del flujo en el `.json` de
-  las grabaciones IQ. `native/radio` de kepyur ya no se compila.
-- `src/radio_backend.cpp` hace lo mismo que `native/jni/kepyur_jni.cpp` en Android: crea un `fpv::Radio`, pide el
+- La radio es propia: `src/radio` (`fpv::Radio`, GPL-2.0-only) deriva de una versión anterior de
+  `native/radio/radio.cpp` de kepyur y va directamente sobre `wsdr::Receiver`, así que los cambios en la radio de
+  kepyur no llegan al actualizar el submódulo. De ella conserva la parte analógica (escaneo por pasos a 40 MS/s,
+  vista con el decodificador en otro hilo, caída a 20 MS/s, prueba de flujo, grabación IQ) y añade, como código
+  normal: escanear solo los canales elegidos (`set_scan_plan`), el filtro peine de croma NTSC (`set_comb`), las
+  señales digitales en el escaneo (`set_digital_scan`, detector en `src/kp_ext/digital_scan.cpp`) y los huecos del
+  flujo en el `.json` de las grabaciones IQ. `native/radio` de kepyur ya no se compila.
+- `src/radio_backend.cpp` cumple el papel de `native/jni/kepyur_jni.cpp` en Android: crea un `fpv::Radio`, pide el
   cambio USB 2 → USB 3 (`wsdr::request_usb3`), abre el adaptador y lanza `scan()` / `watch()`. Los fotogramas
   (`kp::Frame`, RGBX 720×480/576) salen como `QImage` hacia la ventana en vez de a una `Surface`; el estado se lee
-  de `Radio::status_json()`, con las mismas claves que en kepyur.
+  del `Radio::status_json()` propio de esta app.
 - Los submódulos no se modifican nunca. Lo poco que sigue cambiando en kepyur se aplica al compilar sobre copias
   en la carpeta de compilación, como sustituciones de texto listadas en `cmake/kepyur_patches.cmake`: `rxdma`
   (desatascar el RX DMA del 8822B en wifi-sdr), `gapped` (capturar a huecos para el analizador, también en
@@ -173,8 +184,8 @@ Microsoft).
   el endpoint de streaming (0x84) envolviendo `libusb_submit_transfer` al enlazar (`-Wl,--wrap`), sin tocar
   wifi-sdr. Necesita libusb ≥ 1.0.30 (la de MSYS2 lo es). `KP_RAW_IO=0` lo desactiva (diagnóstico).
 - **20 MS/s por defecto al ver un canal** (seleccionable en la GUI o con `--rate 40`): a 40 MS/s hacen falta
-  ~24.400 transferencias USB/s y en Windows aparecen fallos de deadline cada pocos segundos (kepyur entonces
-  cae a 20 MS/s solo). La imagen es la misma: el filtro RX deja ±10 MHz en ambos casos. El escaneo sí va a
+  ~24.400 transferencias USB/s y en Windows aparecen fallos de deadline cada pocos segundos (la app entonces
+  cae a 20 MS/s sola). La imagen es la misma: el filtro RX deja ±10 MHz en ambos casos. El escaneo sí va a
   40 MS/s (capturas cortas) sin problemas.
 - Atasco del RX DMA del 8822B en algunos controladores USB 3 (`no packet within timeout`): al reiniciar el flujo
   se apaga y enciende el RX DMA (parche `rxdma` en `cmake/kepyur_patches.cmake`) y la imagen vuelve en
@@ -321,11 +332,11 @@ de lo que alcanza el adaptador a 40 MS/s. La lógica está en `src/elrs_advisor.
 ## HDZero (experimental)
 
 HDZero es un sistema de vídeo **digital** (OFDM de unos 27 MHz, con un códec propio de Divimath, sin
-documentación pública). Este programa **no decodifica su vídeo**. **Opciones → Modo experimental (HDZero)**,
-desactivado por defecto y que se recuerda, añade las señales digitales al **escaneo**. El **analizador de 5,8 GHz**
-las busca siempre, esté o no activado este modo. Con el modo desactivado, el escaneo no busca señales digitales, pero
-no es exactamente el de kepyur: también añade pasos extra para las señales cortadas por el borde de un paso. Lo que
-hace:
+documentación pública). Este programa **no decodifica su vídeo** (kepyur sí, en Android y Quest).
+**Opciones → Modo experimental (HDZero)**, desactivado por defecto y que se recuerda, añade las señales digitales
+al **escaneo**. El **analizador de 5,8 GHz** las busca siempre, esté o no activado este modo. Con el modo
+desactivado, el escaneo no busca señales digitales, pero sigue añadiendo pasos extra para las señales cortadas por
+el borde de un paso. Lo que hace:
 
 1. **Lo detecta al escanear.** Busca bloques anchos y planos en el espectro (así es una señal OFDM), presentes todo
    el tiempo (HDZero emite sin parar; el WiFi va a ráfagas). Por ancho y frecuencia los marca como *HDZero*
