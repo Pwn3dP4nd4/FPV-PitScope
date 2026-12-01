@@ -38,6 +38,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QAbstractSpinBox>
+#include <QScreen>
 #include <QScrollArea>
 #include <QSettings>
 #include <QStackedWidget>
@@ -45,6 +46,8 @@
 #include <QStatusBar>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <utility>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -110,7 +113,7 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
-    showSection(Section::Video);
+    showSection(Section::Channels);
 
     connectBackend(backend);
     connectControls();
@@ -125,7 +128,12 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     updateIcons();
     retranslate();
     onOpened(false, {});
-    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) resize(1280, 760);
+    // sin tamano guardado, o si es de una pantalla de ancho muy distinto (Qt no lo recupera): el normal, si cabe
+    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) {
+        const QSize normal(1280, 760), room = screen()->availableSize();
+        resize(normal.boundedTo(room));
+        if (size() != normal) setWindowState(windowState() | Qt::WindowMaximized);  // con su marco tampoco cabria
+    }
 }
 
 // sin adaptador no funciona nada: se avisa arriba, de lado a lado, y se puede conectar desde cualquier seccion
@@ -157,7 +165,6 @@ void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !isFu
 // ser mas pequena que el mayor de los dos, tampoco viendo el video
 void MainWindow::buildPages() {
     pages_ = new QStackedWidget;
-    pages_->addWidget(buildVideoPage());
     analyzer_ = new ChannelAnalyzer(backend_);
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
@@ -172,6 +179,7 @@ void MainWindow::buildPages() {
         scroll->setWidget(w);
         pages_->addWidget(scroll);
     }
+    pages_->addWidget(buildVideoPage());
 }
 
 // Video: el panel de pilotos y la imagen; encima de ella, el aviso mientras un analizador mide
@@ -208,6 +216,16 @@ void MainWindow::showSection(Section s) {
     nav_->setCurrent(s);
     for (QAction *a : videoShortcuts_) a->setEnabled(s == Section::Video);
     pages_->currentWidget()->setFocus();  // si no, va al primer boton de la barra y parece el elegido
+    startPendingVideo();
+}
+
+// lo que quedo pendiente al arrancar (startup), una sola vez: con el adaptador conectado y Video a la vista
+void MainWindow::startPendingVideo() {
+    if (!open_ || pages_->currentIndex() != static_cast<int>(Section::Video)) return;
+    const double mhz = std::exchange(pendingWatch_, 0.0);
+    const bool scan = std::exchange(pendingScan_, false);
+    if (mhz > 0) emit requestWatch(mhz);
+    else if (scan) emit requestScan();
 }
 
 // panel de la izquierda: conectar, escanear, pilotos, canal manual, ajustes de desarrollador y la grabacion
@@ -576,6 +594,8 @@ void MainWindow::analyzerRunning(QObject *who, bool on) {
     busy_->setVisible(any);
     updatePlaceholder();
     if (any) {
+        pendingWatch_ = 0;  // la radio es del analisis: entrar luego en Video no se la quita
+        pendingScan_ = false;
         video_->clear();
         statusBar()->showMessage(tr("Analyzer running: no video until it stops"));
     } else {
@@ -648,7 +668,7 @@ void MainWindow::retranslate() {
     expModeAct_->setToolTip(tr("Features not yet tested with real equipment: the scan also lists digital signals "
                                "(HDZero, others) without showing their video, so you can see which channels are "
                                "taken and record their signal in developer mode"));
-    onConnectSection_->setText(tr("On connect"));
+    onConnectSection_->setText(tr("When Video is first opened"));
     resumeLastAct_->setText(tr("Go back to the &last channel"));
     scanAct_->setText(tr("&Scan the bands"));
     langMenu_->setTitle(tr("&Language"));
@@ -1016,6 +1036,7 @@ void MainWindow::startup(bool autoConnect, double watchMHz, bool forceScan) {
         if (resumeLastAct_->isChecked() && last > 0) pendingWatch_ = last;
         else pendingScan_ = true;
     }
+    if (watchMHz > 0 || forceScan) showSection(Section::Video);  // se ha pedido ver o escanear: a la vista
     connectAdapter(false);
 }
 
@@ -1065,10 +1086,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
         emit requestGain(gain_->currentData().toDouble());
-        if (pendingWatch_ > 0) emit requestWatch(pendingWatch_);
-        else if (pendingScan_) emit requestScan();
-        pendingWatch_ = 0;
-        pendingScan_ = false;
+        startPendingVideo();
         return;
     }
     pendingWatch_ = 0;
@@ -1079,7 +1097,8 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         return;
     }
     statusBar()->showMessage(tr("Could not open the adapter"));
-    // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: el aviso queda en el video.
+    // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: lo dicen el aviso de arriba y, con
+    // el motivo, la zona del video.
     openError_ = err;
     screen_ = Screen::Error;
     updatePlaceholder();

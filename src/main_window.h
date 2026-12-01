@@ -33,7 +33,8 @@ public:
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
 
     // Arranque: conecta si el ajuste "Conectar el adaptador al abrir" esta activo (por defecto) o si se pidio
-    // por linea de comandos. Tras conectar: watchMHz > 0 -> ese canal; si no, el ultimo canal visto o un escaneo.
+    // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el
+    // ultimo canal visto o el escaneo esperan a la primera vez que se entra en Video (la radio no trabaja sin verse).
     void startup(bool autoConnect, double watchMHz, bool forceScan);
     void toggleFullScreen();
 
@@ -67,6 +68,7 @@ private:
     void connectBackend(Backend *backend);
     void connectControls();
     void showSection(Section s);
+    void startPendingVideo();
     void buildMenus();
     void buildFileMenu();
     void buildViewMenu();
@@ -158,8 +160,8 @@ private:
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
     double watching_ = 0, lastSaved_ = 0;
-    double pendingWatch_ = 0;   // canal a ver al terminar de conectar
-    bool pendingScan_ = false;  // escanear al terminar de conectar
+    double pendingWatch_ = 0;   // canal a ver al entrar en Video ya conectado (startPendingVideo)
+    bool pendingScan_ = false;  // o escanear
     Screen screen_ = Screen::Idle;
     QString openError_;  // texto para Screen::Error / Screen::Lost
     RadioStatus lastStatus_;

@@ -162,7 +162,8 @@ int main(int argc, char **argv) {
     w.show();
     if (opt.fullscreen) w.toggleFullScreen();
     // Doble clic en el .exe: conecta solo (ajuste "Conectar el adaptador al abrir", activo por defecto) y
-    // vuelve al ultimo canal visto o escanea. La linea de comandos solo hace falta para forzar otra cosa.
+    // se abre en Canales; el ultimo canal visto o el escaneo, al entrar en Video. La linea de comandos solo hace
+    // falta para forzar otra cosa.
     if (!opt.noConnect) {
         const bool forceScan = opt.autoConnect || opt.demo;
         const double watchMHz = opt.watchMHz;

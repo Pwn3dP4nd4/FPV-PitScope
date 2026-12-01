@@ -5,16 +5,22 @@
 #include <QApplication>
 #include <QDir>
 #include <QKeyEvent>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
 
 #include "analyzer_driver.h"
+#include "app_settings.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
+#include "stub_backend.h"
 #include "video_widget.h"
 
 namespace {
@@ -31,9 +37,9 @@ public:
     QString name() const override { return QStringLiteral("demo"); }
     void openDevice() override { opens++; }
     void closeDevice() override {}
-    void startScan() override {}
+    void startScan() override { scans++; }
     void setScanChannels(const QVector<double> &) override {}
-    void watch(double) override {}
+    void watch(double mhz) override { watched << mhz; }
     void stop() override {}
     void startSurvey(double, double) override { memoryAtStart = memory; }
     void stopSurvey() override {
@@ -48,6 +54,8 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
+    QVector<double> watched;
+    int scans = 0;
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0;
 };
 
@@ -72,6 +80,8 @@ int main(int argc, char **argv) {
         FakeBackend b;
         MainWindow w(&b);
         w.show();
+        check(w.findChild<ChannelAnalyzer *>()->isVisible() && !w.findChild<VideoWidget *>()->isVisible(),
+              "al abrir: Canales 5,8");
         // sin adaptador: un aviso de lado a lado, arriba, en todas las secciones
         auto *alert = drive::find<QWidget>(&w, "noAdapter");
         const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
@@ -104,13 +114,16 @@ int main(int argc, char **argv) {
         check(b.opens == 1 && !alert->isVisible(), "su boton conecta, y conectando no hay aviso");
         b.connectAdapter();
         check(!alert->isVisible(), "conectado: sin aviso");
+        check(top(drive::find<QToolButton>(&w, "nav:channels")) < top(drive::find<QToolButton>(&w, "nav:elrs")) &&
+                  top(drive::find<QToolButton>(&w, "nav:elrs")) < top(drive::find<QToolButton>(&w, "nav:video")),
+              "la barra: Canales 5,8, ELRS y, al final, Video");
         auto *video = w.findChild<VideoWidget *>();
         auto *channels = w.findChild<ChannelAnalyzer *>();
         auto *elrs = w.findChild<ElrsAnalyzer *>();
         auto *pilots = drive::find<QListWidget>(&w, "pilots");
         auto *busy = drive::find<QWidget>(&w, "busy");
         check(video->isVisible() && pilots->isVisible() && !channels->isVisible() && !elrs->isVisible(),
-              "al abrir: Video, con los pilotos");
+              "tras la pantalla completa: Video, con los pilotos");
         go(w, "nav:elrs");
         check(elrs->isVisible() && elrs->window() == &w && !video->isVisible() && !pilots->isVisible(),
               "ELRS: en la misma ventana, sin el panel de los pilotos");
@@ -240,6 +253,107 @@ int main(int argc, char **argv) {
         drive::find<QToolButton>(&w, "navToggle")->click();
         check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
               "y su boton la despliega");
+    }
+    {
+        // sin tamano guardado que recuperar, no mas grande que la pantalla (offscreen: 800x800)
+        appSettings().remove("geometry");
+        FakeBackend b;
+        MainWindow w(&b);
+        const QSize screen = w.screen()->availableSize(), least = w.minimumSizeHint();
+        check(w.width() <= std::max(screen.width(), least.width()) &&
+                  w.height() <= std::max(screen.height(), least.height()),
+              "pantalla pequena: la ventana no se abre mas grande que ella");
+    }
+    {
+        // y en una ventana estrecha se ve todo, sin desplazarse a la derecha. Con una letra ancha: la de offscreen en
+        // Windows puede ser muy estrecha (medido: Agency FB, 168 px donde Segoe UI ocupa 236 y Verdana 267)
+        const QFont normal = QApplication::font();
+        QApplication::setFont(QFont(QStringLiteral("Verdana"), 9));
+        FakeBackend b;
+        MainWindow w(&b);
+        w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen se abre maximizada
+        w.resize(w.minimumSizeHint().width(), 600);
+        w.show();
+        for (const char *section : {"nav:channels", "nav:elrs"}) {
+            go(w, section);
+            QCoreApplication::processEvents();
+            for (const auto *area : w.findChildren<QScrollArea *>()) {
+                if (!area->isVisible()) continue;
+                check(area->horizontalScrollBar()->maximum() == 0,
+                      std::string(section) + ": cabe a lo ancho en la ventana mas estrecha");
+            }
+        }
+        QApplication::setFont(normal);
+    }
+    // al arrancar se conecta, pero lo de Video (ultimo canal o escaneo) espera a que se entre: no trabaja sin verse
+    appSettings().setValue("lastMHz", 5769.0);
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        w.startup(false, 0, false);
+        b.connectAdapter();
+        check(b.opens == 1 && b.watched.isEmpty() && b.scans == 0 && w.findChild<ChannelAnalyzer *>()->isVisible(),
+              "arranque: conecta y se queda en Canales, sin ver ni escanear");
+        go(w, "nav:elrs");
+        check(b.watched.isEmpty(), "arranque: ir a ELRS tampoco pone el video");
+        go(w, "nav:video");
+        check(b.watched == QVector<double>{5769.0}, "la primera vez en Video: el ultimo canal");
+        go(w, "nav:channels");
+        go(w, "nav:video");
+        check(b.watched.size() == 1 && b.scans == 0, "al volver a Video, no se repite");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.startup(false, 0, false);
+        go(w, "nav:video");
+        check(b.watched.isEmpty(), "en Video, conectando: aun no");
+        b.connectAdapter();
+        check(b.watched == QVector<double>{5769.0}, "en Video, al conectar: el ultimo canal");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.startup(false, 0, false);
+        b.connectAdapter();
+        auto *channels = w.findChild<ChannelAnalyzer *>();
+        drive::start(*channels);
+        go(w, "nav:video");
+        check(channels->isRunning() && b.watched.isEmpty(), "midiendo, entrar en Video no para el analisis");
+        drive::stop(*channels);
+        QCoreApplication::processEvents();
+        go(w, "nav:channels");
+        go(w, "nav:video");
+        check(b.watched.isEmpty() && b.scans == 0, "tras un analisis, Video espera a que se elija");
+    }
+    {
+        // el de demo, como el de verdad, dice que esta abierto al conectar, sin esperar a escanear
+        StubBackend b;
+        MainWindow w(&b);
+        w.startup(false, 0, false);
+        QCoreApplication::processEvents();
+        check(drive::find<QPushButton>(w.findChild<ChannelAnalyzer *>(), "start")->isEnabled() &&
+                  drive::find<QPushButton>(w.findChild<ElrsAnalyzer *>(), "start")->isEnabled(),
+              "demo conectada, en reposo: se puede empezar un analisis");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        w.startup(false, 5800, false);  // --watch 5800
+        b.connectAdapter();
+        check(w.findChild<VideoWidget *>()->isVisible() && b.watched == QVector<double>{5800.0},
+              "--watch: se abre en Video, con ese canal");
+    }
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        w.startup(true, 0, true);  // --auto
+        b.connectAdapter();
+        check(w.findChild<VideoWidget *>()->isVisible() && b.scans == 1 && b.watched.isEmpty(),
+              "--auto: se abre en Video y escanea");
     }
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;

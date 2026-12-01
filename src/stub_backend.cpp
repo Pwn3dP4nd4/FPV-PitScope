@@ -21,6 +21,7 @@ void StubBackend::openDevice() {
     ensureTimer();
     emit opened(true, {});
     emit message(tr("Demo mode (no adapter)"));
+    emitIdle();  // como RadioBackend: los analizadores saben por el estado que hay adaptador
 }
 
 void StubBackend::closeDevice() { stop(); }
@@ -50,6 +51,10 @@ void StubBackend::watch(double f) {
 void StubBackend::stop() {
     if (timer_) timer_->stop();
     watching_ = 0;
+    emitIdle();
+}
+
+void StubBackend::emitIdle() {
     RadioStatus s;
     s.open = true;
     s.mode = QStringLiteral("idle");

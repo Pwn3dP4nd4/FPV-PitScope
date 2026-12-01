@@ -1321,8 +1321,8 @@ S: captura   R: grabar vídeo</translation>
         <translation>Funciones aún sin probar con equipos reales: el escaneo lista también las señales digitales (HDZero y otras) sin mostrar su vídeo, para ver qué canales están ocupados y grabar su señal en el modo desarrollador</translation>
     </message>
     <message>
-        <source>On connect</source>
-        <translation>Al conectar</translation>
+        <source>When Video is first opened</source>
+        <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
     <message>
         <source>Go back to the &amp;last channel</source>

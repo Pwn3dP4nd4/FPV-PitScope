@@ -5,6 +5,7 @@
 #include "card.h"
 #include "collapsible.h"
 #include "log.h"
+#include "wrap_label.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QCheckBox>
@@ -333,24 +334,29 @@ QLayout *ElrsAnalyzer::buildHeader() {
     return v;
 }
 
-// los ajustes: lo que vuelas, dominio, pilotos y media
+// los ajustes, en dos filas (en una no cabian en una ventana estrecha): lo que vuelas y dominio; pilotos y media
 QLayout *ElrsAnalyzer::buildControls() {
+    auto *rows = new QVBoxLayout;
     auto *row = new QHBoxLayout;
-    useLbl_ = new QLabel;
+    auto *row2 = new QHBoxLayout;
+    rows->addLayout(row);
+    rows->addLayout(row2);
+    useLbl_ = new WrapLabel;
     use_ = new QComboBox;
     use_->setObjectName(QStringLiteral("use"));
     for (int i = 0; i < 3; i++) use_->addItem(QString(), i);
     use_->setCurrentIndex(qBound(0, appSettings().value("elrs/use", 1).toInt(), 2));
-    regionLbl_ = new QLabel;
+    regionLbl_ = new WrapLabel;
     region_ = new QComboBox;
     for (int i = 0; i < 2; i++) region_->addItem(QString(), i);
+    region_->setMinimumWidth(90);  // sus textos son largos: en una ventana estrecha, recortados
     region_->setCurrentIndex(qBound(0, appSettings().value("elrs/region", 0).toInt(), 1));
-    pilotsLbl_ = new QLabel;
+    pilotsLbl_ = new WrapLabel;
     pilots_ = new QSpinBox;
     pilots_->setObjectName(QStringLiteral("pilots"));
     pilots_->setRange(0, 30);
     pilots_->setValue(appSettings().value("elrs/pilots", 0).toInt());
-    memoryLbl_ = new QLabel;
+    memoryLbl_ = new WrapLabel;
     memory_ = new QComboBox;
     for (int n : {5, 10, 20, 40}) memory_->addItem(QString(), n);
     memory_->setCurrentIndex(qBound(0, memory_->findData(appSettings().value("elrs/memory", 20).toInt()), 3));
@@ -359,14 +365,14 @@ QLayout *ElrsAnalyzer::buildControls() {
     row->addSpacing(12);
     row->addWidget(regionLbl_);
     row->addWidget(region_);
-    row->addSpacing(12);
-    row->addWidget(pilotsLbl_);
-    row->addWidget(pilots_);
-    row->addSpacing(12);
-    row->addWidget(memoryLbl_);
-    row->addWidget(memory_);
     row->addStretch(1);
-    return row;
+    row2->addWidget(pilotsLbl_);
+    row2->addWidget(pilots_);
+    row2->addSpacing(12);
+    row2->addWidget(memoryLbl_);
+    row2->addWidget(memory_);
+    row2->addStretch(1);
+    return rows;
 }
 
 // el veredicto, en grande y con su color, y debajo las cifras
@@ -498,7 +504,7 @@ int ElrsAnalyzer::addLegendRow(QGridLayout *legend, int row, const QVector<QPixm
     for (const QPixmap &px : swatches) {
         auto *sw = new QLabel;
         sw->setPixmap(px);
-        auto *tx = new QLabel;
+        auto *tx = new WrapLabel;
         legendText_ << tx;
         legend->addWidget(sw, row, col);
         legend->addWidget(tx, row, col + 1);
