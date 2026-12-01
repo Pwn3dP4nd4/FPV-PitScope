@@ -233,6 +233,7 @@ private:
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
   uint64_t _cap_last_seq = 0;
+  uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
   std::vector<std::complex<int16_t>> _cap;
   double _cap_centre = 0;
   std::vector<Hump> _humps;  // this step's candidates (from the first kPsdSpan of the capture)  // hardware centre of the capture (humps are measured from it)

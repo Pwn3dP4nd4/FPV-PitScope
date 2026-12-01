@@ -707,6 +707,12 @@ void Radio::handle_scan(Bank &b) {
 bool Radio::capture(const Bank &b) {
   // survey: the step taken again streaming, on the same frequency: banks still gapped are from before the change
   if (_pass != SurveyPass::Gapped && b.gapped) return false;
+  // a new stream run: seq carries on across restarts, only gen tells. Its samples do not follow the ones before
+  // and the chip settles again, so the step starts over
+  if (b.gen != _cap_gen) {
+    _cap_gen = b.gen;
+    _phase = StepPhase::Retuned;
+  }
   if (_phase == StepPhase::Retuned) {
     _phase = StepPhase::Settling;
     _settle = kSettleBanks;

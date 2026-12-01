@@ -179,6 +179,17 @@ int main(int argc, char **argv) {
   // sin otra orden, el escaneo acaba viendo el VTX que ha encontrado
   order_in_last_step("escaneo, sin otra orden", false, [](fpv::Radio &) {}, "\"mode\":\"watch\"");
 
+  {
+    g_break_run = true;
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.scan();
+    const bool done = wait_for([&] { return !has(radio.status_json(), "\"mode\":\"scan\""); }, 20);
+    check(done, "reinicio en mitad de la captura: el escaneo acaba");
+    check(done && radio.pilots().size() == 1, "reinicio en mitad de la captura: encuentra el VTX");
+  }
+
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
   return failures ? 1 : 0;
 }
