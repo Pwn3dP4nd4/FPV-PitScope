@@ -4,11 +4,22 @@
 
 # FPVDesktopWiFiReceiver
 
-Analog 5.8 GHz FPV video receiver for **Windows and Linux** that uses an **RTL8812BU** USB WiFi adapter as an
-SDR. It is the desktop (Qt 6) version of [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam): it uses
-**exactly the same native core as the Android app** (`native/dsp` decodes the video, `native/radio` drives the
-adapter through [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer)
-+ libusb). The GUI replaces the Android app's JNI/Kotlin layer.
+FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video
+receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
+
+- **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them.
+- **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
+- **Analog video:** NTSC and PAL, with snapshots and MP4 recording. HDZero video is **not** decoded: its signal is
+  only detected and can be recorded as IQ ([details](#hdzero-experimental)).
+
+It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
+version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
+is this app's own, derived from kepyur's, and drives the adapter through
+[wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
+
+**To watch HDZero, or to use a phone or a headset, use kepyur:** it receives analog and HDZero on Android and Meta
+Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has a web version for Chrome and
+Edge, analog only.
 
 Adapters: any RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; the V1,
@@ -30,7 +41,7 @@ Windows 10/11 x64: download the `.zip` of the latest version from
 [Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6,
 libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
 
-## How the integration with kepyur (Android) works
+## How this app uses kepyur
 
 ```
 FPVDesktopWiFiReceiver/
@@ -38,7 +49,7 @@ FPVDesktopWiFiReceiver/
 │   ├── radio/               fpv::Radio: the radio (scan, watch, IQ recording), derived from kepyur's
 │   └── kp_ext/              digital signal detector (HDZero, experimental)
 ├── third_party/kepyur/      submodule -> github.com/gilankpam/kepyur  (UNMODIFIED)
-│   ├── native/dsp           the analog video decoder the Android app also builds
+│   ├── native/dsp           kepyur's analog video decoder, at the pinned version
 │   └── third_party/wifi-sdr, libusb (submodules pinned by kepyur)
 │       └── external/devourer
 ├── test/                    test benches; radio_sim.cpp: fpv::Radio without an adapter (recording)
@@ -52,16 +63,17 @@ FPVDesktopWiFiReceiver/
 - From kepyur we use the hard, well-tuned part: `native/dsp` (the analog video decoder: `FrontEnd`, `Psd`,
   `find_humps`, `check_video`, the channel table `kp::fpv_channels()`), unmodified, plus wifi-sdr + devourer,
   which come as its submodules. It is all built with `add_subdirectory(third_party/kepyur/native)`.
-- The radio is our own: `src/radio` (`fpv::Radio`, GPL-2.0-only) is derived from kepyur's
-  `native/radio/radio.cpp` and sits directly on `wsdr::Receiver`. It does the same (stepped scan at 40 MS/s, watch
-  with the decoder on another thread, 20 MS/s fallback, stream test, IQ recording) and also, as plain code: scanning
+- The radio is our own: `src/radio` (`fpv::Radio`, GPL-2.0-only) is derived from an earlier version of
+  kepyur's `native/radio/radio.cpp` and sits directly on `wsdr::Receiver`, so changes to kepyur's radio do not
+  arrive by updating the submodule. From there it keeps the analog part (stepped scan at 40 MS/s, watch with the
+  decoder on another thread, 20 MS/s fallback, stream test, IQ recording) and adds, as plain code: scanning
   only the chosen channels (`set_scan_plan`), the NTSC chroma comb (`set_comb`), digital signals in the scan
   (`set_digital_scan`, detector in `src/kp_ext/digital_scan.cpp`) and stream gaps in the `.json` of IQ recordings.
   kepyur's `native/radio` is no longer built.
-- `src/radio_backend.cpp` does what `native/jni/kepyur_jni.cpp` does on Android: it creates an `fpv::Radio`,
+- `src/radio_backend.cpp` plays the part of `native/jni/kepyur_jni.cpp` on Android: it creates an `fpv::Radio`,
   requests the USB 2 → USB 3 switch (`wsdr::request_usb3`), opens the adapter and runs `scan()` / `watch()`.
   Frames (`kp::Frame`, RGBX 720×480/576) go to the window as a `QImage` instead of to a `Surface`; status is read
-  from `Radio::status_json()`, with the same keys as kepyur's.
+  from this app's own `Radio::status_json()`.
 - The submodules are never modified. The little that still changes in kepyur is applied at build time to copies
   in the build folder, as text replacements listed in `cmake/kepyur_patches.cmake`: `rxdma` (unwedging the
   8822B RX DMA in wifi-sdr), `gapped` (gapped capture for the analyser, also in wifi-sdr) and `linksys` (the
@@ -170,7 +182,7 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
   (`-Wl,--wrap`), without touching wifi-sdr. It needs libusb ≥ 1.0.30 (MSYS2's is). `KP_RAW_IO=0` turns it off
   (diagnostics).
 - **20 MS/s by default when watching a channel** (selectable in the GUI or with `--rate 40`): 40 MS/s needs
-  ~24,400 USB transfers/s, and on Windows deadline faults show up every few seconds (kepyur then falls back to
+  ~24,400 USB transfers/s, and on Windows deadline faults show up every few seconds (the app then falls back to
   20 MS/s on its own). The picture is the same: the RX filter passes ±10 MHz in both cases. Scanning does run
   at 40 MS/s (short captures) without problems.
 - 8822B RX DMA lock-up on some USB 3 controllers (`no packet within timeout`): the stream restart turns the RX
@@ -313,10 +325,10 @@ the range it measures (2402–2482 MHz). The logic is in `src/elrs_advisor.cpp` 
 ## HDZero (experimental)
 
 HDZero is a **digital** video system (OFDM about 27 MHz wide, with Divimath's own codec, not publicly
-documented). This program **does not decode its video**. **Options → Experimental mode (HDZero)**, off by default
-and remembered, adds digital signals to the **scan**. The **5.8 GHz analyzer** always looks for them, whether this
-mode is on or off. With it off, the scan does not look for digital signals, but it is not exactly kepyur's: it also
-adds extra steps for signals cut by the edge of a step. What it does:
+documented). This program **does not decode its video** (kepyur does, on Android and Quest).
+**Options → Experimental mode (HDZero)**, off by default and remembered, adds digital signals to the **scan**. The
+**5.8 GHz analyzer** always looks for them, whether this mode is on or off. With it off, the scan does not look for
+digital signals, but it still adds extra steps for signals cut by the edge of a step. What it does:
 
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
