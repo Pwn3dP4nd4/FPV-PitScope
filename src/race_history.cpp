@@ -58,6 +58,9 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     histStack_->addWidget(buildPilotView());
     histStack_->addWidget(buildTimeline());
     v->addWidget(histStack_, 1);
+    histHint_ = new QLabel;
+    histHint_->setWordWrap(true);
+    v->addWidget(histHint_);  // encima de los botones: en su fila no cabian en una ventana estrecha
     v->addLayout(buildButtons());
     retranslate();
 }
@@ -137,9 +140,7 @@ QWidget *RaceHistory::buildTimeline() {
 // abajo: la explicacion y copiar, guardar y borrar
 QHBoxLayout *RaceHistory::buildButtons() {
     auto *r = new QHBoxLayout;
-    histHint_ = new QLabel;
-    histHint_->setWordWrap(true);
-    r->addWidget(histHint_, 1);
+    r->addStretch(1);
     histCopy_ = new QPushButton;
     connect(histCopy_, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(historyText(false)); });
     r->addWidget(histCopy_);

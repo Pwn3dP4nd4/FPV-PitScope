@@ -263,8 +263,16 @@ int main(int argc, char **argv) {
         check(w.width() <= std::max(screen.width(), least.width()) &&
                   w.height() <= std::max(screen.height(), least.height()),
               "pantalla pequena: la ventana no se abre mas grande que ella");
-        // y en una ventana estrecha se ve todo, sin desplazarse a la derecha
-        w.resize(least.width(), 600);
+    }
+    {
+        // y en una ventana estrecha se ve todo, sin desplazarse a la derecha. Con una letra ancha: la de offscreen en
+        // Windows puede ser muy estrecha (medido: Agency FB, 168 px donde Segoe UI ocupa 236 y Verdana 267)
+        const QFont normal = QApplication::font();
+        QApplication::setFont(QFont(QStringLiteral("Verdana"), 9));
+        FakeBackend b;
+        MainWindow w(&b);
+        w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen se abre maximizada
+        w.resize(w.minimumSizeHint().width(), 600);
         w.show();
         for (const char *section : {"nav:channels", "nav:elrs"}) {
             go(w, section);
@@ -275,6 +283,7 @@ int main(int argc, char **argv) {
                       std::string(section) + ": cabe a lo ancho en la ventana mas estrecha");
             }
         }
+        QApplication::setFont(normal);
     }
     // al arrancar se conecta, pero lo de Video (ultimo canal o escaneo) espera a que se entre: no trabaja sin verse
     appSettings().setValue("lastMHz", 5769.0);

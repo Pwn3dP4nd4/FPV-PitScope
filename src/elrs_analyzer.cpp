@@ -334,9 +334,13 @@ QLayout *ElrsAnalyzer::buildHeader() {
     return v;
 }
 
-// los ajustes: lo que vuelas, dominio, pilotos y media
+// los ajustes, en dos filas (en una no cabian en una ventana estrecha): lo que vuelas y dominio; pilotos y media
 QLayout *ElrsAnalyzer::buildControls() {
+    auto *rows = new QVBoxLayout;
     auto *row = new QHBoxLayout;
+    auto *row2 = new QHBoxLayout;
+    rows->addLayout(row);
+    rows->addLayout(row2);
     useLbl_ = new WrapLabel;
     use_ = new QComboBox;
     use_->setObjectName(QStringLiteral("use"));
@@ -361,14 +365,14 @@ QLayout *ElrsAnalyzer::buildControls() {
     row->addSpacing(12);
     row->addWidget(regionLbl_);
     row->addWidget(region_);
-    row->addSpacing(12);
-    row->addWidget(pilotsLbl_);
-    row->addWidget(pilots_);
-    row->addSpacing(12);
-    row->addWidget(memoryLbl_);
-    row->addWidget(memory_);
     row->addStretch(1);
-    return row;
+    row2->addWidget(pilotsLbl_);
+    row2->addWidget(pilots_);
+    row2->addSpacing(12);
+    row2->addWidget(memoryLbl_);
+    row2->addWidget(memory_);
+    row2->addStretch(1);
+    return rows;
 }
 
 // el veredicto, en grande y con su color, y debajo las cifras
