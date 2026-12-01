@@ -10,6 +10,10 @@
 namespace radio {
 
 RadioStatus parseStatus(const QJsonObject &o);
+// Que hacer con un fallo del receptor. Unplugged: esperar a que vuelva. Stuck: cerrar y reabrir, y seguir con lo que
+// se hacia (tambien el analisis)
+enum class RxFailure { None, Unplugged, Stuck };
+RxFailure rxFailure(const RadioStatus &s);
 QVector<Pilot> parsePilots(const QJsonObject &o);  // "pilots"
 // lo que se ve de la lista de pilotos (sin la edad, que sube cada segundo): solo se avisa a la GUI si cambia
 QByteArray pilotsKey(const QVector<Pilot> &pilots);

@@ -34,6 +34,9 @@ const char *const kHintLinux = QT_TRANSLATE_NOOP(
     "packaging/linux/60-kepyur.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm "
     "trigger, then replug it. Use a USB 3 port.");
 
+// al recuperar el receptor, lo que se espera a un adaptador que no esta en el bus
+constexpr int kReturnMs = 5000, kReturnStepMs = 250;
+
 QString hint(bool switchedToUsb3) {
 #ifdef _WIN32
     const char *h = switchedToUsb3 ? kHintWinUsb3 : kHintWin;
@@ -62,8 +65,9 @@ void RadioBackend::ensureObjects() {
         radio_ = std::make_unique<fpv::Radio>([this](const kp::Frame &f) { onFrame(f); });
         radio_->set_scan_plan(scanPlan_);  // seleccion recibida antes de crear la radio
         radio_->set_digital_scan(digitalScan_);
-        // Filtro peine de croma NTSC (cmake/kepyur_patches.cmake): menos arcoiris en detalles finos y en el texto
-        // del OSD a cambio de ~6 % de un nucleo. En el PC sobra CPU, asi que siempre activo.
+        // Filtro peine de croma NTSC (DecoderOpts::comb, de kepyur): menos arcoiris en detalles finos y en el texto
+        // del OSD. Siempre activo. Con el decodificador anterior costaba ~6 % de un nucleo (medido); con el de
+        // kepyur 01109ba no se ha medido, y kepyur da ~60 % mas de CPU al decodificar.
         radio_->set_comb(true);
     }
 }
@@ -146,6 +150,12 @@ void RadioBackend::recover(const QString &mode, double watchMHz) {
     emit message(tr("Receiver stuck: reopening the adapter..."));
     poll_->stop();
     radio_->close();
+    // puede faltar del bus un momento (ver radio::rxFailure); si no vuelve, esta desenchufado
+    for (int ms = 0; ms < kReturnMs && !kpd::adapter_present(); ms += kReturnStepMs) QThread::msleep(kReturnStepMs);
+    if (!kpd::adapter_present()) {
+        adapterLost(mode, watchMHz);
+        return;
+    }
     try {
         radio_->open(-1);
     } catch (const std::exception &e) {
@@ -312,16 +322,16 @@ void RadioBackend::logFault(const QString &fault, quint64 restarts) {
 
 bool RadioBackend::handleFailure(const RadioStatus &s) {
     // Desenchufado (o caido del bus): wifi-sdr lo marca como "lost" y ya no vuelve solo
-    if (s.open && s.rxState == QLatin1String("lost")) {
+    const radio::RxFailure failure = radio::rxFailure(s);
+    if (failure == radio::RxFailure::Unplugged) {
         adapterLost(s.mode, s.mode == QLatin1String("watch") ? s.watchMHz : lastWatchMHz_);
         return true;
     }
     if (s.mode == QLatin1String("watch") && s.watchMHz > 0) lastWatchMHz_ = s.watchMHz;
-    // wifi-sdr se rinde tras 5 fallos seguidos del stream (rx_state "error"). Era sobre todo el atasco del RX DMA
-    // del 8822B en algunos controladores USB 3, que ahora wifi-sdr desatasca solo al reiniciar el flujo (parche
-    // rxdma); esto queda de ultimo recurso: cerrar y reabrir el adaptador (~10 s). Como mucho una vez cada 15 s.
-    const bool streaming = s.mode == QLatin1String("watch") || s.mode == QLatin1String("scan");
-    if (!s.open || s.rxState != QLatin1String("error") || !streaming) return false;
+    // Atascado. Antes de llegar aqui, en cada fallo por tiempo se reinicia el RX DMA (parche rxdma) y wifi-sdr reabre
+    // el adaptador tras el 2.o y el 4.o fallo seguido. Si no puede reabrirlo, o se rinde al 5.o, esto queda de ultimo
+    // recurso: cerrarlo y reabrirlo desde aqui (~10 s). Como mucho una vez cada 15 s.
+    if (failure != radio::RxFailure::Stuck) return false;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (now - lastRecoverMs_ <= 15000) return false;
     lastRecoverMs_ = now;
