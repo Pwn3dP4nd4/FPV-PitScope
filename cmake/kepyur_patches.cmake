@@ -40,7 +40,8 @@ set(_kp_n 0)
 # camino RX DMA -> bulk-IN del 8822B se atasca: la peticion C2H queda colgada (r294 BIT16) y cada reinicio del
 # flujo pierde su primer paquete, hasta que wifi-sdr se rinde ("stream keeps failing") y la app reabria el
 # adaptador (~10 s). Medido con test/wedge_test.cpp: 3 de 3 atascos vuelven con este ciclo de REG_CR (~10 ms);
-# 0x294 = 0, clear_halt del endpoint o reintentar sin mas, no.
+# 0x294 = 0, clear_halt del endpoint o reintentar sin mas, no. Desde kepyur 01109ba wifi-sdr tambien reabre el
+# adaptador tras el 2.o y el 4.o fallo seguido (una puesta en marcha entera); esto va antes, en cada fallo por tiempo.
 _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
   [=[    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
