@@ -638,7 +638,7 @@ void ElrsAnalyzer::buildLegend() {
                          tr("clean"),         tr("busy at times"), tr("busy often"), tr("not measured")};
     for (int i = 0; i < 9; i++) legendText_[i]->setText(t[i] + QStringLiteral("   "));
     legendNote_->setText(tr("dB over the adapter's noise floor, measured where the adapter is (the drone's receiver in "
-                            "flight may hear more or less). The adapter does not reach below 2402 MHz: the two lowest "
+                            "flight may hear more or less). This analyzer measures from 2402 MHz up: the two lowest "
                             "ELRS channels (2400.4 and 2401.4) are not measured, and near the band edges signals read "
                             "a few dB low."));
 }

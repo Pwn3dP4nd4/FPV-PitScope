@@ -8,8 +8,9 @@
 #              (REG_CR) antes de reiniciar el flujo; desatasca el C2H en ~10 ms sin reabrir (test/wedge_test.cpp)
 #   gapped     wifi-sdr Receiver: con RxSettings::allow_gapped, a cualquier velocidad se captura a huecos (un
 #              banco, parar, enviar, rearmar): el analizador de canales (fpv::Radio::survey) no necesita muestras
-#              contiguas y asi el 8812BU no falla por "deadline" al resintonizar sin parar
-#   linksys    wifi-sdr model_pid (receiver.h): el Linksys WUSB6300 V2 (13b1:0045) es un RTL8812BU con el ID de
+#              contiguas y asi el 8812BU no falla por "deadline" al resintonizar sin parar. A huecos, un cambio
+#              de ganancia reinicia el flujo (receiver.h, live_gain)
+#   linksys    wifi-sdr kUsbAliases (session.h): el Linksys WUSB6300 V2 (13b1:0045) es un RTL8812BU con el ID de
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #
 # La radio ya no se parchea: es propia (src/radio) y native/radio de kepyur no se compila.
@@ -39,7 +40,8 @@ set(_kp_n 0)
 # camino RX DMA -> bulk-IN del 8822B se atasca: la peticion C2H queda colgada (r294 BIT16) y cada reinicio del
 # flujo pierde su primer paquete, hasta que wifi-sdr se rinde ("stream keeps failing") y la app reabria el
 # adaptador (~10 s). Medido con test/wedge_test.cpp: 3 de 3 atascos vuelven con este ciclo de REG_CR (~10 ms);
-# 0x294 = 0, clear_halt del endpoint o reintentar sin mas, no.
+# 0x294 = 0, clear_halt del endpoint o reintentar sin mas, no. Desde kepyur 01109ba wifi-sdr tambien reabre el
+# adaptador tras el 2.o y el 4.o fallo seguido (una puesta en marcha entera); esto va antes, en cada fallo por tiempo.
 _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
   [=[    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
@@ -66,28 +68,31 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 # El analizador resintoniza cada ~15 ms y en continuo el firmware del 8812BU termina bancos tarde ("deadline:
 # bank N ended X us after due"): unos 3.5 reinicios del flujo por segundo frente a ~1.2 escaneando (medido). A
 # huecos no hay plazo que cumplir (wifi-sdr no comprueba el deadline). RxSettings::allow_gapped ya existia
-# (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad. Este
-# cambio no necesita tocar receiver.h (ver CMakeLists.txt).
+# (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad.
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
   [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
 ]=]
   [=[    // [FPVDesktopWiFiReceiver, added at build time] allow_gapped: gapped at any rate (channel survey)
     c.gapped = cur.rate_sel < _caps.min_rate_sel || cur.allow_gapped;
 ]=])
+# Con ganancia fija, set() no reinicia el flujo si solo cambia la ganancia: la aplica el flujo en marcha, pero solo
+# el continuo (stream88xx.cpp). wifi-sdr sabe si lo es por la velocidad, y aqui hay huecos a cualquiera: sin esto,
+# con ganancia manual el paso que el analizador repite sin huecos (misma frecuencia) se quedaba a huecos. Como la
+# tupla de set() lleva 0 en continuo y el IGI (nunca 0) a huecos, pasar de uno a otro tambien reinicia el flujo.
+_kp_change(gapped third_party/wifi-sdr/src/receiver.h
+  [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel; }]=]
+  [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel &&
+           !x.allow_gapped; } // [FPVDesktopWiFiReceiver, added at build time] gapped runs do not follow it]=])
 
 # ---- linksys -----------------------------------------------------------------------------------------------
-# model_pid es la unica lista de IDs USB de wifi-sdr (session.cpp, usbmode.cpp y src/usb3_switch.cpp la usan): el
+# kUsbAliases es la unica lista de IDs USB de wifi-sdr (session.cpp, usbmode.cpp y src/usb3_switch.cpp la usan): el
 # chip lo distingue devourer por registro, asi que basta con anadir el ID. 13b1:0045 = Linksys WUSB6300 V2
 # (RTL8812BU; la V1, 13b1:003f, es un RTL8812AU y no vale). Es un .h: ver en CMakeLists.txt como se compila.
-_kp_change(linksys third_party/wifi-sdr/src/receiver.h
-  [=[  if (vid == 0x2357 && (pid == 0x0115 || pid == 0x012d || pid == 0x0138))
-    return kPid8812bu;
+_kp_change(linksys third_party/wifi-sdr/src/session.h
+  [=[inline constexpr UsbAlias kUsbAliases[] = {
 ]=]
-  [=[  if (vid == 0x2357 && (pid == 0x0115 || pid == 0x012d || pid == 0x0138))
-    return kPid8812bu;
-  // [FPVDesktopWiFiReceiver, added at build time] Linksys WUSB6300 V2 (RTL8812BU)
-  if (vid == 0x13b1 && pid == 0x0045)
-    return kPid8812bu;
+  [=[inline constexpr UsbAlias kUsbAliases[] = {
+    {0x13b1, 0x0045, kPid8812bu}, // [FPVDesktopWiFiReceiver, added at build time] Linksys WUSB6300 V2
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)

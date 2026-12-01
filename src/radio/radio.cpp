@@ -65,7 +65,7 @@ constexpr float kSurveyRaiseUnder = 0.12f;
 // survey: each step measures [-reach, +reach) of its centre; src/scan_plan.cpp puts steps 2 x reach apart
 constexpr double kSurveyReach = 10e6;
 // survey of a band (survey(lo, hi)): the first and last steps measure out to the band's edges, at most this far from
-// their centre (the 40 MHz RX filter passes +-20 MHz; the 2.4 GHz synthesizer at 40 MHz width only tunes 2422..2462)
+// their centre (the 40 MHz RX filter passes +-20 MHz; src/scan_plan.cpp keeps 2.4 GHz centres in 2422..2462)
 constexpr double kSurveyEdgeReach = 20e6;
 // survey: a pilot not seen for this many sweeps has left
 constexpr int kSurveyLostSweeps = 3;

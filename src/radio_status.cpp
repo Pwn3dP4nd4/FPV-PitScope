@@ -29,6 +29,19 @@ RadioStatus parseStatus(const QJsonObject &o) {
     return s;
 }
 
+RxFailure rxFailure(const RadioStatus &s) {
+    if (!s.open) return RxFailure::None;
+    const bool streaming = s.mode == QLatin1String("watch") || s.mode == QLatin1String("scan");
+    if (s.rxState == QLatin1String("lost")) {
+        // wifi-sdr reabre el adaptador tras el 2.o y el 4.o fallo seguido y, si al buscarlo no esta, tambien dice
+        // "lost" (Receiver::worker): puede faltar solo un momento y no es un desenchufado. Solo lo dice el texto.
+        // En reposo no se reabre (no hay nada que retomar): se espera, como si se hubiera desenchufado
+        const bool reopen = s.rxError.startsWith(QLatin1String("re-open after stream faults failed"));
+        return reopen && streaming ? RxFailure::Stuck : RxFailure::Unplugged;
+    }
+    return s.rxState == QLatin1String("error") && streaming ? RxFailure::Stuck : RxFailure::None;
+}
+
 QVector<Pilot> parsePilots(const QJsonObject &o) {
     QVector<Pilot> ps;
     for (const auto &e : o.value("pilots").toArray()) {

@@ -86,14 +86,15 @@ int main(int argc, char **argv) {
 #endif
   const int rate_sel = rate == 40 ? 1 : 2;
   const int width = 40;
-  const int ch = wsdr::Receiver::channel_for(mhz * 1e6, width);
+  const auto primary = wsdr::Receiver::primary_for(wsdr::Receiver::channel_for(mhz * 1e6, width), width);
+  const int ch = primary.channel, offset = primary.offset;
   auto log = std::make_shared<Logger>();
   wsdr::Session s(log);
   wsdr::OpenOpts o;
   o.pid = wsdr::kPid8812bu;
-  o.any_board = true;
   o.channel = ch;
   o.bw = width;
+  o.offset = offset;
   o.thermal_track = false;
   auto t = clk::now();
   s.open(o);
@@ -130,8 +131,8 @@ int main(int argc, char **argv) {
          return true;
        }},
       {"tune (SetMonitorChannel)", [&] {
-         s.tune(ch == 158 ? 159 : ch + 1, width);
-         s.tune(ch, width);
+         s.tune(ch == 158 ? 159 : ch + 1, width, offset);
+         s.tune(ch, width, offset);
          return true;
        }},
       {"libusb_reset_device", [&] {
@@ -142,7 +143,8 @@ int main(int argc, char **argv) {
          return true;
        }},
       {"InitWrite completo", [&] {
-         s.radio()->InitWrite(SelectedChannel{.Channel = static_cast<uint8_t>(ch), .ChannelOffset = 1,
+         s.radio()->InitWrite(SelectedChannel{.Channel = static_cast<uint8_t>(ch),
+                                              .ChannelOffset = static_cast<uint8_t>(offset),
                                               .ChannelWidth = CHANNEL_WIDTH_40});
          return true;
        }},
