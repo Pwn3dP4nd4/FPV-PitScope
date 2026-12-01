@@ -209,6 +209,7 @@ private:
 
   // DSP-thread state
   uint64_t _epoch_seen = ~0ull;
+  bool mode_changed() const { return _mode_epoch != _epoch_seen; }  // (under _m) an order not started yet
   std::shared_ptr<FrontEnd> _fe;
   uint32_t _fe_gen = ~0u;
   std::deque<int64_t> _watch_faults;  // ms of the stream restarts seen in this watch at 40 MS/s
