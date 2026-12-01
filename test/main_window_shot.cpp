@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
     bool measure = false, collapsed = false, why = false, connect = true;
-    QSize size;
+    QSize size(1280, 760);
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
@@ -62,7 +62,8 @@ int main(int argc, char **argv) {
     int rc = 0;
     {
         MainWindow w(backend);
-        if (size.isValid()) w.resize(size);
+        w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen (800x800) se abre maximizada
+        w.resize(size);
         w.show();
         if (collapsed) drive::find<QToolButton>(&w, "navToggle")->click();
         drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();

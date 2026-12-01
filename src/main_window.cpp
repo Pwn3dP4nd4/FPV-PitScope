@@ -38,6 +38,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QAbstractSpinBox>
+#include <QScreen>
 #include <QScrollArea>
 #include <QSettings>
 #include <QStackedWidget>
@@ -127,7 +128,12 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     updateIcons();
     retranslate();
     onOpened(false, {});
-    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) resize(1280, 760);
+    // sin tamano guardado, o si es de una pantalla de ancho muy distinto (Qt no lo recupera): el normal, si cabe
+    if (!restoreGeometry(appSettings().value("geometry").toByteArray())) {
+        const QSize normal(1280, 760), room = screen()->availableSize();
+        resize(normal.boundedTo(room));
+        if (size() != normal) setWindowState(windowState() | Qt::WindowMaximized);  // con su marco tampoco cabria
+    }
 }
 
 // sin adaptador no funciona nada: se avisa arriba, de lado a lado, y se puede conectar desde cualquier seccion

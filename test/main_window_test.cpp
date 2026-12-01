@@ -5,9 +5,11 @@
 #include <QApplication>
 #include <QDir>
 #include <QKeyEvent>
+#include <QScreen>
 #include <QSettings>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -249,6 +251,16 @@ int main(int argc, char **argv) {
         drive::find<QToolButton>(&w, "navToggle")->click();
         check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
               "y su boton la despliega");
+    }
+    {
+        // sin tamano guardado que recuperar, no mas grande que la pantalla (offscreen: 800x800)
+        appSettings().remove("geometry");
+        FakeBackend b;
+        MainWindow w(&b);
+        const QSize screen = w.screen()->availableSize(), least = w.minimumSizeHint();
+        check(w.width() <= std::max(screen.width(), least.width()) &&
+                  w.height() <= std::max(screen.height(), least.height()),
+              "pantalla pequena: la ventana no se abre mas grande que ella");
     }
     // al arrancar se conecta, pero lo de Video (ultimo canal o escaneo) espera a que se entre: no trabaja sin verse
     appSettings().setValue("lastMHz", 5769.0);
