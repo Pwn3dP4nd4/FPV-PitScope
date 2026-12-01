@@ -7,6 +7,11 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VER=${BINUTILS_VERSION:-2.43.1}
+# SHA-512 de binutils-2.43.1.tar.xz: el mismo en Buildroot, Alpine y crosstool-ng. Otra version necesita el suyo
+SHA512=${BINUTILS_SHA512:-}
+if [ "$VER" = 2.43.1 ]; then
+  SHA512=20977ad17729141a2c26d358628f44a0944b84dcfefdec2ba029c2d02f40dfc41cc91c0631044560d2bd6f9a51e1f15846b4b311befbe14f1239f14ff7d57824
+fi
 DEST="$ROOT/tools/mipsel-binutils"
 
 if command -v mipsel-linux-gnu-as >/dev/null 2>&1; then
@@ -25,7 +30,7 @@ case "$(uname -s)" in
     [ "${BUILD_ANYWAY:-0}" = 1 ] || exit 1 ;;
 esac
 
-for t in make gcc curl tar; do
+for t in make gcc curl tar sha512sum; do
   command -v $t >/dev/null || { echo "Falta '$t' (MSYS2: pacman -S make mingw-w64-ucrt-x86_64-gcc)" >&2; exit 1; }
 done
 
@@ -38,9 +43,21 @@ if [ ! -f "$TARBALL" ]; then
   curl -fL --retry 3 -o "$TARBALL.part" "https://ftp.gnu.org/gnu/binutils/$TARBALL" >&2
   mv "$TARBALL.part" "$TARBALL"
 fi
+[ -n "$SHA512" ] || { echo "Falta BINUTILS_SHA512: el SHA-512 de $TARBALL" >&2; exit 1; }
+if ! echo "$SHA512 *$TARBALL" | sha512sum -c - >/dev/null 2>&1; then
+  echo "ERROR: $TARBALL no es el esperado (SHA-512 distinto): se borra y no se compila" >&2
+  rm -f "$TARBALL"
+  exit 1
+fi
 rm -rf "binutils-$VER" obj
-# MSYS2 tar may warn about symlinks in test dirs on Windows; they are not needed.
-tar -xf "$TARBALL" 2>/dev/null || true
+# MSYS2 tar may fail to create symlinks in test dirs on Windows; they are not needed. Any other error is a real one.
+if ! LC_ALL=C tar -xf "$TARBALL" 2>tar.log; then
+  if grep -vE 'Cannot create symlink|Exiting with failure status due to previous errors' tar.log >&2 ||
+     ! grep -q 'Cannot create symlink' tar.log; then
+    echo "ERROR: no se ha podido extraer $TARBALL" >&2
+    exit 1
+  fi
+fi
 mkdir obj && cd obj
 echo "Compilando binutils $VER (target mipsel-linux-gnu) ..." >&2
 "../binutils-$VER/configure" --target=mipsel-linux-gnu --prefix="$DEST" \
