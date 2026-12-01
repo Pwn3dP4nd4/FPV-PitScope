@@ -116,6 +116,15 @@ if(KP_WITH_RADIO)
   if(WIN32)
     target_link_options(radio_sim PRIVATE -static-libgcc -static-libstdc++)
   endif()
+  # radio_stream_test: ordenes en el ultimo paso y reinicios en mitad de una captura, con su propio wsdr::Receiver
+  # (tampoco se enlaza receiver.o). Lo lanza scripts/radio-sim-test.sh
+  add_executable(radio_stream_test EXCLUDE_FROM_ALL test/radio_stream_test.cpp ${_fpv_radio_src})
+  target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext)
+  target_link_libraries(radio_stream_test PRIVATE kepyur_dsp wsdrcore Threads::Threads)
+  target_compile_options(radio_stream_test PRIVATE -O2 -Wall -Wextra)
+  if(WIN32)
+    target_link_options(radio_stream_test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
   # radio_live: lo mismo con el adaptador de verdad (p.ej. grabar IQ desde la consola)
   #   radio_live --watch 5658 --rate 1 --record 5 rec/hdzero --seconds 12
   add_executable(radio_live EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
@@ -133,7 +142,7 @@ if(KP_WITH_RADIO)
 endif()
 if(WIN32)
   # GCC/MinGW comprueba printf con las reglas de msvcrt y avisa de %zu, que UCRT si soporta: falso positivo.
-  foreach(t kepyur_dsp fpv_radio radio_sim radio_live)
+  foreach(t kepyur_dsp fpv_radio radio_sim radio_stream_test radio_live)
     if(TARGET ${t})
       target_compile_options(${t} PRIVATE -Wno-format -Wno-format-extra-args)
     endif()

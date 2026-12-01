@@ -707,6 +707,12 @@ void Radio::handle_scan(Bank &b) {
 bool Radio::capture(const Bank &b) {
   // survey: the step taken again streaming, on the same frequency: banks still gapped are from before the change
   if (_pass != SurveyPass::Gapped && b.gapped) return false;
+  // a new stream run: seq carries on across restarts, only gen tells. Its samples do not follow the ones before
+  // and the chip settles again, so the step starts over
+  if (b.gen != _cap_gen) {
+    _cap_gen = b.gen;
+    _phase = StepPhase::Retuned;
+  }
   if (_phase == StepPhase::Retuned) {
     _phase = StepPhase::Settling;
     _settle = kSettleBanks;
@@ -806,6 +812,7 @@ void Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &
   survey_scale(st, corr);
   const bool clipped = st.clip > kSurveyClipMax;
   std::lock_guard<std::mutex> l(_m);
+  if (mode_changed()) return;  // another order came in: this step is not from its survey
   const long key = std::lround(req / 1e3);
   if (clipped && sv.gain > kSurveyGainMin) {
     // a strong signal close by clips the ADC: its spurious products would read as interference. Not
@@ -990,6 +997,9 @@ void Radio::scan_step_done() {
   bool restart = false;
   {
     std::lock_guard<std::mutex> l(_m);
+    // another order (stop, watch, survey...) came in while this step was analysed: it stands, and the DSP loop
+    // starts it with the next bank. Ending the scan here would overwrite it
+    if (mode_changed()) return;
     merge_pilots(checked, found);
     if (done && _survey) {
       end_sweep();
@@ -1034,6 +1044,7 @@ void Radio::handle_test(Bank &b) {
     << ",\"restarts\":" << _rx->status().restarts << ",\"queue_dropped\":" << _dropped.load()
     << ",\"done\":" << (el * 1000 >= _test_end_ms ? "true" : "false") << "}";
   std::lock_guard<std::mutex> l(_m);
+  if (mode_changed()) return;
   _test_result = o.str();
   if (el * 1000 >= _test_end_ms) {
     KP_LOGI("test: result %s", _test_result.c_str());
