@@ -25,6 +25,11 @@ int main() {
     check(pal.fpsNum == 50 && pal.fpsDen == 1, "PAL: 50 fotogramas/s");
     check(pal.sarNum == 16 && pal.sarDen == 15, "PAL a 4:3: pixel 16:15");
 
+    const auto hdz = VideoEncoder::paramsFor(960, 720, 4.0 / 3);
+    check(hdz.width == 960 && hdz.height == 720, "HDZero: 960x720");
+    check(hdz.fpsNum == 60 && hdz.fpsDen == 1, "HDZero: 60 fotogramas/s (no es PAL)");
+    check(hdz.sarNum == 1 && hdz.sarDen == 1, "HDZero a 4:3: pixel cuadrado");
+
     const auto wide = VideoEncoder::paramsFor(720, 480, 16.0 / 9);
     check(wide.sarNum == 32 && wide.sarDen == 27, "NTSC a 16:9: pixel 32:27");
 
