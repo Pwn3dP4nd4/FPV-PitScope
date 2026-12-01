@@ -28,6 +28,7 @@ public slots:
 private:
     void tick();
     void ensureTimer();
+    void emitIdle();
     QTimer *timer_ = nullptr;
     int n_ = 0;
     double watching_ = 0;

@@ -15,6 +15,7 @@
 #include "analyzer_driver.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
+#include "stub_backend.h"
 #include "video_widget.h"
 
 namespace {
@@ -243,6 +244,16 @@ int main(int argc, char **argv) {
         drive::find<QToolButton>(&w, "navToggle")->click();
         check(drive::find<QToolButton>(&w, "nav:elrs")->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
               "y su boton la despliega");
+    }
+    {
+        // el de demo, como el de verdad, dice que esta abierto al conectar, sin esperar a escanear
+        StubBackend b;
+        MainWindow w(&b);
+        w.startup(false, 0, false);
+        QCoreApplication::processEvents();
+        check(drive::find<QPushButton>(w.findChild<ChannelAnalyzer *>(), "start")->isEnabled() &&
+                  drive::find<QPushButton>(w.findChild<ElrsAnalyzer *>(), "start")->isEnabled(),
+              "demo conectada, en reposo: se puede empezar un analisis");
     }
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
