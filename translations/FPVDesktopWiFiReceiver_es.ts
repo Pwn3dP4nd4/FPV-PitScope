@@ -805,8 +805,8 @@
         <translation>sin medir</translation>
     </message>
     <message>
-        <source>dB over the adapter&apos;s noise floor, measured where the adapter is (the drone&apos;s receiver in flight may hear more or less). The adapter does not reach below 2402 MHz: the two lowest ELRS channels (2400.4 and 2401.4) are not measured, and near the band edges signals read a few dB low.</source>
-        <translation>dB sobre el suelo de ruido del adaptador, medidos donde está el adaptador (el receptor del dron en vuelo puede oír más o menos). El adaptador no llega por debajo de 2402 MHz: los dos canales de ELRS más bajos (2400,4 y 2401,4) no se miden, y cerca de los bordes de la banda las señales salen unos dB más débiles.</translation>
+        <source>dB over the adapter&apos;s noise floor, measured where the adapter is (the drone&apos;s receiver in flight may hear more or less). This analyzer measures from 2402 MHz up: the two lowest ELRS channels (2400.4 and 2401.4) are not measured, and near the band edges signals read a few dB low.</source>
+        <translation>dB sobre el suelo de ruido del adaptador, medidos donde está el adaptador (el receptor del dron en vuelo puede oír más o menos). Este analizador mide a partir de 2402 MHz: los dos canales de ELRS más bajos (2400,4 y 2401,4) no se miden, y cerca de los bordes de la banda las señales salen unos dB más débiles.</translation>
     </message>
     <message>
         <source>Analysing %1-%2 MHz...</source>

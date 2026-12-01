@@ -178,8 +178,8 @@ Microsoft).
   40 MS/s (capturas cortas) sin problemas.
 - Atasco del RX DMA del 8822B en algunos controladores USB 3 (`no packet within timeout`): al reiniciar el flujo
   se apaga y enciende el RX DMA (parche `rxdma` en `cmake/kepyur_patches.cmake`) y la imagen vuelve en
-  10-240 ms. Si aun así el receptor de wifi-sdr se rinde tras varios fallos seguidos, la app reabre el adaptador
-  sola y vuelve al canal (~10 s, como mucho una vez cada 15 s).
+  10-240 ms. Tras el 2.º y el 4.º fallo seguido, wifi-sdr reabre el adaptador solo. Si no puede, o si aun así se
+  rinde, la app lo cierra, lo reabre y sigue con lo que hacía (~10 s, como mucho una vez cada 15 s).
 - Probado con BrosTrend AC1200 (`0bda:b812`) en USB 3, Windows 11: escaneo completo de 29 pasos a 40 MS/s sin
   fallos; 2 minutos viendo a 20 MS/s con 0 bancos perdidos y 0 reinicios.
 
@@ -315,8 +315,8 @@ valores de su menú: Packet Rate, Telem Ratio, Antenna Mode (cuando Gemini ayuda
 los de los módulos SX1280 en ELRS 3.5.3 y 4.1.0. Max Power es un punto de partida de esta app, no una recomendación de
 ELRS: no pases de tu límite legal. Las explicaciones y la tabla de modos están en **Por qué y más consejos**, plegado al
 principio.
-Mide donde está el adaptador, no en el dron; los dos canales de ELRS más bajos (2400,4 y 2401,4 MHz) quedan por debajo
-de lo que alcanza el adaptador a 40 MS/s. La lógica está en `src/elrs_advisor.cpp` (banco: `elrs_advisor_test`).
+Mide donde está el adaptador, no en el dron; los dos canales de ELRS más bajos (2400,4 y 2401,4 MHz) quedan fuera
+de lo que mide (2402–2482 MHz). La lógica está en `src/elrs_advisor.cpp` (banco: `elrs_advisor_test`).
 
 ## HDZero (experimental)
 

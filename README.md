@@ -174,9 +174,9 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
   20 MS/s on its own). The picture is the same: the RX filter passes ±10 MHz in both cases. Scanning does run
   at 40 MS/s (short captures) without problems.
 - 8822B RX DMA lock-up on some USB 3 controllers (`no packet within timeout`): the stream restart turns the RX
-  DMA off and on (`rxdma` patch in `cmake/kepyur_patches.cmake`) and the picture is back in 10-240 ms. If the
-  wifi-sdr receiver still gives up after several faults in a row, the app reopens the adapter by itself and goes
-  back to the channel (~10 s, at most once every 15 s).
+  DMA off and on (`rxdma` patch in `cmake/kepyur_patches.cmake`) and the picture is back in 10-240 ms. After
+  the 2nd and 4th fault in a row, wifi-sdr reopens the adapter by itself. If that fails, or it still gives up, the
+  app closes and reopens the adapter and goes back to what it was doing (~10 s, at most once every 15 s).
 - Tested with a BrosTrend AC1200 (`0bda:b812`) on USB 3, Windows 11: full 29-step scan at 40 MS/s with no
   faults; 2 minutes watching at 20 MS/s with 0 banks dropped and 0 restarts.
 
@@ -307,8 +307,8 @@ The verdict comes first. Below it, a highlighted card says **what to set in the 
 its menu: Packet Rate, Telem Ratio, Antenna Mode (when Gemini helps), Max Power and Dynamic. The names are those of
 SX1280 modules in ELRS 3.5.3 and 4.1.0. Max Power is this app's starting point, not an ELRS recommendation: keep to
 your legal limit. The explanations and the table of modes are under **Why, and more advice**, collapsed at first.
-It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are below
-what the adapter can reach at 40 MS/s. The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
+It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are outside
+the range it measures (2402–2482 MHz). The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
 
 ## HDZero (experimental)
 

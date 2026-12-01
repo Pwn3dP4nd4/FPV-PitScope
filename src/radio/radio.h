@@ -92,7 +92,7 @@ public:
   // Debug: gain for the next tune: < 0 = the chip's AGC, else fixed gain in dB (CCA off, IGI pinned).
   void set_gain(double db);
   // NTSC chroma comb (DecoderOpts::comb), taken at the next watch(): fewer rainbows on fine detail and OSD
-  // text, ~15 % more decode CPU. Off by default.
+  // text, more decode CPU (see DecoderOpts::comb). Off by default.
   void set_comb(bool on);
   // Debug: save the next `seconds` of watched IQ as PREFIX.cs16 + PREFIX.json (kp_replay reads them).
   void record(double seconds, const std::string &prefix);
