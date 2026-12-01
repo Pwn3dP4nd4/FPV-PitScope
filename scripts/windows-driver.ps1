@@ -76,19 +76,14 @@ if ($Uninstall) {
 # ---- instalar ----
 if (-not $InfSrc) { Write-Error "No encuentro $InfName junto al script ni en packaging\windows\driver" }
 # Carpeta de trabajo que solo pueden tocar los administradores y SYSTEM: el INF que se firma e instala no se puede
-# cambiar entre la comprobacion y la firma (el %TEMP% del usuario, y la carpeta de la app, los puede escribir el)
-$work = Join-Path $env:SystemRoot ("Temp\fpvdwr-driver-" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory $work | Out-Null
+# cambiar entre la comprobacion y la firma (el %TEMP% del usuario, y la carpeta de la app, los puede escribir el).
+# Nace ya cerrada (y de los administradores): si se cerrara despues de crearla, antes se podrian meter ficheros
+$work = Join-Path ([Environment]::GetFolderPath('Windows')) ("Temp\fpvdwr-driver-" + [guid]::NewGuid().ToString('N'))
+$acl = New-Object System.Security.AccessControl.DirectorySecurity
+$acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')  # Administradores, SYSTEM
+[void][System.IO.Directory]::CreateDirectory($work, $acl)
 try {
-    $acl = New-Object System.Security.AccessControl.DirectorySecurity
-    $acl.SetAccessRuleProtection($true, $false)
-    foreach ($sid in 'S-1-5-32-544', 'S-1-5-18') {  # Administradores, SYSTEM
-        $id = New-Object System.Security.Principal.SecurityIdentifier $sid
-        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule $id, 'FullControl',
-            'ContainerInherit,ObjectInherit', 'None', 'Allow'))
-    }
-    Set-Acl -Path $work -AclObject $acl
-    Copy-Item $InfSrc $work
+    Copy-Item -LiteralPath $InfSrc -Destination $work
     if ($InfSha256) {
         $got = (Get-FileHash -Algorithm SHA256 (Join-Path $work $InfName)).Hash
         if ($got -ne $InfSha256) { Write-Error "El INF no es el de esta version (SHA-256 $got): no se instala." }

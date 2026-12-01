@@ -3,6 +3,7 @@
 #include "channel_analyzer.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
+#include "driver_install.h"
 #include "app_settings.h"
 #include "icons.h"
 #include "pilot_card.h"
@@ -757,9 +758,9 @@ void MainWindow::installDriver() {
         QMessageBox::warning(this, kAppName, tr("The driver installer (driver\\windows-driver.ps1) was not found."));
         return;
     }
-    // Se ejecuta como administrador desde una carpeta que el usuario puede escribir (la de la app): solo si el script y
-    // el INF que va a instalar son los de esta version (CMakeLists.txt). El script vuelve a comprobar el INF despues
-    // de copiarlo a una carpeta que solo pueden escribir los administradores.
+    // Solo si el script y el INF son los de esta version (CMakeLists.txt). Esto es para avisar cuanto antes: estan en
+    // una carpeta que el usuario puede escribir (la de la app) y se pueden cambiar despues. Lo que protege es
+    // driverinstall::command: ya como administrador, los comprueba y ejecuta una copia que no se puede cambiar.
     const QString scriptDir = QFileInfo(script).absolutePath();
     QString inf;
     for (const QString &c : {scriptDir + QStringLiteral("/fpvdesktopwifireceiver_winusb.inf"),
@@ -784,11 +785,18 @@ void MainWindow::installDriver() {
            "Close this program after installing and unplug and replug the adapter. Continue?"));
     if (answer != QMessageBox::Yes) return;
     const QString params =
-        QStringLiteral("-NoProfile -ExecutionPolicy Bypass -NoExit -File \"%1\" -RemoveZadig -InfSha256 %2")
-            .arg(QDir::toNativeSeparators(script), QString::fromLatin1(KP_DRIVER_INF_SHA256));
+        QStringLiteral("-NoProfile -ExecutionPolicy Bypass -NoExit -Command \"%1\"")
+            .arg(driverinstall::command(
+                {QDir::toNativeSeparators(script), QString::fromLatin1(KP_DRIVER_PS1_SHA256)},
+                {QDir::toNativeSeparators(QFileInfo(inf).absoluteFilePath()), QString::fromLatin1(KP_DRIVER_INF_SHA256)}));
+    // el de Windows, por su ruta: por el nombre se podria encontrar otro
+    wchar_t sys[MAX_PATH] = {};
+    const UINT n = GetSystemDirectoryW(sys, MAX_PATH);
+    const QString powershell = QString::fromWCharArray(sys, n < MAX_PATH ? int(n) : 0) +
+                               QStringLiteral("\\WindowsPowerShell\\v1.0\\powershell.exe");
     const auto r = reinterpret_cast<intptr_t>(ShellExecuteW(
-        reinterpret_cast<HWND>(winId()), L"runas", L"powershell.exe", reinterpret_cast<const wchar_t *>(params.utf16()),
-        nullptr, SW_SHOWNORMAL));
+        reinterpret_cast<HWND>(winId()), L"runas", reinterpret_cast<const wchar_t *>(powershell.utf16()),
+        reinterpret_cast<const wchar_t *>(params.utf16()), nullptr, SW_SHOWNORMAL));
     if (r <= 32) statusBar()->showMessage(tr("Driver installation cancelled"), 6000);
 }
 #endif
