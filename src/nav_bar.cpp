@@ -16,8 +16,8 @@ namespace {
 constexpr int kWide = 168, kNarrow = 52;
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
-const char *const kNames[kSections] = {"nav:video", "nav:channels", "nav:elrs"};
-constexpr icons::Kind kIcons[kSections] = {icons::Kind::Video, icons::Kind::Bars, icons::Kind::Antenna};
+const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
+constexpr icons::Kind kIcons[kSections] = {icons::Kind::Bars, icons::Kind::Antenna, icons::Kind::Video};
 
 // con la paleta, como la hoja de los temas propios (src/theme.cpp): vale tambien con el del sistema
 const char kSheet[] = R"(
@@ -64,11 +64,11 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
         buttons_[size_t(s)] = b;
         connect(b, &QToolButton::clicked, this, [this, s] { emit chosen(s); });
     };
-    receiveTitle_ = addTitle();
-    addSection(Section::Video);
-    analyseTitle_ = addTitle();
+    analyseTitle_ = addTitle();  // primero los analizadores: son la funcion principal de la app
     addSection(Section::Channels);
     addSection(Section::Elrs);
+    receiveTitle_ = addTitle();
+    addSection(Section::Video);
     v->addStretch(1);
     auto *row = new QHBoxLayout;
     row->setContentsMargins(10, 0, 0, 4);
@@ -107,7 +107,7 @@ void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
     setFixedWidth(on ? kNarrow : kWide);
     for (QToolButton *b : buttons_) b->setToolButtonStyle(on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    for (QLabel *l : {receiveTitle_, analyseTitle_}) l->setVisible(!on);
+    for (QLabel *l : {analyseTitle_, receiveTitle_}) l->setVisible(!on);
     setAdapterOpen(adapterOpen_);
     updateTips();
     updateIcons();

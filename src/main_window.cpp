@@ -157,7 +157,6 @@ void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !isFu
 // ser mas pequena que el mayor de los dos, tampoco viendo el video
 void MainWindow::buildPages() {
     pages_ = new QStackedWidget;
-    pages_->addWidget(buildVideoPage());
     analyzer_ = new ChannelAnalyzer(backend_);
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
@@ -172,6 +171,7 @@ void MainWindow::buildPages() {
         scroll->setWidget(w);
         pages_->addWidget(scroll);
     }
+    pages_->addWidget(buildVideoPage());
 }
 
 // Video: el panel de pilotos y la imagen; encima de ella, el aviso mientras un analizador mide

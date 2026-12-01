@@ -8,7 +8,7 @@ class QLabel;
 class QToolButton;
 
 // Las secciones de la ventana principal, en el orden de la barra (y de las paginas de la ventana).
-enum class Section { Video, Channels, Elrs };
+enum class Section { Channels, Elrs, Video };
 inline constexpr int kSections = 3;
 
 // Barra lateral de la ventana principal: un boton por seccion, en grupos, y abajo "Conectado" si hay adaptador (si
@@ -38,7 +38,7 @@ private:
 
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
-    QLabel *receiveTitle_, *analyseTitle_, *adapterIcon_, *adapterText_;
+    QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
     std::optional<Section> measuring_;
     bool collapsed_ = false, adapterOpen_ = false;
 };

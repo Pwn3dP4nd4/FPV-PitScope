@@ -104,6 +104,9 @@ int main(int argc, char **argv) {
         check(b.opens == 1 && !alert->isVisible(), "su boton conecta, y conectando no hay aviso");
         b.connectAdapter();
         check(!alert->isVisible(), "conectado: sin aviso");
+        check(top(drive::find<QToolButton>(&w, "nav:channels")) < top(drive::find<QToolButton>(&w, "nav:elrs")) &&
+                  top(drive::find<QToolButton>(&w, "nav:elrs")) < top(drive::find<QToolButton>(&w, "nav:video")),
+              "la barra: Canales 5,8, ELRS y, al final, Video");
         auto *video = w.findChild<VideoWidget *>();
         auto *channels = w.findChild<ChannelAnalyzer *>();
         auto *elrs = w.findChild<ElrsAnalyzer *>();
