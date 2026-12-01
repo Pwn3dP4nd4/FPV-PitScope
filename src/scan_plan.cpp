@@ -35,7 +35,7 @@ std::vector<double> survey_plan_for(double lo, double hi) {
 }
 
 std::vector<double> survey_plan_24(double lo, double hi) {
-    constexpr double kFirst = 2422, kLast = 2462;  // centros sintonizables a 40 MHz de ancho
+    constexpr double kFirst = 2422, kLast = 2462;  // ver src/scan_plan.h
     std::vector<double> plan;
     for (double c = kFirst; c <= kLast; c += 20)
         if (c + 20 > lo && c - 20 < hi) plan.push_back(c * 1e6);

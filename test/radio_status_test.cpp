@@ -56,6 +56,26 @@ int main() {
     other[0].snrDb += 2;
     check(radio::pilotsKey(other) != radio::pilotsKey(ps), "clave: otra SNR si");
 
+    // fallos del receptor: desenchufado (se espera a que vuelva) o atascado (se reabre sin parar el analisis)
+    using radio::RxFailure;
+    const auto failure = [](const char *state, const char *error, const char *mode, bool open = true) {
+        RadioStatus x;
+        x.open = open;
+        x.rxState = QString::fromLatin1(state);
+        x.rxError = QString::fromLatin1(error);
+        x.mode = QString::fromLatin1(mode);
+        return radio::rxFailure(x);
+    };
+    const char *const reopen = "re-open after stream faults failed: no adapter found";
+    check(failure("streaming", "", "scan") == RxFailure::None, "fallo: en marcha, ninguno");
+    check(failure("lost", "adapter lost: x", "scan") == RxFailure::Unplugged, "fallo: perdido, desenchufado");
+    check(failure("lost", reopen, "scan") == RxFailure::Stuck, "fallo: wifi-sdr no lo reabre al analizar, atascado");
+    check(failure("lost", reopen, "watch") == RxFailure::Stuck, "fallo: wifi-sdr no lo reabre al ver, atascado");
+    check(failure("lost", reopen, "idle") == RxFailure::Unplugged, "fallo: en reposo, se espera a que vuelva");
+    check(failure("error", "stream keeps failing: x", "scan") == RxFailure::Stuck, "fallo: se rinde, atascado");
+    check(failure("error", "x", "idle") == RxFailure::None, "fallo: error en reposo, nada que recuperar");
+    check(failure("lost", "adapter lost: x", "scan", false) == RxFailure::None, "fallo: cerrado, ninguno");
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

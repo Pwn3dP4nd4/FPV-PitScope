@@ -807,10 +807,11 @@ void MainWindow::showAbout() {
     box.setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
     box.setTextFormat(Qt::RichText);
     box.setText(tr("<h3>%1 %2</h3>"
-                   "<p>Analog 5.8 GHz FPV video receiver and spectrum analyzer to pick video channels, with an "
+                   "<p>FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an "
                    "RTL8812BU USB WiFi adapter, for Windows and Linux.</p>"
-                   "<p>It uses the same core as the Android app "
-                   "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), with "
+                   "<p>Independent app based on "
+                   "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), whose analog video "
+                   "decoder it uses, with "
                    "<a href='https://github.com/gilankpam/wifi-sdr'>wifi-sdr</a>, "
                    "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb.</p>"
                    "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")

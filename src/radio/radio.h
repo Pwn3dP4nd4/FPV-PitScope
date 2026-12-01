@@ -92,7 +92,7 @@ public:
   // Debug: gain for the next tune: < 0 = the chip's AGC, else fixed gain in dB (CCA off, IGI pinned).
   void set_gain(double db);
   // NTSC chroma comb (DecoderOpts::comb), taken at the next watch(): fewer rainbows on fine detail and OSD
-  // text, ~15 % more decode CPU. Off by default.
+  // text, more decode CPU (see DecoderOpts::comb). Off by default.
   void set_comb(bool on);
   // Debug: save the next `seconds` of watched IQ as PREFIX.cs16 + PREFIX.json (kp_replay reads them).
   void record(double seconds, const std::string &prefix);
@@ -209,6 +209,7 @@ private:
 
   // DSP-thread state
   uint64_t _epoch_seen = ~0ull;
+  bool mode_changed() const { return _mode_epoch != _epoch_seen; }  // (under _m) an order not started yet
   std::shared_ptr<FrontEnd> _fe;
   uint32_t _fe_gen = ~0u;
   std::deque<int64_t> _watch_faults;  // ms of the stream restarts seen in this watch at 40 MS/s
@@ -232,6 +233,7 @@ private:
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
   uint64_t _cap_last_seq = 0;
+  uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
   std::vector<std::complex<int16_t>> _cap;
   double _cap_centre = 0;
   std::vector<Hump> _humps;  // this step's candidates (from the first kPsdSpan of the capture)  // hardware centre of the capture (humps are measured from it)

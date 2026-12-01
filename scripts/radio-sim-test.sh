@@ -15,7 +15,7 @@ case "$(uname -s)" in
 esac
 [ -f "$BUILD/CMakeCache.txt" ] || { echo "No hay compilacion en $BUILD: ejecuta antes scripts/build.sh" >&2; exit 2; }
 grep -q '^KP_WITH_RADIO:BOOL=ON' "$BUILD/CMakeCache.txt" || { echo "$BUILD no lleva la radio (--demo): nada que probar"; exit 0; }
-cmake --build "$BUILD" --target radio_sim digital_scan_test
+cmake --build "$BUILD" --target radio_sim radio_stream_test digital_scan_test
 
 SIM=$(mktemp -d)
 trap 'rm -rf "$SIM"' EXIT
@@ -60,6 +60,9 @@ steps=$(KP_SIM_FILE="$SIM/dji40.cs16" timeout 50 "$BUILD/radio_sim" --scan --dig
 sort <<<"$steps" | uniq -c
 if [ -n "$steps" ] && [ -z "$(sort <<<"$steps" | uniq -d)" ]; then echo "ok"
 else echo "FALLO: pasos repetidos (o ninguno)"; failed+=("pasos anadidos"); fi
+echo "==== ordenes y reinicios del flujo (radio_stream_test)"
+if "$BUILD/radio_stream_test" "$SIM/fm.cs16" 2>/dev/null; then echo "ok"
+else echo "FALLO: radio_stream_test"; failed+=("radio_stream_test"); fi
 run "escaneo: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' --scan --digital
 
 echo

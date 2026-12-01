@@ -61,8 +61,8 @@ add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
 # ---- cambios a kepyur aplicados al compilar (cmake/kepyur_patches.cmake) ---------------------------------------
 # Copias en el build con los cambios: el submodulo no se toca.
 #   rxdma: desatascar el RX DMA del 8822B al reiniciar el flujo (wifi-sdr receiver.cpp)
-#   gapped: allow_gapped captura a huecos a cualquier velocidad, para el analizador (wifi-sdr receiver.cpp)
-#   linksys: el Linksys WUSB6300 V2 (13b1:0045) en la lista de adaptadores de wifi-sdr (receiver.h, model_pid)
+#   gapped: allow_gapped captura a huecos a cualquier velocidad, para el analizador (wifi-sdr receiver.cpp y .h)
+#   linksys: el Linksys WUSB6300 V2 (13b1:0045) en la lista de adaptadores de wifi-sdr (session.h, kUsbAliases)
 include(cmake/kepyur_patches.cmake)
 set(_kp_out "${CMAKE_BINARY_DIR}/kepyur_patched")
 # (comb, el filtro peine de croma NTSC, ya esta en kepyur: gilankpam/kepyur PR 2; native/dsp se compila tal cual)
@@ -71,21 +71,29 @@ if(KP_WITH_RADIO)
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/kepyur_patches.cmake")
 if(TARGET wsdrcore)
-  # rxdma, gapped: receiver.cpp parcheado. linksys: receiver.h parcheado, y model_pid es inline, asi que todo lo que
-  # lo incluye tiene que ver el mismo. Fuera de wifi-sdr/src se ve por el include BEFORE. Dentro, un #include
-  # "receiver.h" mira antes la carpeta del propio .cpp (el original): session.cpp y usbmode.cpp se compilan desde
-  # copias sin cambios junto al .h parcheado, como receiver.cpp. Sus otros #include "x.h" siguen viendo wifi-sdr/src
-  # por el include PUBLIC.
+  # Los .h parcheados llevan codigo inline: todo lo que los incluye tiene que ver el mismo. Un #include "x.h" mira
+  # antes la carpeta del fichero que lo incluye (tambien si es otro .h), asi que wifi-sdr se compila entero desde una
+  # copia de src con los parcheados dentro, sin depender de que fichero incluye a cual. Fuera de wifi-sdr, la copia
+  # se ve por el include BEFORE.
   set(_ws_src "${KEPYUR_DIR}/third_party/wifi-sdr/src")
   set(_ws_out "${_kp_out}/third_party/wifi-sdr/src")
-  foreach(_f session.cpp usbmode.cpp)
-    configure_file("${_ws_src}/${_f}" "${_ws_out}/${_f}" COPYONLY)
+  file(GLOB _ws_files CONFIGURE_DEPENDS RELATIVE "${KEPYUR_DIR}" "${_ws_src}/*.cpp" "${_ws_src}/*.h")
+  list(REMOVE_ITEM _ws_files ${KP_PATCHED_FILES})
+  foreach(_f IN LISTS _ws_files)
+    configure_file("${KEPYUR_DIR}/${_f}" "${_kp_out}/${_f}" COPYONLY)
+  endforeach()
+  # fuera las de ficheros que wifi-sdr ya no tiene: un .h viejo se encontraria antes que el nuevo
+  file(GLOB _ws_stale RELATIVE "${_kp_out}" "${_ws_out}/*.cpp" "${_ws_out}/*.h")
+  list(REMOVE_ITEM _ws_stale ${_ws_files} ${KP_PATCHED_FILES})
+  foreach(_f IN LISTS _ws_stale)
+    file(REMOVE "${_kp_out}/${_f}")
   endforeach()
   get_target_property(_src wsdrcore SOURCES)
-  list(TRANSFORM _src REPLACE "^(.*/)?src/(receiver|session|usbmode)\\.cpp$" "${_ws_out}/\\2.cpp")
+  list(TRANSFORM _src REPLACE "^(.*/)?src/([^/]+\\.cpp)$" "${_ws_out}/\\2")
   set_property(TARGET wsdrcore PROPERTY SOURCES ${_src})
   target_include_directories(wsdrcore BEFORE PUBLIC "${_ws_out}")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ws_src}/receiver.cpp" "${_ws_src}/receiver.h")
+  list(TRANSFORM KP_PATCHED_FILES PREPEND "${KEPYUR_DIR}/" OUTPUT_VARIABLE _ws_patched)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ws_patched})
 endif()
 
 # ---- radio propia (src/radio): fpv::Radio sobre wsdr::Receiver, con el DSP de kepyur ----------------------------
@@ -108,6 +116,15 @@ if(KP_WITH_RADIO)
   if(WIN32)
     target_link_options(radio_sim PRIVATE -static-libgcc -static-libstdc++)
   endif()
+  # radio_stream_test: ordenes en el ultimo paso y reinicios en mitad de una captura, con su propio wsdr::Receiver
+  # (tampoco se enlaza receiver.o). Lo lanza scripts/radio-sim-test.sh
+  add_executable(radio_stream_test EXCLUDE_FROM_ALL test/radio_stream_test.cpp ${_fpv_radio_src})
+  target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext)
+  target_link_libraries(radio_stream_test PRIVATE kepyur_dsp wsdrcore Threads::Threads)
+  target_compile_options(radio_stream_test PRIVATE -O2 -Wall -Wextra)
+  if(WIN32)
+    target_link_options(radio_stream_test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
   # radio_live: lo mismo con el adaptador de verdad (p.ej. grabar IQ desde la consola)
   #   radio_live --watch 5658 --rate 1 --record 5 rec/hdzero --seconds 12
   add_executable(radio_live EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
@@ -125,7 +142,7 @@ if(KP_WITH_RADIO)
 endif()
 if(WIN32)
   # GCC/MinGW comprueba printf con las reglas de msvcrt y avisa de %zu, que UCRT si soporta: falso positivo.
-  foreach(t kepyur_dsp fpv_radio radio_sim radio_live)
+  foreach(t kepyur_dsp fpv_radio radio_sim radio_stream_test radio_live)
     if(TARGET ${t})
       target_compile_options(${t} PRIVATE -Wno-format -Wno-format-extra-args)
     endif()

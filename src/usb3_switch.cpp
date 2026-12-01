@@ -24,7 +24,7 @@ bool find_8812bu(int &bus, std::string &port, bool &superspeed) {
   for (ssize_t i = 0; i < n && !found; i++) {
     libusb_device_descriptor dd{};
     if (libusb_get_device_descriptor(list[i], &dd) != 0) continue;
-    if (wsdr::model_pid(dd.idVendor, dd.idProduct) != wsdr::kPid8812bu) continue;
+    if (wsdr::realtek_pid(dd.idVendor, dd.idProduct) != wsdr::kPid8812bu) continue;
     uint8_t p[8];
     const int np = libusb_get_port_numbers(list[i], p, sizeof p);
     port.clear();
