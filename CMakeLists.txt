@@ -163,6 +163,7 @@ set(KP_GUI_SRC
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
+  src/driver_install.cpp src/driver_install.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
@@ -334,6 +335,12 @@ add_executable(radio_status_test EXCLUDE_FROM_ALL test/radio_status_test.cpp src
                src/backend.h)
 target_include_directories(radio_status_test PRIVATE src)
 target_link_libraries(radio_status_test PRIVATE Qt6::Gui)
+
+# Orden con que se instala el driver (Windows), con un script inofensivo: --target driver_install_test
+add_executable(driver_install_test EXCLUDE_FROM_ALL test/driver_install_test.cpp src/driver_install.cpp
+               src/driver_install.h)
+target_include_directories(driver_install_test PRIVATE src)
+target_link_libraries(driver_install_test PRIVATE Qt6::Core)
 
 # Textos del estado de la radio en la ventana principal (OSD e info): --target status_text_test
 add_executable(status_text_test EXCLUDE_FROM_ALL test/status_text_test.cpp src/status_text.cpp src/status_text.h
