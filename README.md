@@ -194,15 +194,16 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 
 ## Usage
 
-Open `FPVDesktopWiFiReceiver.exe` (or the menu icon on Linux): it **connects the adapter by itself** and goes
-back to the last channel you were watching, or scans the first time. No command line needed.
+Open `FPVDesktopWiFiReceiver.exe` (or the menu icon on Linux): it **connects the adapter by itself** and opens
+on **5.8 GHz channels**. The first time you open **Video**, it goes back to the last channel you were watching, or
+scans if there is none (not if you have already run an analysis). No command line needed.
 
 The interface is available in **English and Spanish**: **Language** menu (*System default*, *English*,
 *Español*). It changes at once, without restarting, and is remembered. By default it follows the system
 language (Spanish on a Spanish Windows/Linux, English otherwise).
 
 - **Connect adapter / Disconnect** (the chip takes ~5 s to start; if it was on USB 2 it is switched to USB 3
-  first). If the adapter is not found at startup, the video area says so: plug it in and press *Connect adapter*.
+  first). If the adapter is not found at startup, a bar at the top says so: plug it in and press *Connect adapter*.
 - **Scan 5.8 GHz**: sweeps the A/B/E/F/R and L bands, lists the pilots and tunes the strongest one. The gear
   (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~26 s on Windows) and
   one band alone is about 4 (~3 s). The choice is remembered.
@@ -237,7 +238,7 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
 - **View** menu: picture shape 4:3 (analog standard), 16:9 (cameras in widescreen mode) or stretched to the
   window, and *Crop the borders* (on by default: hides 3 % per side, the dirty edges of the analog picture, as a TV
   does). Both are remembered.
-- **Options** menu: *Connect the adapter on startup* (on by default) and what to do on connect (*Go back to the
+- **Options** menu: *Connect the adapter on startup* (on by default) and what to do when Video is first opened (*Go back to the
   last channel* or *Scan the bands*). *Developer mode*. **File** menu: snapshot, record video, snapshots/videos and log folders
   (IQ recordings in developer mode), desktop shortcut (Windows).
 - Settings: Windows `%APPDATA%\FPVDesktopWiFiReceiver\FPVDesktopWiFiReceiver.ini`, Linux

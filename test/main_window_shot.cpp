@@ -66,7 +66,10 @@ int main(int argc, char **argv) {
         w.show();
         if (collapsed) drive::find<QToolButton>(&w, "navToggle")->click();
         drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();
-        if (connect) QTimer::singleShot(0, &w, [&w] { w.startup(true, 0, true); });
+        if (connect) QTimer::singleShot(0, &w, [&w, &section] {
+            w.startup(true, 0, true);  // pasa a Video: volver a la seccion pedida
+            drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();
+        });
         if (why) drive::find<QToolButton>(&w, "whyToggle")->click();
         if (measure) QTimer::singleShot(1500, &w, [&] {  // ya conectado
             if (section == QLatin1String("channels")) drive::start(*w.findChild<ChannelAnalyzer *>());

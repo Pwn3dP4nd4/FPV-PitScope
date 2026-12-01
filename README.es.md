@@ -196,15 +196,16 @@ Microsoft).
 
 ## Uso
 
-Abre `FPVDesktopWiFiReceiver.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y vuelve al
-último canal que estabas viendo, o escanea si es la primera vez. No hace falta ninguna línea de comandos.
+Abre `FPVDesktopWiFiReceiver.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y se abre en
+**Canales 5,8 GHz**. La primera vez que entras en **Vídeo**, vuelve al último canal que estabas viendo, o escanea si
+no hay ninguno (no si ya has hecho un análisis). No hace falta ninguna línea de comandos.
 
 La interfaz está en **español e inglés**: menú **Idioma** (*Idioma del sistema*, *English*, *Español*). Cambia al
 momento, sin reiniciar, y se recuerda. Por defecto sigue el idioma del sistema (español en un Windows/Linux en
 español, inglés en otro caso).
 
 - **Conectar adaptador / Desconectar** (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
-  Si al abrir no encuentra el adaptador, lo indica en la zona del vídeo: enchúfalo y pulsa *Conectar adaptador*.
+  Si al abrir no encuentra el adaptador, lo indica un aviso arriba: enchúfalo y pulsa *Conectar adaptador*.
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
   (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~26 s en Windows) y una
   sola banda unos 4 (~3 s). La selección se recuerda.
@@ -240,7 +241,7 @@ español, inglés en otro caso).
 - Menú **Ver**: forma de la imagen 4:3 (analógico estándar), 16:9 (cámaras en modo panorámico) o estirada a la
   ventana, y *Recortar los bordes* (activo por defecto: oculta un 3 % por lado, los bordes sucios de la imagen
   analógica, como hace un televisor). Ambos se recuerdan.
-- Menú **Opciones**: *Conectar el adaptador al abrir* (activado por defecto) y qué hacer al conectar
+- Menú **Opciones**: *Conectar el adaptador al abrir* (activado por defecto) y qué hacer al entrar en Vídeo por primera vez
   (*Volver al último canal visto* o *Escanear las bandas*). *Modo desarrollador*. Menú **Archivo**: captura, grabar vídeo, carpetas de
   capturas, vídeos y log (grabaciones IQ en modo desarrollador), acceso directo en el escritorio (Windows).
 - Ajustes: Windows `%APPDATA%\FPVDesktopWiFiReceiver\FPVDesktopWiFiReceiver.ini`, Linux
