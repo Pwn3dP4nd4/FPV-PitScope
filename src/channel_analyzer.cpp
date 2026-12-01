@@ -6,6 +6,7 @@
 #include "channel_names.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
+#include "wrap_label.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -903,7 +904,7 @@ QWidget *ChannelAnalyzer::buildLegend() {
     const auto add = [&](int row, int col, const QPixmap &px) {
         auto *ic = new QLabel;
         ic->setPixmap(px);
-        auto *t = new QLabel;
+        auto *t = new WrapLabel;
         legendText_.push_back(t);
         lg->addWidget(ic, row, col);
         lg->addWidget(t, row, col + 1);
@@ -984,6 +985,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     top->addWidget(raceState_, 1);
     v->addLayout(top);
     v->addLayout(buildArmRow());
+    v->addWidget(autoStop_);  // debajo: en la misma fila, en espanol no cabia en una ventana estrecha
     raceTable_ = new QTreeWidget;
     raceTable_->setRootIsDecorated(false);
     raceTable_->setColumnCount(8);
@@ -1035,8 +1037,6 @@ QHBoxLayout *ChannelAnalyzer::buildArmRow() {
     autoStop_->setChecked(appSettings().value("analyzer/raceAutoStop", true).toBool());
     connect(autoStop_, &QCheckBox::toggled, this,
             [](bool on) { appSettings().setValue("analyzer/raceAutoStop", on); });
-    arm->addSpacing(12);
-    arm->addWidget(autoStop_);
     arm->addStretch(1);
     return arm;
 }
