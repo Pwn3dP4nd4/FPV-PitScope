@@ -320,6 +320,13 @@ if(WIN32)
 endif()
 
 # Parametros del video grabado (tamano, ritmo, forma del pixel): cmake --build <dir> --target video_params_test
+# fpv::HdzWatch (src/radio/hdz_watch.h, decodificador HDZero de kepyur) sin adaptador: no necesita wifi-sdr
+find_package(Threads REQUIRED)
+add_executable(hdz_watch_test EXCLUDE_FROM_ALL test/hdz_watch_test.cpp src/radio/hdz_watch.cpp src/radio/hdz_watch.h)
+target_include_directories(hdz_watch_test PRIVATE src/radio)
+target_link_libraries(hdz_watch_test PRIVATE hdz_dsp kepyur_dsp Threads::Threads)
+target_compile_options(hdz_watch_test PRIVATE -O2 -Wall -Wextra)
+
 add_executable(video_params_test EXCLUDE_FROM_ALL test/video_params_test.cpp src/video_params.cpp)
 target_include_directories(video_params_test PRIVATE src)
 target_link_libraries(video_params_test PRIVATE Qt6::Core)
