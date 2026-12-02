@@ -101,18 +101,22 @@ endif()
 # Deriva de native/radio de kepyur; lleva como codigo normal lo que antes eran parches: plan de escaneo, peine,
 # senales digitales (src/kp_ext) y huecos en la grabacion de IQ. native/radio de kepyur ya no se compila.
 if(KP_WITH_RADIO)
-  set(_fpv_radio_src src/radio/radio.cpp src/radio/radio.h src/radio/survey.cpp src/radio/survey.h src/kp_ext/digital_scan.cpp src/kp_ext/digital_scan.h)
+  # HDZero: src/radio/hdz_watch (decodificador de kepyur, hdz_dsp) y la ganancia de kepyur (native/radio/rules.cpp,
+  # kp::GainControl; native/radio va despues de src/radio: su radio.h no debe tapar el nuestro)
+  set(_fpv_radio_src src/radio/radio.cpp src/radio/radio.h src/radio/survey.cpp src/radio/survey.h src/kp_ext/digital_scan.cpp src/kp_ext/digital_scan.h
+    src/radio/hdz_watch.cpp src/radio/hdz_watch.h "${KEPYUR_DIR}/native/radio/rules.cpp")
+  set(_kp_rules_dir "${KEPYUR_DIR}/native/radio")
   add_library(fpv_radio STATIC ${_fpv_radio_src})
-  target_include_directories(fpv_radio PUBLIC src/radio PRIVATE src/kp_ext)
-  target_link_libraries(fpv_radio PUBLIC kepyur_dsp wsdrcore)
+  target_include_directories(fpv_radio PUBLIC src/radio PRIVATE src/kp_ext "${_kp_rules_dir}")
+  target_link_libraries(fpv_radio PUBLIC kepyur_dsp hdz_dsp wsdrcore)
   target_compile_options(fpv_radio PRIVATE -O2 -Wall -Wextra)
   # radio_sim: fpv::Radio sin adaptador (KP_SIM_FILE=grabacion.cs16), como kp_sim de kepyur: sim_receiver.cpp
   # da todos los simbolos de wsdr::Receiver, asi que el receiver.o de wsdrcore no se enlaza.
   #   cmake --build build/msys2 --target radio_sim  ->  radio_sim --scan [--digital] (ver test/radio_sim.cpp)
   find_package(Threads REQUIRED)
   add_executable(radio_sim EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp src/elrs_advisor.cpp ${_fpv_radio_src} "${KEPYUR_DIR}/native/tools/sim_receiver.cpp")
-  target_include_directories(radio_sim PRIVATE src src/radio src/kp_ext)
-  target_link_libraries(radio_sim PRIVATE kepyur_dsp wsdrcore Threads::Threads)
+  target_include_directories(radio_sim PRIVATE src src/radio src/kp_ext "${_kp_rules_dir}")
+  target_link_libraries(radio_sim PRIVATE kepyur_dsp hdz_dsp wsdrcore Threads::Threads)
   target_compile_options(radio_sim PRIVATE -O2 -Wall -Wextra)
   if(WIN32)
     target_link_options(radio_sim PRIVATE -static-libgcc -static-libstdc++)
@@ -120,8 +124,8 @@ if(KP_WITH_RADIO)
   # radio_stream_test: ordenes en el ultimo paso y reinicios en mitad de una captura, con su propio wsdr::Receiver
   # (tampoco se enlaza receiver.o). Lo lanza scripts/radio-sim-test.sh
   add_executable(radio_stream_test EXCLUDE_FROM_ALL test/radio_stream_test.cpp ${_fpv_radio_src})
-  target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext)
-  target_link_libraries(radio_stream_test PRIVATE kepyur_dsp wsdrcore Threads::Threads)
+  target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext "${_kp_rules_dir}")
+  target_link_libraries(radio_stream_test PRIVATE kepyur_dsp hdz_dsp wsdrcore Threads::Threads)
   target_compile_options(radio_stream_test PRIVATE -O2 -Wall -Wextra)
   if(WIN32)
     target_link_options(radio_stream_test PRIVATE -static-libgcc -static-libstdc++)

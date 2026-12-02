@@ -4,7 +4,9 @@
 // wsdr::Receiver, which plays a recording back as a live, tunable 8812BU (KP_SIM_FILE: .cs16, 40 MS/s, centre
 // 5770 MHz; test/digital_scan_test --write makes synthetic ones). Prints status_json() once a second (stderr).
 //   radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] [--rate 1|2]
-//             [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] [--usb2] [-v]
+//             [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] [--usb2] [--hdzero] [-v]
+//   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, soft_deadline, ganancia fija); con radio_sim,
+//             KP_SIM_CENTRE=<Hz> da el centro de la grabacion (p. ej. 5660e6 para una de R1 hecha con "Grabar IQ")
 //   --plan: escanear solo esos centros de paso (MHz), p. ej. para dejar una senal entre dos pasos
 //   radio_live pasa el adaptador a USB 3 antes de abrirlo, como la app; --usb2: dejarlo como este
 //   --survey 2402 2482: el analizador de 2,4 GHz (ELRS, solo espectro): al acabar, lo que dice src/elrs_advisor.cpp
@@ -41,7 +43,7 @@ int main(int argc, char **argv) {
   std::string mode = "scan";
   double mhz = 5769, secs = 60, run_s = 0;
   int rate = 1;
-  bool frames = false, digital = false, comb = false, usb2 = false;
+  bool frames = false, digital = false, comb = false, usb2 = false, hdzero = false;
   int watch_rate = 0;
   double rec_s = 0, survey_lo = 0, survey_hi = 0;
   std::string rec_prefix, dump;
@@ -60,6 +62,7 @@ int main(int argc, char **argv) {
     else if (k == "--frames") frames = true;
     else if (k == "--dump" && i + 1 < argc) dump = argv[++i];
     else if (k == "--usb2") usb2 = true;
+    else if (k == "--hdzero") hdzero = true;
     else if (k == "--plan" && i + 1 < argc) {
       for (const char *p = argv[++i]; *p;) {
         char *end = nullptr;
@@ -73,7 +76,7 @@ int main(int argc, char **argv) {
     else {
       std::fprintf(stderr, "usage: radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] "
                            "[--rate 1|2] [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] "
-                           "[--usb2] [-v]\n");
+                           "[--usb2] [--hdzero] [-v]\n");
       return 2;
     }
   }
@@ -119,7 +122,7 @@ int main(int argc, char **argv) {
     radio.scan();
   }
   else if (mode == "watch") {
-    radio.watch(mhz * 1e6);
+    radio.watch(mhz * 1e6, hdzero ? RADIO_NS::VideoKind::Hdzero : RADIO_NS::VideoKind::Analog);
   }
   else radio.stream_test(rate, secs);
   const auto t0 = std::chrono::steady_clock::now();
