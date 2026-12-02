@@ -1,42 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- FPV-PitScope: un quad FPV emitiendo en 5.8 GHz. Fuente de assets/icons/* (scripts/make-icons.sh) -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#16233f"/>
-      <stop offset="1" stop-color="#0a1020"/>
-    </linearGradient>
-    <linearGradient id="wave" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0" stop-color="#ff8a1f"/>
-      <stop offset="1" stop-color="#ffc247"/>
-    </linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2c4a7c" stroke-width="4"/>
-
-  <!-- ondas de video -->
-  <g fill="none" stroke="url(#wave)" stroke-linecap="round">
-    <path d="M108.2 88.2 A28 28 0 0 1 147.8 88.2" stroke-width="12"/>
-    <path d="M92.6 72.6 A50 50 0 0 1 163.4 72.6" stroke-width="12" opacity="0.85"/>
-    <path d="M77.1 57.1 A72 72 0 0 1 178.9 57.1" stroke-width="12" opacity="0.65"/>
-  </g>
-  <circle cx="128" cy="110" r="9" fill="#ffb03a"/>
-
-  <!-- quad (vista superior) -->
-  <g stroke="#e8eef8" stroke-linecap="round">
-    <path d="M128 162 L86 204 M128 162 L170 204 M128 162 L86 120 M128 162 L170 120" stroke-width="12"/>
-  </g>
-  <g fill="#1d3560" stroke="#e8eef8" stroke-width="7">
-    <circle cx="86" cy="120" r="23"/>
-    <circle cx="170" cy="120" r="23"/>
-    <circle cx="86" cy="204" r="23"/>
-    <circle cx="170" cy="204" r="23"/>
-  </g>
-  <g fill="#e8eef8">
-    <circle cx="86" cy="120" r="6"/>
-    <circle cx="170" cy="120" r="6"/>
-    <circle cx="86" cy="204" r="6"/>
-    <circle cx="170" cy="204" r="6"/>
-  </g>
-  <rect x="108" y="142" width="40" height="40" rx="10" fill="#ff8a1f" stroke="#e8eef8" stroke-width="5"/>
-  <circle cx="128" cy="154" r="6" fill="#0a1020"/>
+<!-- FPV-PitScope: el analizador con un pico por piloto en el aire (como la vista de carrera) y el cursor
+     sobre el mas alto. Fuente de assets/icons/* (scripts/make-icons.sh). Qt SVG no admite clipPath: todo
+     se dibuja dentro de la pantalla a mano. -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#16233f"/>
+<stop offset="1" stop-color="#0a1020"/>
+</linearGradient>
+</defs>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2c4a7c" stroke-width="4"/>
+<rect x="36" y="44" width="184" height="168" rx="16" fill="#0d1830"/>
+<g stroke="#2c4a7c" stroke-width="2">
+<path d="M44 92 H212 M44 134 H212 M82 52 V204 M174 52 V204"/>
+</g>
+<path d="M128 70 V204" stroke="#e8eef8" stroke-width="3" stroke-dasharray="7 6" opacity="0.7"/>
+<path d="M44 180 H212" stroke="#3d5a8a" stroke-width="6" stroke-linecap="round"/>
+<path d="M49 180 C53 180 58.5 154 64 154 C69.5 154 75 180 79 180  Z" fill="#ff8a1f" fill-opacity="0.25"/>
+<path d="M49 180 C53 180 58.5 154 64 154 C69.5 154 75 180 79 180 " fill="none" stroke="#ff8a1f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M81 180 C85 180 90.5 122 96 122 C101.5 122 107 180 111 180  Z" fill="#38bdf8" fill-opacity="0.25"/>
+<path d="M81 180 C85 180 90.5 122 96 122 C101.5 122 107 180 111 180 " fill="none" stroke="#38bdf8" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M113 180 C117 180 122.5 76 128 76 C133.5 76 139 180 143 180  Z" fill="#4ade80" fill-opacity="0.25"/>
+<path d="M113 180 C117 180 122.5 76 128 76 C133.5 76 139 180 143 180 " fill="none" stroke="#4ade80" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M145 180 C149 180 154.5 118 160 118 C165.5 118 171 180 175 180  Z" fill="#f472b6" fill-opacity="0.25"/>
+<path d="M145 180 C149 180 154.5 118 160 118 C165.5 118 171 180 175 180 " fill="none" stroke="#f472b6" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M177 180 C181 180 186.5 150 192 150 C197.5 150 203 180 207 180  Z" fill="#facc15" fill-opacity="0.25"/>
+<path d="M177 180 C181 180 186.5 150 192 150 C197.5 150 203 180 207 180 " fill="none" stroke="#facc15" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="36" y="44" width="184" height="168" rx="16" fill="none" stroke="#e8eef8" stroke-width="8"/>
+<path d="M116 52 L140 52 L128 66 Z" fill="#e8eef8"/>
 </svg>

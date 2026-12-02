@@ -401,7 +401,7 @@ vídeo de otra persona sin permiso puede vulnerar su intimidad o el secreto de l
 
 ## Logo
 
-`assets/logo.svg` (un quad FPV emitiendo). Tras modificarlo, `scripts/make-icons.sh` regenera
+`assets/logo.svg` (el analizador con un pico por piloto en el aire). Tras modificarlo, `scripts/make-icons.sh` regenera
 `assets/icons/app-*.png` y `app.ico` (necesita el módulo Qt SVG solo para eso; el programa no).
 
 ## Traducciones
