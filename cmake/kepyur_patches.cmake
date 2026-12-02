@@ -42,6 +42,9 @@ set(_kp_n 0)
 # adaptador (~10 s). Medido con test/wedge_test.cpp: 3 de 3 atascos vuelven con este ciclo de REG_CR (~10 ms);
 # 0x294 = 0, clear_halt del endpoint o reintentar sin mas, no. Desde kepyur 01109ba wifi-sdr tambien reabre el
 # adaptador tras el 2.o y el 4.o fallo seguido (una puesta en marcha entera); esto va antes, en cada fallo por tiempo.
+# Desde kepyur 8eeb161 (wifi-sdr 6b70d22, snokvist/wifi-sdr#26) el propio flujo apaga y enciende RXDMA_EN cuando, al
+# arrancar, no llega el primer paquete: eso cubre el mismo atasco despues del reinicio. Esto se queda (sin probar
+# quitarlo): lo hace antes de reiniciar y es lo medido aqui. Hacerlo dos veces no molesta (el ciclo es el mismo).
 _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
   [=[    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
@@ -80,9 +83,11 @@ _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
 # con ganancia manual el paso que el analizador repite sin huecos (misma frecuencia) se quedaba a huecos. Como la
 # tupla de set() lleva 0 en continuo y el IGI (nunca 0) a huecos, pasar de uno a otro tambien reinicia el flujo.
 _kp_change(gapped third_party/wifi-sdr/src/receiver.h
-  [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel; }]=]
-  [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel &&
-           !x.allow_gapped; } // [FPV-PitScope, added at build time] gapped runs do not follow it]=])
+  [=[    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
+]=]
+  [=[    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping &&
+           !x.allow_gapped; // [FPV-PitScope, added at build time] gapped runs do not follow it
+]=])
 
 # ---- linksys -----------------------------------------------------------------------------------------------
 # kUsbAliases es la unica lista de IDs USB de wifi-sdr (session.cpp, usbmode.cpp y src/usb3_switch.cpp la usan): el
