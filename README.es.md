@@ -2,7 +2,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
-# FPVPitScope
+# FPV-PitScope
 
 *Antes FPVDesktopWiFiReceiver: los ajustes se conservan la primera vez; las capturas, grabaciones y logs anteriores
 siguen en las carpetas con el nombre viejo.*
@@ -39,15 +39,15 @@ en 5 minutos; en un puerto del controlador de la CPU, ninguno.
 ## Descargar
 
 Windows 10/11 x64: descarga el `.zip` de la última versión en
-[Releases](https://github.com/Pwn3dP4nd4/FPVPitScope/releases/latest), descomprímelo y abre
-`FPVPitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app: *Archivo → Instalar driver del
+[Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest), descomprímelo y abre
+`FPV-PitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app: *Archivo → Instalar driver del
 adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario x64 en el mismo sitio (necesita Qt 6,
 libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
 
 ## Cómo usa kepyur esta app
 
 ```
-FPVPitScope/
+FPV-PitScope/
 ├── src/                     GUI Qt: ventana, vídeo, backend real y backend demo
 │   ├── radio/               fpv::Radio: la radio (escaneo, vista, grabación IQ), derivada de la de kepyur
 │   └── kp_ext/              detector de señales digitales (HDZero, experimental)
@@ -59,7 +59,7 @@ FPVPitScope/
 ├── compat/win32/            WinUSB en Windows (RAW_IO en el endpoint de streaming)
 ├── scripts/                 build, actualización de dependencias, binutils MIPS, despliegue Windows
 ├── assets/                  logo (logo.svg) e iconos generados (scripts/make-icons.sh)
-├── translations/            traducciones de la interfaz (español: FPVPitScope_es.ts)
+├── translations/            traducciones de la interfaz (español: FPV-PitScope_es.ts)
 └── packaging/               Linux: regla udev y .desktop · Windows: icono y versión del .exe
 ```
 
@@ -106,8 +106,8 @@ Primero clona con los submódulos (no uses `--recursive`: devourer arrastra GBs 
 que no hacen falta):
 
 ```bash
-git clone https://github.com/Pwn3dP4nd4/FPVPitScope.git
-cd FPVPitScope
+git clone https://github.com/Pwn3dP4nd4/FPV-PitScope.git
+cd FPV-PitScope
 scripts/update-deps.sh --init
 ```
 
@@ -115,7 +115,7 @@ scripts/update-deps.sh --init
 
 ```bash
 scripts/build.sh --deps         # instala Qt6, libusb, FFmpeg (libavcodec), binutils-mipsel-linux-gnu, xxd... y compila
-build/release/FPVPitScope
+build/release/FPV-PitScope
 sudo cmake --install build/release   # opcional: menú con icono + regla udev en /etc/udev/rules.d (recarga udev)
 ```
 
@@ -148,16 +148,16 @@ Microsoft).
 
    La primera vez compila GNU binutils para `mipsel` (wifi-sdr ensambla el programa que corre dentro del chip
    con ellas y MSYS2 no las empaqueta): 5-10 minutos, se guarda en `tools/`. Resultado: carpeta portable
-   `dist\FPVPitScope\` con Qt y libusb incluidos. **Se abre con doble clic en
-   `FPVPitScope.exe`**, sin consola ni MSYS2; se puede copiar a cualquier PC con Windows 10/11 x64.
+   `dist\FPV-PitScope\` con Qt y libusb incluidos. **Se abre con doble clic en
+   `FPV-PitScope.exe`**, sin consola ni MSYS2; se puede copiar a cualquier PC con Windows 10/11 x64.
    *Archivo → Crear acceso directo en el escritorio* deja un icono para abrirlo. (`build\msys2\` es solo la
    compilación intermedia: su `.exe` no lleva las DLL al lado y no abre con doble clic.)
 
    (O desde la consola *MSYS2 UCRT64*: `scripts/build.sh --deps`, que también deja la carpeta lista.)
 
    Sin compilar: cada versión publicada (`git tag v0.2.0 && git push --tags`) deja un `.zip` para Windows en
-   [Releases](https://github.com/Pwn3dP4nd4/FPVPitScope/releases), y cada push uno en los
-   *artifacts* de [Actions](https://github.com/Pwn3dP4nd4/FPVPitScope/actions).
+   [Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases), y cada push uno en los
+   *artifacts* de [Actions](https://github.com/Pwn3dP4nd4/FPV-PitScope/actions).
 
 3. **Driver WinUSB, una sola vez**: en la app, *Archivo → Instalar driver del adaptador (WinUSB)…* (Windows pide
    permiso de administrador), y después desenchufa y vuelve a enchufar el adaptador. Sin la app:
@@ -199,7 +199,7 @@ Microsoft).
 
 ## Uso
 
-Abre `FPVPitScope.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y se abre en
+Abre `FPV-PitScope.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y se abre en
 **Canales 5,8 GHz**. La primera vez que entras en **Vídeo**, vuelve al último canal que estabas viendo, o escanea si
 no hay ninguno (no si ya has hecho un análisis). No hace falta ninguna línea de comandos.
 
@@ -223,15 +223,15 @@ español, inglés en otro caso).
   [HDZero](#hdzero-experimental)); sirve para saber qué canales están ocupados y para grabar su señal.
 - **Opciones → Modo desarrollador** (desactivado por defecto, se recuerda) muestra lo que un usuario normal no
   necesita: muestreo 40/20 MS/s y ganancia (AGC o fija), **Grabar IQ 5 s** (guarda
-  `Documentos/FPVPitScope/rec-*.cs16` + `.json`, reproducible con `kp_replay` de kepyur, y un
+  `Documentos/FPV-PitScope/rec-*.cs16` + `.json`, reproducible con `kp_replay` de kepyur, y un
   `.sigmf-meta` para abrirla en inspectrum, GNU Radio o Universal Radio Hacker), *Archivo →
   Abrir carpeta de grabaciones* y los datos técnicos del receptor bajo los botones (chip, USB, enganche, fps,
   perdidos). Al desactivarlo, muestreo y ganancia vuelven a sus valores por defecto (20 MS/s en Windows, 40 en
   Linux; AGC). Los errores y el aviso de USB 2 se ven en los dos modos.
 - **Captura** (tecla **S**): guarda la imagen actual en PNG tal como se ve (forma del menú *Ver* y bordes
-  recortados, sin el OSD) en `Imágenes/FPVPitScope/fpv-AAAAMMDD-HHMMSS-R4.png`.
+  recortados, sin el OSD) en `Imágenes/FPV-PitScope/fpv-AAAAMMDD-HHMMSS-R4.png`.
 - **● Grabar vídeo** (tecla **R**): graba el vídeo decodificado en MP4 (H.264, 59,94 fps NTSC / 50 PAL, unos
-  60 MB por minuto) en `Vídeos/FPVPitScope/fpv-AAAAMMDD-HHMMSS-R4.mp4`; se pulsa otra vez para parar.
+  60 MB por minuto) en `Vídeos/FPV-PitScope/fpv-AAAAMMDD-HHMMSS-R4.mp4`; se pulsa otra vez para parar.
   Mientras graba el botón se pone rojo con el tiempo transcurrido y en el vídeo parpadea **● REC**, también en
   pantalla completa. Se graban todos los fotogramas decodificados aunque la pantalla se salte alguno; si se pierde
   la señal la grabación sigue y el rato sin imagen se salta. El MP4 se escribe en trozos de una fracción de
@@ -247,10 +247,10 @@ español, inglés en otro caso).
 - Menú **Opciones**: *Conectar el adaptador al abrir* (activado por defecto) y qué hacer al entrar en Vídeo por primera vez
   (*Volver al último canal visto* o *Escanear las bandas*). *Modo desarrollador*. Menú **Archivo**: captura, grabar vídeo, carpetas de
   capturas, vídeos y log (grabaciones IQ en modo desarrollador), acceso directo en el escritorio (Windows).
-- Ajustes: Windows `%APPDATA%\FPVPitScope\FPVPitScope.ini`, Linux
-  `~/.config/FPVPitScope/FPVPitScope.ini`.
-- Log: Windows `%LOCALAPPDATA%\FPVPitScope\FPVPitScope.log`, Linux
-  `~/.local/share/FPVPitScope/FPVPitScope.log`.
+- Ajustes: Windows `%APPDATA%\FPV-PitScope\FPV-PitScope.ini`, Linux
+  `~/.config/FPV-PitScope/FPV-PitScope.ini`.
+- Log: Windows `%LOCALAPPDATA%\FPV-PitScope\FPV-PitScope.log`, Linux
+  `~/.local/share/FPV-PitScope/FPV-PitScope.log`.
 
 Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware (barras de color) ·
 `--auto` conectar y escanear · `--watch 5800` conectar y ver esa frecuencia · `--rate 20|40` muestreo al ver · `--fullscreen` arrancar en pantalla completa ·
@@ -280,7 +280,7 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    dice si mover a su piloto y a dónde (*R3 → F3*) cuando otro canal libre sería claramente mejor. Puede empezar
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos para
    repasarlo o guardarlo en CSV al acabar
-   ([detalles](https://github.com/Pwn3dP4nd4/FPVPitScope/wiki/Analizador-de-canales#canales-fijados-y-seguimiento-de-carrera)).
+   ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Analizador-de-canales#canales-fijados-y-seguimiento-de-carrera)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su
@@ -297,7 +297,7 @@ en cuanto alguien usa esa red se lo come. Como un AP callado se pilla a ratos, c
 minutos**. Cada red suma según su ráfaga más fuerte (hasta 6 dB) en los canales que pisa y, mientras no se le ha
 visto tráfico (no se sabe su ancho), la mitad en el resto de su bloque; con tráfico, lo que usa se enciende y se ve.
 Los bloques siguen las **Reglas WiFi** elegidas (Europa: sin los canales 144 ni 169–177). En la gráfica salen como
-*WiFi 149* o *WiFi 100–112*. En qué se basa: [Analizador de 5,8 GHz](https://github.com/Pwn3dP4nd4/FPVPitScope/wiki/Analizador-de-canales), en la wiki. Entre los elegidos exige una separación mínima (25 MHz entre analógicos; con HDZero, que no se toquen
+*WiFi 149* o *WiFi 100–112*. En qué se basa: [Analizador de 5,8 GHz](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Analizador-de-canales), en la wiki. Entre los elegidos exige una separación mínima (25 MHz entre analógicos; con HDZero, que no se toquen
 los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la intermodulación de 3.er orden
 (2·f1 − f2 de dos analógicos sobre otro canal elegido, también HDZero) y,
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
@@ -388,9 +388,9 @@ vídeo de otra persona sin permiso puede vulnerar su intimidad o el secreto de l
 ## Traducciones
 
 Los textos de la interfaz están en inglés en el código (`tr()`); la traducción al español es
-`translations/FPVPitScope_es.ts` y va compilada dentro del ejecutable. Tras cambiar textos, actualiza
+`translations/FPV-PitScope_es.ts` y va compilada dentro del ejecutable. Tras cambiar textos, actualiza
 los `.ts` con `cmake --build build/release --target update_translations` (`build/msys2` en Windows) y traduce las entradas nuevas con Qt
-Linguist (o cualquier editor). Otro idioma: añade `translations/FPVPitScope_<código>.ts` a
+Linguist (o cualquier editor). Otro idioma: añade `translations/FPV-PitScope_<código>.ts` a
 `KP_TS_FILES` en `CMakeLists.txt` y una entrada en el menú Idioma (`src/main_window.cpp`, `src/i18n.cpp`).
 Para compilar hace falta Qt Linguist (`lrelease`): MSYS2 `qt6-tools`, Debian/Ubuntu `qt6-tools-dev
 qt6-l10n-tools`; sin él el programa se compila solo en inglés.

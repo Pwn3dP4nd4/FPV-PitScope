@@ -1,4 +1,4 @@
-; FPVPitScope: driver WinUSB para los adaptadores RTL8812BU (sustituye a Zadig).
+; FPV-PitScope: driver WinUSB para los adaptadores RTL8812BU (sustituye a Zadig).
 ;
 ; Por que existe: Windows trae su propio driver Realtek (netrtwlanu.inf) para 0BDA:B812 y lo vuelve a poner
 ; cada vez que el adaptador se enumera (al enchufarlo o al pasar de USB 2 a USB 3). El WinUSB que genera Zadig
@@ -17,7 +17,7 @@ Signature   = "$Windows NT$"
 Class       = USBDevice
 ClassGuid   = {88BAE032-5A81-49F0-BC3D-A4FF138216D6}
 Provider    = %ProviderName%
-CatalogFile = fpvpitscope_winusb.cat
+CatalogFile = fpv-pitscope_winusb.cat
 DriverVer   = 11/28/2026,10.0.3.0
 PnpLockdown = 1
 
@@ -57,9 +57,9 @@ AddReg = WinUsb_AddReg
 HKR,,DeviceInterfaceGUIDs,0x10000,"{5514ADA9-AB6F-4807-B61D-E6A9BBF5B18F}"
 
 [Strings]
-ProviderName = "FPVPitScope"
-Dev8812BU    = "RTL8812BU (FPVPitScope, WinUSB)"
-DevT4Uv3     = "TP-Link Archer T4U v3 (FPVPitScope, WinUSB)"
-DevT3U       = "TP-Link Archer T3U (FPVPitScope, WinUSB)"
-DevT3UPlus   = "TP-Link Archer T3U Plus (FPVPitScope, WinUSB)"
-DevWUSB6300v2 = "Linksys WUSB6300 V2 (FPVPitScope, WinUSB)"
+ProviderName = "FPV-PitScope"
+Dev8812BU    = "RTL8812BU (FPV-PitScope, WinUSB)"
+DevT4Uv3     = "TP-Link Archer T4U v3 (FPV-PitScope, WinUSB)"
+DevT3U       = "TP-Link Archer T3U (FPV-PitScope, WinUSB)"
+DevT3UPlus   = "TP-Link Archer T3U Plus (FPV-PitScope, WinUSB)"
+DevWUSB6300v2 = "Linksys WUSB6300 V2 (FPV-PitScope, WinUSB)"

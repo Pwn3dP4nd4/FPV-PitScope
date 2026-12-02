@@ -1,5 +1,5 @@
-# Compila FPVPitScope en Windows desde PowerShell usando MSYS2 (UCRT64).
-#   .\scripts\build-windows.ps1            backend real + carpeta portable dist\FPVPitScope
+# Compila FPV-PitScope en Windows desde PowerShell usando MSYS2 (UCRT64).
+#   .\scripts\build-windows.ps1            backend real + carpeta portable dist\FPV-PitScope
 #   .\scripts\build-windows.ps1 -Deps      instala antes los paquetes de MSYS2
 #   .\scripts\build-windows.ps1 -Demo      solo GUI con backend simulado
 param([switch]$Deps, [switch]$Demo, [string]$Msys = "C:\msys64")
@@ -17,5 +17,5 @@ $env:MSYSTEM = "UCRT64"
 $env:CHERE_INVOKING = "1"
 & $bash -lc "cd '$unixRoot' && scripts/build.sh $($bargs -join ' ')"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$dir = if ($Demo) { "FPVPitScope-demo" } else { "FPVPitScope" }
-Write-Host "Ejecutable (doble clic): $root\dist\$dir\FPVPitScope.exe"
+$dir = if ($Demo) { "FPV-PitScope-demo" } else { "FPV-PitScope" }
+Write-Host "Ejecutable (doble clic): $root\dist\$dir\FPV-PitScope.exe"

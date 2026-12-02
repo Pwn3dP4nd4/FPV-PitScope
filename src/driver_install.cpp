@@ -27,7 +27,7 @@ QString command(const Source &script, const Source &inf) {
         "$env:PSModulePath=[IO.Path]::Combine([Environment]::SystemDirectory,'WindowsPowerShell\\v1.0\\Modules');"
         "$data=@{};");
     const QString files = QStringLiteral("foreach($f in @(") + file(script, "windows-driver.ps1") + QLatin1Char(',') +
-                          file(inf, "fpvpitscope_winusb.inf") + QStringLiteral(")){");
+                          file(inf, "fpv-pitscope_winusb.inf") + QStringLiteral(")){");
     const QString check = QStringLiteral(
         "$b=[IO.File]::ReadAllBytes($f[0]);"
         "$h=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-','');"
@@ -36,7 +36,7 @@ QString command(const Source &script, const Source &inf) {
     const QString copy = QStringLiteral(
         "$acl=New-Object Security.AccessControl.DirectorySecurity;"
         "$acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)');"
-        "$dir=[IO.Path]::Combine([Environment]::GetFolderPath('Windows'),'Temp','fpvpitscope-'+[guid]::NewGuid().ToString('N'));"
+        "$dir=[IO.Path]::Combine([Environment]::GetFolderPath('Windows'),'Temp','fpv-pitscope-'+[guid]::NewGuid().ToString('N'));"
         "[void][IO.Directory]::CreateDirectory($dir,$acl);"
         "try{foreach($n in $data.Keys){[IO.File]::WriteAllBytes([IO.Path]::Combine($dir,$n),$data[$n])};"
         "& ([IO.Path]::Combine($dir,'windows-driver.ps1')) -RemoveZadig -InfSha256 ");

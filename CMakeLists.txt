@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FPVPitScope VERSION 0.14.0 LANGUAGES C CXX)
+project(FPV-PitScope VERSION 0.14.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -171,8 +171,8 @@ set(KP_GUI_SRC
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
-add_executable(FPVPitScope src/main.cpp ${KP_GUI_SRC})
-target_link_libraries(FPVPitScope PRIVATE Qt6::Widgets kepyur_dsp)
+add_executable(FPV-PitScope src/main.cpp ${KP_GUI_SRC})
+target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp)
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
@@ -196,41 +196,41 @@ else()
                     "(Debian/Ubuntu: apt install libavformat-dev libavcodec-dev; Fedora: ffmpeg-free-devel)")
   endif()
 endif()
-target_sources(FPVPitScope PRIVATE ${KP_VIDEO_SRC})
-target_link_libraries(FPVPitScope PRIVATE ${KP_VIDEO_LIBS})
-target_compile_definitions(FPVPitScope PRIVATE KP_VERSION="${PROJECT_VERSION}")
+target_sources(FPV-PitScope PRIVATE ${KP_VIDEO_SRC})
+target_link_libraries(FPV-PitScope PRIVATE ${KP_VIDEO_LIBS})
+target_compile_definitions(FPV-PitScope PRIVATE KP_VERSION="${PROJECT_VERSION}")
 if(WIN32)
   # Archivo > Instalar driver lanza windows-driver.ps1 como administrador desde la carpeta de la app (que el usuario
   # puede escribir): la app solo lo lanza si el script y el INF son estos (src/main_window.cpp, installDriver)
   set(_kp_driver_ps1 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/windows-driver.ps1")
-  set(_kp_driver_inf "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/driver/fpvpitscope_winusb.inf")
+  set(_kp_driver_inf "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/driver/fpv-pitscope_winusb.inf")
   file(SHA256 "${_kp_driver_ps1}" KP_DRIVER_PS1_SHA256)
   file(SHA256 "${_kp_driver_inf}" KP_DRIVER_INF_SHA256)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kp_driver_ps1}" "${_kp_driver_inf}")
-  target_compile_definitions(FPVPitScope PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
+  target_compile_definitions(FPV-PitScope PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
 endif()
 
 # ---- Idiomas: textos fuente en ingles; espanol en translations/*.ts, compilado (.qm) dentro del ejecutable ----
 # Tras cambiar textos: cmake --build build/release (Windows: build/msys2) --target update_translations (actualiza los .ts con lupdate)
-set(KP_TS_FILES translations/FPVPitScope_es.ts)
+set(KP_TS_FILES translations/FPV-PitScope_es.ts)
 if(TARGET Qt6::lrelease)
-  qt_add_translations(FPVPitScope TS_FILES ${KP_TS_FILES} RESOURCE_PREFIX "/i18n"
+  qt_add_translations(FPV-PitScope TS_FILES ${KP_TS_FILES} RESOURCE_PREFIX "/i18n"
                       LUPDATE_OPTIONS -no-obsolete -locations none)
 else()
   message(WARNING "Qt LinguistTools no encontrado: la interfaz solo estara en ingles "
                   "(MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-tools; Debian/Ubuntu: apt install qt6-tools-dev qt6-l10n-tools)")
 endif()
 if(KP_WITH_RADIO)
-  target_sources(FPVPitScope PRIVATE src/radio_backend.cpp src/radio_backend.h src/radio_status.cpp
+  target_sources(FPV-PitScope PRIVATE src/radio_backend.cpp src/radio_backend.h src/radio_status.cpp
                  src/radio_status.h src/usb3_switch.cpp src/usb3_switch.h)
-  target_link_libraries(FPVPitScope PRIVATE fpv_radio)
-  target_compile_definitions(FPVPitScope PRIVATE KP_WITH_RADIO=1)
+  target_link_libraries(FPV-PitScope PRIVATE fpv_radio)
+  target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_RADIO=1)
   if(WIN32)
     # WinUSB RAW_IO en el endpoint de streaming (sin el, 40 MS/s pierde el deadline del chip): se envuelve
     # libusb_submit_transfer en el enlazado, wifi-sdr/devourer quedan sin modificar.
-    target_sources(FPVPitScope PRIVATE compat/win32/winusb_raw_io.cpp)
-    target_link_options(FPVPitScope PRIVATE -Wl,--wrap=libusb_submit_transfer -Wl,--wrap=libusb_close)
+    target_sources(FPV-PitScope PRIVATE compat/win32/winusb_raw_io.cpp)
+    target_link_options(FPV-PitScope PRIVATE -Wl,--wrap=libusb_submit_transfer -Wl,--wrap=libusb_close)
   endif()
 endif()
 
@@ -239,11 +239,11 @@ if(WIN32)
   enable_language(RC)
   configure_file(packaging/windows/app.manifest.in "${CMAKE_CURRENT_BINARY_DIR}/app.manifest" @ONLY)
   configure_file(packaging/windows/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
-  target_sources(FPVPitScope PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
-  set_target_properties(FPVPitScope PROPERTIES WIN32_EXECUTABLE ON)
-  target_link_libraries(FPVPitScope PRIVATE winmm)  # timeBeginPeriod
+  target_sources(FPV-PitScope PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+  set_target_properties(FPV-PitScope PROPERTIES WIN32_EXECUTABLE ON)
+  target_link_libraries(FPV-PitScope PRIVATE winmm)  # timeBeginPeriod
   # Ejecutable autocontenido respecto al runtime de GCC (Qt y libusb se copian con scripts/deploy-windows.sh)
-  target_link_options(FPVPitScope PRIVATE -static-libgcc -static-libstdc++)
+  target_link_options(FPV-PitScope PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
 # ---- Banco de pruebas de reapertura (no se instala ni se compila por defecto) --------------------------------
@@ -426,12 +426,12 @@ if(KP_WITH_RADIO)
 endif()
 
 include(GNUInstallDirs)
-install(TARGETS FPVPitScope RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS FPV-PitScope RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(UNIX AND NOT APPLE)
-  install(FILES packaging/linux/FPVPitScope.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+  install(FILES packaging/linux/FPV-PitScope.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   foreach(n 16 24 32 48 64 128 256 512)
     install(FILES assets/icons/app-${n}.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${n}x${n}/apps
-            RENAME FPVPitScope.png)
+            RENAME FPV-PitScope.png)
   endforeach()
   # udev solo lee /etc/udev/rules.d, /usr/lib/udev/rules.d y /run: nunca <prefijo>/lib/udev (con el prefijo
   # por defecto /usr/local la regla quedaria ignorada). Ruta absoluta, independiente de CMAKE_INSTALL_PREFIX.

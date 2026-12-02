@@ -15,7 +15,7 @@ inline bool copyLegacySettings(const QString &legacyPath, const QString &path) {
     return QFile::copy(legacyPath, path);
 }
 
-// El .ini de la aplicacion: %APPDATA%\FPVPitScope (Windows) o ~/.config/FPVPitScope (Linux).
+// El .ini de la aplicacion: %APPDATA%\FPV-PitScope (Windows) o ~/.config/FPV-PitScope (Linux).
 // Uno solo por proceso (inline: la misma variable estatica en todas las unidades), compartido por la ventana
 // principal, los analizadores y los nombres de canal: lo que escribe uno lo ven los demas.
 inline QSettings &appSettings() {

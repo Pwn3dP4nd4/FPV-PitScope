@@ -14,13 +14,13 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "FPVPitScope"
-      VALUE "FileDescription", "FPVPitScope - receptor FPV analogico 5.8 GHz"
+      VALUE "CompanyName", "FPV-PitScope"
+      VALUE "FileDescription", "FPV-PitScope - receptor FPV analogico 5.8 GHz"
       VALUE "FileVersion", "@PROJECT_VERSION@"
-      VALUE "InternalName", "FPVPitScope"
+      VALUE "InternalName", "FPV-PitScope"
       VALUE "LegalCopyright", "GPL-2.0 (basado en kepyur, wifi-sdr y devourer)"
-      VALUE "OriginalFilename", "FPVPitScope.exe"
-      VALUE "ProductName", "FPVPitScope"
+      VALUE "OriginalFilename", "FPV-PitScope.exe"
+      VALUE "ProductName", "FPV-PitScope"
       VALUE "ProductVersion", "@PROJECT_VERSION@"
     END
   END

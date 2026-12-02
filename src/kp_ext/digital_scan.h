@@ -1,4 +1,4 @@
-// Senales digitales (HDZero y otras) en el escaneo. Propio de FPVPitScope: fpv::Radio (src/radio) lo
+// Senales digitales (HDZero y otras) en el escaneo. Propio de FPV-PitScope: fpv::Radio (src/radio) lo
 // llama desde el hilo DSP en cada paso del escaneo, con Radio::set_digital_scan(). No decodifica nada: solo dice que hay una senal digital, su centro y su ancho.
 //
 // Que se busca: un bloque ancho y plano en el espectro (OFDM: todas las subportadoras con la misma potencia,

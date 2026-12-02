@@ -63,7 +63,7 @@
 #include "video_widget.h"
 
 namespace {
-const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPVPitScope";
+const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPV-PitScope";
 #ifdef _WIN32
 // WinUSB no sostiene de forma estable las ~24.400 transferencias/s de 40 MS/s (la version web de kepyur
 // tambien ve a 20). Misma imagen: el filtro RX deja +-10 MHz en ambos casos. El escaneo sigue a 40 MS/s.
@@ -783,8 +783,8 @@ void MainWindow::installDriver() {
     // driverinstall::command: ya como administrador, los comprueba y ejecuta una copia que no se puede cambiar.
     const QString scriptDir = QFileInfo(script).absolutePath();
     QString inf;
-    for (const QString &c : {scriptDir + QStringLiteral("/fpvpitscope_winusb.inf"),
-                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpvpitscope_winusb.inf")})
+    for (const QString &c : {scriptDir + QStringLiteral("/fpv-pitscope_winusb.inf"),
+                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpv-pitscope_winusb.inf")})
         if (QFileInfo::exists(c)) {
             inf = c;
             break;

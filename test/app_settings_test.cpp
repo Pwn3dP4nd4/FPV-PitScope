@@ -38,8 +38,8 @@ int main(int argc, char **argv) {
     }
     const QString oldPath = iniOf(kLegacyAppName).fileName();
     const QString newPath = iniOf(kAppName).fileName();
-    check(QString::fromLatin1(kAppName) == QStringLiteral("FPVPitScope"), "la app se llama FPVPitScope");
-    check(newPath.contains(QStringLiteral("FPVPitScope")), "el .ini nuevo lleva el nombre nuevo");
+    check(QString::fromLatin1(kAppName) == QStringLiteral("FPV-PitScope"), "la app se llama FPV-PitScope");
+    check(newPath.contains(QStringLiteral("FPV-PitScope")), "el .ini nuevo lleva el nombre nuevo");
 
     QSettings &s = appSettings();
     check(s.fileName() == newPath, "appSettings() usa el .ini del nombre nuevo");

@@ -46,7 +46,7 @@ void apply(const QString &s) {
     }
     QLocale::setDefault(QLocale(lang));
     g_app = new QTranslator;
-    if (g_app->load(QStringLiteral(":/i18n/FPVPitScope_%1.qm").arg(lang)))
+    if (g_app->load(QStringLiteral(":/i18n/FPV-PitScope_%1.qm").arg(lang)))
         QCoreApplication::installTranslator(g_app);
     // Botones y dialogos de Qt (OK, Cancelar...): junto al .exe (windeployqt) o los del Qt instalado.
     // windeployqt los fusiona en qt_<lang>.qm; una instalacion de Qt trae qtbase_<lang>.qm.

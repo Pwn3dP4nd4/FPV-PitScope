@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
     // apunta desde donde se ejecuta, el SHA-256 del INF que hay al lado, sus opciones y quien puede entrar en su carpeta
     const QByteArray body =
         "param([switch]$RemoveZadig, [string]$InfSha256)\r\n"
-        "$inf = [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'fpvpitscope_winusb.inf'))\r\n"
+        "$inf = [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'fpv-pitscope_winusb.inf'))\r\n"
         "$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($inf)).Replace('-', '')\r\n"
         "$acl = [IO.Directory]::GetAccessControl($PSScriptRoot)\r\n"
         "$who = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | "
