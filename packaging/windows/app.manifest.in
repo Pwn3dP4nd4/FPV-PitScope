@@ -3,7 +3,7 @@
      ficheros con fopen() y rutas UTF-8 (std::string); sin esto Windows las interpretaria con la pagina de
      codigos local y fallarian rutas con tildes, enes u otros caracteres (p. ej. C:\Users\José\Documents). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="FPVDesktopWiFiReceiver" version="@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@.0"/>
+  <assemblyIdentity type="win32" name="FPV-PitScope" version="@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@.0"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
