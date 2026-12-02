@@ -1365,12 +1365,28 @@ S: captura   R: grabar vídeo</translation>
         <translation>Desconectar</translation>
     </message>
     <message>
+        <source>HDZero on %1: click to watch it (experimental). It needs 40 MS/s on a USB 3 port.</source>
+        <translation>HDZero en %1: clic para verlo (experimental). Necesita 40 MS/s en un puerto USB 3.</translation>
+    </message>
+    <message>
+        <source>Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog video and HDZero only). In developer mode you can record its raw signal (Record IQ).</source>
+        <translation>Señal digital de %1 MHz de ancho: su vídeo no se puede mostrar (este programa solo decodifica vídeo analógico y HDZero). En modo desarrollador se puede grabar su señal (Grabar IQ).</translation>
+    </message>
+    <message>
         <source>Connect adapter</source>
         <translation>Conectar adaptador</translation>
     </message>
     <message>
         <source>Connecting to the adapter...</source>
         <translation>Conectando con el adaptador...</translation>
+    </message>
+    <message>
+        <source>HDZero on %1: looking for the picture...
+
+Experimental: it needs 40 MS/s on a USB 3 port. If no picture comes, move the drone further away or lower its power: too strong a signal also loses it.</source>
+        <translation>HDZero en %1: buscando la imagen...
+
+Experimental: necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su potencia: una señal demasiado fuerte también la pierde.</translation>
     </message>
     <message>
         <source>%1 on %2, %3 MHz wide.
@@ -1635,10 +1651,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Canal %1, como elegiste (también podría ser %2). Clic derecho para cambiarlo.</translation>
     </message>
     <message>
-        <source>Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog video only). In developer mode you can record its raw signal (Record IQ).</source>
-        <translation>Señal digital de %1 MHz de ancho: su vídeo no se puede mostrar (este programa solo decodifica vídeo analógico). En el modo desarrollador puedes grabar su señal sin procesar (Grabar IQ).</translation>
-    </message>
-    <message>
         <source>Which channel is it? (%1 MHz)</source>
         <translation>¿Qué canal es? (%1 MHz)</translation>
     </message>
@@ -1661,6 +1673,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>no sync</source>
         <translation>sin sincronismo</translation>
+    </message>
+    <message>
+        <source>HDZero: no picture yet</source>
+        <translation>HDZero: aún sin imagen</translation>
     </message>
     <message>
         <source>idle</source>
@@ -1697,6 +1713,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>dropped: %1</source>
         <translation>perdidos: %1</translation>
+    </message>
+    <message>
+        <source>HDZero: EVM %1 dB  late banks: %2  damaged: %3</source>
+        <translation>HDZero: EVM %1 dB  bancos tarde: %2  dañados: %3</translation>
     </message>
     <message>
         <source>error: %1</source>

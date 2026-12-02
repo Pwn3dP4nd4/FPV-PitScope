@@ -44,6 +44,7 @@ signals:
     void requestScan();
     void requestScanChannels(const QVector<double> &mhz);
     void requestWatch(double freqMHz);
+    void requestWatchHdzero(double freqMHz);
     void requestStop();
     void requestWatchRate(int rateSel);
     void requestGain(double db);
@@ -88,6 +89,8 @@ private:
     void onStatus(const RadioStatus &s);
     // Senales digitales (HDZero...): salen en la lista de pilotos pero no tienen imagen
     const Pilot *digitalPilotAt(double mhz) const;
+    void watchPilot(double mhz);  // clic en un piloto: HDZero (modo experimental) con su decodificador, si no watch()
+    void rewatch();               // otra vez lo que se ve (tras cambiar tasa o ganancia): HDZero o analogico
     void watchChannelFromCombo();
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
     void choosePilotChannel(double mhz, const QPoint &globalPos);

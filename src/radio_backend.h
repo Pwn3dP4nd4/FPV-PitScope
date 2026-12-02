@@ -28,6 +28,7 @@ public slots:
     void startScan() override;
     void setScanChannels(const QVector<double> &mhz) override;
     void watch(double freqMHz) override;
+    void watchHdzero(double freqMHz) override;
     void stop() override;
     void setWatchRate(int rateSel) override;
     void setGain(double db) override;
@@ -51,6 +52,9 @@ private:
     QTimer *reconnect_ = nullptr;  // tras desenchufar: comprobar cada 2 s si el adaptador ha vuelto
     QString resumeMode_;           // lo que se hacia al perderlo, para retomarlo
     double resumeMHz_ = 0, lastWatchMHz_ = 0;
+    // la ultima orden de ver era HDZero (watchHdzero): reabrir o reconectar la repite igual (radioWatch)
+    bool watchHdz_ = false;
+    void radioWatch(double mhz);  // fpv::Radio::watch, del tipo de la ultima orden
     QByteArray lastPilotsKey_;  // lo que se muestra de los pilotos (sin la edad)
     bool forcePilots_ = false;
     unsigned polls_ = 0;

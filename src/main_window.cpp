@@ -295,10 +295,12 @@ QWidget *MainWindow::buildDevBox() {
     auto *form = new QFormLayout(devBox_);
     form->setContentsMargins(0, 0, 0, 0);
     rate_ = new QComboBox;
+    rate_->setObjectName(QStringLiteral("rate"));
     rate_->addItem(QString(), 1);
     rate_->addItem(QStringLiteral("20 MS/s"), 2);
     rate_->setCurrentIndex(qBound(0, appSettings().value("rateIndex", kDefaultRateIndex).toInt(), 1));
     gain_ = new QComboBox;
+    gain_->setObjectName(QStringLiteral("gain"));
     gain_->addItem(QString(), -1.0);  // "AGC"
     for (int db : {10, 20, 30, 40, 50}) gain_->addItem(QStringLiteral("%1 dB").arg(db), double(db));
     gain_->setCurrentIndex(qBound(0, appSettings().value("gainIndex", 0).toInt(), gain_->count() - 1));
@@ -333,6 +335,7 @@ void MainWindow::connectBackend(Backend *backend) {
     connect(this, &MainWindow::requestScan, backend, &Backend::startScan);
     connect(this, &MainWindow::requestScanChannels, backend, &Backend::setScanChannels);
     connect(this, &MainWindow::requestWatch, backend, &Backend::watch);
+    connect(this, &MainWindow::requestWatchHdzero, backend, &Backend::watchHdzero);
     connect(this, &MainWindow::requestStop, backend, &Backend::stop);
     connect(this, &MainWindow::requestWatchRate, backend, &Backend::setWatchRate);
     connect(this, &MainWindow::requestGain, backend, &Backend::setGain);
@@ -340,8 +343,9 @@ void MainWindow::connectBackend(Backend *backend) {
     connect(this, &MainWindow::requestDigitalScan, backend, &Backend::setDigitalScan);
     // backend -> GUI
     connect(backend, &Backend::frameReady, this, [this](const QImage &img, qint64 producedNs) {
-        // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido)
-        if (!digitalWatch_) video_->setFrame(img, producedNs);
+        // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero si:
+        // sus imagenes llegan antes de que el estado (cada 250 ms) diga que engancha
+        if (!digitalWatch_ || lastStatus_.hdzero) video_->setFrame(img, producedNs);
         backend_->frameConsumed();
     });
     connect(backend, &Backend::opened, this, &MainWindow::onOpened);
@@ -375,7 +379,7 @@ void MainWindow::connectControls() {
         video_->clear();
     });
     connect(list_, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) {
-        emit requestWatch(it->data(Qt::UserRole).toDouble());
+        watchPilot(it->data(Qt::UserRole).toDouble());
     });
     // Clic derecho en un piloto entre varios canales estandar: decir cual es (src/channel_names.h)
     list_->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -387,12 +391,12 @@ void MainWindow::connectControls() {
     connect(rate_, &QComboBox::activated, this, [this] {
         appSettings().setValue("rateIndex", rate_->currentIndex());
         emit requestWatchRate(rate_->currentData().toInt());
-        if (watching_ > 0) emit requestWatch(watching_);  // la tasa se aplica en el siguiente watch()
+        rewatch();  // la tasa se aplica en el siguiente watch()
     });
     connect(gain_, &QComboBox::activated, this, [this] {
         appSettings().setValue("gainIndex", gain_->currentIndex());
         emit requestGain(gain_->currentData().toDouble());
-        if (watching_ > 0) emit requestWatch(watching_);
+        rewatch();
     });
     connect(recBtn_, &QPushButton::clicked, this, &MainWindow::startRecording);
     connect(snapBtn_, &QPushButton::clicked, this, &MainWindow::takeSnapshot);
@@ -546,6 +550,7 @@ void MainWindow::buildOptionsMenu() {
     // Modo experimental: lo que aun no esta probado con equipos reales (deteccion de HDZero y otras senales
     // digitales al escanear, src/kp_ext/digital_scan.h). Apagado, el escaneo es el de kepyur sin cambios.
     expModeAct_ = optMenu_->addAction(QString());
+    expModeAct_->setObjectName(QStringLiteral("experimentalMode"));
     expModeAct_->setCheckable(true);
     expModeAct_->setChecked(appSettings().value("experimentalMode", false).toBool());
     connect(expModeAct_, &QAction::toggled, this, [this](bool on) {
@@ -735,6 +740,13 @@ void MainWindow::updatePlaceholder() {
             const Pilot &p = digitalPilot_;
             const QString where = p.name.isEmpty() ? QStringLiteral("%1 MHz").arg(p.freqMHz, 0, 'f', 0)
                                                    : QStringLiteral("%1 (%2 MHz)").arg(p.name).arg(p.freqMHz, 0, 'f', 0);
+            if (lastStatus_.hdzero) {  // su decodificador, aun sin imagen
+                video_->setPlaceholder(
+                    tr("HDZero on %1: looking for the picture...\n\nExperimental: it needs 40 MS/s on a USB 3 port. If "
+                       "no picture comes, move the drone further away or lower its power: too strong a signal also "
+                       "loses it.").arg(where));
+                break;
+            }
             video_->setPlaceholder(
                 tr("%1 on %2, %3 MHz wide.\n\nIt is digital video: this program shows analog video only and cannot "
                    "decode it.\nIn developer mode (Options menu), \"Record IQ\" saves the raw signal for analysis.")
@@ -1021,7 +1033,7 @@ void MainWindow::applyDeveloperMode(bool on) {
         if (changed && open_) {
             emit requestWatchRate(rate_->currentData().toInt());
             emit requestGain(gain_->currentData().toDouble());
-            if (watching_ > 0) emit requestWatch(watching_);
+            rewatch();
         }
     }
     onStatus(lastStatus_);  // datos tecnicos
@@ -1251,6 +1263,25 @@ void MainWindow::onLost(const QString &msg) {
     statusBar()->showMessage(tr("Adapter disconnected"));
 }
 
+void MainWindow::watchPilot(double mhz) {
+    // HDZero (modo experimental, solo el ancho normal): su decodificador, en la frecuencia de su canal
+    for (const Pilot &p : pilots_)
+        if (expMode_ && qAbs(p.freqMHz - mhz) < 0.05) {
+            const double hdz = chnames::hdzeroWatchMHz(p);
+            if (hdz > 0) {
+                emit requestWatchHdzero(hdz);
+                return;
+            }
+        }
+    emit requestWatch(mhz);
+}
+
+void MainWindow::rewatch() {
+    if (watching_ <= 0) return;
+    if (lastStatus_.hdzero) emit requestWatchHdzero(watching_);
+    else emit requestWatch(watching_);
+}
+
 const Pilot *MainWindow::digitalPilotAt(double mhz) const {
     if (!expMode_) return nullptr;
     for (const Pilot &p : pilots_)
@@ -1294,9 +1325,14 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
             QFont f = it->font();
             f.setItalic(true);
             it->setFont(f);
-            it->setToolTip(tr("Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog "
-                              "video only). In developer mode you can record its raw signal (Record IQ).")
-                               .arg(p.bwMHz, 0, 'f', 1));
+            if (chnames::hdzeroWatchMHz(p) > 0)
+                it->setToolTip(tr("HDZero on %1: click to watch it (experimental). It needs 40 MS/s on a USB 3 port.")
+                                   .arg(chnames::resolved(p).label()));
+            else
+                it->setToolTip(tr("Digital signal, %1 MHz wide: its video cannot be shown (this program decodes "
+                                  "analog video and HDZero only). In developer mode you can record its raw signal "
+                                  "(Record IQ).")
+                                   .arg(p.bwMHz, 0, 'f', 1));
         }
         list_->addItem(it);
         if (qAbs(p.freqMHz - sel) < 1) list_->setCurrentItem(it);
@@ -1341,8 +1377,9 @@ void MainWindow::onStatus(const RadioStatus &s) {
     }
     updateRecordButton();
     updateMediaButtons();
-    // una senal digital no se retoma al abrir el programa (no habria imagen)
-    if (watching_ > 0 && !digitalWatch_ && qAbs(watching_ - lastSaved_) > 0.5 && s.chip != QLatin1String("demo")) {
+    // una senal digital no se retoma al abrir el programa (no habria imagen; HDZero tampoco: se retomaria como analogico)
+    if (watching_ > 0 && !digitalWatch_ && !s.hdzero && qAbs(watching_ - lastSaved_) > 0.5 &&
+        s.chip != QLatin1String("demo")) {
         lastSaved_ = watching_;
         appSettings().setValue("lastMHz", watching_);
     }
