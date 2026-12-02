@@ -8,11 +8,13 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 
 #include <cstdio>
 #include <string>
 
+#include "app_name.h"
 #include "driver_install.h"
 
 #ifdef _WIN32
@@ -74,6 +76,17 @@ int main(int argc, char **argv) {
     check(!cmd.contains(QLatin1Char('"')), "sin comillas dobles: va entre ellas en la linea de ordenes");
     check(!cmd.contains(QLatin1Char('\n')), "en una sola linea");
 
+    // el INF se copia con el nombre que busca scripts/windows-driver.ps1, que es el del fichero que se distribuye y
+    // lleva el de la app (asi el script reconoce el driver al reinstalarlo o quitarlo)
+    QFile ps1(QStringLiteral(KP_SOURCE_DIR "/scripts/windows-driver.ps1"));
+    const QString text = ps1.open(QIODevice::ReadOnly) ? QString::fromUtf8(ps1.readAll()) : QString();
+    const QString infName = QRegularExpression(QStringLiteral("\\$InfName = '([^']+)'")).match(text).captured(1);
+    check(infName == QString::fromLatin1(kAppName).toLower() + QStringLiteral("_winusb.inf"),
+          "el INF del script lleva el nombre de la app");
+    check(QFile::exists(QStringLiteral(KP_SOURCE_DIR "/packaging/windows/driver/") + infName),
+          "y es el que se distribuye (packaging/windows/driver)");
+    check(cmd.contains(QLatin1Char('\'') + infName + QLatin1Char('\'')), "la orden lo copia con ese nombre");
+
 #ifdef _WIN32
     QTemporaryDir tmp;
     // una ruta con lo que PowerShell toma por comillas simples (tambien las tipograficas), espacios, $ y ;
@@ -84,7 +97,7 @@ int main(int argc, char **argv) {
     // apunta desde donde se ejecuta, el SHA-256 del INF que hay al lado, sus opciones y quien puede entrar en su carpeta
     const QByteArray body =
         "param([switch]$RemoveZadig, [string]$InfSha256)\r\n"
-        "$inf = [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'fpvdesktopwifireceiver_winusb.inf'))\r\n"
+        "$inf = [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'fpvpitscope_winusb.inf'))\r\n"
         "$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($inf)).Replace('-', '')\r\n"
         "$acl = [IO.Directory]::GetAccessControl($PSScriptRoot)\r\n"
         "$who = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | "

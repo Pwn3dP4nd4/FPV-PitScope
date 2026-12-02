@@ -203,7 +203,7 @@ if(WIN32)
   # Archivo > Instalar driver lanza windows-driver.ps1 como administrador desde la carpeta de la app (que el usuario
   # puede escribir): la app solo lo lanza si el script y el INF son estos (src/main_window.cpp, installDriver)
   set(_kp_driver_ps1 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/windows-driver.ps1")
-  set(_kp_driver_inf "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/driver/fpvdesktopwifireceiver_winusb.inf")
+  set(_kp_driver_inf "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/driver/fpvpitscope_winusb.inf")
   file(SHA256 "${_kp_driver_ps1}" KP_DRIVER_PS1_SHA256)
   file(SHA256 "${_kp_driver_inf}" KP_DRIVER_INF_SHA256)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kp_driver_ps1}" "${_kp_driver_inf}")
@@ -341,6 +341,8 @@ add_executable(driver_install_test EXCLUDE_FROM_ALL test/driver_install_test.cpp
                src/driver_install.h)
 target_include_directories(driver_install_test PRIVATE src)
 target_link_libraries(driver_install_test PRIVATE Qt6::Core)
+# el script y el INF de verdad, para ver que la orden usa el nombre de INF que ellos esperan
+target_compile_definitions(driver_install_test PRIVATE KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # Textos del estado de la radio en la ventana principal (OSD e info): --target status_text_test
 add_executable(status_text_test EXCLUDE_FROM_ALL test/status_text_test.cpp src/status_text.cpp src/status_text.h

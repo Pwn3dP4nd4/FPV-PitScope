@@ -783,8 +783,8 @@ void MainWindow::installDriver() {
     // driverinstall::command: ya como administrador, los comprueba y ejecuta una copia que no se puede cambiar.
     const QString scriptDir = QFileInfo(script).absolutePath();
     QString inf;
-    for (const QString &c : {scriptDir + QStringLiteral("/fpvdesktopwifireceiver_winusb.inf"),
-                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpvdesktopwifireceiver_winusb.inf")})
+    for (const QString &c : {scriptDir + QStringLiteral("/fpvpitscope_winusb.inf"),
+                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpvpitscope_winusb.inf")})
         if (QFileInfo::exists(c)) {
             inf = c;
             break;
