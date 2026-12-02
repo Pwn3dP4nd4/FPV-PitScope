@@ -15,11 +15,12 @@ struct T {
 bool is(const RadioStatus &s, const char *mode) { return s.mode == QLatin1String(mode); }
 
 QString watchOsd(const RadioStatus &s, const Pilot *digital) {
-    const auto system = digital ? digital->system() : VideoSystem::Analog;
+    const auto system = s.hdzero ? VideoSystem::HDZero : digital ? digital->system() : VideoSystem::Analog;
     const QString ch = chnames::resolve(s.watchMHz, system).label();  // "R5/A4/F4" mientras no se elija
     QString osd = QStringLiteral("%1%2 MHz").arg(ch.isEmpty() ? QString() : ch + QStringLiteral("  "))
                       .arg(s.watchMHz, 0, 'f', 0);
     if (s.snrDb >= 0) osd += QStringLiteral("  SNR %1 dB").arg(s.snrDb, 0, 'f', 0);
+    if (s.hdzero && !s.locked) return osd + QStringLiteral("  ") + T::tr("HDZero: no picture yet");
     if (digital) return osd + QStringLiteral("  ") + T::tr("%1 (digital, no picture)").arg(digitalKind(*digital));
     if (!s.locked) return osd + QStringLiteral("  ") + T::tr("no sync");
     return osd + QStringLiteral("  ") + (s.colour ? s.videoStd : T::tr("%1 B/W").arg(s.videoStd));
@@ -43,7 +44,11 @@ QString devInfo(const RadioStatus &s) {
              .arg(s.fallback ? T::tr(" (fallback)") : QString())
              .arg(s.lock * 100, 0, 'f', 0)
              .arg(s.fps, 0, 'f', 1) + QLatin1Char('\n');
-    return t + T::tr("dropped: %1  restarts: %2").arg(s.dropped).arg(s.restarts);
+    t += T::tr("dropped: %1  restarts: %2").arg(s.dropped).arg(s.restarts);
+    if (s.hdzero)
+        t += QLatin1Char('\n') + T::tr("HDZero: EVM %1 dB  late banks: %2  damaged: %3")
+                                     .arg(s.evmDb, 0, 'f', 1).arg(s.lateBanks).arg(s.damagedBanks);
+    return t;
 }
 
 void addLine(QString &t, const QString &line) { t += (t.isEmpty() ? QString() : QStringLiteral("\n")) + line; }

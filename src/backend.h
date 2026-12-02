@@ -52,6 +52,11 @@ struct RadioStatus {
     double fps = 0;
     bool colour = false;
     quint64 dropped = 0, restarts = 0;
+    // viendo HDZero (fpv::VideoKind::Hdzero): locked es que llegan imagenes; su EVM (mas negativo, mejor) y los bancos
+    // que soft_deadline entrego tarde o danados (cmake/kepyur_patches.cmake, "soft")
+    bool hdzero = false;
+    double evmDb = 0;
+    quint64 lateBanks = 0, damagedBanks = 0;
 };
 
 // Analizador de canales: el espectro acumulado (fpv::SurveyBin), en dB sobre el suelo de ruido

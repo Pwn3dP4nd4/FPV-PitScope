@@ -62,6 +62,16 @@ void osdCases() {
     hdz.freqMHz = 5769;
     checkText(statustext::osd(w, &hdz), QStringLiteral("R4  5769 MHz  HDZero (digital, no picture)"),
               "OSD viendo HDZero: su canal, sin imagen");
+    // viendo HDZero (src/radio/hdz_watch.h): su canal, sin dudas entre bandas
+    RadioStatus hw = watching(5769);
+    hw.hdzero = true;
+    hw.snrDb = -1;
+    checkText(statustext::osd(hw, &hdz), QStringLiteral("R4  5769 MHz  HDZero: no picture yet"),
+              "OSD viendo HDZero, aun sin imagen");
+    hw.locked = true;
+    hw.colour = true;
+    hw.videoStd = QStringLiteral("HDZero");
+    checkText(statustext::osd(hw, nullptr), QStringLiteral("R4  5769 MHz  HDZero"), "OSD viendo HDZero con imagen");
     Pilot dji;
     dji.digital = QStringLiteral("dji");
     dji.freqMHz = 5769;
@@ -113,6 +123,17 @@ void infoCases() {
               QStringLiteral("chip: rtl8812bu  USB 3\nmode: watch  rx: running\n20 MS/s (fallback)  lock 95%  59.9 fps\n"
                              "dropped: 1  restarts: 2"),
               "info desarrollador viendo: stream, enganche y perdidas");
+    RadioStatus devHdz = dev;
+    devHdz.hdzero = true;
+    devHdz.fallback = false;
+    devHdz.msps = 40;
+    devHdz.evmDb = -24.06;
+    devHdz.lateBanks = 35;
+    devHdz.damagedBanks = 7;
+    checkText(statustext::info(devHdz, true),
+              QStringLiteral("chip: rtl8812bu  USB 3\nmode: watch  rx: running\n40 MS/s  lock 95%  59.9 fps\n"
+                             "dropped: 1  restarts: 2\nHDZero: EVM -24.1 dB  late banks: 35  damaged: 7"),
+              "info desarrollador viendo HDZero: EVM y bancos tarde y danados");
     dev.mode = QStringLiteral("scan");
     dev.usb3 = false;
     dev.rxError = QStringLiteral("timeout");

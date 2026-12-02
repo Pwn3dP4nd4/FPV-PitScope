@@ -12,6 +12,11 @@
 namespace {
 int failures = 0;
 
+void check(bool ok, const char *what) {
+    std::printf("%-60s %s\n", what, ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
 // el nombre con que sale en las listas un piloto en mhz; digital: Pilot::digital ("" = analogico)
 void expectLabel(double mhz, const char *digital, const char *want) {
     Pilot p;
@@ -44,6 +49,21 @@ int main(int argc, char **argv) {
     expectLabel(5768.5, "dji", "");
     expectLabel(5804.5, "dji", "");
     expectLabel(5695, "digital", "");
+
+    // que HDZero se puede ver y en que frecuencia: la del canal (el decodificador la necesita a 1-2 MHz), solo el
+    // ancho normal (el estrecho no se ha probado) y solo con canal
+    const auto watchable = [](const char *kind, double mhz, const char *name) {
+        Pilot p;
+        p.digital = QString::fromLatin1(kind);
+        p.freqMHz = mhz;
+        p.name = QString::fromLatin1(name);
+        return chnames::hdzeroWatchMHz(p);
+    };
+    check(watchable("hdzero", 5657.2, "R1") == 5658, "HDZero en R1: se ve en 5658, no en lo medido");
+    check(watchable("hdzero", 5705.4, "E1") == 5705, "HDZero en E1: 5705");
+    check(watchable("hdzero_narrow", 5740.8, "F1") == 0, "HDZero estrecho: no (sin probar)");
+    check(watchable("hdzero", 5780, "") == 0, "HDZero sin canal: no");
+    check(watchable("dji", 5768.5, "") == 0 && watchable("", 5769, "R4") == 0, "DJI y analogico: no");
 
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
