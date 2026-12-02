@@ -2,6 +2,7 @@
 // provocar (siempre empieza seq de cero al reiniciar, y sus ordenes llegan cuando quieren):
 //   - una orden que llega mientras se procesa el ultimo paso de un escaneo o de un barrido
 //   - un reinicio del flujo en mitad de la captura de un paso: wsdr cambia gen y sigue con seq (BankMeta)
+//   - un flujo continuo que se reinicia siempre antes de acabar la captura (8812BU a 40 MS/s en algunos puertos USB 3)
 //   radio_stream_test fm.cs16     (digital_scan_test --write fm.cs16 fm 5769 20); sale con 1 si algo falla
 // Para dar la orden justo en el ultimo paso se usa el log: "scan: ... VIDEO" sale en el hilo DSP, sin bloqueos, despues
 // de comprobar la senal y antes de acabar el paso.
@@ -23,6 +24,8 @@
 namespace {
 std::vector<int16_t> g_rec;                // I,Q (valor << 4), 40 MS/s
 std::atomic<bool> g_break_run{false};      // cada flujo nuevo se estropea y se reinicia una vez
+std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada kBreakEvery bancos, sin fin
+constexpr int kBreakEvery = 150;           // medido con el 8812BU en AMD 1022:43D5: falla antes del banco ~200
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
@@ -89,6 +92,7 @@ void Receiver::worker() {
         broken = false;
       }
     }
+    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % kBreakEvery == 0) m.gen = ++_gen;
     if (g_break_run && !broken && run_banks == kGoodBanks + kNoiseBanks) {
       m.gen = ++_gen;
       broken = true;
@@ -189,6 +193,28 @@ int main(int argc, char **argv) {
     check(done, "reinicio en mitad de la captura: el escaneo acaba");
     check(done && radio.pilots().size() == 1, "reinicio en mitad de la captura: encuentra el VTX");
   }
+
+  // el paso que comprueba un VTX necesita ~550 bancos seguidos (espera, espectro y 90 ms de captura); si el flujo
+  // continuo nunca llega (medido: 89 reinicios en 30 s y ningun barrido), el paso se deja y el resto sigue
+  g_break_run = false;
+  g_break_always = true;
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.scan();
+    const bool done = wait_for([&] { return !has(radio.status_json(), "\"mode\":\"scan\""); }, 20);
+    check(done, "flujo continuo que siempre se reinicia: el escaneo acaba");
+  }
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.survey();
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2"); }, 20);
+    check(swept, "flujo continuo que siempre se reinicia: el analizador sigue barriendo");
+  }
+  g_break_always = false;
 
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
   return failures ? 1 : 0;

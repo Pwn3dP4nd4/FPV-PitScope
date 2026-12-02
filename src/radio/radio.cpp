@@ -48,6 +48,10 @@ constexpr double kStep = 20e6;       // a hump up to ~13 MHz wide is fully insid
 constexpr double kCapture = 0.09;    // s of IQ per scan step (60 ms acquisition + ~300 lines)
 constexpr double kPsdSpan = 0.012;   // s of it for the spectrum
 constexpr int kSettleBanks = 40;     // ~8 ms after a retune (chip AGC)
+// A scan step needs ~550 contiguous banks (settle, spectrum, kCapture). A link that cannot carry 40 MS/s never
+// gets there and every restart starts the step over: after this many restarts in one step it is skipped. Measured
+// (8812BU on AMD 1022:43D5): the stream fails before bank ~200 every time, 89 restarts in 30 s and no sweep.
+constexpr int kStepRestarts = 3;
 // A watch at 40 MS/s that restarts this often falls back to 20 MS/s (same picture: the BW20 RX filter is
 // +-10 MHz either way). A link that cannot carry 40 MS/s restarts every 0.2-0.3 s (Chrome's WebUSB: ~14k
 // transfers/s against the 24.4k needed); a healthy one runs minutes without one.
@@ -405,6 +409,7 @@ void Radio::start_scan() {
   _step = 0;
   _cap.clear();
   _phase = StepPhase::Retuned;
+  _step_restarts = 0;
   _pass = SurveyPass::Gapped;
   _cut_steps.clear();
   _whole_spans.clear();
@@ -699,7 +704,10 @@ void Radio::handle_scan(Bank &b) {
   if (_step >= _plan.size()) return;
   const double req = _plan[_step];
   if (std::fabs(b.centre_hz + b.shift_hz - req) > 1e3 || b.fs != kFs) return;
-  if (!capture(b)) return;
+  if (!capture(b)) {
+    if (_step_restarts >= kStepRestarts) skip_step(req);
+    return;
+  }
   if (_phase == StepPhase::Spectrum && !spectrum_step(req)) return;
   scan_step_done();
 }
@@ -711,6 +719,7 @@ bool Radio::capture(const Bank &b) {
   // and the chip settles again, so the step starts over
   if (b.gen != _cap_gen) {
     _cap_gen = b.gen;
+    if (_phase != StepPhase::Retuned) _step_restarts++;  // not the restart of its own retune
     _phase = StepPhase::Retuned;
   }
   if (_phase == StepPhase::Retuned) {
@@ -981,18 +990,26 @@ void Radio::end_scan() {
   _mode_epoch++;
 }
 
-void Radio::scan_step_done() {
+void Radio::skip_step(double req) {
+  KP_LOGW("scan: %.1f MHz: the stream restarted %d times in this step, skipped", req / 1e6, _step_restarts);
+  _humps.clear();
+  // its spectrum (and the digital scan's analyse) was taken only if the survey was taking it again, streaming
+  scan_step_done(_pass != SurveyPass::Gapped);
+}
+
+void Radio::scan_step_done(bool measured) {
   const double centre = _cap_centre;  // the samples are centred on the hardware centre, not the request
   // start the next retune now; the chip settles while this step is analysed
   const bool recheck = _pass != SurveyPass::Gapped;
   _pass = SurveyPass::Gapped;  // survey: back to gapped
+  _step_restarts = 0;
   _step++;
   if (_step < _plan.size()) {
     tune(_plan[_step], 1);
     _phase = StepPhase::Retuned;
   }
   std::vector<SurveyKnown> checked;
-  const std::vector<Pilot> found = step_pilots(centre, recheck, checked);
+  const std::vector<Pilot> found = measured ? step_pilots(centre, recheck, checked) : std::vector<Pilot>{};
   const bool done = _step >= _plan.size();
   bool restart = false;
   {
