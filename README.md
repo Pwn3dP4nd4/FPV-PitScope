@@ -373,7 +373,7 @@ someone else's video without permission may breach their privacy or the confiden
 
 ## Logo
 
-`assets/logo.svg` (an FPV quad transmitting). After changing it, `scripts/make-icons.sh` regenerates
+`assets/logo.svg` (the analyser with one peak per pilot on air). After changing it, `scripts/make-icons.sh` regenerates
 `assets/icons/app-*.png` and `app.ico` (it needs the Qt SVG module only for that; the program doesn't).
 
 ## Translations
