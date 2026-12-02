@@ -1,0 +1,68 @@
+// Ajustes de la aplicacion (src/app_settings.h) tras el cambio de nombre: el .ini del nombre anterior se copia al
+// nuevo la primera vez, y nunca pisa uno que ya exista.
+//   app_settings_test       sale con 1 si algun caso falla
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QSettings>
+
+#include <cstdio>
+#include <string>
+
+#include "app_settings.h"
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    std::printf("%-66s %s\n", what.c_str(), ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
+QSettings iniOf(const char *name) {
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(name), QString::fromLatin1(name));
+}
+}  // namespace
+
+int main(int argc, char **argv) {
+    QCoreApplication app(argc, argv);
+    QDir root(QDir::tempPath() + QStringLiteral("/app_settings_test"));
+    root.removeRecursively();
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, root.path());
+
+    // un usuario de la version anterior: su .ini con el nombre viejo
+    {
+        QSettings old = iniOf(kLegacyAppName);
+        old.setValue("ui/lang", "es");
+        old.setValue("analyzer/memory", 20);
+    }
+    const QString oldPath = iniOf(kLegacyAppName).fileName();
+    const QString newPath = iniOf(kAppName).fileName();
+    check(QString::fromLatin1(kAppName) == QStringLiteral("FPV-PitScope"), "la app se llama FPV-PitScope");
+    check(newPath.contains(QStringLiteral("FPV-PitScope")), "el .ini nuevo lleva el nombre nuevo");
+
+    QSettings &s = appSettings();
+    check(s.fileName() == newPath, "appSettings() usa el .ini del nombre nuevo");
+    check(s.value("ui/lang").toString() == QStringLiteral("es"), "conserva el idioma del .ini anterior");
+    check(s.value("analyzer/memory").toInt() == 20, "conserva los demas ajustes del .ini anterior");
+    check(QFile::exists(oldPath), "el .ini anterior no se borra (volver a la version vieja)");
+
+    // con el .ini nuevo ya escrito, el anterior no lo pisa
+    {
+        QSettings old = iniOf(kLegacyAppName);
+        old.setValue("ui/lang", "en");
+    }
+    s.setValue("ui/lang", "es");
+    s.sync();
+    check(!copyLegacySettings(oldPath, newPath), "con el .ini nuevo, no se copia el anterior");
+    check(iniOf(kAppName).value("ui/lang").toString() == QStringLiteral("es"), "y el nuevo queda como estaba");
+
+    // sin .ini anterior (instalacion nueva) no se crea nada
+    const QString none = root.filePath(QStringLiteral("nada/nada.ini"));
+    const QString fresh = root.filePath(QStringLiteral("nuevo/nuevo.ini"));
+    check(!copyLegacySettings(none, fresh) && !QFile::exists(fresh), "sin .ini anterior no se crea ninguno");
+
+    root.removeRecursively();
+    std::printf("%s\n", failures ? "HAY FALLOS" : "TODO OK");
+    return failures ? 1 : 0;
+}

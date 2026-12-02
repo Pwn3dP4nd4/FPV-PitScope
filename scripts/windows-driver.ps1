@@ -1,4 +1,4 @@
-# FPVDesktopWiFiReceiver - driver WinUSB para el adaptador RTL8812BU (sustituye a Zadig). Windows 10/11.
+# FPV-PitScope - driver WinUSB para el adaptador RTL8812BU (sustituye a Zadig). Windows 10/11.
 #
 #   Ejecutar como administrador (PowerShell -> "Ejecutar como administrador"):
 #     (o desde la app: Archivo > Instalar driver del adaptador)
@@ -9,19 +9,24 @@
 #     powershell -ExecutionPolicy Bypass -File scripts\windows-driver.ps1 -Uninstall      quitarlo todo
 #
 # Que hace al instalar:
-#   1. Crea un certificado de firma de codigo local ("FPVDesktopWiFiReceiver local driver signing").
+#   1. Crea un certificado de firma de codigo local ("FPV-PitScope local driver signing").
 #   2. Firma con el el catalogo del INF (packaging\windows\driver) y BORRA la clave privada: el certificado ya no
 #      puede firmar nada mas.
 #   3. Anade el certificado publico a "Entidades de certificacion raiz de confianza" y "Editores de confianza"
 #      del equipo (Windows solo instala drivers firmados por alguien de confianza). Es lo mismo que hace Zadig.
 #   4. Instala el driver con pnputil. Windows lo preferira al driver Realtek en cada enchufado (ver el INF).
 # -Uninstall quita el driver y el certificado. El adaptador vuelve a su driver Realtek al reenchufarlo.
+# Instalar y -Uninstall quitan tambien el driver y el certificado del nombre anterior de la app
+# (FPVDesktopWiFiReceiver, hasta la 0.14): si no, aquel certificado se quedaria como raiz de confianza.
 #   -InfSha256 <hex>: el SHA-256 que tiene que tener el INF (la app lo pasa: el de su version); si no es ese, no
 #                     se instala nada
 param([switch]$Uninstall, [switch]$Status, [switch]$RemoveZadig, [string]$InfSha256)
 $ErrorActionPreference = 'Stop'
-$CertSubject = 'CN=FPVDesktopWiFiReceiver local driver signing'
-$InfName = 'fpvdesktopwifireceiver_winusb.inf'
+$CertSubject = 'CN=FPV-PitScope local driver signing'
+$InfName = 'fpv-pitscope_winusb.inf'
+# tambien los del nombre anterior de la app, para quitarlos
+$OurCertSubjects = @($CertSubject, 'CN=FPVDesktopWiFiReceiver local driver signing')
+$OurInfNames = @($InfName, 'fpvdesktopwifireceiver_winusb.inf')
 # Junto al script (carpeta driver\ de la version portable) o en el repositorio
 $InfSrc = @((Join-Path $PSScriptRoot $InfName), (Join-Path $PSScriptRoot "..\packaging\windows\driver\$InfName")) |
     Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -39,7 +44,9 @@ function Show-Adapter {
     }
 }
 
-function Get-OurDrivers { Get-WindowsDriver -Online | Where-Object { $_.OriginalFileName -like "*\$InfName" } }
+function Get-OurDrivers {
+    Get-WindowsDriver -Online | Where-Object { $OurInfNames -contains (Split-Path -Leaf $_.OriginalFileName) }
+}
 function Get-ZadigDrivers {
     Get-WindowsDriver -Online | Where-Object { $_.ProviderName -eq 'libwdi' -and $_.OriginalFileName -like '*\802.11ac_nic.inf' }
 }
@@ -49,7 +56,7 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 if ($Status) {
     Show-Adapter
     if ($isAdmin) {
-        Write-Host ("Driver FPVDesktopWiFiReceiver instalado: {0}" -f [bool](Get-OurDrivers))
+        Write-Host ("Driver FPV-PitScope instalado: {0}" -f [bool](Get-OurDrivers))
         Write-Host ("Copias de Zadig en el almacen: {0}" -f @(Get-ZadigDrivers).Count)
     }
     exit 0
@@ -64,7 +71,8 @@ if ($Uninstall) {
         pnputil /delete-driver $d.Driver /uninstall /force | Out-Host
     }
     foreach ($store in 'Root', 'TrustedPublisher') {
-        Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Subject -eq $CertSubject } | ForEach-Object {
+        $ours = Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $OurCertSubjects -contains $_.Subject }
+        $ours | ForEach-Object {
             Write-Host "Quitando certificado de $store ($($_.Thumbprint))"
             Remove-Item $_.PSPath
         }
@@ -78,7 +86,7 @@ if (-not $InfSrc) { Write-Error "No encuentro $InfName junto al script ni en pac
 # Carpeta de trabajo que solo pueden tocar los administradores y SYSTEM: el INF que se firma e instala no se puede
 # cambiar entre la comprobacion y la firma (el %TEMP% del usuario, y la carpeta de la app, los puede escribir el).
 # Nace ya cerrada (y de los administradores): si se cerrara despues de crearla, antes se podrian meter ficheros
-$work = Join-Path ([Environment]::GetFolderPath('Windows')) ("Temp\fpvdwr-driver-" + [guid]::NewGuid().ToString('N'))
+$work = Join-Path ([Environment]::GetFolderPath('Windows')) ("Temp\fpv-pitscope-driver-" + [guid]::NewGuid().ToString('N'))
 $acl = New-Object System.Security.AccessControl.DirectorySecurity
 $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')  # Administradores, SYSTEM
 [void][System.IO.Directory]::CreateDirectory($work, $acl)
@@ -88,12 +96,12 @@ try {
         $got = (Get-FileHash -Algorithm SHA256 (Join-Path $work $InfName)).Hash
         if ($got -ne $InfSha256) { Write-Error "El INF no es el de esta version (SHA-256 $got): no se instala." }
     }
-    $cat = Join-Path $work 'fpvdesktopwifireceiver_winusb.cat'
+    $cat = Join-Path $work 'fpv-pitscope_winusb.cat'
     New-FileCatalog -Path $work -CatalogFilePath $cat -CatalogVersion 2.0 | Out-Null
 
-    # Certificado nuevo en cada instalacion; el de una instalacion anterior se sustituye
+    # Certificado nuevo en cada instalacion; el de una instalacion anterior (tambien del nombre viejo) se sustituye
     foreach ($store in 'Root', 'TrustedPublisher') {
-        Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Subject -eq $CertSubject } | Remove-Item
+        Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $OurCertSubjects -contains $_.Subject } | Remove-Item
     }
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $CertSubject -CertStoreLocation Cert:\CurrentUser\My `
         -KeyExportPolicy NonExportable -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(20)
@@ -113,7 +121,7 @@ try {
     $check = Get-AuthenticodeSignature $cat
     Write-Host "Catalogo firmado: $($check.Status)"
 
-    foreach ($d in Get-OurDrivers) { pnputil /delete-driver $d.Driver /force | Out-Null }  # version anterior
+    foreach ($d in Get-OurDrivers) { pnputil /delete-driver $d.Driver /force | Out-Null }  # anterior o del nombre viejo
     Write-Host 'Instalando el driver...'
     pnputil /add-driver (Join-Path $work $InfName) /install | Out-Host
     # 0 = instalado, 3010 = instalado (pide reiniciar), 259 (ERROR_NO_MORE_ITEMS) = paquete anadido pero ningun

@@ -1,3 +1,4 @@
+#include "app_name.h"
 #include "main_window.h"
 #include "stub_backend.h"
 #ifdef KP_WITH_RADIO
@@ -36,9 +37,9 @@ void file_sink(kp::LogLevel l, const char *line) {
 }
 
 void setupApplication() {
-    QApplication::setApplicationName(QStringLiteral("FPVDesktopWiFiReceiver"));
+    QApplication::setApplicationName(QString::fromLatin1(kAppName));
     QApplication::setApplicationVersion(QStringLiteral(KP_VERSION));
-    QApplication::setDesktopFileName(QStringLiteral("FPVDesktopWiFiReceiver"));  // Wayland: icono del .desktop
+    QApplication::setDesktopFileName(QString::fromLatin1(kAppName));  // Wayland: icono del .desktop
     QIcon icon;
     for (int n : {16, 24, 32, 48, 64, 128, 256}) icon.addFile(QStringLiteral(":/icons/app-%1.png").arg(n), QSize(n, n));
     QApplication::setWindowIcon(icon);
@@ -59,8 +60,8 @@ struct Options {
 Options parseOptions(const QApplication &app) {
     QCommandLineParser cli;
     cli.setApplicationDescription(QCoreApplication::translate(
-        "main", "FPVDesktopWiFiReceiver: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. "
-                "Without options it connects the adapter on startup (configurable in Options)."));
+        "main", "%1: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. "
+                "Without options it connects the adapter on startup (configurable in Options).").arg(kAppName));
     cli.addHelpOption();
     cli.addVersionOption();
     QCommandLineOption demo(QStringLiteral("demo"), QCoreApplication::translate("main", "No hardware: simulated video and pilots"));
@@ -96,11 +97,11 @@ Options parseOptions(const QApplication &app) {
 void openLog(bool verbose) {
     const QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QDir().mkpath(logDir);
-    const QString logPath = logDir + "/FPVDesktopWiFiReceiver.log";
+    const QString logPath = logDir + QLatin1Char('/') + kAppName + QStringLiteral(".log");
     g_log = std::fopen(QFile::encodeName(logPath).constData(), "a");
     kp::set_log_sink(file_sink);
     kp::set_log_debug(verbose);
-    KP_LOGI("FPVDesktopWiFiReceiver %s start, log %s", KP_VERSION, qPrintable(logPath));
+    KP_LOGI("%s %s start, log %s", kAppName, KP_VERSION, qPrintable(logPath));
 }
 
 void closeLog() {

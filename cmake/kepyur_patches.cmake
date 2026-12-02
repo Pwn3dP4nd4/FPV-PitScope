@@ -49,7 +49,7 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
   [=[    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
 ]=]
-  [=[    // [FPVDesktopWiFiReceiver, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
+  [=[    // [FPV-PitScope, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
     // bulk-IN path locks up (C2H request stuck, r294 BIT16) and every restart then misses its first packet.
     // Turning the RX DMA off and on in REG_CR recovers it in ~10 ms (measured: 3 of 3 lock-ups on Windows,
     // AMD 1022:43D5), where otherwise only a full re-init did. Only after a timeout: the stream is stopped.
@@ -75,7 +75,7 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
   [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
 ]=]
-  [=[    // [FPVDesktopWiFiReceiver, added at build time] allow_gapped: gapped at any rate (channel survey)
+  [=[    // [FPV-PitScope, added at build time] allow_gapped: gapped at any rate (channel survey)
     c.gapped = cur.rate_sel < _caps.min_rate_sel || cur.allow_gapped;
 ]=])
 # Con ganancia fija, set() no reinicia el flujo si solo cambia la ganancia: la aplica el flujo en marcha, pero solo
@@ -86,7 +86,7 @@ _kp_change(gapped third_party/wifi-sdr/src/receiver.h
   [=[    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping;
 ]=]
   [=[    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping &&
-           !x.allow_gapped; // [FPVDesktopWiFiReceiver, added at build time] gapped runs do not follow it
+           !x.allow_gapped; // [FPV-PitScope, added at build time] gapped runs do not follow it
 ]=])
 
 # ---- linksys -----------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ _kp_change(linksys third_party/wifi-sdr/src/session.h
   [=[inline constexpr UsbAlias kUsbAliases[] = {
 ]=]
   [=[inline constexpr UsbAlias kUsbAliases[] = {
-    {0x13b1, 0x0045, kPid8812bu}, // [FPVDesktopWiFiReceiver, added at build time] Linksys WUSB6300 V2
+    {0x13b1, 0x0045, kPid8812bu}, // [FPV-PitScope, added at build time] Linksys WUSB6300 V2
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)

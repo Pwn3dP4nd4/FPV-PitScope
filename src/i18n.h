@@ -2,7 +2,7 @@
 #include <QString>
 
 // Idioma de la interfaz. Los textos del codigo estan en ingles; el espanol va en
-// translations/FPVDesktopWiFiReceiver_es.ts, compilado (.qm) dentro del ejecutable.
+// translations/FPV-PitScope_es.ts, compilado (.qm) dentro del ejecutable.
 namespace i18n {
 
 // Ajuste guardado: "" = idioma del sistema, "en", "es".

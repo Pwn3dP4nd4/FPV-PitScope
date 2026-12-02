@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "analyzer_driver.h"
+#include "app_name.h"
 #include "elrs_analyzer.h"
 #include "stub_backend.h"
 #include "theme.h"
@@ -39,8 +40,8 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::tempPath() + QStringLiteral("/elrs_shot"));
     theme::apply(look);  // tras setPath: guarda el ajuste en el .ini de la captura
     {
-        QSettings s(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("FPVDesktopWiFiReceiver"),
-                    QStringLiteral("FPVDesktopWiFiReceiver"));
+        QSettings s(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(kAppName),
+                    QString::fromLatin1(kAppName));
         s.setValue("elrs/use", use);
         s.setValue("elrs/region", eu ? 1 : 0);
         s.setValue("elrs/pilots", pilots);

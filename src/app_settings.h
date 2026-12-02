@@ -1,12 +1,33 @@
 #pragma once
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QSettings>
 #include <QString>
 
-// El .ini de la aplicacion: %APPDATA%\FPVDesktopWiFiReceiver (Windows) o ~/.config/FPVDesktopWiFiReceiver (Linux).
+#include "app_name.h"
+
+// Copia el .ini del nombre anterior al del nombre nuevo si este aun no existe (la primera vez tras el cambio de
+// nombre). El anterior se deja: si se vuelve a la version vieja, sigue con sus ajustes. Devuelve si copio.
+inline bool copyLegacySettings(const QString &legacyPath, const QString &path) {
+    if (QFile::exists(path) || !QFile::exists(legacyPath)) return false;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    return QFile::copy(legacyPath, path);
+}
+
+// El .ini de la aplicacion: %APPDATA%\FPV-PitScope (Windows) o ~/.config/FPV-PitScope (Linux).
 // Uno solo por proceso (inline: la misma variable estatica en todas las unidades), compartido por la ventana
 // principal, los analizadores y los nombres de canal: lo que escribe uno lo ven los demas.
 inline QSettings &appSettings() {
-    static QSettings s(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("FPVDesktopWiFiReceiver"),
-                       QStringLiteral("FPVDesktopWiFiReceiver"));
+    static const bool copied = [] {
+        const auto iniOf = [](const char *name) {
+            return QSettings(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(name),
+                             QString::fromLatin1(name)).fileName();
+        };
+        return copyLegacySettings(iniOf(kLegacyAppName), iniOf(kAppName));
+    }();
+    (void)copied;
+    static QSettings s(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(kAppName),
+                       QString::fromLatin1(kAppName));
     return s;
 }

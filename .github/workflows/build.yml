@@ -37,7 +37,7 @@ jobs:
             libavformat-dev libavcodec-dev libavutil-dev
       - run: scripts/build.sh && scripts/package-linux.sh
       - name: Comprobar grabacion de video (FFmpeg enlazado)
-        run: ldd build/release/FPVDesktopWiFiReceiver | grep -q libavcodec
+        run: ldd build/release/FPV-PitScope | grep -q libavcodec
       - name: Tests (senales sinteticas, sin adaptador)
         run: bash scripts/run-tests.sh
       - name: Radio sin adaptador (grabaciones sinteticas en radio_sim)
@@ -47,12 +47,12 @@ jobs:
           DESTDIR="$PWD/stage" cmake --install build/release
           find stage -type f | sort
           test -f stage/etc/udev/rules.d/60-kepyur.rules
-          test -f stage/usr/local/share/applications/FPVDesktopWiFiReceiver.desktop
-          test -f stage/usr/local/share/icons/hicolor/256x256/apps/FPVDesktopWiFiReceiver.png
+          test -f stage/usr/local/share/applications/FPV-PitScope.desktop
+          test -f stage/usr/local/share/icons/hicolor/256x256/apps/FPV-PitScope.png
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: FPVDesktopWiFiReceiver-linux-x64
-          path: dist/FPVDesktopWiFiReceiver-linux
+          name: FPV-PitScope-linux-x64
+          path: dist/FPV-PitScope-linux
 
   windows:
     runs-on: windows-latest
@@ -90,8 +90,8 @@ jobs:
         run: bash scripts/radio-sim-test.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: FPVDesktopWiFiReceiver-windows-x64
-          path: dist/FPVDesktopWiFiReceiver
+          name: FPV-PitScope-windows-x64
+          path: dist/FPV-PitScope
 
   # Al publicar una etiqueta v* (git tag v0.2.0 && git push --tags): zip descargable en GitHub Releases
   release:
@@ -104,18 +104,18 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
       - name: Empaquetar
         run: |
-          (cd FPVDesktopWiFiReceiver-windows-x64 && zip -qr "../FPVDesktopWiFiReceiver-${GITHUB_REF_NAME}-windows-x64.zip" .)
-          chmod +x FPVDesktopWiFiReceiver-linux-x64/FPVDesktopWiFiReceiver
-          tar -C FPVDesktopWiFiReceiver-linux-x64 -czf "FPVDesktopWiFiReceiver-${GITHUB_REF_NAME}-linux-x64.tar.gz" --transform "s,^\.,FPVDesktopWiFiReceiver," .
+          (cd FPV-PitScope-windows-x64 && zip -qr "../FPV-PitScope-${GITHUB_REF_NAME}-windows-x64.zip" .)
+          chmod +x FPV-PitScope-linux-x64/FPV-PitScope
+          tar -C FPV-PitScope-linux-x64 -czf "FPV-PitScope-${GITHUB_REF_NAME}-linux-x64.tar.gz" --transform "s,^\.,FPV-PitScope," .
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'NOTES'
-          **English** — **Windows 10/11 x64:** unzip and double-click `FPVDesktopWiFiReceiver.exe`. The first time, install the adapter's WinUSB driver from the app (File > Install adapter driver; [README](https://github.com/${{ github.repository }}/blob/main/README.md#windows-1011), step 3). **Linux x64:** binary that needs the system's Qt 6, libusb and FFmpeg (libavcodec/libavformat, for video recording), plus the udev rule from the README.
+          **English** — **Windows 10/11 x64:** unzip and double-click `FPV-PitScope.exe`. The first time, install the adapter's WinUSB driver from the app (File > Install adapter driver; [README](https://github.com/${{ github.repository }}/blob/main/README.md#windows-1011), step 3). **Linux x64:** binary that needs the system's Qt 6, libusb and FFmpeg (libavcodec/libavformat, for video recording), plus the udev rule from the README.
 
-          **Español** — **Windows 10/11 x64:** descomprime y abre `FPVDesktopWiFiReceiver.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app (Archivo > Instalar driver del adaptador; [README](https://github.com/${{ github.repository }}/blob/main/README.es.md#windows-1011), paso 3). **Linux x64:** binario que necesita Qt 6, libusb y FFmpeg (libavcodec/libavformat, para grabar vídeo) del sistema, y la regla udev del README.
+          **Español** — **Windows 10/11 x64:** descomprime y abre `FPV-PitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app (Archivo > Instalar driver del adaptador; [README](https://github.com/${{ github.repository }}/blob/main/README.es.md#windows-1011), paso 3). **Linux x64:** binario que necesita Qt 6, libusb y FFmpeg (libavcodec/libavformat, para grabar vídeo) del sistema, y la regla udev del README.
           NOTES
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "FPVDesktopWiFiReceiver $GITHUB_REF_NAME" --notes-file notes.md \
-            FPVDesktopWiFiReceiver-*.zip FPVDesktopWiFiReceiver-*.tar.gz
+            --title "FPV-PitScope $GITHUB_REF_NAME" --notes-file notes.md \
+            FPV-PitScope-*.zip FPV-PitScope-*.tar.gz
