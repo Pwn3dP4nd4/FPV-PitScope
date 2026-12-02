@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Compila FPVDesktopWiFiReceiver. Linux, o Windows dentro de la consola "MSYS2 UCRT64".
+# Compila FPVPitScope. Linux, o Windows dentro de la consola "MSYS2 UCRT64".
 #   scripts/build.sh            backend real (adaptador RTL8812BU)
-#                               Linux:   build/release/FPVDesktopWiFiReceiver
-#                               Windows: dist/FPVDesktopWiFiReceiver/FPVDesktopWiFiReceiver.exe (compila en build/msys2,
+#                               Linux:   build/release/FPVPitScope
+#                               Windows: dist/FPVPitScope/FPVPitScope.exe (compila en build/msys2,
 #                                        cuyo .exe no lleva las DLL al lado y solo abre desde la consola de MSYS2)
 #   scripts/build.sh --demo     solo GUI + backend simulado (sin binutils MIPS ni libusb)
 #   scripts/build.sh --deps     instalar antes las dependencias del sistema (apt / pacman)
@@ -56,16 +56,16 @@ BUILD=build/release
 [ "$OS" = windows ] && BUILD=build/msys2  # no "release": su .exe no es el que se abre con doble clic (ese va a dist/)
 [ "$RADIO" = OFF ] && BUILD=build/demo
 cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release "${ARGS[@]}"
-cmake --build "$BUILD" --target FPVDesktopWiFiReceiver
+cmake --build "$BUILD" --target FPVPitScope
 if [ "$OS" = windows ]; then
   # Carpeta autocontenida (Qt, libusb, runtime): el .exe se abre con doble clic, sin MSYS2 ni consola
-  OUTDIR=dist/FPVDesktopWiFiReceiver
-  [ "$RADIO" = OFF ] && OUTDIR=dist/FPVDesktopWiFiReceiver-demo
+  OUTDIR=dist/FPVPitScope
+  [ "$RADIO" = OFF ] && OUTDIR=dist/FPVPitScope-demo
   scripts/deploy-windows.sh "$BUILD" "$OUTDIR"
   echo
-  echo "OK: $ROOT/$OUTDIR/FPVDesktopWiFiReceiver.exe  (doble clic para abrir)"
+  echo "OK: $ROOT/$OUTDIR/FPVPitScope.exe  (doble clic para abrir)"
 else
   echo
-  echo "OK: $ROOT/$BUILD/FPVDesktopWiFiReceiver   (instalar con menu e icono: sudo cmake --install $BUILD)"
+  echo "OK: $ROOT/$BUILD/FPVPitScope   (instalar con menu e icono: sudo cmake --install $BUILD)"
 fi
 exit 0

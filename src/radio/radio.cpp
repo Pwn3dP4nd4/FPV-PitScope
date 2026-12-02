@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// fpv::Radio: one RTL8812BU (wifi-sdr Receiver) + a DSP thread for FPVDesktopWiFiReceiver.
+// fpv::Radio: one RTL8812BU (wifi-sdr Receiver) + a DSP thread for FPVPitScope.
 // Derived from kepyur's native/radio/radio.cpp (https://github.com/gilankpam/kepyur, GPL-2.0), with this app's
 // additions as plain code: scan plans (set_scan_plan), the NTSC chroma comb (set_comb), digital signals in the
 // scan (set_digital_scan, src/kp_ext/digital_scan.cpp) and stream gaps in IQ recordings. The video DSP stays

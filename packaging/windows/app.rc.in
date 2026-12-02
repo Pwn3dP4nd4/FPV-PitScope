@@ -14,13 +14,13 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "FPVDesktopWiFiReceiver"
-      VALUE "FileDescription", "FPVDesktopWiFiReceiver - receptor FPV analogico 5.8 GHz"
+      VALUE "CompanyName", "FPVPitScope"
+      VALUE "FileDescription", "FPVPitScope - receptor FPV analogico 5.8 GHz"
       VALUE "FileVersion", "@PROJECT_VERSION@"
-      VALUE "InternalName", "FPVDesktopWiFiReceiver"
+      VALUE "InternalName", "FPVPitScope"
       VALUE "LegalCopyright", "GPL-2.0 (basado en kepyur, wifi-sdr y devourer)"
-      VALUE "OriginalFilename", "FPVDesktopWiFiReceiver.exe"
-      VALUE "ProductName", "FPVDesktopWiFiReceiver"
+      VALUE "OriginalFilename", "FPVPitScope.exe"
+      VALUE "ProductName", "FPVPitScope"
       VALUE "ProductVersion", "@PROJECT_VERSION@"
     END
   END
