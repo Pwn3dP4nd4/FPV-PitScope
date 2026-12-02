@@ -11,6 +11,7 @@
 #include <string>
 
 #include "analyzer_driver.h"
+#include "app_name.h"
 #include "elrs_analyzer.h"
 
 namespace {
@@ -56,8 +57,8 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::tempPath() + QStringLiteral("/elrs_window_test"));
     {
-        QSettings st(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("FPVDesktopWiFiReceiver"),
-                     QStringLiteral("FPVDesktopWiFiReceiver"));
+        QSettings st(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(kAppName),
+                     QString::fromLatin1(kAppName));
         st.setValue("elrs/use", 0);
         st.setValue("elrs/region", 0);
         st.setValue("elrs/pilots", 0);

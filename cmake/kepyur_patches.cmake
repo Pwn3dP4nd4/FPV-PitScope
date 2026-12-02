@@ -49,7 +49,7 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
   [=[    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
 ]=]
-  [=[    // [FPVDesktopWiFiReceiver, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
+  [=[    // [FPV-PitScope, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
     // bulk-IN path locks up (C2H request stuck, r294 BIT16) and every restart then misses its first packet.
     // Turning the RX DMA off and on in REG_CR recovers it in ~10 ms (measured: 3 of 3 lock-ups on Windows,
     // AMD 1022:43D5), where otherwise only a full re-init did. Only after a timeout: the stream is stopped.
@@ -75,7 +75,7 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
   [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
 ]=]
-  [=[    // [FPVDesktopWiFiReceiver, added at build time] allow_gapped: gapped at any rate (channel survey)
+  [=[    // [FPV-PitScope, added at build time] allow_gapped: gapped at any rate (channel survey)
     c.gapped = cur.rate_sel < _caps.min_rate_sel || cur.allow_gapped;
 ]=])
 # Con ganancia fija, set() no reinicia el flujo si solo cambia la ganancia: la aplica el flujo en marcha, pero solo
@@ -85,7 +85,7 @@ _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
 _kp_change(gapped third_party/wifi-sdr/src/receiver.h
   [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel; }]=]
   [=[return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel &&
-           !x.allow_gapped; } // [FPVDesktopWiFiReceiver, added at build time] gapped runs do not follow it]=])
+           !x.allow_gapped; } // [FPV-PitScope, added at build time] gapped runs do not follow it]=])
 
 # ---- linksys -----------------------------------------------------------------------------------------------
 # kUsbAliases es la unica lista de IDs USB de wifi-sdr (session.cpp, usbmode.cpp y src/usb3_switch.cpp la usan): el
@@ -95,7 +95,7 @@ _kp_change(linksys third_party/wifi-sdr/src/session.h
   [=[inline constexpr UsbAlias kUsbAliases[] = {
 ]=]
   [=[inline constexpr UsbAlias kUsbAliases[] = {
-    {0x13b1, 0x0045, kPid8812bu}, // [FPVDesktopWiFiReceiver, added at build time] Linksys WUSB6300 V2
+    {0x13b1, 0x0045, kPid8812bu}, // [FPV-PitScope, added at build time] Linksys WUSB6300 V2
 ]=])
 
 # ---- soft ---------------------------------------------------------------------------------------------------
@@ -110,7 +110,7 @@ _kp_change(soft third_party/wifi-sdr/src/stream88xx.h
   [=[  const std::atomic<int> *live_igi = nullptr;
 ]=]
   [=[  const std::atomic<int> *live_igi = nullptr;
-  // [FPVDesktopWiFiReceiver, added at build time] deliver a bank that ships late, or whose data packets the chip cut
+  // [FPV-PitScope, added at build time] deliver a bank that ships late, or whose data packets the chip cut
   // short (missing chunks zeroed), instead of faulting; fault after kMaxLateRun such banks in a row
   bool soft_deadline = false;
 ]=])
@@ -118,19 +118,19 @@ _kp_change(soft third_party/wifi-sdr/src/stream88xx.h
   [=[  bool pattern_bad = false; // synthetic: payload differs from the fill pattern
 ]=]
   [=[  bool pattern_bad = false; // synthetic: payload differs from the fill pattern
-  bool late = false;       // [FPVDesktopWiFiReceiver] soft_deadline: shipped past the deadline
-  bool damaged = false;    // [FPVDesktopWiFiReceiver] soft_deadline: data packets lost, missing chunks zeroed
+  bool late = false;       // [FPV-PitScope] soft_deadline: shipped past the deadline
+  bool damaged = false;    // [FPV-PitScope] soft_deadline: data packets lost, missing chunks zeroed
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/stream88xx.cpp
   [=[constexpr unsigned kStartRetries = 2;
 ]=]
   [=[constexpr unsigned kStartRetries = 2;
-constexpr unsigned kMaxLateRun = 64; // [FPVDesktopWiFiReceiver] soft_deadline: ~13 ms of bad banks at 40 MS/s
+constexpr unsigned kMaxLateRun = 64; // [FPV-PitScope] soft_deadline: ~13 ms of bad banks at 40 MS/s
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/stream88xx.cpp
   [=[    for (uint32_t seq = 0;; seq++) {
 ]=]
-  [=[    unsigned late_run = 0; // [FPVDesktopWiFiReceiver] soft_deadline: late / damaged banks in a row
+  [=[    unsigned late_run = 0; // [FPV-PitScope] soft_deadline: late / damaged banks in a row
     for (uint32_t seq = 0;; seq++) {
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/stream88xx.cpp
@@ -138,7 +138,7 @@ _kp_change(soft third_party/wifi-sdr/src/stream88xx.cpp
 ]=]
   [=[        if (part < 4 && _c.soft_deadline && static_cast<size_t>(d.len) == 24 + kTrailerPayload &&
             std::memcmp(d.data, trl_desc, 12) == 0) {
-          // [FPVDesktopWiFiReceiver] the trailer came while data was still due: the chip cut data packets short
+          // [FPV-PitScope] the trailer came while data was still due: the chip cut data packets short
           // (they arrived as strays). It still closes this bank (its seq is checked below): zero what is missing.
           for (int k = part; k < 4; k++)
             std::memset(bank.data() + chunk_off(k), 0, kChunk);
@@ -158,30 +158,30 @@ _kp_change(soft third_party/wifi-sdr/src/stream88xx.cpp
             if (!_c.soft_deadline || (!bi.damaged && ++late_run > kMaxLateRun))
               throw std::runtime_error("deadline: bank " + std::to_string(seq) + " ended " +
                                        std::to_string(bi.end_us) + " us after due");
-            bi.late = true; // [FPVDesktopWiFiReceiver] soft_deadline
+            bi.late = true; // [FPV-PitScope] soft_deadline
           } else if (!bi.damaged) {
             late_run = 0;
           }
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/receiver.h
   [=[  int depth = 0;        // bulk-IN]=]
-  [=[  bool soft_deadline = false; // [FPVDesktopWiFiReceiver, added at build time] StreamCfg::soft_deadline
+  [=[  bool soft_deadline = false; // [FPV-PitScope, added at build time] StreamCfg::soft_deadline
   int depth = 0;        // bulk-IN]=])
 _kp_change(soft third_party/wifi-sdr/src/receiver.h
   [=[  uint64_t banks = 0, restarts = 0;
 ]=]
   [=[  uint64_t banks = 0, restarts = 0;
-  uint64_t late_banks = 0, damaged_banks = 0; // [FPVDesktopWiFiReceiver] delivered by soft_deadline
+  uint64_t late_banks = 0, damaged_banks = 0; // [FPV-PitScope] delivered by soft_deadline
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/receiver.cpp
   [=[                             x.agc || live_gain(x) ? 0 : igi_for(x.gain_db, _caps.cu), x.depth);]=]
   [=[                             x.agc || live_gain(x) ? 0 : igi_for(x.gain_db, _caps.cu), x.depth,
-                             x.soft_deadline); // [FPVDesktopWiFiReceiver] soft_deadline: a new run]=])
+                             x.soft_deadline); // [FPV-PitScope] soft_deadline: a new run]=])
 _kp_change(soft third_party/wifi-sdr/src/receiver.cpp
   [=[    c.live_igi = live_gain(cur) ? &_live_igi : nullptr;
 ]=]
   [=[    c.live_igi = live_gain(cur) ? &_live_igi : nullptr;
-    c.soft_deadline = cur.soft_deadline; // [FPVDesktopWiFiReceiver, added at build time]
+    c.soft_deadline = cur.soft_deadline; // [FPV-PitScope, added at build time]
 ]=])
 _kp_change(soft third_party/wifi-sdr/src/receiver.cpp
   [=[    const auto on_bank = [&](const uint8_t *bank, const BankInfo &) {]=]
@@ -190,7 +190,7 @@ _kp_change(soft third_party/wifi-sdr/src/receiver.cpp
   [=[        _st.banks++;
 ]=]
   [=[        _st.banks++;
-        _st.late_banks += bi.late;       // [FPVDesktopWiFiReceiver] soft_deadline
+        _st.late_banks += bi.late;       // [FPV-PitScope] soft_deadline
         _st.damaged_banks += bi.damaged;
 ]=])
 

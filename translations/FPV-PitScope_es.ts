@@ -2110,8 +2110,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
 <context>
     <name>main</name>
     <message>
-        <source>FPVDesktopWiFiReceiver: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. Without options it connects the adapter on startup (configurable in Options).</source>
-        <translation>FPVDesktopWiFiReceiver: receptor FPV analógico de 5.8 GHz con un adaptador RTL8812BU. Sin opciones conecta el adaptador al abrir (configurable en Opciones).</translation>
+        <source>%1: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. Without options it connects the adapter on startup (configurable in Options).</source>
+        <translation>%1: receptor FPV analógico de 5.8 GHz con un adaptador RTL8812BU. Sin opciones conecta el adaptador al abrir (configurable en Opciones).</translation>
     </message>
     <message>
         <source>No hardware: simulated video and pilots</source>

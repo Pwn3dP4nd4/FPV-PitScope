@@ -4,6 +4,7 @@
 #include "elrs_analyzer.h"
 #include "main_window.h"
 #include "driver_install.h"
+#include "app_name.h"
 #include "app_settings.h"
 #include "icons.h"
 #include "pilot_card.h"
@@ -62,8 +63,7 @@
 #include "video_widget.h"
 
 namespace {
-const char *kAppName = "FPVDesktopWiFiReceiver";
-const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver";
+const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPV-PitScope";
 #ifdef _WIN32
 // WinUSB no sostiene de forma estable las ~24.400 transferencias/s de 40 MS/s (la version web de kepyur
 // tambien ve a 20). Misma imagen: el filtro RX deja +-10 MHz en ambos casos. El escaneo sigue a 40 MS/s.
@@ -795,8 +795,8 @@ void MainWindow::installDriver() {
     // driverinstall::command: ya como administrador, los comprueba y ejecuta una copia que no se puede cambiar.
     const QString scriptDir = QFileInfo(script).absolutePath();
     QString inf;
-    for (const QString &c : {scriptDir + QStringLiteral("/fpvdesktopwifireceiver_winusb.inf"),
-                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpvdesktopwifireceiver_winusb.inf")})
+    for (const QString &c : {scriptDir + QStringLiteral("/fpv-pitscope_winusb.inf"),
+                             scriptDir + QStringLiteral("/../packaging/windows/driver/fpv-pitscope_winusb.inf")})
         if (QFileInfo::exists(c)) {
             inf = c;
             break;
@@ -1216,7 +1216,7 @@ void MainWindow::writeSigmfMeta(const QJsonObject &rec) {
         {"core:sample_rate", fs},
         {"core:version", "1.0.0"},
         {"core:dataset", QFileInfo(recPrefix_ + ".cs16").fileName()},
-        {"core:recorder", QStringLiteral("FPVDesktopWiFiReceiver %1").arg(KP_VERSION)},
+        {"core:recorder", QStringLiteral("%1 %2").arg(kAppName, KP_VERSION)},
         {"core:hw", "RTL8812BU (RTL8822B baseband logic-analyser tap via wifi-sdr), 12-bit samples << 4"},
         {"core:description", QStringLiteral("Watched %1 MHz (%2)").arg(recPilot_.freqMHz, 0, 'f', 1)
                                  .arg(recPilot_.isDigital() ? recPilot_.digital : QStringLiteral("analog"))},
