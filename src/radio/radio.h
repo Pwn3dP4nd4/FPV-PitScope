@@ -143,7 +143,8 @@ private:
   void survey_step(const std::vector<cf> &x, double req, const SurveyView &sv);  // measure and merge into _grid
   void skip_known_humps();  // survey: humps checked in the last few sweeps, not again
   void handle_test(Bank &b);
-  void scan_step_done();
+  void scan_step_done(bool measured = true);  // measured: the step's spectrum was taken (skip_step)
+  void skip_step(double req);  // the stream keeps restarting in this step (kStepRestarts): on without it
   // ---- scan_step_done(), in parts ----
   struct SurveyKnown;
   // the pilots of this step: its humps with video (sync check) and the digital scan's; recheck: what each check
@@ -232,6 +233,7 @@ private:
   };
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
+  int _step_restarts = 0;  // stream restarts while taking the current step
   uint64_t _cap_last_seq = 0;
   uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
   std::vector<std::complex<int16_t>> _cap;
