@@ -670,9 +670,9 @@ void MainWindow::retranslate() {
     devModeAct_->setText(tr("&Developer mode"));
     devModeAct_->setToolTip(tr("Shows sample rate, gain, IQ recording and the receiver's technical data"));
     expModeAct_->setText(tr("E&xperimental mode (HDZero)"));
-    expModeAct_->setToolTip(tr("Features not yet tested with real equipment: the scan also lists digital signals "
-                               "(HDZero, others) without showing their video, so you can see which channels are "
-                               "taken and record their signal in developer mode"));
+    expModeAct_->setToolTip(tr("Features still being tested: the scan also lists digital signals (HDZero, others), so "
+                               "you can see which channels are taken and record their signal in developer mode, "
+                               "and clicking an HDZero one shows its video (40 MS/s, USB 3)"));
     onConnectSection_->setText(tr("When Video is first opened"));
     resumeLastAct_->setText(tr("Go back to the &last channel"));
     scanAct_->setText(tr("&Scan the bands"));

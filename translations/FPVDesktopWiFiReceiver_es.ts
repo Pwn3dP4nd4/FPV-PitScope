@@ -1317,10 +1317,6 @@ S: captura   R: grabar vídeo</translation>
         <translation>Modo e&amp;xperimental (HDZero)</translation>
     </message>
     <message>
-        <source>Features not yet tested with real equipment: the scan also lists digital signals (HDZero, others) without showing their video, so you can see which channels are taken and record their signal in developer mode</source>
-        <translation>Funciones aún sin probar con equipos reales: el escaneo lista también las señales digitales (HDZero y otras) sin mostrar su vídeo, para ver qué canales están ocupados y grabar su señal en el modo desarrollador</translation>
-    </message>
-    <message>
         <source>When Video is first opened</source>
         <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
@@ -1375,6 +1371,10 @@ S: captura   R: grabar vídeo</translation>
     <message>
         <source>Connect adapter</source>
         <translation>Conectar adaptador</translation>
+    </message>
+    <message>
+        <source>Features still being tested: the scan also lists digital signals (HDZero, others), so you can see which channels are taken and record their signal in developer mode, and clicking an HDZero one shows its video (40 MS/s, USB 3)</source>
+        <translation>Funciones aún en pruebas: el escaneo también lista las señales digitales (HDZero y otras), para ver qué canales están ocupados y grabar su señal en modo desarrollador, y un clic en una HDZero muestra su vídeo (40 MS/s, USB 3)</translation>
     </message>
     <message>
         <source>Connecting to the adapter...</source>

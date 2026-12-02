@@ -9,15 +9,15 @@ de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
-- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. El vídeo HDZero **no** se decodifica: solo se
-  detecta su señal y se puede grabar en IQ ([detalles](#hdzero-experimental)).
+- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero, experimental** (con el
+  decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero-experimental)).
 
 Es una app Qt 6 independiente basada en [kepyur](https://github.com/gilankpam/kepyur) (de gilankpam), no su versión de
 escritorio. El decodificador de vídeo analógico es el de kepyur, en la versión fijada en `third_party/kepyur`; la
 radio (`src/radio`) es propia, derivada de la de kepyur, y maneja el adaptador con
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
 
-**Para ver HDZero, o para usar un móvil o unas gafas, usa kepyur:** recibe analógico y HDZero en Android y Meta Quest
+**Para un móvil o unas gafas, o HDZero con las dos antenas y su OSD, usa kepyur:** recibe analógico y HDZero en Android y Meta Quest
 3 / 3S y puede combinar las dos antenas del adaptador (esta app usa una). También tiene una versión web para Chrome y
 Edge, solo con analógico.
 
@@ -216,8 +216,8 @@ español, inglés en otro caso).
   y el analizador). Elegir un canal en el desplegable cuenta igual.
   Con **Opciones → Modo experimental (HDZero)** activado, las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz), *HDZero estrecho* (17 MHz,
   modo 540p60) u otra señal digital con su ancho (DJI, Walksnail...). Solo las HDZero llevan nombre de canal; de las
-  demás salen sus MHz. Su vídeo no se puede ver (ver
-  [HDZero](#hdzero-experimental)); sirve para saber qué canales están ocupados y para grabar su señal.
+  demás salen sus MHz. Un clic en una *HDZero* muestra su vídeo (ver [HDZero](#hdzero-experimental)); el de las
+  demás no se puede ver: sirven para saber qué canales están ocupados y para grabar su señal.
 - **Opciones → Modo desarrollador** (desactivado por defecto, se recuerda) muestra lo que un usuario normal no
   necesita: muestreo 40/20 MS/s y ganancia (AGC o fija), **Grabar IQ 5 s** (guarda
   `Documentos/FPVDesktopWiFiReceiver/rec-*.cs16` + `.json`, reproducible con `kp_replay` de kepyur, y un
@@ -333,7 +333,8 @@ de lo que mide (2402–2482 MHz). La lógica está en `src/elrs_advisor.cpp` (ba
 ## HDZero (experimental)
 
 HDZero es un sistema de vídeo **digital** (OFDM de unos 27 MHz, con un códec propio de Divimath, sin
-documentación pública). Este programa **no decodifica su vídeo** (kepyur sí, en Android y Quest).
+documentación pública). Este programa lo decodifica con el **decodificador de kepyur** (`native/dsp/hdz`, el de su
+app de Android y Quest), en el modo experimental.
 **Opciones → Modo experimental (HDZero)**, desactivado por defecto y que se recuerda, añade las señales digitales
 al **escaneo**. El **analizador de 5,8 GHz** las busca siempre, esté o no activado este modo. Con el modo
 desactivado, el escaneo no busca señales digitales, pero sigue añadiendo pasos extra para las señales cortadas por
@@ -347,12 +348,30 @@ el borde de un paso. Lo que hace:
    señal de 27 MHz casi nunca cabe en uno: si un paso la ve cortada por un borde y el anterior por el otro, se
    unen (un DJI de 40 MHz puede ocupar tres pasos, todos con su trama). Al terminar el escaneo se sintoniza el
    piloto **analógico** más fuerte, nunca uno digital.
-2. **Graba su señal** para analizarla: clic en el piloto HDZero (en lugar de imagen sale un aviso) y, en modo
-   desarrollador, **Grabar IQ 5 s** a **40 MS/s** (a 20 MS/s, lo que usa Windows por defecto, solo cabe parte de los
-   27 MHz). El `.json` anota los huecos del flujo (`gaps`, `gap_at`: muestra del fichero tras cada uno) y el
+2. **Muestra su vídeo**: clic en un piloto *HDZero* (ancho normal; el modo estrecho no, sin probar). Se sintoniza
+   en la frecuencia de su canal, siempre a **40 MS/s** (sus 27 MHz no caben en 20: necesita un puerto USB 3),
+   960 × 720 a 60 imágenes/s, solo con la antena A y sin el OSD. La ganancia es fija: la elegida en modo
+   desarrollador o, con AGC, sigue el nivel de la señal (`GainControl` de kepyur, desde 12 dB). A 40 MS/s, el USB de
+   Windows hace que el chip termine algunos bancos tarde o los corte, y cada uno reiniciaba el flujo: con
+   **soft_deadline** (`cmake/kepyur_patches.cmake`, conjunto `soft`, de una PR de wifi-sdr sin fusionar) se entregan
+   marcados. **Medido** (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin él, un
+   3 % de las muestras y 66 reinicios; con él, un 99 % y ninguno. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
+   imágenes en 5 s (59 por segundo), EVM −24 dB, y las dañadas donde llegaron bancos tarde. Las capturas y la
+   grabación en MP4 van a 960 × 720 y 60 imágenes/s. Si no sale imagen, la señal puede ser demasiado fuerte: a 60 cm
+   y 200 mW no salió imagen.
+3. **Graba su señal** para analizarla: en modo desarrollador, **Grabar IQ 5 s** mientras se ve (o viendo su
+   frecuencia a **40 MS/s**: a 20 MS/s, lo que usa Windows por defecto, solo cabe parte de los 27 MHz). El `.json` anota los huecos del flujo (`gaps`, `gap_at`: muestra del fichero tras cada uno) y el
    `.sigmf-meta` los marca como discontinuidades, con la señal anotada. A 40 MS/s son 160 MB por segundo.
 
-Límites conocidos: el detector se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
+Límites conocidos del vídeo: probado con **un VTX, en R1 y en un PC**, con un programa de prueba y grabaciones; en
+esta app con el adaptador, aún sin probar. En todas las imágenes salen puntos de colores sueltos, también con buena
+señal y lejos de los bancos tarde: no se sabe por qué (el decodificador o el modo del VTX). En el otro controlador USB
+de este PC (el de la CPU), una prueba anterior a 40 MS/s tuvo unos 2 cortes `no packet` por segundo, que
+soft_deadline no cubre; ese día otras pruebas también los tuvieron hasta reconectar el adaptador, así que puede que no
+sea el puerto. Un hilo decodifica a 1,7-1,9 veces tiempo real en un Ryzen 7 3800X; un PC más lento puede perder
+imágenes.
+
+Límites conocidos del detector: se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
 de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **no con un VTX HDZero real**; los
 umbrales pueden necesitar ajuste con capturas de verdad. **La detección de DJI de 10 y 40 MHz es experimental**: la
 trama de DJI solo se ha medido con un VTX real en el modo de 20 MHz, y esos dos modos se han probado con señales
