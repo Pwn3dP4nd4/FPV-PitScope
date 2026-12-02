@@ -18,8 +18,8 @@
 #include "spectrum.h"
 #include "stream88xx.h"
 #include "digital_scan.h"  // src/kp_ext
+#include "hdz_gain.h"
 #include "hdz_watch.h"
-#include "rules.h"  // kepyur native/radio: kp::GainControl
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -60,7 +60,7 @@ constexpr int kStepRestarts = 3;
 constexpr int64_t kSnrEveryMs = 500;  // live SNR while watching (~2 % of a core at 20 MS/s)
 constexpr double kSnrSpan = 8e6;      // +- span the BW20 RX filter passes flat (-3 dB at ~9.2 MHz)
 constexpr int kFallbackFaults = 3;
-// HDZero: the gain follows the level every 100 ms, from 12 dB (kepyur native/dsp/hdz/README.md "Gain": a weak signal at
+// HDZero: the gain follows the level (HdzGain) in ~100 ms windows, from 12 dB (kepyur native/dsp/hdz/README.md "Gain": a weak signal at
 // 12 dB sits deeper in the ADC's noise than it has to, 29 dB overloads a VTX 3 m away)
 constexpr int kHdzGainBanks = 488;
 constexpr double kHdzStartGainDb = 12;
@@ -233,7 +233,7 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
   s.wide = true;
   // HDZero: a late or cut-short bank costs one picture, a restart ~150 ms; analog keeps the strict stream
   s.soft_deadline = hdzero;
-  if (hdzero) {  // never the chip's AGC (kepyur): the fixed gain chosen, or GainControl's
+  if (hdzero) {  // never the chip's AGC (kepyur): the fixed gain chosen, or HdzGain's
     std::lock_guard<std::mutex> l(_m);
     s.allow_gapped = false;
     s.agc = false;
@@ -415,7 +415,7 @@ void Radio::start_watch() {
   }
   const bool hdz = _cur_kind == VideoKind::Hdzero;
   _hdz_gc.reset();
-  if (hdz && auto_gain) _hdz_gc = std::make_unique<kp::GainControl>(kHdzStartGainDb, _rx->caps().gain_max);
+  if (hdz && auto_gain) _hdz_gc = std::make_unique<HdzGain>(kHdzStartGainDb, _rx->caps().gain_max);
   _hdz_power = 0;
   _hdz_banks = 0;
   KP_LOGI("radio: watch %.3f MHz at %.0f MS/s%s", hz / 1e6, wsdr::Receiver::rate_of(rate) / 1e6,
@@ -590,6 +590,7 @@ void Radio::hdz_gain() {
     std::lock_guard<std::mutex> l(_m);
     _hdz_level = rms;
   }
+  KP_LOGD("radio: HDZero window level %.0f at %.0f dB", rms, _hdz_gc ? _hdz_gc->gain() : _hdz_gain_db);
   if (!_hdz_gc) return;  // a fixed gain was chosen
   const double before = _hdz_gc->gain(), g = _hdz_gc->update(rms);
   if (g == before) return;

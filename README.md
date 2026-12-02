@@ -346,7 +346,7 @@ digital signals, but it still adds extra steps for signals cut by the edge of a 
 2. **Shows its video**: click an *HDZero* pilot (normal width; not narrow mode, untested). It is tuned on its
    channel's frequency, always at **40 MS/s** (its 27 MHz do not fit in 20, so it needs a USB 3 port), 960 × 720 at
    60 frames/s, with antenna A only and without the OSD. The gain is fixed: the one chosen in developer mode or, on
-   AGC, it follows the signal level (kepyur's `GainControl`, from 12 dB). Windows' USB makes the chip finish some
+   AGC, it follows the signal level (`src/radio/hdz_gain.h`, from 12 dB). Windows' USB makes the chip finish some
    banks late or cut them short at 40 MS/s, and each one used to restart the stream: with **soft_deadline**
    (`cmake/kepyur_patches.cmake`, set `soft`, from an unmerged wifi-sdr pull request) they are delivered marked
    instead. **Measured** (2026-12-02, one PC, adapter on the chipset's USB controller, 20 s per test): 3 % of the

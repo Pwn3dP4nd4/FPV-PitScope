@@ -354,7 +354,7 @@ el borde de un paso. Lo que hace:
 2. **Muestra su vídeo**: clic en un piloto *HDZero* (ancho normal; el modo estrecho no, sin probar). Se sintoniza
    en la frecuencia de su canal, siempre a **40 MS/s** (sus 27 MHz no caben en 20: necesita un puerto USB 3),
    960 × 720 a 60 imágenes/s, solo con la antena A y sin el OSD. La ganancia es fija: la elegida en modo
-   desarrollador o, con AGC, sigue el nivel de la señal (`GainControl` de kepyur, desde 12 dB). A 40 MS/s, el USB de
+   desarrollador o, con AGC, sigue el nivel de la señal (`src/radio/hdz_gain.h`, desde 12 dB). A 40 MS/s, el USB de
    Windows hace que el chip termine algunos bancos tarde o los corte, y cada uno reiniciaba el flujo: con
    **soft_deadline** (`cmake/kepyur_patches.cmake`, conjunto `soft`, de una PR de wifi-sdr sin fusionar) se entregan
    marcados. **Medido** (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin él, un

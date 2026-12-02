@@ -29,11 +29,9 @@ class Receiver;
 namespace kpx {
 class DigitalScan;  // src/kp_ext/digital_scan.h
 }
-namespace kp {
-class GainControl;  // kepyur native/radio/rules.h
-}
-
 namespace fpv {
+
+class HdzGain;  // hdz_gain.h
 
 // kepyur native/dsp types this interface uses
 using kp::cf;
@@ -58,7 +56,7 @@ struct Pilot {
 
 
 // What watch() decodes. HDZero is always watched at 40 MS/s (its ~27 MHz do not fit in 20), with
-// soft_deadline (cmake/kepyur_patches.cmake, set "soft") and a fixed gain (kepyur's GainControl when it is automatic).
+// soft_deadline (cmake/kepyur_patches.cmake, set "soft") and a fixed gain (HdzGain when it is automatic).
 enum class VideoKind { Analog, Hdzero };
 
 class HdzWatch;  // src/radio/hdz_watch.h
@@ -133,7 +131,7 @@ private:
   void tune(double hz, int rate_sel, bool hdzero = false);
   void handle_watch(Bank &b);
   void handle_watch_hdz(Bank &b);  // HDZero (_cur_kind)
-  void hdz_gain();                 // HDZero: the gain follows the level (kp::GainControl), every kHdzGainBanks
+  void hdz_gain();                 // HDZero: the gain follows the level (HdzGain), every kHdzGainBanks
   bool watch_fault(double hz);
   void measure_snr(const std::vector<cf> &iq, double fs);
   void record_bank(const Bank &b);
@@ -223,7 +221,7 @@ private:
 
   // HDZero: its decoder (built in open(), idle until a watch feeds it) and its gain
   std::unique_ptr<HdzWatch> _hdz;
-  std::unique_ptr<kp::GainControl> _hdz_gc;  // only with automatic gain (DSP thread)
+  std::unique_ptr<HdzGain> _hdz_gc;      // only with automatic gain (DSP thread)
   double _hdz_shift = NAN;                   // the decoder's offset (DSP thread); NAN: restart it
   double _hdz_power = 0;                     // level of the banks so far (DSP thread)
   int _hdz_banks = 0;
