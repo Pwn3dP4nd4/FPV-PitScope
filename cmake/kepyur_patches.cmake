@@ -15,6 +15,8 @@
 #   soft       wifi-sdr: RxSettings::soft_deadline, de gilankpam/wifi-sdr PR 1 (BojanJ, sin fusionar): un banco que
 #              acaba tarde o cuyo cierre llega antes que sus datos se entrega (marcado tarde / danado) en lugar de
 #              reiniciar el flujo. Para ver HDZero a 40 MS/s en Windows (src/radio/hdz_watch.h)
+#   hdzdc      decodificador HDZero (native/dsp/hdz/frontend.cpp): quitar la DC tambien con una antena; si no, en los
+#              canales de la rejilla de 5 MHz del chip (R2, R7) no engancha
 #
 # La radio ya no se parchea: es propia (src/radio) y native/radio de kepyur no se compila.
 #
@@ -195,6 +197,20 @@ _kp_change(soft third_party/wifi-sdr/src/receiver.cpp
   [=[        _st.banks++;
         _st.late_banks += bi.late;       // [FPV-PitScope] soft_deadline
         _st.damaged_banks += bi.damaged;
+]=])
+
+# ---- hdzdc -------------------------------------------------------------------------------------------------
+# El 8812BU solo sintoniza en saltos de 5 MHz: en R2 (5695) y R7 (5880) su DC cae en el centro vacio del HDZero.
+# kepyur la quita (Resampler::remove_dc) solo con dos antenas: en su T4U la A tenia ~2,4 de DC. Medido (2026-12-03,
+# antena A del 8812BU): DC 10,4 frente a 229 de rms en R2 (no depende de la ganancia); el decodificador no daba ninguna
+# imagen (EVM -7 dB). Quitandola, 128 imagenes en 3 s de esa misma toma; en R1 nada cambia (EVM -24,5 -> -24,7 dB).
+# Cuesta ~6 % de un remuestreador (README de kepyur hdz, "Two antennas"). test/hdz_watch_test.cpp: "en la rejilla".
+_kp_change(hdzdc native/dsp/hdz/frontend.cpp
+  [=[  if (ants_ == 2) rs_.remove_dc(), rs_b_.remove_dc();  // (push only: push_resampled's caller has its own resamplers)
+]=]
+  [=[  // [FPV-PitScope, added at build time] the DC out of antenna A too: one antenna on a 5 MHz grid channel
+  rs_.remove_dc();  // (push only: push_resampled's caller has its own resamplers)
+  if (ants_ == 2) rs_b_.remove_dc();
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)

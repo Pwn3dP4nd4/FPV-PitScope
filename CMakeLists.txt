@@ -96,6 +96,13 @@ if(TARGET wsdrcore)
   list(TRANSFORM KP_PATCHED_FILES PREPEND "${KEPYUR_DIR}/" OUTPUT_VARIABLE _ws_patched)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ws_patched})
 endif()
+#   hdzdc: el decodificador HDZero quita la DC tambien con una antena (R2 y R7). Solo cambia un .cpp: hdz_dsp lo
+#   compila desde la copia y sus cabeceras siguen viniendo de kepyur (PUBLIC dsp/hdz)
+kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" hdzdc)
+get_target_property(_hdz_src hdz_dsp SOURCES)
+list(TRANSFORM _hdz_src REPLACE "^(.*/)?dsp/hdz/frontend\\.cpp$" "${_kp_out}/native/dsp/hdz/frontend.cpp")
+set_property(TARGET hdz_dsp PROPERTY SOURCES ${_hdz_src})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KEPYUR_DIR}/native/dsp/hdz/frontend.cpp")
 
 # ---- radio propia (src/radio): fpv::Radio sobre wsdr::Receiver, con el DSP de kepyur ----------------------------
 # Deriva de native/radio de kepyur; lleva como codigo normal lo que antes eran parches: plan de escaneo, peine,

@@ -2,9 +2,11 @@
 // las muestras nunca espera.
 //   hdz_watch_test                          ruido: ni imagen ni enganche; reiniciar y cerrar sin bloquearse
 //   hdz_watch_test GRABACION.cs16 OFFSET    ademas, una grabacion de un VTX HDZero a 40 MS/s (int16 I,Q = valor x 16,
-//                                           como las de "Grabar IQ"), a ritmo real: imagenes de 960x720 a ~60/s
+//                                           como las de "Grabar IQ"), a ritmo real: imagenes de 960x720 a ~60/s;
+//                                           y la misma con su centro en la DC del receptor (canales R2 y R7)
 // Las grabaciones reales no estan en el repositorio (5 s son 800 MB): la CI solo hace la primera parte.
 #include <chrono>
+#include <cmath>
 #include <complex>
 #include <cstdio>
 #include <cstdlib>
@@ -67,21 +69,47 @@ void noise() {
     check(true, "reiniciar y cerrar con bancos en la cola: sin bloquearse");
 }
 
-void recording(const char *path, double offset) {
+// on_grid: el mismo VTX como si estuviera en un canal de la rejilla de 5 MHz del chip (R2 5695, R7 5880): su centro en
+// 0 Hz, donde cae la DC del receptor. La grabacion se desplaza -offset y se le suma una DC en la proporcion medida en
+// R2 (2026-12-03, antena A del 8812BU, ganancia 30 dB: DC 10,4 frente a 229 de rms; la DC no depende de la ganancia).
+// Asi, sin quitarla, el decodificador no daba ninguna imagen en R2 (EVM -7 dB). Con esta proporcion, sobre la grabacion
+// de R1 (rms 315), salen 163 imagenes en 5 s; con DC 20, ninguna.
+constexpr double kDcOverRms = 10.4 / 229;
+
+// rms de las muestras (unidades del ADC) en el primer medio segundo; deja el fichero al principio
+double rms_of(FILE *f) {
+    std::vector<int16_t> raw(2 * kBank);
+    double p = 0;
+    size_t n = 0;
+    for (int b = 0; b < 2441 && std::fread(raw.data(), 4, kBank, f) == kBank; b++)
+        for (int16_t v : raw) p += (v / 16.0) * (v / 16.0), n++;
+    std::rewind(f);
+    return n ? std::sqrt(2 * p / n) : 0;
+}
+
+void recording(const char *path, double offset, bool on_grid) {
     FILE *f = std::fopen(path, "rb");
     if (!f) {
         check(false, std::string("abrir ") + path);
         return;
     }
+    const std::string what = on_grid ? "en la rejilla (DC en el centro): " : "grabacion: ";
+    const float dc = float(kDcOverRms * rms_of(f));
     Counter c;
     fpv::HdzWatch w(sink(c));
-    w.restart(offset);
+    w.restart(on_grid ? 0 : offset);
     std::vector<int16_t> raw(2 * kBank);
     std::vector<cf> bank(kBank);
     uint64_t banks = 0;
     const auto t0 = clk::now();
+    double phase = 0;  // vueltas del desplazamiento
     while (std::fread(raw.data(), 4, kBank, f) == kBank) {
         for (size_t i = 0; i < kBank; i++) bank[i] = cf(raw[2 * i] / 16.0f, raw[2 * i + 1] / 16.0f);
+        if (on_grid)
+            for (auto &s : bank) {
+                s = s * std::polar(1.0f, float(-2 * M_PI * phase)) + cf(dc, 0);
+                phase = std::fmod(phase + offset / 40e6, 1.0);
+            }
         w.push(bank.data(), bank.size());
         // a ritmo real, como el adaptador: 8192 muestras son 0,2 ms a 40 MS/s
         std::this_thread::sleep_until(t0 + std::chrono::duration<double>(++banks * kBank / 40e6));
@@ -93,17 +121,19 @@ void recording(const char *path, double offset) {
     std::printf("  %.2f s: %llu imagenes, %llu descartadas, cola %llu, EVM %.1f dB, %s\n", seconds,
                 static_cast<unsigned long long>(st.frames), static_cast<unsigned long long>(st.dropped),
                 static_cast<unsigned long long>(st.queue_dropped), st.evm_db, st.locked ? "enganchado" : "sin enganche");
-    check(c.frames > 0.9 * 60 * (seconds - 0.2), "grabacion: ~60 imagenes por segundo");
-    check(c.wrong == 0, "grabacion: todas de 960x720");
-    check(st.frames == static_cast<uint64_t>(c.frames), "grabacion: las imagenes que cuenta son las que entrega");
-    check(st.queue_dropped == 0, "grabacion a ritmo real: ningun banco descartado");
+    check(c.frames > 0.9 * 60 * (seconds - 0.2), what + "~60 imagenes por segundo");
+    check(c.wrong == 0, what + "todas de 960x720");
+    check(st.frames == static_cast<uint64_t>(c.frames), what + "las imagenes que cuenta son las que entrega");
+    check(st.queue_dropped == 0, what + "a ritmo real, ningun banco descartado");
 }
 }  // namespace
 
 int main(int argc, char **argv) {
     noise();
-    if (argc >= 3) recording(argv[1], std::atof(argv[2]));
-    else std::printf("(sin grabacion real: solo ruido)\n");
+    if (argc >= 3) {
+        recording(argv[1], std::atof(argv[2]), false);
+        recording(argv[1], std::atof(argv[2]), true);
+    } else std::printf("(sin grabacion real: solo ruido)\n");
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }
