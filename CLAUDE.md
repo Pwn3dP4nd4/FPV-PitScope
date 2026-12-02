@@ -1,4 +1,4 @@
-# FPVDesktopWiFiReceiver: cómo se trabaja en este repo
+# FPVPitScope: cómo se trabaja en este repo
 
 Receptor FPV analógico de 5,8 GHz y analizador de espectro (5,8 y 2,4 GHz) con un adaptador WiFi RTL8812BU.
 C++20, Qt 6. `src/radio` y `src/kp_ext` derivan de kepyur (GPL-2.0, comentarios en inglés); el resto es de esta app.
@@ -80,7 +80,7 @@ Una prueba nueva se añade a `CMakeLists.txt` (`EXCLUDE_FROM_ALL`, con `check(..
 
 - Comentarios en español, sin tildes (salvo en `src/radio` y `src/kp_ext`, en inglés como kepyur). Explican el
   porqué, con la medida real cuando la hay ("medido: ...").
-- Textos de la interfaz en inglés en el código (`tr()`); el español va en `translations/FPVDesktopWiFiReceiver_es.ts`.
+- Textos de la interfaz en inglés en el código (`tr()`); el español va en `translations/FPVPitScope_es.ts`.
   Tras cambiar textos: `cmake --build build/msys2 --target update_translations`. Si se mueve código con `tr()` a
   otra clase, el contexto cambia: copiar antes los mensajes del contexto viejo al nuevo en el `.ts` y pasar
   `update_translations`, para no perder traducciones (0 `unfinished` al acabar).

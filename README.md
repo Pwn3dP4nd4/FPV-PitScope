@@ -2,7 +2,10 @@
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-# FPVDesktopWiFiReceiver
+# FPVPitScope
+
+*Formerly FPVDesktopWiFiReceiver: settings are carried over the first time; earlier snapshots, recordings and logs
+stay in the folders with the old name.*
 
 FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video
 receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
@@ -36,15 +39,15 @@ Spanish). Measured on an AMD PC: on a chipset port shared with mouse, keyboard a
 ## Download
 
 Windows 10/11 x64: download the `.zip` of the latest version from
-[Releases](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/releases/latest), unzip it and double-click
-`FPVDesktopWiFiReceiver.exe`. The first time, install the adapter's WinUSB driver from the app: *File → Install adapter driver* (see
+[Releases](https://github.com/Pwn3dP4nd4/FPVPitScope/releases/latest), unzip it and double-click
+`FPVPitScope.exe`. The first time, install the adapter's WinUSB driver from the app: *File → Install adapter driver* (see
 [Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6,
 libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
 
 ## How this app uses kepyur
 
 ```
-FPVDesktopWiFiReceiver/
+FPVPitScope/
 ├── src/                     Qt GUI: window, video, real backend and demo backend
 │   ├── radio/               fpv::Radio: the radio (scan, watch, IQ recording), derived from kepyur's
 │   └── kp_ext/              digital signal detector (HDZero, experimental)
@@ -56,7 +59,7 @@ FPVDesktopWiFiReceiver/
 ├── compat/win32/            WinUSB on Windows (RAW_IO on the streaming endpoint)
 ├── scripts/                 build, dependency updates, MIPS binutils, Windows deployment
 ├── assets/                  logo (logo.svg) and generated icons (scripts/make-icons.sh)
-├── translations/            UI translations (Spanish: FPVDesktopWiFiReceiver_es.ts)
+├── translations/            UI translations (Spanish: FPVPitScope_es.ts)
 └── packaging/               Linux: udev rule and .desktop · Windows: .exe icon and version info
 ```
 
@@ -103,8 +106,8 @@ First clone with the submodules (don't use `--recursive`: devourer pulls in GBs 
 not needed):
 
 ```bash
-git clone https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver.git
-cd FPVDesktopWiFiReceiver
+git clone https://github.com/Pwn3dP4nd4/FPVPitScope.git
+cd FPVPitScope
 scripts/update-deps.sh --init
 ```
 
@@ -112,7 +115,7 @@ scripts/update-deps.sh --init
 
 ```bash
 scripts/build.sh --deps         # installs Qt6, libusb, FFmpeg (libavcodec), binutils-mipsel-linux-gnu, xxd... and builds
-build/release/FPVDesktopWiFiReceiver
+build/release/FPVPitScope
 sudo cmake --install build/release   # optional: menu entry with icon + udev rule in /etc/udev/rules.d (reloads udev)
 ```
 
@@ -144,16 +147,16 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 
    The first time it builds GNU binutils for `mipsel` (wifi-sdr assembles the program that runs inside the chip
    with them, and MSYS2 does not package them): 5-10 minutes, cached in `tools/`. Result: the portable folder
-   `dist\FPVDesktopWiFiReceiver\` with Qt and libusb included. **Open it by double-clicking
-   `FPVDesktopWiFiReceiver.exe`**, with no console or MSYS2; the folder can be copied to any Windows 10/11 x64
+   `dist\FPVPitScope\` with Qt and libusb included. **Open it by double-clicking
+   `FPVPitScope.exe`**, with no console or MSYS2; the folder can be copied to any Windows 10/11 x64
    PC. *File → Create desktop shortcut* adds an icon to open it. (`build\msys2\` only holds the intermediate build:
    its `.exe` has no DLLs next to it and does not open by double-clicking.)
 
    (Or from the *MSYS2 UCRT64* console: `scripts/build.sh --deps`, which also leaves the folder ready.)
 
    Without building: every published version (`git tag v0.2.0 && git push --tags`) leaves a Windows `.zip` in
-   [Releases](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/releases), and every push one in the
-   *artifacts* of [Actions](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/actions).
+   [Releases](https://github.com/Pwn3dP4nd4/FPVPitScope/releases), and every push one in the
+   *artifacts* of [Actions](https://github.com/Pwn3dP4nd4/FPVPitScope/actions).
 
 3. **WinUSB driver, once**: in the app, *File → Install adapter driver (WinUSB)…* (Windows asks for
    administrator permission), then unplug and replug the adapter. Without the app:
@@ -194,7 +197,7 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 
 ## Usage
 
-Open `FPVDesktopWiFiReceiver.exe` (or the menu icon on Linux): it **connects the adapter by itself** and opens
+Open `FPVPitScope.exe` (or the menu icon on Linux): it **connects the adapter by itself** and opens
 on **5.8 GHz channels**. The first time you open **Video**, it goes back to the last channel you were watching, or
 scans if there is none (not if you have already run an analysis). No command line needed.
 
@@ -218,15 +221,15 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   [HDZero](#hdzero-experimental)); they tell you which channels are taken and can be recorded.
 - **Options → Developer mode** (off by default, remembered) shows the tools a normal user doesn't need:
   sample rate 40/20 MS/s and gain (AGC or fixed), **Record IQ 5 s** (saves
-  `Documents/FPVDesktopWiFiReceiver/rec-*.cs16` + `.json`, which kepyur's `kp_replay` can play back, and a
+  `Documents/FPVPitScope/rec-*.cs16` + `.json`, which kepyur's `kp_replay` can play back, and a
   `.sigmf-meta` to open it in inspectrum, GNU Radio or Universal Radio Hacker), *File → Open
   recordings folder* and the receiver's technical data under the buttons (chip, USB, lock, fps, dropped). Turning
   it off puts sample rate and gain back to their defaults (20 MS/s on Windows, 40 on Linux; AGC). Errors and the
   USB 2 warning are shown in both modes.
 - **Snapshot** (key **S**): saves the current picture as PNG, as it is shown (shape of the *View* menu and
-  cropped borders, without the OSD), in `Pictures/FPVDesktopWiFiReceiver/fpv-YYYYMMDD-HHMMSS-R4.png`.
+  cropped borders, without the OSD), in `Pictures/FPVPitScope/fpv-YYYYMMDD-HHMMSS-R4.png`.
 - **● Record video** (key **R**): records the decoded video to MP4 (H.264, 59.94 fps NTSC / 50 PAL, about
-  60 MB per minute) in `Videos/FPVDesktopWiFiReceiver/fpv-YYYYMMDD-HHMMSS-R4.mp4`; press again to stop. While
+  60 MB per minute) in `Videos/FPVPitScope/fpv-YYYYMMDD-HHMMSS-R4.mp4`; press again to stop. While
   recording the button turns red with the elapsed time and the video shows a blinking **● REC**, also in full
   screen. Every decoded frame is recorded, even if the screen skips one; if the signal is lost the recording keeps
   going and the time without picture is skipped. The MP4 is written in fragments of a fraction of a second: if
@@ -241,10 +244,10 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
 - **Options** menu: *Connect the adapter on startup* (on by default) and what to do when Video is first opened (*Go back to the
   last channel* or *Scan the bands*). *Developer mode*. **File** menu: snapshot, record video, snapshots/videos and log folders
   (IQ recordings in developer mode), desktop shortcut (Windows).
-- Settings: Windows `%APPDATA%\FPVDesktopWiFiReceiver\FPVDesktopWiFiReceiver.ini`, Linux
-  `~/.config/FPVDesktopWiFiReceiver/FPVDesktopWiFiReceiver.ini`.
-- Log: Windows `%LOCALAPPDATA%\FPVDesktopWiFiReceiver\FPVDesktopWiFiReceiver.log`, Linux
-  `~/.local/share/FPVDesktopWiFiReceiver/FPVDesktopWiFiReceiver.log`.
+- Settings: Windows `%APPDATA%\FPVPitScope\FPVPitScope.ini`, Linux
+  `~/.config/FPVPitScope/FPVPitScope.ini`.
+- Log: Windows `%LOCALAPPDATA%\FPVPitScope\FPVPitScope.log`, Linux
+  `~/.local/share/FPVPitScope/FPVPitScope.log`.
 
 Command-line options (optional, for testing): `--demo` no hardware (colour bars) · `--auto` connect and scan ·
 `--watch 5800` connect and watch that frequency · `--rate 20|40` sample rate when watching · `--fullscreen` start in full screen · `--no-connect` don't
@@ -271,7 +274,7 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
    follows each pinned channel (SNR, dropouts, intruders, interference) and, per channel, says whether to move its
    pilot and where (*R3 → F3*) when another free channel would clearly be better. It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings to review or save as CSV
-   afterwards ([details](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Channel-analyzer#pinned-channels-and-race-tracking)).
+   afterwards ([details](https://github.com/Pwn3dP4nd4/FPVPitScope/wiki/Channel-analyzer#pinned-channels-and-race-tracking)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
 step, that step is measured with 10 dB less and corrected). Each step is measured over its
@@ -289,7 +292,7 @@ every network seen is **remembered for 5 minutes**. Each network adds according 
 6 dB) on the channels it covers and, while no traffic has been seen on it (its width is unknown), half that on the
 rest of its block; with traffic, whatever it uses lights up and shows. Blocks follow the chosen **WiFi rules**
 (Europe: no channels 144 or 169–177). The graph shows them as *WiFi 149* or *WiFi 100–112*. What it is based on:
-[5.8 GHz analyzer](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver/wiki/Channel-analyzer), in the wiki.
+[5.8 GHz analyzer](https://github.com/Pwn3dP4nd4/FPVPitScope/wiki/Channel-analyzer), in the wiki.
 Between the chosen ones it requires a minimum spacing (25 MHz between analog; with HDZero, edges must not touch),
 penalises going under the ideal (37, 40 and 37 MHz), avoids 3rd-order intermodulation (2·f1 − f2 of two analog pilots
 on another chosen channel, HDZero too) and, with a
@@ -376,9 +379,9 @@ someone else's video without permission may breach their privacy or the confiden
 ## Translations
 
 UI texts are written in English in the code (`tr()`); the Spanish translation is
-`translations/FPVDesktopWiFiReceiver_es.ts` and is compiled into the executable. After changing texts, update the
+`translations/FPVPitScope_es.ts` and is compiled into the executable. After changing texts, update the
 `.ts` files with `cmake --build build/release --target update_translations` (`build/msys2` on Windows) and translate the new entries with Qt
-Linguist (or any editor). Another language: add `translations/FPVDesktopWiFiReceiver_<code>.ts` to
+Linguist (or any editor). Another language: add `translations/FPVPitScope_<code>.ts` to
 `KP_TS_FILES` in `CMakeLists.txt` and an entry in the Language menu (`src/main_window.cpp`, `src/i18n.cpp`).
 Building needs Qt Linguist (`lrelease`): MSYS2 `qt6-tools`, Debian/Ubuntu `qt6-tools-dev qt6-l10n-tools`; without
 it the program builds in English only.

@@ -63,7 +63,7 @@
 #include "video_widget.h"
 
 namespace {
-const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver";
+const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPVPitScope";
 #ifdef _WIN32
 // WinUSB no sostiene de forma estable las ~24.400 transferencias/s de 40 MS/s (la version web de kepyur
 // tambien ve a 20). Misma imagen: el filtro RX deja +-10 MHz en ambos casos. El escaneo sigue a 40 MS/s.
