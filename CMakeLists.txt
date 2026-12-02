@@ -354,6 +354,11 @@ add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp s
 target_include_directories(channel_names_test PRIVATE src)
 target_link_libraries(channel_names_test PRIVATE Qt6::Gui kepyur_dsp)
 
+# Ajustes tras el cambio de nombre (se copia el .ini del nombre anterior): --target app_settings_test
+add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src/app_settings.h src/app_name.h)
+target_include_directories(app_settings_test PRIVATE src)
+target_link_libraries(app_settings_test PRIVATE Qt6::Core)
+
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)
 target_include_directories(theme_test PRIVATE src)
