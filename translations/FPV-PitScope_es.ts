@@ -1902,11 +1902,11 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation>Borrar historial</translation>
+        <translation>Limpiar historial</translation>
     </message>
     <message>
-        <source>Deletes the events and pictures of the races already finished, and the events so far of the one running (it carries on).</source>
-        <translation>Borra los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
+        <source>Removes the events and pictures of the races already finished, and the events so far of the one running (it carries on).</source>
+        <translation>Quita los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
     </message>
     <message>
         <source>Weak video: picture</source>

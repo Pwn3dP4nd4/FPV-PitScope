@@ -53,7 +53,7 @@ public:
     void setInWindow(bool on);
     // El informe de las carreras elegidas arriba (src/race_report.h): lo que escribe el boton Informe
     QString reportHtml() const;
-    // Borrar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
+    // Limpiar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }
     // la tabla por piloto otra vez (su video, en vivo, con la pestana a la vista)
@@ -65,7 +65,7 @@ public:
 
 signals:
     void eventsChanged(int count);  // para el titulo de la pestana
-    void clearRequested();          // el boton Borrar: quien lo tiene sabe si hay una carrera en marcha
+    void clearRequested();          // el boton Limpiar: quien lo tiene sabe si hay una carrera en marcha
     void windowToggled();           // el boton "Open in window" / "Back to the tab": quien lo tiene lo mueve
 
 protected:
@@ -88,7 +88,7 @@ private:
     static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
     void showShot(int index);  // la imagen de events_[index], en grande
     QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar
-    void rebuild();  // las dos vistas (cambia la carrera elegida, Borrar, idioma)
+    void rebuild();  // las dos vistas (cambia la carrera elegida, Limpiar, idioma)
     QVector<PilotRow> pilotRows() const;  // de la carrera elegida, de mas a menos problemas
     QTreeWidgetItem *addPilotRow(const PilotRow &r, bool withRace, const QFont &bold);
     QString verdictText(const QVector<PilotRow> &rows, bool withRace) const;  // "Most trouble: ..."
@@ -114,7 +114,7 @@ private:
     void save();
     void saveReport();  // el boton Informe: escribirlo y abrirlo en el navegador
 
-    QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Borrar las quita)
+    QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Limpiar las quita)
     QVector<RaceRec> races_;
     QVector<racerec::Episode> episodes_;  // los empeoramientos (episodeStarted), para el informe
     QElapsedTimer raceClock_;

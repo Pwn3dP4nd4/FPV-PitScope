@@ -204,7 +204,7 @@ void RaceHistory::retranslate() {
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
     histClear_->setText(tr("Clear history"));
-    histClear_->setToolTip(tr("Deletes the events and pictures of the races already finished, and the events so far "
+    histClear_->setToolTip(tr("Removes the events and pictures of the races already finished, and the events so far "
                               "of the one running (it carries on)."));
     rebuild();
 }
