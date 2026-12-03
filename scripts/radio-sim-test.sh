@@ -44,11 +44,19 @@ run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89]
 # con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera); solo de los
 # pilotos pedidos (los fijados): pidiendo otro canal, ninguna (y el VTX se sigue viendo)
 echo "==== analizador: imagen de FM en R4"
-pics=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 |
-       grep 'picture of' || true)
+out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 || true)
+pics=$(grep 'picture of' <<<"$out" || true)
 echo "$pics"
 if grep -qE 'picture of 576[89]\.[0-9] MHz, 720x480' <<<"$pics" && [ "$(wc -l <<<"$pics")" = 1 ]; then echo "ok"
 else echo "FALLO: se esperaba una imagen de 720x480 en 5768-5769 MHz"; failed+=("imagen del analizador"); fi
+# el fijado se comprueba (y se fotografia) en cada barrido, no 1 de cada kSurveyRecheckSweeps como los demas: si no,
+# la imagen del peor momento sale cada ~40 s. Medido con el adaptador (2026-12-03): 1 imagen en 10 barridos
+echo "==== analizador: imagen del fijado en cada barrido"
+sweeps=$(grep -oE '^survey: [0-9]+ sweep' <<<"$out" | grep -oE '[0-9]+' || echo 0)
+tries=$(grep -cE 'survey: 576[89]\.[0-9] MHz picture (taken|none)' <<<"$out" || true)
+echo "$sweeps barridos, $tries comprobaciones con imagen"
+if [ "$sweeps" -ge 3 ] && [ "$tries" -ge $((sweeps - 1)) ]; then echo "ok"
+else echo "FALLO: se esperaba una comprobacion con imagen por barrido"; failed+=("imagen en cada barrido"); fi
 echo "==== analizador: imagen pedida de otro canal"
 other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
         grep -E 'picture|^\{"open"' | tail -3 || true)

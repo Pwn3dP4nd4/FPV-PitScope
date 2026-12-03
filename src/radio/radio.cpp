@@ -986,7 +986,10 @@ void Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &
 void Radio::skip_known_humps() {
   if (_humps.empty()) return;
   // humps checked in the last few sweeps are not checked again: a pilot with video stays listed, a hump
-  // without (a spur of the chip) is left alone
+  // without (a spur of the chip) is left alone. A step with a pilot whose picture is asked for is checked every
+  // sweep: the worst moment of its video. Measured with the adapter (once every 5 sweeps): 1 picture in 10 sweeps
+  for (const auto &h : _humps)
+    if (wants_shot((_cap_centre + h.offset_hz) / 1e6)) return;
   std::lock_guard<std::mutex> l(_m);
   const int sw = _grid.sweeps();
   for (const auto &h : _humps) {
