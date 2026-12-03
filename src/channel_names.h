@@ -36,5 +36,8 @@ Resolved resolved(const Pilot &p);
 void choose(const QString &name);
 // Frecuencia nominal de un canal estandar, 0 si no existe
 double channelMHz(const QString &name);
+// Donde ver un piloto HDZero (fpv::VideoKind::Hdzero): la frecuencia de su canal, que el decodificador necesita a
+// 1-2 MHz (la medida se desvia). 0 si no se puede: el modo estrecho (sin probar), otra digital, o sin canal de HDZero
+double hdzeroWatchMHz(const Pilot &p);
 
 }  // namespace chnames

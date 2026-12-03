@@ -12,15 +12,15 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 
 - **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them.
 - **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
-- **Analog video:** NTSC and PAL, with snapshots and MP4 recording. HDZero video is **not** decoded: its signal is
-  only detected and can be recorded as IQ ([details](#hdzero-experimental)).
+- **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
+  decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
 It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
 version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
 is this app's own, derived from kepyur's, and drives the adapter through
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
 
-**To watch HDZero, or to use a phone or a headset, use kepyur:** it receives analog and HDZero on Android and Meta
+**For a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog and HDZero on Android and Meta
 Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has a web version for Chrome and
 Edge, analog only.
 
@@ -50,7 +50,7 @@ libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as expl
 FPV-PitScope/
 ├── src/                     Qt GUI: window, video, real backend and demo backend
 │   ├── radio/               fpv::Radio: the radio (scan, watch, IQ recording), derived from kepyur's
-│   └── kp_ext/              digital signal detector (HDZero, experimental)
+│   └── kp_ext/              digital signal detector (HDZero; the others, experimental)
 ├── third_party/kepyur/      submodule -> github.com/gilankpam/kepyur  (UNMODIFIED)
 │   ├── native/dsp           kepyur's analog video decoder, at the pinned version
 │   └── third_party/wifi-sdr, libusb (submodules pinned by kepyur)
@@ -215,10 +215,10 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
-  With **Options → Experimental mode (HDZero)** on, **digital signals** are listed too, in italics: *HDZero* (27 MHz), *HDZero narrow* (17 MHz, 540p60 mode) or
-  another digital signal with its width (DJI, Walksnail...). Only HDZero ones get a channel name; the others show
-  their MHz. Their video can't be shown (see
-  [HDZero](#hdzero-experimental)); they tell you which channels are taken and can be recorded.
+  **Digital signals** are listed too, in italics: *HDZero* (27 MHz) always; with **Options → Experimental mode** on,
+  also *HDZero narrow* (17 MHz, 540p60 mode) or another digital signal with its width (DJI, Walksnail...). Only
+  HDZero ones get a channel name; the others show their MHz. Clicking an *HDZero* one shows its video (see [HDZero](#hdzero)); the others' can't be
+  shown: they tell you which channels are taken and can be recorded.
 - **Options → Developer mode** (off by default, remembered) shows the tools a normal user doesn't need:
   sample rate 40/20 MS/s and gain (AGC or fixed), **Record IQ 5 s** (saves
   `Documents/FPV-PitScope/rec-*.cs16` + `.json`, which kepyur's `kp_replay` can play back, and a
@@ -326,13 +326,13 @@ your legal limit. The explanations and the table of modes are under **Why, and m
 It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are outside
 the range it measures (2402–2482 MHz). The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
 
-## HDZero (experimental)
+## HDZero
 
 HDZero is a **digital** video system (OFDM about 27 MHz wide, with Divimath's own codec, not publicly
-documented). This program **does not decode its video** (kepyur does, on Android and Quest).
-**Options → Experimental mode (HDZero)**, off by default and remembered, adds digital signals to the **scan**. The
-**5.8 GHz analyzer** always looks for them, whether this mode is on or off. With it off, the scan does not look for
-digital signals, but it still adds extra steps for signals cut by the edge of a step. What it does:
+documented). This program decodes it with **kepyur's decoder** (`native/dsp/hdz`, the one in the Android and Quest
+app).
+The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZero ones are always listed; the others
+(*HDZero narrow*, DJI...) only with **Options → Experimental mode** on (off by default, remembered). What it does:
 
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
@@ -342,14 +342,32 @@ digital signals, but it still adds extra steps for signals cut by the edge of a 
    so a 27 MHz signal hardly ever fits in one: when a step sees it cut by one edge and the previous step by the
    other, the two are joined (a 40 MHz DJI may take three steps, all of them with its frame). After a scan the
    strongest **analog** pilot is tuned, never a digital one.
-2. **Records its signal** for analysis: click the HDZero pilot (a notice replaces the picture) and, in developer
-   mode, **Record IQ 5 s** at **40 MS/s** (at 20 MS/s, the Windows default, only part of the 27 MHz fits). The
+2. **Shows its video**: click an *HDZero* pilot (normal width; not narrow mode, untested). It is tuned on its
+   channel's frequency, always at **40 MS/s** (its 27 MHz do not fit in 20, so it needs a USB 3 port), 960 × 720 at
+   60 frames/s, with antenna A only and without the OSD. The gain is fixed: the one chosen in developer mode or, on
+   AGC, it follows the signal level (`src/radio/hdz_gain.h`, from 12 dB). Windows' USB makes the chip finish some
+   banks late or cut them short at 40 MS/s, and each one used to restart the stream: with **soft_deadline**
+   (`cmake/kepyur_patches.cmake`, set `soft`, from an unmerged wifi-sdr pull request) they are delivered marked
+   instead. **Measured** (2026-12-02, one PC, adapter on the chipset's USB controller, 20 s per test): 3 % of the
+   samples and 66 restarts without it, 99 % and none with it; one HDZero VTX on R1 at 3 m and 25 mW: 299 pictures
+   in 5 s (59 per second), EVM −24 dB, the damaged ones where the late banks were. Snapshots and MP4 recording work
+   at 960 × 720 and 60 frames/s. If no picture comes, the signal may be too strong: 60 cm away at 200 mW it never
+   showed a picture.
+3. **Records its signal** for analysis: in developer mode, **Record IQ 5 s** while watching it (or watching its
+   frequency at **40 MS/s**: at 20 MS/s, the Windows default, only part of the 27 MHz fits). The
    `.json` lists the stream gaps (`gaps`, `gap_at`: the file sample after each one) and the `.sigmf-meta` marks them
    as discontinuities, with the signal annotated. At 40 MS/s that is 160 MB per second.
 
-Known limits: the detector has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
-and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **not with a real HDZero VTX**; the
-thresholds may need tuning with real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
+Known limits of the video: tested with **one VTX, on R1, on one PC**, with a test program and recordings; in this
+app with the adapter, still to be tested. Every picture has scattered coloured specks, also with a clean signal and
+away from the late banks: the cause is unknown (decoder or VTX mode). On this PC's other USB controller (the CPU's),
+an earlier test at 40 MS/s had about 2 "no packet" stalls a second, which soft_deadline does not cover; that day
+other tests also had them until the adapter was replugged, so the port may not be the cause. One thread decodes at
+about 1.7-1.9 × real time on a Ryzen 7 3800X; a slower PC may drop pictures.
+
+Known limits of the detector: it has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
+and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), and with one real HDZero VTX (R1 and
+R7, 2026-12-03); the thresholds may need tuning with more real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
 measured with a real VTX in 20 MHz mode only, and those two modes are tested with synthetic signals that assume the
 same frame (with the skirts and ripple measured on a close 20 MHz one). 60 MHz (O4) is not detected. With WiFi close
 to it, a 20 MHz DJI may be listed with the wrong width and centre, so free channels may look taken. This also affects

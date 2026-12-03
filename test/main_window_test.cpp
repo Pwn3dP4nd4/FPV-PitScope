@@ -3,8 +3,10 @@
 //   main_window_test        sale con 1 si algun caso falla (sin pantalla: offscreen)
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QKeyEvent>
+#include <QListWidget>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -40,6 +42,7 @@ public:
     void startScan() override { scans++; }
     void setScanChannels(const QVector<double> &) override {}
     void watch(double mhz) override { watched << mhz; }
+    void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override {}
     void startSurvey(double, double) override { memoryAtStart = memory; }
     void stopSurvey() override {
@@ -54,7 +57,7 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    QVector<double> watched;
+    QVector<double> watched, watchedHdz;
     int scans = 0;
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0;
 };
@@ -354,6 +357,68 @@ int main(int argc, char **argv) {
         b.connectAdapter();
         check(w.findChild<VideoWidget *>()->isVisible() && b.scans == 1 && b.watched.isEmpty(),
               "--auto: se abre en Video y escanea");
+    }
+    {
+        // HDZero, sin el modo experimental (probado con un dron el 2026-12-03, src/radio/hdz_watch.h): un clic en su
+        // piloto lo ve en la frecuencia de su canal; un analogico, como siempre; y su imagen (960x720) se ve aunque la
+        // radio aun no diga que engancha. Las demas digitales (DJI...) siguen en el modo experimental.
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        b.connectAdapter();
+        go(w, "nav:video");
+        Pilot hdz, fm, dji;
+        hdz.freqMHz = 5657.2;  // medida: el canal (R1) es 5658
+        hdz.digital = QStringLiteral("hdzero");
+        hdz.bwMHz = 27;
+        hdz.snrDb = 20;
+        fm.freqMHz = 5769.4;
+        fm.stdName = QStringLiteral("NTSC");
+        fm.snrDb = 25;
+        dji.freqMHz = 5840;
+        dji.digital = QStringLiteral("dji");
+        dji.bwMHz = 20;
+        dji.snrDb = 18;
+        emit b.pilotsChanged({hdz, fm, dji});
+        auto *list = drive::find<QListWidget>(&w, "pilots");
+        const auto item = [&](double mhz) -> QListWidgetItem * {
+            for (int i = 0; i < list->count(); i++)
+                if (std::abs(list->item(i)->data(Qt::UserRole).toDouble() - mhz) < 0.1) return list->item(i);
+            return nullptr;
+        };
+        QListWidgetItem *first = item(5657.2), *second = item(5769.4);
+        check(first && second, "HDZero: sin el modo experimental, en la lista con el analogico");
+        check(!item(5840), "DJI: sin el modo experimental, no sale");
+        w.findChild<QAction *>(QStringLiteral("experimentalMode"))->setChecked(true);
+        check(item(5840) != nullptr, "DJI: con el modo experimental, sale");
+        w.findChild<QAction *>(QStringLiteral("experimentalMode"))->setChecked(false);
+        first = item(5657.2), second = item(5769.4);
+        if (first && second) {
+            emit list->itemClicked(first);
+            check(b.watchedHdz == QVector<double>{5658.0} && b.watched.isEmpty(), "HDZero: clic, se ve en 5658 (R1)");
+            emit list->itemClicked(second);
+            check(b.watched == QVector<double>{5769.4} && b.watchedHdz.size() == 1, "analogico: clic, como siempre");
+        }
+        RadioStatus s;
+        s.open = true;
+        s.mode = QStringLiteral("watch");
+        s.watchMHz = 5658;
+        s.msps = 40;
+        s.hdzero = true;
+        emit b.statusChanged(s);
+        QImage pic(960, 720, QImage::Format_RGBX8888);
+        pic.fill(Qt::darkCyan);
+        emit b.frameReady(pic, 0);
+        auto *video = w.findChild<VideoWidget *>();
+        check(video->hasLiveFrame(), "HDZero: su imagen se ve aunque aun no diga que engancha");
+        check(video->snapshot().size() == QSize(960, 720), "HDZero: sin recortar bordes (no tiene sobrebarrido)");
+        // cambiar la ganancia vuelve a pedir lo que se ve: HDZero, no analogico
+        b.watched.clear();
+        b.watchedHdz.clear();
+        auto *gain = drive::find<QComboBox>(&w, "gain");
+        gain->setCurrentIndex(1);
+        emit gain->activated(1);
+        check(b.watchedHdz == QVector<double>{5658.0} && b.watched.isEmpty(), "HDZero: otra ganancia, sigue en HDZero");
     }
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;

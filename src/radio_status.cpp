@@ -26,6 +26,10 @@ RadioStatus parseStatus(const QJsonObject &o) {
     s.colour = v.value("colour").toBool();
     s.dropped = static_cast<quint64>(o.value("dropped").toDouble());
     s.restarts = static_cast<quint64>(o.value("restarts").toDouble());
+    s.hdzero = o.value("kind").toString() == QLatin1String("hdzero");
+    s.evmDb = v.value("evm_db").toDouble();
+    s.lateBanks = static_cast<quint64>(o.value("late_banks").toDouble());
+    s.damagedBanks = static_cast<quint64>(o.value("damaged_banks").toDouble());
     return s;
 }
 

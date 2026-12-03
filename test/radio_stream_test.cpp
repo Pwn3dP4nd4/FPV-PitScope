@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <mutex>
 #include <random>
 #include <string>
 #include <thread>
@@ -24,6 +25,8 @@
 namespace {
 std::vector<int16_t> g_rec;                // I,Q (valor << 4), 40 MS/s
 std::atomic<bool> g_break_run{false};      // cada flujo nuevo se estropea y se reinicia una vez
+std::mutex g_set_m;
+wsdr::RxSettings g_set;                    // lo ultimo que la radio pidio al receptor (Receiver::set)
 std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada kBreakEvery bancos, sin fin
 constexpr int kBreakEvery = 150;           // medido con el 8812BU en AMD 1022:43D5: falla antes del banco ~200
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
@@ -57,6 +60,10 @@ void Receiver::stop() {
   if (_worker.joinable()) _worker.join();
 }
 void Receiver::set(const RxSettings &s) {
+  {
+    std::lock_guard<std::mutex> g(g_set_m);
+    g_set = s;
+  }
   std::lock_guard<std::mutex> l(_m);
   _set = s;
   _restart = true;
@@ -182,6 +189,34 @@ int main(int argc, char **argv) {
   order_in_last_step("analizador, parar", true, [](fpv::Radio &r) { r.idle(); }, "\"mode\":\"idle\"");
   // sin otra orden, el escaneo acaba viendo el VTX que ha encontrado
   order_in_last_step("escaneo, sin otra orden", false, [](fpv::Radio &) {}, "\"mode\":\"watch\"");
+
+  {
+    // HDZero (src/radio/hdz_watch.h): siempre 40 MS/s, con soft_deadline y ganancia fija (12 dB si es automatica, como
+    // kepyur); el analogico de despues, como antes (la tasa elegida, sin soft_deadline, AGC del chip)
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    const auto last = [] {
+      std::lock_guard<std::mutex> l(g_set_m);
+      return g_set;
+    };
+    radio.set_watch_rate(2);  // el usuario ve el analogico a 20 MS/s
+    radio.watch(5658e6, fpv::VideoKind::Hdzero);
+    // el estado cambia con la orden; el receptor, cuando el hilo DSP la atiende
+    bool ok = wait_for([&] { return has(radio.status_json(), "\"kind\":\"hdzero\"") && last().freq == 5658e6; }, 5);
+    const auto h = last();
+    check(ok && has(radio.status_json(), "\"watch_msps\":40"), "HDZero: el estado lo dice, a 40 MS/s");
+    check(h.rate_sel == 1 && h.soft_deadline && !h.agc && h.gain_db == 12,
+          "HDZero: 40 MS/s, soft_deadline y ganancia fija de 12 dB");
+    radio.set_gain(20);
+    radio.watch(5658e6, fpv::VideoKind::Hdzero);
+    wait_for([&] { return last().gain_db == 20; }, 5);
+    check(!last().agc && last().gain_db == 20, "HDZero con ganancia fija elegida: esa");
+    radio.set_gain(-1);
+    radio.watch(5769e6);
+    ok = wait_for([&] { return has(radio.status_json(), "\"kind\":\"analog\"") && last().freq == 5769e6; }, 5);
+    const auto a = last();
+    check(ok && a.rate_sel == 2 && !a.soft_deadline && a.agc, "analogico despues: 20 MS/s, sin soft_deadline, AGC");
+  }
 
   {
     g_break_run = true;

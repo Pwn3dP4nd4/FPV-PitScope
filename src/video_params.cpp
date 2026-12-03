@@ -6,8 +6,9 @@ VideoEncoder::Params VideoEncoder::paramsFor(int frameW, int frameH, double disp
     Params p;
     p.width = frameW & ~1;
     p.height = frameH & ~1;
-    if (p.height > 500) p.fpsNum = 50, p.fpsDen = 1;  // PAL (576 lineas)
-    else p.fpsNum = 60000, p.fpsDen = 1001;          // NTSC
+    if (p.height > 650) p.fpsNum = 60, p.fpsDen = 1;          // HDZero (960x720 a 60, src/radio/hdz_watch.h)
+    else if (p.height > 500) p.fpsNum = 50, p.fpsDen = 1;     // PAL (576 lineas)
+    else p.fpsNum = 60000, p.fpsDen = 1001;                   // NTSC
     if (displayAspect > 0 && valid(p)) {  // forma del pixel = forma de la imagen / forma en pixeles
         const int an = displayAspect > 1.5 ? 16 : 4, ad = displayAspect > 1.5 ? 9 : 3;
         const long long n = 1LL * an * p.height, d = 1LL * ad * p.width;

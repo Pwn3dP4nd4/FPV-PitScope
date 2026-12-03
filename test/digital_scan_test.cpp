@@ -621,6 +621,18 @@ int main(int argc, char **argv) {
            K::None, 0);
     expect("HDZero 27 MHz R4 fuerte (35 dB)", run(full_plan(5769e6, 5769e6), {{Sig::Ofdm, 5769, 27e6, 35, 1}}),
            K::HDZero, 5769);
+    // con multitrayecto, como un dron en el suelo en interior (2026-12-03, VTX real en R1 a ~3 m, 31-39 dB: el bloque
+    // salia con flat 0.56-0.77 en la mayoria de los barridos del analizador y no se reconocia)
+    for (const double echo : {4e6, 8e6, 15e6})
+        for (const Take take : {Take::Scan, Take::Survey}) {
+            Signal s{Sig::Ofdm, 5658, 27e6, 35, 1};
+            s.echo_hz = echo;
+            char name[96];
+            std::snprintf(name, sizeof name, "HDZero R1 con multitrayecto (eco cada %.0f MHz), %s", echo / 1e6,
+                          take == Take::Survey ? "analizador" : "escaneo");
+            // (el eco mueve los bordes: el ancho medido, hasta los 31 MHz que acepta el detector)
+            expect(name, run(full_plan(5658e6, 5658e6), {s}, take), K::HDZero, 5658, 24e6, 31e6);
+        }
     // estrecho (17 MHz, 540p60)
     expect("HDZero 17 MHz R4", run(full_plan(5769e6, 5769e6), {{Sig::Ofdm, 5769, 17e6, 15, 1}}), K::HDZeroNarrow,
            5769, 15e6, 19e6);

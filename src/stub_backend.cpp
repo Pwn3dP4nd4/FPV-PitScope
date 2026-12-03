@@ -33,7 +33,6 @@ void StubBackend::startScan() {
     // R2: una senal HDZero (digital: sale en la lista pero no tiene imagen)
     for (const Pilot &f : {Pilot{5769, 18.5, "R4", "NTSC", 0}, Pilot{5695, 14.2, "R2", "", 0, "hdzero", 27.1},
                            Pilot{5806, 11.2, "R5", "PAL", 0}}) {
-        if (f.isDigital() && !digital_) continue;
         bool in = scanMHz_.isEmpty();
         for (double m : scanMHz_) in = in || qAbs(m - f.freqMHz) <= 10;
         if (in) p.push_back(f);

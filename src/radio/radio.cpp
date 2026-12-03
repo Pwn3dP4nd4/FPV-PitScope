@@ -18,6 +18,8 @@
 #include "spectrum.h"
 #include "stream88xx.h"
 #include "digital_scan.h"  // src/kp_ext
+#include "hdz_gain.h"
+#include "hdz_watch.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -58,6 +60,10 @@ constexpr int kStepRestarts = 3;
 constexpr int64_t kSnrEveryMs = 500;  // live SNR while watching (~2 % of a core at 20 MS/s)
 constexpr double kSnrSpan = 8e6;      // +- span the BW20 RX filter passes flat (-3 dB at ~9.2 MHz)
 constexpr int kFallbackFaults = 3;
+// HDZero: the gain follows the level (HdzGain) in ~100 ms windows, from 12 dB (kepyur native/dsp/hdz/README.md "Gain": a weak signal at
+// 12 dB sits deeper in the ADC's noise than it has to, 29 dB overloads a VTX 3 m away)
+constexpr int kHdzGainBanks = 488;
+constexpr double kHdzStartGainDb = 12;
 // survey: fixed gain, so every step is on the same scale (src/radio/survey.h). High enough for a far WiFi to
 // stand over the chip's noise, low enough that a VTX a few metres away does not clip.
 constexpr double kSurveyGainDb = 30;
@@ -156,6 +162,7 @@ void Radio::open(int fd) {
   _stop = false;
   _rx = std::move(rx);
   _ddropped = 0;
+  _hdz = std::make_unique<HdzWatch>(_frames);
   _dsp = std::thread([this] { dsp_loop(); });
   _decoder = std::thread([this] { decode_loop(); });
   _rx->start([this](const uint8_t *b, size_t n, const wsdr::BankMeta &m) {
@@ -170,6 +177,7 @@ void Radio::close() {
   if (_dsp.joinable()) _dsp.join();
   _dqcv.notify_all();
   if (_decoder.joinable()) _decoder.join();
+  _hdz.reset();  // no thread feeds it any more
   abort_record("closed");  // the DSP thread is gone: its recording state is ours now
   {
     std::lock_guard<std::mutex> l(_dqm);
@@ -218,12 +226,20 @@ void Radio::on_bank(const uint8_t *b, size_t n, uint64_t seq, uint32_t gen, doub
   _qcv.notify_one();
 }
 
-void Radio::tune(double hz, int rate_sel) {
+void Radio::tune(double hz, int rate_sel, bool hdzero) {
   wsdr::RxSettings s = _rx->settings();
   s.freq = hz;
   s.rate_sel = rate_sel;
   s.wide = true;
-  {
+  // HDZero: a late or cut-short bank costs one picture, a restart ~150 ms; analog keeps the strict stream
+  s.soft_deadline = hdzero;
+  if (hdzero) {  // never the chip's AGC (kepyur): the fixed gain chosen, or HdzGain's
+    std::lock_guard<std::mutex> l(_m);
+    s.allow_gapped = false;
+    s.agc = false;
+    s.gain_db = _hdz_gc ? _hdz_gc->gain() : std::max(_gain_db, 0.0);
+    _hdz_gain_db = s.gain_db;
+  } else {
     std::lock_guard<std::mutex> l(_m);
     // survey: fixed gain for the spectrum; the candidate check (_pass) with the usual gain (AGC): a VTX
     // close by clips at the survey's fixed gain and its video never locks (measured: lock 0.08 vs 0.96)
@@ -292,10 +308,11 @@ std::vector<SurveyBin> Radio::survey_spectrum(int *sweeps) {
   return _grid.spectrum();
 }
 
-void Radio::watch(double hz) {
+void Radio::watch(double hz, VideoKind kind) {
   std::lock_guard<std::mutex> l(_m);
   _survey = false;
   _watch_hz = hz;
+  _watch_kind = kind;
   _mode = Mode::Watch;
   _mode_epoch++;
 }
@@ -380,22 +397,33 @@ Radio::Got Radio::next_bank(Bank &b) {
 }
 
 void Radio::start_watch() {
-  // Watch at 40 MS/s with the chip's AGC, or 20 MS/s after a fallback (watch_fault). Both on a 40 MHz
+  // Analog: at 40 MS/s with the chip's AGC, or 20 MS/s after a fallback (watch_fault). Both on a 40 MHz
   // channel: at 20 MHz width the OFDM CCA/AGC froze the LA in 120-sample runs (wifi-sdr RxSettings::wide).
+  // HDZero: always 40 MS/s, no fallback, fixed gain (VideoKind).
   double hz;
   int rate;
+  bool auto_gain;
   {
     std::lock_guard<std::mutex> l(_m);
     hz = _watch_hz;
-    rate = _fallback && _watch_rate == 1 ? 2 : _watch_rate;
+    _cur_kind = _watch_kind;
+    rate = _cur_kind == VideoKind::Hdzero ? 1 : _fallback && _watch_rate == 1 ? 2 : _watch_rate;
+    auto_gain = _gain_db < 0;
     _watch_comb = _comb;  // a decoder rebuilt later in this watch (fallback, shift) keeps it
     _snr_db = -1;
+    _hdz_level = 0;
   }
-  KP_LOGI("radio: watch %.3f MHz at %.0f MS/s", hz / 1e6, wsdr::Receiver::rate_of(rate) / 1e6);
+  const bool hdz = _cur_kind == VideoKind::Hdzero;
+  _hdz_gc.reset();
+  if (hdz && auto_gain) _hdz_gc = std::make_unique<HdzGain>(kHdzStartGainDb, _rx->caps().gain_max);
+  _hdz_power = 0;
+  _hdz_banks = 0;
+  KP_LOGI("radio: watch %.3f MHz at %.0f MS/s%s", hz / 1e6, wsdr::Receiver::rate_of(rate) / 1e6,
+          hdz ? ", HDZero" : "");
   _watch_faults.clear();
   _snr_psd.reset();
   _snr_t_ms = 0;
-  tune(hz, rate);
+  tune(hz, rate, hdz);
 }
 
 void Radio::start_scan() {
@@ -442,7 +470,16 @@ void Radio::account_load(std::chrono::steady_clock::time_point t0) {
   _load = _busy_s / ((t - _load_t0_ms) / 1000.0);
   _busy_s = 0;
   _load_t0_ms = t;
-  if (++_status_ticks % 5 == 0 && _mode == Mode::Watch)
+  if (++_status_ticks % 5 == 0 && _mode == Mode::Watch && _cur_kind == VideoKind::Hdzero) {
+    const HdzWatch::Stats h = _hdz->stats();
+    const wsdr::RxStatus rs = _rx ? _rx->status() : wsdr::RxStatus{};
+    KP_LOGI("status: watch %.1f MHz HDZero, cpu dsp %.0f%%, dropped usb %llu queue %llu, restarts %llu, late %llu "
+            "damaged %llu, %s evm %.1f dB fps %.0f frames %llu dropped %llu, gain %.0f dB level %.0f", _watch_hz / 1e6,
+            _load * 100, (unsigned long long)_dropped.load(), (unsigned long long)h.queue_dropped,
+            (unsigned long long)rs.restarts, (unsigned long long)rs.late_banks, (unsigned long long)rs.damaged_banks,
+            h.locked ? "locked" : "searching", h.evm_db, h.fps, (unsigned long long)h.frames,
+            (unsigned long long)h.dropped, _hdz_gain_db, _hdz_level);
+  } else if (_status_ticks % 5 == 0 && _mode == Mode::Watch)
     KP_LOGI("status: watch %.1f MHz, cpu demod %.0f%% decode %.0f%%, dropped usb %llu decode %llu, restarts %llu, "
             "%s %s lock %.2f fps %.0f, acq %llu lost %llu rephase %llu", _watch_hz / 1e6, _load * 100, _dload * 100,
             (unsigned long long)_dropped.load(), (unsigned long long)_ddropped.load(),
@@ -475,6 +512,8 @@ void Radio::dsp_loop() {
       abort_record("mode change");
       _fe.reset();
       _fe_gen = ~0u;
+      _hdz->restart(0);  // what it still has queued is of the watch before
+      _hdz_shift = NAN;
       switch (mode) {
       case Mode::Watch: start_watch(); break;
       case Mode::Scan: start_scan(); break;
@@ -483,7 +522,7 @@ void Radio::dsp_loop() {
       }
     }
     switch (mode) {
-    case Mode::Watch: handle_watch(b); break;
+    case Mode::Watch: _cur_kind == VideoKind::Hdzero ? handle_watch_hdz(b) : handle_watch(b); break;
     case Mode::Scan: handle_scan(b); break;
     case Mode::Test: handle_test(b); break;
     case Mode::Idle: break;
@@ -516,6 +555,52 @@ bool Radio::watch_fault(double hz) {
   abort_record("fallback to 20 MS/s");  // the file's sample_rate would no longer hold
   tune(hz, 2);
   return true;
+}
+
+void Radio::handle_watch_hdz(Bank &b) {
+  double req;
+  {
+    std::lock_guard<std::mutex> l(_m);
+    req = _req_hz;
+  }
+  // ignore banks from before the retune
+  if (std::fabs(b.centre_hz + b.shift_hz - req) > 1e3 || b.fs != kFs) return;
+  if (b.shift_hz != _hdz_shift) {  // a new watch, or the carrier sits elsewhere in the samples
+    _hdz->restart(b.shift_hz);
+    _hdz_shift = b.shift_hz;
+    _fe_gen = b.gen;
+  } else if (b.gen != _fe_gen) {
+    // same settings: keep the decoder; it locks again onto the restarted stream within a frame
+    KP_LOGW("radio: stream restarted (gen %u, %s), HDZero decoder keeps going", b.gen,
+            _rx ? _rx->status().last_fault.c_str() : "");
+    _fe_gen = b.gen;
+  }
+  unpack(b, _iq);
+  record_bank(b);
+  _hdz->push(_iq.data(), _iq.size());
+  for (size_t i = 0; i < _iq.size(); i += 16) _hdz_power += std::norm(_iq[i]);  // every 16th: enough for a level
+  if (++_hdz_banks >= kHdzGainBanks) hdz_gain();
+}
+
+void Radio::hdz_gain() {
+  const double rms = std::sqrt(_hdz_power / (_hdz_banks * ((_iq.size() + 15) / 16)));
+  _hdz_power = 0;
+  _hdz_banks = 0;
+  {
+    std::lock_guard<std::mutex> l(_m);
+    _hdz_level = rms;
+  }
+  KP_LOGD("radio: HDZero window level %.0f at %.0f dB", rms, _hdz_gc ? _hdz_gc->gain() : _hdz_gain_db);
+  if (!_hdz_gc) return;  // a fixed gain was chosen
+  const double before = _hdz_gc->gain(), g = _hdz_gc->update(rms);
+  if (g == before) return;
+  // the gain alone: the stream follows it while it runs (wifi-sdr: a gain change on the 8812BU needs no restart)
+  wsdr::RxSettings s = _rx->settings();
+  s.gain_db = g;
+  _rx->set(s);
+  KP_LOGI("radio: HDZero level %.0f: gain %.0f -> %.0f dB", rms, before, g);
+  std::lock_guard<std::mutex> l(_m);
+  _hdz_gain_db = g;
 }
 
 void Radio::measure_snr(const std::vector<cf> &iq, double fs) {
@@ -1094,14 +1179,26 @@ std::string Radio::status_json() {
     << ",\"dropped\":" << _dropped.load() << ",\"decode_dropped\":" << _ddropped.load()
     << ",\"restarts\":" << rs.restarts << ",\"dsp_load\":" << _load << ",\"decode_load\":" << _dload
     << ",\"watch_msps\":" << (_mode == Mode::Watch ? wsdr::Receiver::rate_of(_req_rate) / 1e6 : 0)
-    << ",\"fallback\":" << (_fallback ? "true" : "false");
+    << ",\"fallback\":" << (_fallback ? "true" : "false")
+    << ",\"kind\":" << (_watch_kind == VideoKind::Hdzero ? "\"hdzero\"" : "\"analog\"")
+    << ",\"late_banks\":" << rs.late_banks << ",\"damaged_banks\":" << rs.damaged_banks;
   if (_mode == Mode::Watch && _snr_db >= 0) o << ",\"snr_db\":" << _snr_db;
   if (_mode == Mode::Scan) o << ",\"scan_step\":" << _step << ",\"scan_steps\":" << _plan.size();
   if (_survey) o << ",\"survey\":true,\"sweeps\":" << _grid.sweeps();
-  o << ",\"video\":{\"locked\":" << (!_vstats.acquiring && _vstats.lock_recent > 0.5f ? "true" : "false")
-    << ",\"lock\":" << _vstats.lock_recent << ",\"std\":" << jstr(_vstats.std_name) << ",\"fps\":" << _fps
-    << ",\"acquisitions\":" << _vstats.acquisitions << ",\"losses\":" << _vstats.losses
-    << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false") << "}";
+  if (_mode == Mode::Watch && _watch_kind == VideoKind::Hdzero) {
+    // its own decoder: locked is a picture (frames in the last second), not only the timing lock
+    const HdzWatch::Stats h = _hdz ? _hdz->stats() : HdzWatch::Stats{};
+    const bool on = h.locked && h.fps > 0;
+    o << ",\"video\":{\"locked\":" << (on ? "true" : "false") << ",\"lock\":" << (on ? 1 : 0)
+      << ",\"std\":\"HDZero\",\"fps\":" << h.fps << ",\"colour\":true,\"evm_db\":" << h.evm_db
+      << ",\"frames\":" << h.frames << ",\"frames_dropped\":" << h.dropped << ",\"queue_dropped\":" << h.queue_dropped
+      << ",\"gain_db\":" << _hdz_gain_db << ",\"level\":" << _hdz_level << "}";
+  } else {
+    o << ",\"video\":{\"locked\":" << (!_vstats.acquiring && _vstats.lock_recent > 0.5f ? "true" : "false")
+      << ",\"lock\":" << _vstats.lock_recent << ",\"std\":" << jstr(_vstats.std_name) << ",\"fps\":" << _fps
+      << ",\"acquisitions\":" << _vstats.acquisitions << ",\"losses\":" << _vstats.losses
+      << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false") << "}";
+  }
   o << ",\"test\":" << (_test_result.empty() ? "null" : _test_result);
   o << ",\"pilots\":[";
   const int64_t t = now_ms();

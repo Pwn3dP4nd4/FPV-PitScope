@@ -40,6 +40,15 @@ int main() {
           "video: enganchado, NTSC, en color");
     check(s.dropped == 3 && s.restarts == 2, "perdidos y reinicios");
     check(radio::parseStatus(json(R"({"open":false})")).snrDb == -1, "sin snr_db: -1 (sin medida)");
+    check(!s.hdzero, "sin \"kind\": analogico");
+    // radio_sim --watch 5658 --hdzero (src/radio/hdz_watch.h), recortado
+    const RadioStatus h = radio::parseStatus(json(
+        R"j({"open":true,"mode":"watch","watch_hz":5.658e+09,"watch_msps":40,"kind":"hdzero","late_banks":3,)j"
+        R"j("damaged_banks":1,"restarts":0,"video":{"locked":true,"lock":1,"std":"HDZero","fps":59.8,"colour":true,)j"
+        R"j("evm_db":-24.1,"frames":282,"frames_dropped":4,"queue_dropped":0,"gain_db":12,"level":316}})j"));
+    check(h.hdzero && h.locked && h.videoStd == QStringLiteral("HDZero") && h.fps > 59, "HDZero: viendolo, con imagen");
+    check(std::abs(h.evmDb + 24.1) < 1e-6 && h.lateBanks == 3 && h.damagedBanks == 1,
+          "HDZero: EVM y bancos tarde y danados");
 
     const QVector<Pilot> ps = radio::parsePilots(o);
     check(ps.size() == 2, "dos pilotos");

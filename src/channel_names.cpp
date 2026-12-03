@@ -40,6 +40,11 @@ double channelMHz(const QString &name) {
     return 0;
 }
 
+double hdzeroWatchMHz(const Pilot &p) {
+    if (p.digital != QLatin1String("hdzero")) return 0;
+    return channelMHz(resolve(p.freqMHz, VideoSystem::HDZero).name);
+}
+
 Resolved resolve(double mhz, VideoSystem system) {
     Resolved r;
     if (mhz <= 0 || (system != VideoSystem::Analog && system != VideoSystem::HDZero)) return r;

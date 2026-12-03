@@ -13,8 +13,8 @@
 
 // DVR: graba en MP4 los fotogramas decodificados. push() se llama desde el hilo del decodificador (derivacion
 // Backend::setFrameTap, antes del control de flujo de la GUI) y solo encola; la conversion a YUV y la
-// codificacion van en un hilo propio, asi el decodificador nunca espera. Un fotograma cada 1/59,94 s (NTSC) o
-// 1/50 (PAL), en modo campos; los ratos sin senal (sin fotogramas) se saltan.
+// codificacion van en un hilo propio, asi el decodificador nunca espera. Un fotograma cada 1/59,94 s (NTSC), 1/50
+// (PAL) o 1/60 (HDZero); los ratos sin senal (sin fotogramas) se saltan.
 class VideoRecorder : public QObject {
     Q_OBJECT
 public:

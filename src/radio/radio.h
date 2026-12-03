@@ -2,7 +2,7 @@
 // fpv::Radio, derived from kepyur's native/radio/radio.h (https://github.com/gilankpam/kepyur, GPL-2.0): see radio.cpp.
 // One RTL8812BU (wifi-sdr Receiver) + a DSP thread. Modes:
 //   scan   - sweep the analog FPV bands at 40 MS/s, list pilots (humps that pass a sync check)
-//   watch  - tune to one pilot and decode its video (frames to the FrameSink)
+//   watch  - tune to one pilot and decode its video (frames to the FrameSink): analog, or HDZero (src/radio/hdz_watch.h)
 //   test   - stream at a given rate and only count banks (USB/controller soak, no DSP)
 // The Receiver's sink only copies banks into a queue (wifi-sdr rule); everything else runs on the DSP thread.
 #pragma once
@@ -13,6 +13,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -28,8 +29,9 @@ class Receiver;
 namespace kpx {
 class DigitalScan;  // src/kp_ext/digital_scan.h
 }
-
 namespace fpv {
+
+class HdzGain;  // hdz_gain.h
 
 // kepyur native/dsp types this interface uses
 using kp::cf;
@@ -52,6 +54,12 @@ struct Pilot {
   float bw_mhz = 0;      // occupied width of a digital signal
 };
 
+
+// What watch() decodes. HDZero is always watched at 40 MS/s (its ~27 MHz do not fit in 20), with
+// soft_deadline (cmake/kepyur_patches.cmake, set "soft") and a fixed gain (HdzGain when it is automatic).
+enum class VideoKind { Analog, Hdzero };
+
+class HdzWatch;  // src/radio/hdz_watch.h
 
 class Radio {
 public:
@@ -83,7 +91,7 @@ public:
   // Survey: sweeps in the sliding average (src/radio/survey.h); applies at once, data kept
   void set_survey_memory(int sweeps);
   std::vector<SurveyBin> survey_spectrum(int *sweeps = nullptr);
-  void watch(double hz);
+  void watch(double hz, VideoKind kind = VideoKind::Analog);
   void stream_test(int rate_sel, double seconds);
   void idle();
   // Debug: the rate watch uses (1 = 40 MS/s, the default; 2 = 20 MS/s); takes effect on the next watch().
@@ -120,8 +128,10 @@ private:
   void decode_loop();
   void on_bank(const uint8_t *b, size_t n, uint64_t seq, uint32_t gen, double fs, double centre, double shift,
                bool gapped);
-  void tune(double hz, int rate_sel);
+  void tune(double hz, int rate_sel, bool hdzero = false);
   void handle_watch(Bank &b);
+  void handle_watch_hdz(Bank &b);  // HDZero (_cur_kind)
+  void hdz_gain();                 // HDZero: the gain follows the level (HdzGain), every kHdzGainBanks
   bool watch_fault(double hz);
   void measure_snr(const std::vector<cf> &iq, double fs);
   void record_bank(const Bank &b);
@@ -163,6 +173,7 @@ private:
   Mode _mode = Mode::Idle;
   uint64_t _mode_epoch = 0;  // bumped on every mode change; the DSP thread restarts its state
   double _watch_hz = 0, _req_hz = 0;
+  VideoKind _watch_kind = VideoKind::Analog;
   int _req_rate = 1;
   int _watch_rate = 1;
   bool _fallback = false;  // 40 MS/s kept faulting during a watch: watch at 20 MS/s until open() / set_watch_rate()
@@ -208,7 +219,16 @@ private:
   std::atomic<uint64_t> _ddropped{0};
   double _dload = 0;
 
+  // HDZero: its decoder (built in open(), idle until a watch feeds it) and its gain
+  std::unique_ptr<HdzWatch> _hdz;
+  std::unique_ptr<HdzGain> _hdz_gc;      // only with automatic gain (DSP thread)
+  double _hdz_shift = NAN;                   // the decoder's offset (DSP thread); NAN: restart it
+  double _hdz_power = 0;                     // level of the banks so far (DSP thread)
+  int _hdz_banks = 0;
+  double _hdz_level = 0, _hdz_gain_db = 0;   // for status (under _m)
+
   // DSP-thread state
+  VideoKind _cur_kind = VideoKind::Analog;  // of the current watch
   uint64_t _epoch_seen = ~0ull;
   bool mode_changed() const { return _mode_epoch != _epoch_seen; }  // (under _m) an order not started yet
   std::shared_ptr<FrontEnd> _fe;

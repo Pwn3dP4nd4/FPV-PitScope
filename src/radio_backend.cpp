@@ -64,7 +64,9 @@ void RadioBackend::ensureObjects() {
     if (!radio_) {
         radio_ = std::make_unique<fpv::Radio>([this](const kp::Frame &f) { onFrame(f); });
         radio_->set_scan_plan(scanPlan_);  // seleccion recibida antes de crear la radio
-        radio_->set_digital_scan(digitalScan_);
+        // senales digitales (src/kp_ext/digital_scan.h) siempre al escanear: HDZero se lista siempre y las demas en
+        // el modo experimental (MainWindow::listed). Un escaneo nunca se queda viendo una digital (no tiene imagen).
+        radio_->set_digital_scan(true);
         // Filtro peine de croma NTSC (DecoderOpts::comb, de kepyur): menos arcoiris en detalles finos y en el texto
         // del OSD. Siempre activo. Con el decodificador anterior costaba ~6 % de un nucleo (medido); con el de
         // kepyur 01109ba no se ha medido, y kepyur da ~60 % mas de CPU al decodificar.
@@ -139,7 +141,7 @@ void RadioBackend::tryReconnect() {
     }
     reconnect_->setInterval(2000);
     emit opened(true, {});
-    if (resumeMode_ == QLatin1String("watch") && resumeMHz_ > 0) radio_->watch(resumeMHz_ * 1e6);
+    if (resumeMode_ == QLatin1String("watch") && resumeMHz_ > 0) radioWatch(resumeMHz_);
     else if (resumeMode_ == QLatin1String("scan")) radio_->scan();
     emit message(tr("Adapter reconnected"));
     poll();
@@ -168,7 +170,7 @@ void RadioBackend::recover(const QString &mode, double watchMHz) {
         return;
     }
     if (!surveyPlan_.empty()) radioSurvey();
-    else if (mode == QLatin1String("watch") && watchMHz > 0) radio_->watch(watchMHz * 1e6);
+    else if (mode == QLatin1String("watch") && watchMHz > 0) radioWatch(watchMHz);
     else if (mode == QLatin1String("scan")) radio_->scan();
     poll_->start();
     emit message(tr("Adapter recovered"));
@@ -184,6 +186,7 @@ void RadioBackend::closeDevice() {
 }
 
 void RadioBackend::startScan() {
+    watchHdz_ = false;  // al acabar, la radio ve el piloto analogico que encuentre
     if (!surveyPlan_.empty()) stopSurvey();
     forcePilots_ = true;  // la GUI vacia la lista al escanear: reenviarla aunque salgan los mismos pilotos
     if (radio_ && radio_->is_open()) radio_->scan();
@@ -197,9 +200,20 @@ void RadioBackend::setScanChannels(const QVector<double> &mhz) {
     if (radio_) radio_->set_scan_plan(scanPlan_);
 }
 
+void RadioBackend::radioWatch(double mhz) {
+    radio_->watch(mhz * 1e6, watchHdz_ ? fpv::VideoKind::Hdzero : fpv::VideoKind::Analog);
+}
+
+void RadioBackend::watchHdzero(double freqMHz) {
+    if (!surveyPlan_.empty()) stopSurvey();
+    watchHdz_ = true;
+    if (radio_ && radio_->is_open()) radioWatch(freqMHz);
+}
+
 void RadioBackend::watch(double freqMHz) {
     if (!surveyPlan_.empty()) stopSurvey();
-    if (radio_ && radio_->is_open()) radio_->watch(freqMHz * 1e6);
+    watchHdz_ = false;
+    if (radio_ && radio_->is_open()) radioWatch(freqMHz);
 }
 
 void RadioBackend::stop() {
@@ -216,12 +230,6 @@ void RadioBackend::setGain(double db) {
 
 void RadioBackend::record(double seconds, const QString &prefix) {
     if (radio_) radio_->record(seconds, prefix.toStdString());
-}
-
-void RadioBackend::setDigitalScan(bool on) {
-    digitalScan_ = on;
-    KP_LOGI("escaneo: senales digitales (experimental) %s", on ? "si" : "no");
-    if (radio_) radio_->set_digital_scan(on);  // cmake/kepyur_patches.cmake, conjunto "digital"
 }
 
 void RadioBackend::startSurvey(double loMHz, double hiMHz) {

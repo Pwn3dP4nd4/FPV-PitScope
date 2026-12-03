@@ -14,7 +14,6 @@ public:
     void setRaceDemo(bool on) { race_ = on; }
 
 public slots:
-    void setDigitalScan(bool on) override { digital_ = on; }
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
@@ -33,7 +32,6 @@ private:
     int n_ = 0;
     double watching_ = 0;
     QVector<double> scanMHz_;  // vacio = todos
-    bool digital_ = false;     // modo experimental: tambien el piloto HDZero simulado
     QTimer *survey_ = nullptr;  // analizador simulado: un barrido por segundo
     double surveyLo_ = 0, surveyHi_ = 0;
     int memory_ = 20;  // con menos barridos, las rafagas simuladas se ven antes
