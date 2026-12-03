@@ -3,6 +3,7 @@
 //   - una orden que llega mientras se procesa el ultimo paso de un escaneo o de un barrido
 //   - un reinicio del flujo en mitad de la captura de un paso: wsdr cambia gen y sigue con seq (BankMeta)
 //   - un flujo continuo que se reinicia siempre antes de acabar la captura (8812BU a 40 MS/s en algunos puertos USB 3)
+//   - un VTX que se debilita en mitad del analisis (g_noise)
 //   radio_stream_test fm.cs16     (digital_scan_test --write fm.cs16 fm 5769 20); sale con 1 si algo falla
 // Para dar la orden justo en el ultimo paso se usa el log: "scan: ... VIDEO" sale en el hilo DSP, sin bloqueos, despues
 // de comprobar la senal y antes de acabar el paso.
@@ -33,6 +34,7 @@ std::atomic<int> g_break_every{kBreakEvery};
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
+std::atomic<float> g_noise{3};             // ruido anadido (desviacion); la grabacion trae el suyo, a 20 dB
 }  // namespace
 
 namespace wsdr {
@@ -81,7 +83,7 @@ RxStatus Receiver::status() const {
 }
 void Receiver::worker() {
   std::mt19937 rng(7);
-  std::normal_distribution<float> nd(0, 3);
+  std::normal_distribution<float> nd(0, 1);
   const size_t N = Stream8822b::kBankSamples;
   std::vector<uint8_t> bank(N * 8);
   size_t pos = 0;
@@ -108,7 +110,8 @@ void Receiver::worker() {
     const bool noise = g_break_run && !broken && run_banks >= kGoodBanks;
     run_banks++;
     for (size_t i = 0; i < N; i++) {
-      const float re = (noise ? 0 : g_rec[pos] / 16.f) + nd(rng), im = (noise ? 0 : g_rec[pos + 1] / 16.f) + nd(rng);
+      const float k = noise ? 0 : 1 / 16.f, sd = g_noise;
+      const float re = k * g_rec[pos] + sd * nd(rng), im = k * g_rec[pos + 1] + sd * nd(rng);
       pos = (pos + 2) % g_rec.size();
       const uint64_t w = static_cast<uint64_t>(static_cast<int>(re) & 0xFFF) |
                          (static_cast<uint64_t>(static_cast<int>(im) & 0xFFF) << 12);
@@ -265,6 +268,26 @@ int main(int argc, char **argv) {
   }
   g_break_every = kBreakEvery;
   g_break_always = false;
+
+  // el video de un fijado empeora en plena carrera: cada comprobacion nueva da su SNR, aunque sea mucho mas flojo. Si
+  // se quedaba el del primer avistamiento, la carrera no veia empeorar nada (medido con el adaptador, 2026-12-03: R1
+  // comprobado a 20 dB y el estado seguia en 42,4)
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.set_survey_shots({{5764, 5774}});
+    radio.survey();
+    const auto snr = [&] { const auto p = radio.pilots(); return p.empty() ? 0.f : p[0].snr_db; };
+    const bool seen = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2") && snr() > 0; }, 30);
+    const float strong = snr();
+    g_noise = 40;  // el suelo sube por encima del de la grabacion: la SNR baja
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":5"); }, 30);
+    const float weak = snr();
+    std::printf("SNR del VTX: %.1f dB -> %.1f dB\n", strong, weak);
+    check(seen && swept && weak > 0 && weak < strong - 6, "el VTX se debilita: su SNR baja con el");
+    g_noise = 3;
+  }
 
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
   return failures ? 1 : 0;

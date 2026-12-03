@@ -1099,8 +1099,12 @@ void Radio::merge_pilots(std::vector<SurveyKnown> &checked, const std::vector<Pi
   }
   for (const auto &f : found) {
     auto it = std::find_if(_pilots.begin(), _pilots.end(), [&](const Pilot &p) { return std::fabs(p.mhz - f.mhz) < 4; });
+    // survey: the first sighting in a new sweep is how it is now, however much weaker (a race watches its video get
+    // worse; measured: R1 checked at 20 dB, the status kept 42.4). Within a sweep (a pilot whole in two steps), or in
+    // a scan, prefer the newer sighting unless much weaker
+    const bool new_sweep = _survey && it != _pilots.end() && it->seen_ms < _sweep_start_ms;
     if (it == _pilots.end()) _pilots.push_back(f);
-    else if (f.snr_db >= it->snr_db - 3) *it = f;  // prefer the newer sighting unless much weaker
+    else if (new_sweep || f.snr_db >= it->snr_db - 3) *it = f;
     else it->seen_ms = f.seen_ms;
   }
   std::sort(_pilots.begin(), _pilots.end(), [](const Pilot &a, const Pilot &b) { return a.snr_db > b.snr_db; });
