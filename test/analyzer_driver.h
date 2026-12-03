@@ -237,9 +237,6 @@ inline QStringList filesIn(const QString &dir, const QString &ext) {
     return QDir(dir).entryList({QStringLiteral("*.") + ext}, QDir::Files);
 }
 
-// El informe HTML del Historial, el que escribe su boton Informe (de las carreras elegidas arriba)
-inline QString report(const ChannelAnalyzer &w) { return find<RaceHistory>(&w, "history")->reportHtml(); }
-
 // La tabla por piloto del Historial, de mas a menos problemas: "R3>R2: 2 serious, 1 warnings, 1 changes (race 1)";
 // lo de toda la carrera, "race: ..."
 inline QStringList pilotSummary(const ChannelAnalyzer &w) {

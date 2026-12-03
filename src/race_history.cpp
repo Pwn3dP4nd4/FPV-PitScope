@@ -395,7 +395,6 @@ void RaceHistory::setInWindow(bool on) {
                                             tr("The history in a window of its own: more room for the pictures."));
 }
 
-QString RaceHistory::reportHtml() const { return racereport::html(races_, events_, episodes_, histRace()); }
 
 bool RaceHistory::writeReport(const QString &fn, int race) {
     QFile f(fn);

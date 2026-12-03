@@ -56,8 +56,6 @@ public:
     void raceEnded();
     // esta en una ventana suya (el texto de su boton: volver a la pestana)
     void setInWindow(bool on);
-    // El informe de las carreras elegidas arriba (src/race_report.h): lo que escribe el boton Informe
-    QString reportHtml() const;
     // Limpiar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }

@@ -500,6 +500,8 @@ int main(int argc, char **argv) {
     }
     {
         // prueba visual: con la carrera en marcha se piden imagenes; una por empeoramiento, la del peor momento
+        QTemporaryDir out;  // su informe, que se guarda solo al pararla
+        appSettings().setValue("history/autosaveDir", out.path());
         FakeBackend b;
         ChannelAnalyzer w(&b);
         open(b);
@@ -545,8 +547,11 @@ int main(int argc, char **argv) {
               "imagenes: se recupera y vuelve a empeorar -> otra imagen");
         drive::setRace(w, false);
         check(b.shots.isEmpty(), "imagenes: parada la carrera ya no se piden");
-        // el informe (boton Informe): cada empeoramiento con su imagen, de que hora a que hora
-        const QString rep = drive::report(w);
+        // el informe (el que se guarda solo al pararla): cada empeoramiento con su imagen, de que hora a que hora
+        const QStringList html = drive::filesIn(out.path(), QStringLiteral("html"));
+        QFile f(QDir(out.path()).filePath(html.value(0)));
+        const QString rep = html.size() == 1 && f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        appSettings().setValue("history/autosaveDir", reports.path());
         check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
         const QRegularExpression span(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}"));
         check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
