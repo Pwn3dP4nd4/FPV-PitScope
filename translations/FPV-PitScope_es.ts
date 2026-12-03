@@ -2225,8 +2225,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         </translation>
     </message>
     <message>
-        <source>Race report · FPV-PitScope</source>
-        <translation>Informe de carrera · FPV-PitScope</translation>
+        <source>Race report</source>
+        <translation>Informe de carrera</translation>
     </message>
 </context>
 <context>

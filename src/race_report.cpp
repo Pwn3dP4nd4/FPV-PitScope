@@ -1,5 +1,7 @@
 #include "race_report.h"
 
+#include "app_name.h"
+
 #include <QCoreApplication>
 #include <QLocale>
 
@@ -221,7 +223,8 @@ QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> 
     return QStringLiteral("<!DOCTYPE html>\n<html lang=\"%1\"><head><meta charset=\"utf-8\">"
                           "<meta name=\"viewport\" content=\"width=device-width\"><title>%2</title><style>%3</style>"
                           "</head><body><main>%4</main></body></html>\n")
-        .arg(QLocale().bcp47Name(), esc(T::tr("Race report · FPV-PitScope")), QLatin1String(kStyle), body);
+        .arg(QLocale().bcp47Name(), esc(T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName)),
+             QLatin1String(kStyle), body);
 }
 
 }  // namespace racereport
