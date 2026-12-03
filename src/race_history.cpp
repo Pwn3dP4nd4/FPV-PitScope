@@ -399,8 +399,8 @@ QString RaceHistory::reportHtml() const { return racereport::html(races_, events
 
 bool RaceHistory::writeReport(const QString &fn, int race) {
     QFile f(fn);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
-        f.write(racereport::html(races_, events_, episodes_, race).toUtf8()) < 0) {
+    const QByteArray html = racereport::html(races_, events_, episodes_, race).toUtf8();
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(html) != html.size() || !f.flush()) {
         KP_LOGW("carrera: no se puede guardar el informe en %s", qUtf8Printable(fn));
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
         return false;
@@ -473,9 +473,16 @@ void RaceHistory::raceEnded() {
                                                 .arg(r.no));
     QStringList saved;
     const QString name = QFileInfo(base).fileName();
-    if (autoReport_->isChecked() && writeReport(base + QStringLiteral(".html"), r.no)) saved << name + ".html";
-    if (autoCsv_->isChecked() && writeExport(base + QStringLiteral(".csv"), r.no)) saved << name + ".csv";
-    if (!saved.isEmpty())
+    bool ok = true;  // si algo falla, se queda el aviso de que fallo (writeReport / writeExport)
+    if (autoReport_->isChecked()) {
+        if (writeReport(base + QStringLiteral(".html"), r.no)) saved << name + ".html";
+        else ok = false;
+    }
+    if (autoCsv_->isChecked()) {
+        if (writeExport(base + QStringLiteral(".csv"), r.no)) saved << name + ".csv";
+        else ok = false;
+    }
+    if (ok)
         histHint_->setText(tr("Race %1 saved automatically in %2: %3.")
                                .arg(r.no)
                                .arg(QDir::toNativeSeparators(dir), saved.join(QStringLiteral(", "))));
@@ -840,18 +847,27 @@ bool RaceHistory::writeExport(const QString &fn, int race) {
     // las imagenes, en una carpeta al lado ("carrera-20261203-1830-imagenes"); el historial dice cual es la de cada una
     const QFileInfo fi(fn);
     QString dir;
+    bool ok = true;  // lo que no se ha podido escribir: lo dice (no "exportado") y va al log
     const auto mine = [race](const RaceEvent &e) { return e.kind == Ev::Shot && (race == 0 || e.race == race); };
     if (std::any_of(events_.begin(), events_.end(), mine)) {
         dir = fi.dir().filePath(fi.completeBaseName() + QStringLiteral("-imagenes"));
-        QDir().mkpath(dir);
+        ok = QDir().mkpath(dir);
         for (const RaceEvent &e : events_) {
-            if (!mine(e)) continue;
+            if (!ok || !mine(e)) continue;
             QFile img(QDir(dir).filePath(shotFile(e)));
-            if (!img.open(QIODevice::WriteOnly | QIODevice::Truncate) || img.write(e.jpeg) != e.jpeg.size())
+            if (!img.open(QIODevice::WriteOnly | QIODevice::Truncate) || img.write(e.jpeg) != e.jpeg.size()) {
                 KP_LOGW("carrera: no se puede guardar la imagen %s", qUtf8Printable(img.fileName()));
+                ok = false;
+            }
         }
     }
-    f.write(historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive), dir, race).toUtf8());
+    const QByteArray text = historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive), dir, race).toUtf8();
+    ok = f.write(text) == text.size() && f.flush() && ok;
+    if (!ok) {
+        KP_LOGW("carrera: el historial (o sus imagenes) no se ha guardado entero en %s", qUtf8Printable(fn));
+        histHint_->setText(tr("Could not save all of %1 (or its pictures).").arg(QDir::toNativeSeparators(fn)));
+        return false;
+    }
     KP_LOGI("carrera: historial guardado en %s", qUtf8Printable(fn));
     return true;
 }
