@@ -1817,10 +1817,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Avisos, recomendaciones y cambios de cada carrera desde que se abrió el programa, y un resumen de cada canal al pararla.</translation>
     </message>
     <message>
-        <source>Race:</source>
-        <translation>Carrera:</translation>
-    </message>
-    <message>
         <source>By pilot</source>
         <translation>Por piloto</translation>
     </message>
@@ -2004,8 +2000,12 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Ningún piloto ha tenido problemas.</translation>
     </message>
     <message>
-        <source>When each race ends, save by itself:</source>
-        <translation>Al acabar cada carrera, guardar solo:</translation>
+        <source>Which race to show, copy and report: all, or one of them.</source>
+        <translation>Qué carrera mostrar, copiar y poner en el informe: todas, o una de ellas.</translation>
+    </message>
+    <message>
+        <source>When each race ends, save automatically:</source>
+        <translation>Al acabar cada carrera, guardar automáticamente:</translation>
     </message>
     <message>
         <source>Its report</source>
@@ -2032,8 +2032,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>No se pudo crear la carpeta %1.</translation>
     </message>
     <message>
-        <source>Race %1 saved by itself in %2: %3.</source>
-        <translation>Carrera %1 guardada sola en %2: %3.</translation>
+        <source>Race %1 saved automatically in %2: %3.</source>
+        <translation>Carrera %1 guardada automáticamente en %2: %3.</translation>
     </message>
     <message>
         <source>Its pilot was never seen.</source>

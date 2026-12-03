@@ -51,8 +51,8 @@ public:
     // ha recuperado, o se le ha movido de canal): la hora de cada cosa, para el informe
     void episodeStarted(int pilot, int episode);
     void episodeEnded(int pilot, int episode);
-    // la carrera en marcha ha acabado (parada, o empieza otra con otros fijados): se guarda sola, si se ha pedido
-    // (engranaje: su informe, sus datos o los dos, en autosaveDir())
+    // la carrera en marcha ha acabado (parada, o empieza otra con otros fijados): se guarda automaticamente, si
+    // se ha pedido (engranaje: su informe, sus datos o los dos, en autosaveDir())
     void raceEnded();
     // esta en una ventana suya (el texto de su boton: volver a la pestana)
     void setInWindow(bool on);
@@ -126,7 +126,7 @@ private:
     QVector<racerec::Episode> episodes_;  // los empeoramientos (episodeStarted), para el informe
     QElapsedTimer raceClock_;
     QComboBox *histRace_ = nullptr, *histView_ = nullptr;
-    QLabel *histRaceLbl_ = nullptr, *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
+    QLabel *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
     QStackedWidget *histStack_ = nullptr;
     QTreeWidget *pilotTable_ = nullptr, *pilotEvents_ = nullptr;
     bool pilotPicked_ = false;  // el usuario ha elegido un piloto (si no, se muestra el de mas problemas)
@@ -135,7 +135,7 @@ private:
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
     QPushButton *histReport_ = nullptr;
-    QToolButton *histAuto_ = nullptr;  // engranaje, abajo a la izquierda: el autoguardado (solo icono)
+    QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
     QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
             *autoOpen_ = nullptr;

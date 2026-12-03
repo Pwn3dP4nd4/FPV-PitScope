@@ -1952,7 +1952,7 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
             addSummary();
             addEvent(Ev::Info, QString(), tr("Race stopped"),
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
-            history_->raceEnded();  // se guarda sola, si se ha pedido
+            history_->raceEnded();  // se guarda automaticamente, si se ha pedido
         }
         updateAir();
         recompute();

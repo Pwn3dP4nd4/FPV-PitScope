@@ -65,8 +65,6 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
 // arriba: que carrera, que vista (por piloto / cronologica) y el veredicto
 QHBoxLayout *RaceHistory::buildTop() {
     auto *top = new QHBoxLayout;
-    histRaceLbl_ = new QLabel;
-    top->addWidget(histRaceLbl_);
     histRace_ = new QComboBox;
     histRace_->setObjectName(QStringLiteral("historyRace"));
     histRace_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
@@ -91,6 +89,12 @@ QHBoxLayout *RaceHistory::buildTop() {
     histReport_->setObjectName(QStringLiteral("historyReport"));
     connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
     top->addWidget(histReport_, 0, Qt::AlignTop);
+    histAuto_ = new QToolButton;  // al lado: es lo mismo, pero solo al acabar cada carrera
+    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
+    histAuto_->setAutoRaise(true);
+    histAuto_->setPopupMode(QToolButton::InstantPopup);
+    histAuto_->setMenu(buildAutosaveMenu());
+    top->addWidget(histAuto_, 0, Qt::AlignTop);
     histWindow_ = new QToolButton;
     histWindow_->setObjectName(QStringLiteral("historyDetach"));
     histWindow_->setAutoRaise(true);
@@ -158,13 +162,6 @@ QWidget *RaceHistory::buildTimeline() {
 // abajo: la explicacion y copiar, guardar y borrar
 QHBoxLayout *RaceHistory::buildButtons() {
     auto *r = new QHBoxLayout;
-    // el autoguardado, a la izquierda: arriba ya no cabia en la ventana mas estrecha
-    histAuto_ = new QToolButton;
-    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
-    histAuto_->setAutoRaise(true);
-    histAuto_->setPopupMode(QToolButton::InstantPopup);
-    histAuto_->setMenu(buildAutosaveMenu());
-    r->addWidget(histAuto_);
     r->addStretch(1);
     histCopy_ = new QPushButton;
     histCopy_->setObjectName(QStringLiteral("historyCopy"));
@@ -192,7 +189,8 @@ void RaceHistory::retranslate() {
     histTable_->headerItem()->setToolTip(1, tr("Time since race tracking started (sweep number in the tooltip)."));
     histHint_->setText(tr("Warnings, recommendations and changes of every race since the program started, and a "
                           "summary of each channel when it stops."));
-    histRaceLbl_->setText(tr("Race:"));
+    // sin etiqueta "Carrera:" delante (lo que dice ya lo deja claro): su sitio es del engranaje del autoguardado
+    histRace_->setToolTip(tr("Which race to show, copy and report: all, or one of them."));
     histView_->setItemText(0, tr("By pilot"));
     histView_->setItemText(1, tr("Timeline"));
     histView_->setToolTip(tr("By pilot: who had the most trouble and which, grouped as serious, warnings, channel "
@@ -216,7 +214,7 @@ void RaceHistory::retranslate() {
     histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
                              "folder next to it."));
     histReport_->setText(tr("Generate report..."));
-    autoTitle_->setText(tr("When each race ends, save by itself:"));
+    autoTitle_->setText(tr("When each race ends, save automatically:"));
     autoReport_->setText(tr("Its report"));
     autoCsv_->setText(tr("Its data (CSV and pictures)"));
     autoDir_->setText(tr("Folder: %1 (change...)").arg(QDir::toNativeSeparators(autosaveDir())));
@@ -473,7 +471,7 @@ void RaceHistory::raceEnded() {
     if (autoReport_->isChecked() && writeReport(base + QStringLiteral(".html"), r.no)) saved << name + ".html";
     if (autoCsv_->isChecked() && writeExport(base + QStringLiteral(".csv"), r.no)) saved << name + ".csv";
     if (!saved.isEmpty())
-        histHint_->setText(tr("Race %1 saved by itself in %2: %3.")
+        histHint_->setText(tr("Race %1 saved automatically in %2: %3.")
                                .arg(r.no)
                                .arg(QDir::toNativeSeparators(dir), saved.join(QStringLiteral(", "))));
 }
