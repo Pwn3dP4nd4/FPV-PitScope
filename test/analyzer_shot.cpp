@@ -1,11 +1,12 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
+//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
 // propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
-// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio).
+// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --history-window: el
+// Historial en su ventana aparte; su captura, SALIDA-history.png
 #include <QApplication>
 #include <QDir>
 #include <QSettings>
@@ -21,7 +22,8 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QStringList pos, pins, mine, excl;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
-    bool race = false, apply = false, history = false, idle = false;  // --idle: sin empezar el analisis
+    bool race = false, apply = false, history = false, historyWindow = false;
+    bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
     int autoN = -1;  // --auto N: armar el auto-inicio (0 = todos los fijados) en vez de --race
     double cursor = -1;  // --cursor F
@@ -34,6 +36,7 @@ int main(int argc, char **argv) {
             autoN = QString::fromLocal8Bit(argv[++i]).toInt();
             race = true;
         } else if (a == QLatin1String("--history")) history = true;
+        else if (a == QLatin1String("--history-window")) historyWindow = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
@@ -91,6 +94,12 @@ int main(int argc, char **argv) {
         if (QWidget *pop = QApplication::activePopupWidget()) {
             QString m = out;
             pop->grab().save(m.replace(QStringLiteral(".png"), QStringLiteral("-menu.png")));
+        }
+        if (historyWindow) {
+            drive::toggleHistoryWindow(w);
+            QString h = out;
+            drive::find<QWidget>(&w, "history")->window()->grab().save(
+                h.replace(QStringLiteral(".png"), QStringLiteral("-history.png")));
         }
         w.grab().save(out);
         w.close();

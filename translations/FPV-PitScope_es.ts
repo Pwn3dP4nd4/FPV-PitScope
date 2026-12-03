@@ -52,6 +52,14 @@
         <translation>WiFi visto (discontinua: resto de su bloque mientras no se sabe su ancho)</translation>
     </message>
     <message>
+        <source>The history is open in a window of its own.</source>
+        <translation>El historial está abierto en su propia ventana.</translation>
+    </message>
+    <message>
+        <source>Bring it back here</source>
+        <translation>Traerlo aquí</translation>
+    </message>
+    <message>
         <source>Pinned channel (right-click a mark to pin)</source>
         <translation>Canal fijado (clic derecho en una marca para fijar)</translation>
     </message>
@@ -154,6 +162,10 @@
     <message>
         <source>someone else on its channel</source>
         <translation>otro emitiendo en su canal</translation>
+    </message>
+    <message>
+        <source>Race history</source>
+        <translation>Historial de carrera</translation>
     </message>
     <message>
         <source>History</source>
@@ -1887,6 +1899,18 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Weak video: picture</source>
         <translation>Vídeo flojo: imagen</translation>
+    </message>
+    <message>
+        <source>Back to the tab</source>
+        <translation>Volver a la pestaña</translation>
+    </message>
+    <message>
+        <source>Open in window</source>
+        <translation>Abrir en ventana</translation>
+    </message>
+    <message>
+        <source>The history in a window of its own: more room for the pictures.</source>
+        <translation>El historial en su propia ventana: más sitio para las imágenes.</translation>
     </message>
     <message>
         <source>Save race report</source>

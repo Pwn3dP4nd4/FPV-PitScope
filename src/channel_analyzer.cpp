@@ -1,6 +1,7 @@
 #include "channel_analyzer.h"
 #include "action_button.h"
 #include "analyzer_style.h"
+#include "app_name.h"
 #include "app_settings.h"
 #include "collapsible.h"
 #include "channel_names.h"
@@ -681,11 +682,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     tabs_->addTab(buildAdvicePage(), QString());
     tabs_->addTab(buildRacePage(), QString());
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
-    history_ = new RaceHistory;
-    history_->setObjectName(QStringLiteral("history"));
-    connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
-    connect(history_, &RaceHistory::clearRequested, this, [this] { history_->clear(raceOn_); });
-    tabs_->addTab(history_, QString());
+    tabs_->addTab(buildHistoryPage(), QString());
     main->addWidget(tabs_, 2);
     // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
@@ -1077,6 +1074,9 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
 
 void ChannelAnalyzer::retranslate() {
     title_->setText(tr("5.8 GHz channels"));
+    historyElsewhere_->setText(tr("The history is open in a window of its own."));
+    historyBack_->setText(tr("Bring it back here"));
+    if (historyWin_) historyWin_->setWindowTitle(historyTitle());
     bandsTitle_->setText(tr("Bands to analyse"));
     updateBandTexts();
     pilotsTitle_->setText(tr("Pilots flying together"));
@@ -2128,6 +2128,73 @@ void ChannelAnalyzer::addSummary() {
                  RaceHistory::healthText(hs[i], true), i);
 }
 
+QWidget *ChannelAnalyzer::buildHistoryPage() {
+    history_ = new RaceHistory;
+    history_->setObjectName(QStringLiteral("history"));
+    connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
+    connect(history_, &RaceHistory::clearRequested, this, [this] { history_->clear(raceOn_); });
+    connect(history_, &RaceHistory::windowToggled, this,
+            [this] { setHistoryInWindow(!historyWin_ || !historyWin_->isVisible()); });
+    historyPage_ = new QStackedWidget;
+    historyHost_ = new QWidget;
+    auto *hv = new QVBoxLayout(historyHost_);
+    hv->setContentsMargins(0, 0, 0, 0);
+    hv->addWidget(history_);
+    historyPage_->addWidget(historyHost_);
+    auto *away = new QWidget;
+    auto *av = new QVBoxLayout(away);
+    historyElsewhere_ = new QLabel;
+    historyElsewhere_->setObjectName(QStringLiteral("historyElsewhere"));
+    historyElsewhere_->setWordWrap(true);
+    av->addWidget(historyElsewhere_);
+    historyBack_ = new QPushButton;
+    historyBack_->setObjectName(QStringLiteral("historyBack"));
+    connect(historyBack_, &QPushButton::clicked, this, [this] { setHistoryInWindow(false); });
+    av->addWidget(historyBack_, 0, Qt::AlignLeft);
+    av->addStretch(1);
+    historyPage_->addWidget(away);
+    return historyPage_;
+}
+
+void ChannelAnalyzer::setHistoryInWindow(bool on) {
+    if (on && !historyWin_) {
+        historyWin_ = new QWidget(this, Qt::Window);  // se cierra con el analizador
+        auto *wl = new QVBoxLayout(historyWin_);
+        wl->setContentsMargins(0, 0, 0, 0);
+        historyWin_->resize(1000, 720);
+        historyWin_->installEventFilter(this);
+    }
+    if (on) {
+        historyWin_->layout()->addWidget(history_);
+        historyWin_->setWindowTitle(historyTitle());
+        historyWin_->show();
+        historyWin_->raise();
+        historyWin_->activateWindow();
+        historyPage_->setCurrentIndex(1);
+    } else {
+        historyHost_->layout()->addWidget(history_);
+        if (historyWin_) historyWin_->hide();
+        historyPage_->setCurrentIndex(0);
+    }
+    history_->show();
+    history_->setInWindow(on);
+    history_->refreshPilots();
+}
+
+QString ChannelAnalyzer::historyTitle() const {
+    return tr("Race history") + QStringLiteral(" · ") + QLatin1String(kAppName);
+}
+
+bool ChannelAnalyzer::historyShown() const {
+    return tabs_->currentIndex() == 2 || (historyWin_ && historyWin_->isVisible());
+}
+
+bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
+    if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
+        setHistoryInWindow(false);
+    return QWidget::eventFilter(o, e);
+}
+
 void ChannelAnalyzer::updateHistoryTab(int events) {
     tabs_->setTabText(2, events == 0 ? tr("History") : tr("History (%1)").arg(events));
 }
@@ -2297,7 +2364,7 @@ void ChannelAnalyzer::updateRace() {
     raceAdvice_->setText(raceAdviceText(allOk));
     if (raceOn_) {
         history_->syncHealth(race_.health());
-        if (tabs_->currentIndex() == 2) history_->refreshPilots();  // su video, en vivo
+        if (historyShown()) history_->refreshPilots();  // su video, en vivo
     }
     raceAdvice_->setStyleSheet(moves_.empty() ? QString() : QStringLiteral("color:%1;").arg(kBadColour.name()));
     applyBtn_->setText(moves_.size() > 1 ? tr("Apply all (%1)").arg(moves_.size()) : tr("Apply"));

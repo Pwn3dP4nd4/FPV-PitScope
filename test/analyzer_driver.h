@@ -174,6 +174,15 @@ inline void showHistory(ChannelAnalyzer &w, bool timeline = false) {
     find<QComboBox>(&w, "historyView")->setCurrentIndex(timeline ? 1 : 0);
 }
 
+// El Historial en su propia ventana (su boton "Open in window") o de vuelta en su pestana (el mismo boton)
+inline void toggleHistoryWindow(ChannelAnalyzer &w) { find<QPushButton>(&w, "historyDetach")->click(); }
+// Donde se ve el Historial: 1 = en una ventana suya (visible), 0 = en la pestana, -1 = en ningun sitio
+inline int historyWhere(const ChannelAnalyzer &w) {
+    const QWidget *h = find<QWidget>(&w, "history");
+    if (h->window() != &w) return h->window()->isVisible() ? 1 : -1;
+    return h->isVisibleTo(&w) ? 0 : -1;
+}
+
 // Lo que dice cada evento del Historial (vista cronologica, todas las carreras)
 inline QStringList history(const ChannelAnalyzer &w) {
     QStringList l;

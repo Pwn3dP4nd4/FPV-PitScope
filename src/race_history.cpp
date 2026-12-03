@@ -79,6 +79,11 @@ QHBoxLayout *RaceHistory::buildTop() {
     histVerdict_->setWordWrap(true);
     histVerdict_->setTextFormat(Qt::RichText);
     top->addWidget(histVerdict_, 1);
+    // aqui y no con los botones de abajo: en su fila no cabia en la ventana mas estrecha (el veredicto se parte)
+    histWindow_ = new QPushButton;
+    histWindow_->setObjectName(QStringLiteral("historyDetach"));
+    connect(histWindow_, &QPushButton::clicked, this, &RaceHistory::windowToggled);
+    top->addWidget(histWindow_, 0, Qt::AlignTop);
     return top;
 }
 
@@ -188,6 +193,7 @@ void RaceHistory::retranslate() {
     histCopy_->setText(tr("Copy"));
     histSave_->setText(tr("Save..."));
     histReport_->setText(tr("Report..."));
+    setInWindow(inWindow_);
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
     histClear_->setText(tr("Clear"));
@@ -340,6 +346,12 @@ void RaceHistory::episodeEnded(int pilot, int episode) {
             e.end = QDateTime::currentDateTime();
             e.endS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
         }
+}
+
+void RaceHistory::setInWindow(bool on) {
+    inWindow_ = on;
+    histWindow_->setText(on ? tr("Back to the tab") : tr("Open in window"));
+    histWindow_->setToolTip(on ? QString() : tr("The history in a window of its own: more room for the pictures."));
 }
 
 QString RaceHistory::reportHtml() const { return racereport::html(races_, events_, episodes_, histRace()); }

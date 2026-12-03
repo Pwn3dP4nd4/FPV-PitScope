@@ -48,6 +48,8 @@ public:
     // ha recuperado, o se le ha movido de canal): la hora de cada cosa, para el informe
     void episodeStarted(int pilot, int episode);
     void episodeEnded(int pilot, int episode);
+    // esta en una ventana suya (el texto de su boton: volver a la pestana)
+    void setInWindow(bool on);
     // El informe de las carreras elegidas arriba (src/race_report.h): lo que escribe el boton Informe
     QString reportHtml() const;
     // Borrar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
@@ -63,6 +65,7 @@ public:
 signals:
     void eventsChanged(int count);  // para el titulo de la pestana
     void clearRequested();          // el boton Borrar: quien lo tiene sabe si hay una carrera en marcha
+    void windowToggled();           // el boton "Open in window" / "Back to the tab": quien lo tiene lo mueve
 
 protected:
     void changeEvent(QEvent *e) override;
@@ -123,4 +126,6 @@ private:
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histReport_ = nullptr, *histClear_ = nullptr;
+    QPushButton *histWindow_ = nullptr;
+    bool inWindow_ = false;
 };

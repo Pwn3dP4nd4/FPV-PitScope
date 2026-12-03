@@ -543,6 +543,26 @@ int main(int argc, char **argv) {
               "informe: el que no se recupero antes de parar, hasta el final");
     }
     {
+        // el Historial en una ventana aparte (mas sitio para las imagenes), y de vuelta a su pestana
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        drive::showHistory(w);
+        check(drive::historyWhere(w) == 0, "historial: en su pestana");
+        drive::toggleHistoryWindow(w);
+        check(drive::historyWhere(w) == 1, "historial: su boton lo abre en una ventana aparte");
+        check(drive::find<QLabel>(&w, "historyElsewhere")->isVisibleTo(&w),
+              "historial: en la pestana, el aviso de que esta en otra ventana");
+        drive::toggleHistoryWindow(w);
+        check(drive::historyWhere(w) == 0, "historial: el mismo boton lo devuelve a la pestana");
+        drive::toggleHistoryWindow(w);
+        drive::find<QWidget>(&w, "history")->window()->close();
+        check(drive::historyWhere(w) == 0, "historial: cerrar su ventana lo devuelve a la pestana");
+        drive::toggleHistoryWindow(w);
+        drive::find<QPushButton>(&w, "historyBack")->click();
+        check(drive::historyWhere(w) == 0, "historial: el boton del aviso tambien");
+    }
+    {
         // leyenda plegable: se recuerda al volver a abrir la ventana
         FakeBackend b;
         ChannelAnalyzer w(&b);

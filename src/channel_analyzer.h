@@ -133,6 +133,7 @@ signals:
 
 protected:
     void changeEvent(QEvent *e) override;
+    bool eventFilter(QObject *o, QEvent *e) override;  // cerrar la ventana del Historial lo devuelve a su pestana
 
 private:
     // ---- el constructor, por bloques de la ventana ----
@@ -252,6 +253,16 @@ private:
     void beginRaceRec();    // empieza el seguimiento (o vuelve a empezar con otros fijados)
     void updateHistoryTab(int events);  // el titulo de la pestana
     RaceHistory *history_ = nullptr;
+    // el Historial puede ir en una ventana suya (mas sitio para las imagenes): en la pestana, su sitio (historyHost_)
+    // o un aviso con un boton para traerlo de vuelta
+    QWidget *buildHistoryPage();
+    void setHistoryInWindow(bool on);
+    bool historyShown() const;  // a la vista: su pestana elegida o su ventana abierta
+    QString historyTitle() const;  // el de su ventana
+    QStackedWidget *historyPage_ = nullptr;
+    QWidget *historyHost_ = nullptr, *historyWin_ = nullptr;
+    QLabel *historyElsewhere_ = nullptr;
+    QPushButton *historyBack_ = nullptr;
     // ---- prueba visual (src/race_evidence.h): la imagen del peor momento de cada empeoramiento, al Historial ----
     race::Evidence evidence_;
     QVector<PilotShot> pendingShots_;  // las llegadas desde el ultimo barrido de la carrera, la ultima de cada piloto
