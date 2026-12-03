@@ -264,9 +264,16 @@ int main(int argc, char **argv) {
     check(seen, "VTX cuyo paso luego se salta: primero se lista");
     g_skipped = 0;
     g_break_always = true;
-    // mas de kSurveyLostSweeps barridos (de 1 s como minimo) y de kSurveyRecheckSweeps, ya sin comprobarlo
-    std::this_thread::sleep_for(std::chrono::seconds(8));
-    check(g_skipped > 0, "VTX cuyo paso luego se salta: se salta");
+    // los primeros kSurveyRecheckSweeps barridos no se comprueba otra vez (ni se salta); despues, se salta en cada uno.
+    // Sin tiempo fijo (en la CI de Windows, 8 s no llegaban al primer salto): mas de kSurveyLostSweeps barridos
+    // saltados seguidos y mas de 3 s (los barridos cuentan como de 1 s como minimo) desde el primero
+    const bool skipping = wait_for([] { return g_skipped > 0; }, 40);
+    const int first = g_skipped;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool skipped = skipping && wait_for([&] {
+      return g_skipped >= first + 4 && std::chrono::steady_clock::now() - t0 > std::chrono::seconds(4);
+    }, 40);
+    check(skipped, "VTX cuyo paso luego se salta: se salta");
     check(seen && radio.pilots().size() == 1, "VTX cuyo paso luego se salta: sigue en la lista");
     g_break_always = false;
   }
