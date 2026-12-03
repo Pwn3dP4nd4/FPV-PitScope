@@ -102,6 +102,18 @@ void pop(QPainter &p, bool out) {
     p.drawLine(tip, tip + QPointF(0, -d));
 }
 
+void gear(QPainter &p) {  // rueda dentada: 8 dientes, el aro y el agujero
+    for (int i = 0; i < 8; i++) {
+        p.save();
+        p.translate(12, 12);
+        p.rotate(i * 45);
+        p.drawLine(QPointF(0, -6.5), QPointF(0, -9.5));
+        p.restore();
+    }
+    p.drawEllipse(QPointF(12, 12), 6.5, 6.5);
+    p.drawEllipse(QPointF(12, 12), 2.5, 2.5);
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -124,6 +136,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Antenna: antenna(p); break;
     case Kind::PopOut: pop(p, true); break;
     case Kind::PopIn: pop(p, false); break;
+    case Kind::Gear: gear(p); break;
     }
     return px;
 }

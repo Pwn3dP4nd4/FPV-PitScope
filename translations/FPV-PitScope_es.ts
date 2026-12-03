@@ -1897,6 +1897,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Generar informe...</translation>
     </message>
     <message>
+        <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
+        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo flojo, y la cronología. De la carrera elegida arriba.</translation>
+    </message>
+    <message>
+        <source>Automatic saving: the report and/or the data of each race, when it ends.</source>
+        <translation>Guardado automático: el informe y/o los datos de cada carrera, al acabar.</translation>
+    </message>
+    <message>
         <source>Clear history</source>
         <translation>Limpiar historial</translation>
     </message>
@@ -2014,14 +2022,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Open the folder</source>
         <translation>Abrir la carpeta</translation>
-    </message>
-    <message>
-        <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above. The arrow: save it by itself when each race ends.</source>
-        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo flojo, y la cronología. De la carrera elegida arriba. La flecha: guardarlo solo al acabar cada carrera.</translation>
-    </message>
-    <message>
-        <source>Nothing to report yet: the history is empty.</source>
-        <translation>Aún no hay nada que poner en el informe: el historial está vacío.</translation>
     </message>
     <message>
         <source>Folder for the race reports</source>

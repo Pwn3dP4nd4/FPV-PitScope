@@ -87,12 +87,9 @@ QHBoxLayout *RaceHistory::buildTop() {
     histVerdict_->setTextFormat(Qt::RichText);
     top->addWidget(histVerdict_, 1);
     // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha (el veredicto se parte)
-    histReport_ = new QToolButton;
+    histReport_ = new QPushButton;
     histReport_->setObjectName(QStringLiteral("historyReport"));
-    histReport_->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    histReport_->setPopupMode(QToolButton::MenuButtonPopup);  // la flecha: el autoguardado
-    histReport_->setMenu(buildAutosaveMenu());
-    connect(histReport_, &QToolButton::clicked, this, &RaceHistory::saveReport);
+    connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
     top->addWidget(histReport_, 0, Qt::AlignTop);
     histWindow_ = new QToolButton;
     histWindow_->setObjectName(QStringLiteral("historyDetach"));
@@ -161,6 +158,13 @@ QWidget *RaceHistory::buildTimeline() {
 // abajo: la explicacion y copiar, guardar y borrar
 QHBoxLayout *RaceHistory::buildButtons() {
     auto *r = new QHBoxLayout;
+    // el autoguardado, a la izquierda: arriba ya no cabia en la ventana mas estrecha
+    histAuto_ = new QToolButton;
+    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
+    histAuto_->setAutoRaise(true);
+    histAuto_->setPopupMode(QToolButton::InstantPopup);
+    histAuto_->setMenu(buildAutosaveMenu());
+    r->addWidget(histAuto_);
     r->addStretch(1);
     histCopy_ = new QPushButton;
     histCopy_->setObjectName(QStringLiteral("historyCopy"));
@@ -179,7 +183,7 @@ QHBoxLayout *RaceHistory::buildButtons() {
 
 void RaceHistory::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    if (e->type() == QEvent::PaletteChange && histWindow_) setInWindow(inWindow_);  // el icono, del color del tema
+    if (e->type() == QEvent::PaletteChange && histWindow_) setInWindow(inWindow_);  // los iconos, del color del tema
     QWidget::changeEvent(e);
 }
 
@@ -219,8 +223,10 @@ void RaceHistory::retranslate() {
     autoOpen_->setText(tr("Open the folder"));
     setInWindow(inWindow_);
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
-                               "pictures and times, and the timeline. Of the race chosen above. The arrow: save it by "
-                               "itself when each race ends."));
+                               "pictures and times, and the timeline. Of the race chosen above."));
+    const QString autoTip = tr("Automatic saving: the report and/or the data of each race, when it ends.");
+    histAuto_->setText(autoTip);  // lo que lee un lector de pantalla
+    histAuto_->setToolTip(autoTip);
     histClear_->setText(tr("Clear history"));
     histClear_->setToolTip(tr("Removes the events and pictures of the races already finished, and the events so far "
                               "of the one running (it carries on)."));
@@ -380,6 +386,7 @@ void RaceHistory::setInWindow(bool on) {
     const QString what = on ? tr("Back to the tab") : tr("Open in window");
     const QColor ink = palette().color(QPalette::ButtonText);
     histWindow_->setIcon(icons::make(on ? icons::Kind::PopIn : icons::Kind::PopOut, ink));
+    if (histAuto_) histAuto_->setIcon(icons::make(icons::Kind::Gear, ink));
     histWindow_->setText(what);  // lo que lee un lector de pantalla
     histWindow_->setToolTip(on ? what : what + QStringLiteral(": ") +
                                             tr("The history in a window of its own: more room for the pictures."));
@@ -400,10 +407,6 @@ bool RaceHistory::writeReport(const QString &fn, int race) {
 }
 
 void RaceHistory::saveReport() {
-    if (events_.isEmpty()) {  // el boton sigue activo sin eventos: su desplegable (el autoguardado) hace falta
-        histHint_->setText(tr("Nothing to report yet: the history is empty."));
-        return;
-    }
     const QString def = QDir::home().filePath(
         QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
@@ -511,6 +514,7 @@ QString RaceHistory::shotFile(const RaceEvent &e) const {
 void RaceHistory::countChanged() {
     histCopy_->setEnabled(!events_.isEmpty());
     histSave_->setEnabled(!events_.isEmpty());
+    histReport_->setEnabled(!events_.isEmpty());
     histClear_->setEnabled(!events_.isEmpty());
     emit eventsChanged(events_.size());
 }

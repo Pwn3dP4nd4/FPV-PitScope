@@ -52,7 +52,7 @@ public:
     void episodeStarted(int pilot, int episode);
     void episodeEnded(int pilot, int episode);
     // la carrera en marcha ha acabado (parada, o empieza otra con otros fijados): se guarda sola, si se ha pedido
-    // (desplegable de Generar informe: su informe, sus datos o los dos, en autosaveDir())
+    // (engranaje: su informe, sus datos o los dos, en autosaveDir())
     void raceEnded();
     // esta en una ventana suya (el texto de su boton: volver a la pestana)
     void setInWindow(bool on);
@@ -134,7 +134,8 @@ private:
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
-    QToolButton *histReport_ = nullptr;  // Generar informe; su desplegable, el autoguardado
+    QPushButton *histReport_ = nullptr;
+    QToolButton *histAuto_ = nullptr;  // engranaje, abajo a la izquierda: el autoguardado (solo icono)
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
     QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
             *autoOpen_ = nullptr;
