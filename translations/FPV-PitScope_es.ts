@@ -1877,8 +1877,12 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Cambios de canal aplicados.</translation>
     </message>
     <message>
-        <source>Copy</source>
-        <translation>Copiar</translation>
+        <source>Copy as text</source>
+        <translation>Copiar como texto</translation>
+    </message>
+    <message>
+        <source>The whole history, one line per event, to paste in a message or an e-mail.</source>
+        <translation>Todo el historial, una línea por evento, para pegarlo en un mensaje o un correo.</translation>
     </message>
     <message>
         <source>Export...</source>
@@ -1897,8 +1901,12 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo flojo, y la cronología. De la carrera elegida arriba.</translation>
     </message>
     <message>
-        <source>Clear</source>
-        <translation>Borrar</translation>
+        <source>Clear history</source>
+        <translation>Borrar historial</translation>
+    </message>
+    <message>
+        <source>Deletes the events and pictures of the races already finished, and the events so far of the one running (it carries on).</source>
+        <translation>Borra los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
     </message>
     <message>
         <source>Weak video: picture</source>

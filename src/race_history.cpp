@@ -194,7 +194,8 @@ void RaceHistory::retranslate() {
                                                 "distance), or a signal that would not go away."));
     pilotTable_->headerItem()->setToolTip(4, tr("Channel changes applied."));
     pilotEvents_->setHeaderLabels({tr("Event"), tr("Race"), tr("Details")});
-    histCopy_->setText(tr("Copy"));
+    histCopy_->setText(tr("Copy as text"));
+    histCopy_->setToolTip(tr("The whole history, one line per event, to paste in a message or an e-mail."));
     histSave_->setText(tr("Export..."));
     histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
                              "folder next to it."));
@@ -202,7 +203,9 @@ void RaceHistory::retranslate() {
     setInWindow(inWindow_);
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
-    histClear_->setText(tr("Clear"));
+    histClear_->setText(tr("Clear history"));
+    histClear_->setToolTip(tr("Deletes the events and pictures of the races already finished, and the events so far "
+                              "of the one running (it carries on)."));
     rebuild();
 }
 
