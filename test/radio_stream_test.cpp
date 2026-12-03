@@ -27,8 +27,9 @@ std::vector<int16_t> g_rec;                // I,Q (valor << 4), 40 MS/s
 std::atomic<bool> g_break_run{false};      // cada flujo nuevo se estropea y se reinicia una vez
 std::mutex g_set_m;
 wsdr::RxSettings g_set;                    // lo ultimo que la radio pidio al receptor (Receiver::set)
-std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada kBreakEvery bancos, sin fin
+std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada g_break_every bancos, sin fin
 constexpr int kBreakEvery = 150;           // medido con el 8812BU en AMD 1022:43D5: falla antes del banco ~200
+std::atomic<int> g_break_every{kBreakEvery};
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
@@ -99,7 +100,7 @@ void Receiver::worker() {
         broken = false;
       }
     }
-    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % kBreakEvery == 0) m.gen = ++_gen;
+    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % g_break_every == 0) m.gen = ++_gen;
     if (g_break_run && !broken && run_banks == kGoodBanks + kNoiseBanks) {
       m.gen = ++_gen;
       broken = true;
@@ -249,6 +250,20 @@ int main(int argc, char **argv) {
     const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2"); }, 20);
     check(swept, "flujo continuo que siempre se reinicia: el analizador sigue barriendo");
   }
+  // con imagenes del VTX pedidas (la carrera), su paso captura 130 ms (~790 bancos seguidos) en vez de 90 (~550): un
+  // flujo que aguanta los 90 ms pero no los 130 no debe hacer que se salte el paso y se deje de ver al piloto
+  g_break_every = 650;
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.set_survey_shots({{5764, 5774}});
+    radio.survey();
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":3"); }, 30);
+    check(swept && radio.pilots().size() == 1,
+          "imagenes pedidas y un flujo que no aguanta su captura larga: el VTX se sigue viendo");
+  }
+  g_break_every = kBreakEvery;
   g_break_always = false;
 
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");

@@ -100,9 +100,10 @@ public:
   // Survey: sweeps in the sliding average (src/radio/survey.h); applies at once, data kept
   void set_survey_memory(int sweeps);
   std::vector<SurveyBin> survey_spectrum(int *sweeps = nullptr);
-  // Survey: also keep a picture of each analog pilot each time its video is checked (survey_shots). Off by default:
-  // the check's capture is decoded a second time, for the picture. Takes effect on the next check.
-  void set_survey_shots(bool on);
+  // Survey: also keep a picture of the analog pilots inside these bands (MHz, lo..hi: the pinned channels of a race)
+  // each time their video is checked (survey_shots). Empty (the default): none. Only those steps capture longer
+  // (kShotCapture) and only those pilots are decoded a second time, for the picture. Takes effect on the next check.
+  void set_survey_shots(std::vector<std::pair<double, double>> bands_mhz);
   // The latest picture of each analog pilot still listed, taken after since_ms (steady-clock ms)
   std::vector<SurveyShot> survey_shots(int64_t since_ms = 0);
   void watch(double hz, VideoKind kind = VideoKind::Analog);
@@ -157,7 +158,8 @@ private:
   bool capture(const Bank &b);
   // What the spectrum step reads of the survey, in one lock
   struct SurveyView {
-    bool survey = false, spectrum_only = false, shots = false;
+    bool survey = false, spectrum_only = false;
+    std::vector<std::pair<double, double>> shots;  // set_survey_shots (survey only)
     double floor_hint = 0, gain = 0, grid_lo = 0, lo = 0, hi = 0;
   };
   SurveyView survey_view(double req) const;
@@ -173,9 +175,10 @@ private:
   struct SurveyKnown;
   // the pilots of this step: its humps with video (sync check) and the digital scan's; recheck: what each check
   // found goes to checked (survey)
-  // shots: also a picture of each one with video (set_survey_shots)
+  // shots: also a picture of each one with video inside _step_bands (set_survey_shots)
   std::vector<Pilot> step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked,
                                  std::vector<SurveyShot> *shots);
+  bool wants_shot(double mhz) const;  // inside _step_bands
   // (under _m) into _survey_known and _pilots; survey: an analog pilot's sideband copy is dropped
   void merge_pilots(std::vector<SurveyKnown> &checked, const std::vector<Pilot> &found);
   void merge_shots(std::vector<SurveyShot> &shots);  // (under _m) into _shots, the latest per pilot
@@ -300,9 +303,14 @@ private:
     int sweep;
   };
   std::vector<SurveyKnown> _survey_known;  // (under _m)
-  bool _shots_on = false;                  // set_survey_shots (under _m)
+  std::vector<std::pair<double, double>> _shots_bands;  // set_survey_shots (under _m)
   std::vector<SurveyShot> _shots;          // survey: the latest picture of each pilot (under _m)
-  bool _step_shots = false;  // this step's sync check also takes pictures (kShotCapture; DSP thread)
+  // this step's sync check also takes pictures: a hump inside one of _step_bands (kShotCapture; DSP thread)
+  bool _step_shots = false;
+  std::vector<std::pair<double, double>> _step_bands;
+  // the longer capture of this step was cut after kCapture: it is taken again with kCapture (DSP thread)
+  bool _long_failed = false;
+  void long_cut();  // capture(): the capture is cut (restart or gap) now
   double survey_gain(double hz) const;     // (under _m)
   int64_t _sweep_start_ms = 0, _sweep_ms = 0;  // survey: how long a sweep takes
   // test

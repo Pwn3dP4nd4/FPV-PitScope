@@ -1891,6 +1891,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
         history_->raceEnded();
         race_.start(pinnedCandidates());
         beginRaceRec();
+        updateShots();
         addEvent(Ev::Start, QString(), tr("Pinned channels changed by hand"),
                  tr("Tracking starts again with %1.").arg(pinsText()));
     } else if (raceOn_) setRace(false, tr("No pinned channels left"));
@@ -1928,7 +1929,6 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
     }
     if (on != raceOn_) {
         raceOn_ = on;
-        emit requestShots(on);
         pendingShots_.clear();
         moves_.clear();
         raceLogKeys_.clear();
@@ -1954,10 +1954,21 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
             history_->raceEnded();  // se guarda automaticamente, si se ha pedido
         }
+        updateShots();
         updateAir();
         recompute();
     }
     updateRace();
+}
+
+void ChannelAnalyzer::updateShots() {
+    // solo los pilotos analogicos fijados, cada uno en su canal (a menos de race::kMatchMhz, como el seguimiento):
+    // solo sus pasos alargan la captura y solo ellos se decodifican otra vez
+    QVector<QPair<double, double>> bands;
+    if (raceOn_)
+        for (const auto &h : race_.health())
+            if (!h.ch.hdzero) bands.push_back({h.ch.mhz - race::kMatchMhz, h.ch.mhz + race::kMatchMhz});
+    emit requestShots(bands);
 }
 
 void ChannelAnalyzer::updateRaceControls() {
@@ -2411,6 +2422,7 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
         any = true;
     }
     if (!any) return;
+    updateShots();  // los canales nuevos
     moves_.clear();
     savePins();
     updateAir();

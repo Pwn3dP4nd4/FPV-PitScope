@@ -258,9 +258,9 @@ void RadioBackend::setSurveyMemory(int sweeps) {
     if (radio_) radio_->set_survey_memory(sweeps);
 }
 
-void RadioBackend::setSurveyShots(bool on) {
-    surveyShots_ = on;
-    if (radio_) radio_->set_survey_shots(on);
+void RadioBackend::setSurveyShots(const QVector<QPair<double, double>> &bands) {
+    surveyShots_.assign(bands.begin(), bands.end());
+    if (radio_) radio_->set_survey_shots(surveyShots_);
 }
 
 void RadioBackend::stopSurvey() {

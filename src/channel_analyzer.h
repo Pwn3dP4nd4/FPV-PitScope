@@ -127,7 +127,8 @@ public:
 signals:
     void requestStart(double loMHz, double hiMHz);
     void requestMemory(int sweeps);
-    void requestShots(bool on);  // imagenes de los pilotos (Backend::setSurveyShots): con la carrera en marcha
+    // imagenes de los pilotos analogicos fijados (Backend::setSurveyShots): con la carrera en marcha
+    void requestShots(const QVector<QPair<double, double>> &bands);
     void requestStop();
     void runningChanged(bool running);
 
@@ -267,6 +268,7 @@ private:
     race::Evidence evidence_;
     QVector<PilotShot> pendingShots_;  // las llegadas desde el ultimo barrido de la carrera, la ultima de cada piloto
     void keepShots(const QVector<PilotShot> &shots);  // a pendingShots_
+    void updateShots();  // requestShots: los analogicos fijados de la carrera en marcha (ninguno parada)
     void feedEvidence();  // un barrido de la carrera: a cada fijado analogico, su imagen (si llego) y como se ha visto
 
     QVector<Pin> pinned_;

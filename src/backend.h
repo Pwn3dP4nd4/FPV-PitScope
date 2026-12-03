@@ -146,9 +146,10 @@ public slots:
     virtual void stopSurvey() {}
     // Analizador: cuantos barridos recuerda (media deslizante); se aplica al momento
     virtual void setSurveyMemory(int sweeps) { Q_UNUSED(sweeps); }
-    // Analizador: imagenes de los pilotos analogicos (SurveyData::shots) al comprobar su video; cuesta algo de CPU y
-    // alarga esas comprobaciones (fpv::Radio::set_survey_shots). La pide el seguimiento de carrera
-    virtual void setSurveyShots(bool on) { Q_UNUSED(on); }
+    // Analizador: imagenes (SurveyData::shots) de los pilotos analogicos dentro de estas bandas (MHz, de..a: los
+    // canales fijados de la carrera) al comprobar su video; vacio, ninguna. Cuesta algo de CPU y alarga esas
+    // comprobaciones (fpv::Radio::set_survey_shots). Las pide el seguimiento de carrera
+    virtual void setSurveyShots(const QVector<QPair<double, double>> &bands) { Q_UNUSED(bands); }
 
 signals:
     void opened(bool ok, const QString &error);

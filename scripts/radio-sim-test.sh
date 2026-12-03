@@ -41,13 +41,19 @@ run "escaneo: FM en R4" fm.cs16 20 '"mode":"watch".*"locked":true.*"pilots":\[\{
 # el analizador lo lista sin sintonizarlo (el paso, otra vez sin huecos para el sincronismo)
 run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' \
   --survey 5640 5950
-# con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera)
+# con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera); solo de los
+# pilotos pedidos (los fijados): pidiendo otro canal, ninguna (y el VTX se sigue viendo)
 echo "==== analizador: imagen de FM en R4"
-pics=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots --seconds 25 2>&1 |
+pics=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 |
        grep 'picture of' || true)
 echo "$pics"
 if grep -qE 'picture of 576[89]\.[0-9] MHz, 720x480' <<<"$pics" && [ "$(wc -l <<<"$pics")" = 1 ]; then echo "ok"
 else echo "FALLO: se esperaba una imagen de 720x480 en 5768-5769 MHz"; failed+=("imagen del analizador"); fi
+echo "==== analizador: imagen pedida de otro canal"
+other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
+        grep -E 'picture|^\{"open"' | tail -3 || true)
+if ! grep -q 'picture' <<<"$other" && grep -qE '"pilots":\[\{"mhz":576[89]' <<<"$other"; then echo "ok"
+else echo "FALLO: pidiendo R5, ni imagen de R4 ni dejar de listarlo"; failed+=("imagen de otro canal"); fi
 # HDZero en R4 con las senales digitales: su tiempo de trama, tambien con el paso tomado otra vez sin huecos
 run "analizador: HDZero en R4" hdz.cs16 25 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' \
   --survey 5640 5950 --digital

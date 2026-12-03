@@ -36,7 +36,7 @@ public slots:
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
     void setSurveyMemory(int sweeps) override;
-    void setSurveyShots(bool on) override;
+    void setSurveyShots(const QVector<QPair<double, double>> &bands) override;
 
 private:
     void ensureObjects();
@@ -66,7 +66,7 @@ private:
     // analizador de 2,4 GHz (ELRS): la banda (Hz) y solo espectro (sin buscar video ni senales digitales)
     double surveyLoHz_ = 0, surveyHiHz_ = 0;
     bool surveyOnly_ = false;
-    bool surveyShots_ = false;  // setSurveyShots
+    std::vector<std::pair<double, double>> surveyShots_;  // setSurveyShots
     int64_t lastShotMs_ = 0;    // la imagen mas reciente ya enviada (fpv::SurveyShot::t_ms)
     void radioSurvey();  // fpv::Radio::survey() con la banda del analizador en marcha
     void emitSurvey(const QVector<Pilot> &pilots);

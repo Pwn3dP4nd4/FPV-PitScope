@@ -23,7 +23,7 @@ public slots:
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
     void setSurveyMemory(int sweeps) override { memory_ = sweeps; }
-    void setSurveyShots(bool on) override { shots_ = on; }
+    void setSurveyShots(const QVector<QPair<double, double>> &bands) override { shots_ = bands; }
 
 private:
     void tick();
@@ -38,7 +38,7 @@ private:
     int memory_ = 20;  // con menos barridos, las rafagas simuladas se ven antes
     int sweeps_ = 0;
     bool race_ = false;
-    bool shots_ = false;  // setSurveyShots: imagenes de los analogicos del escenario de carrera
+    QVector<QPair<double, double>> shots_;  // setSurveyShots: imagenes de los analogicos de carrera en estas bandas
     void surveyTick();
     void raceTick(SurveyData &d);
     void elrsTick(SurveyData &d);  // analizador de 2,4 GHz

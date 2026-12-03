@@ -33,7 +33,7 @@ class FakeBackend : public Backend {
 public:
     bool queued = true;
     int starts = 0, stops = 0;
-    bool shots = false;  // setSurveyShots
+    QVector<QPair<double, double>> shots;  // setSurveyShots
     QString name() const override { return QStringLiteral("fake"); }
     void openDevice() override {}
     void closeDevice() override {}
@@ -42,7 +42,7 @@ public:
     void watch(double) override {}
     void stop() override {}
     void startSurvey(double, double) override { starts++; }
-    void setSurveyShots(bool on) override { shots = on; }
+    void setSurveyShots(const QVector<QPair<double, double>> &bands) override { shots = bands; }
     void stopSurvey() override {
         stops++;
         if (queued) QTimer::singleShot(0, this, [this] { emit surveyStopped(); });
@@ -506,9 +506,15 @@ int main(int argc, char **argv) {
         drive::setCounts(w, 2, 0);
         drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
         drive::start(w);
-        check(!b.shots, "imagenes: sin carrera no se piden");
+        check(b.shots.isEmpty(), "imagenes: sin carrera no se piden");
         drive::setRace(w, true);
-        check(b.shots, "imagenes: con la carrera en marcha se piden al backend");
+        // las de los fijados, cada uno en su canal (R1 5658, R3 5732)
+        const auto covers = [&](double mhz) {
+            return std::any_of(b.shots.begin(), b.shots.end(),
+                               [&](const auto &x) { return mhz >= x.first && mhz <= x.second; });
+        };
+        check(b.shots.size() == 2 && covers(kR1) && covers(kR3) && !covers(kR6),
+              "imagenes: con la carrera en marcha se piden al backend, solo de los fijados");
         int sw = 0;
         // un barrido con R1 bien y R3 con esta SNR; withShot: llega una imagen de cada uno
         const auto sweep = [&](double snr3, bool withShot = true) {
@@ -538,7 +544,7 @@ int main(int argc, char **argv) {
         check(p.size() == 2 && p[1].contains(QStringLiteral("SNR 8 dB")),
               "imagenes: se recupera y vuelve a empeorar -> otra imagen");
         drive::setRace(w, false);
-        check(!b.shots, "imagenes: parada la carrera ya no se piden");
+        check(b.shots.isEmpty(), "imagenes: parada la carrera ya no se piden");
         // el informe (boton Informe): cada empeoramiento con su imagen, de que hora a que hora
         const QString rep = drive::report(w);
         check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
@@ -566,6 +572,26 @@ int main(int argc, char **argv) {
         drive::toggleHistoryWindow(w);
         drive::find<QPushButton>(&w, "historyBack")->click();
         check(drive::historyWhere(w) == 0, "historial: el boton del aviso tambien");
+    }
+    {
+        // imagenes pedidas: cambian con los fijados en plena carrera; HDZero no tiene
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 1, 1);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("hdz:R6")});
+        drive::start(w);
+        drive::setRace(w, true);
+        const auto covers = [&](double mhz) {
+            return std::any_of(b.shots.begin(), b.shots.end(),
+                               [&](const auto &x) { return mhz >= x.first && mhz <= x.second; });
+        };
+        check(b.shots.size() == 1 && covers(kR1), "imagenes: solo de los analogicos fijados (HDZero no tiene)");
+        // como el usuario en la grafica (clic derecho): fijar R3 y quitar R1, sin parar la carrera
+        emit drive::view(w)->pinToggled(QStringLiteral("R3"), false);
+        emit drive::view(w)->pinToggled(QStringLiteral("R1"), false);
+        check(drive::raceOn(w) && b.shots.size() == 1 && covers(kR3) && !covers(kR1),
+              "imagenes: cambian los fijados en plena carrera, cambian las pedidas");
     }
     {
         // Copiar como texto: la carrera elegida arriba (como el informe); Limpiar historial: pregunta antes

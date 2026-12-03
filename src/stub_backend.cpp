@@ -117,7 +117,9 @@ void StubBackend::raceTick(SurveyData &d) {
         const double snr = v.snr + ((qHash(qint64(k * 13 + v.mhz)) % 30) / 10.0 - 1.5);
         if (v.on) d.pilots.push_back(Pilot{v.mhz, snr, QString::fromLatin1(v.name), QString(), 0});
         else if (v.name[0]) d.pilots.push_back(Pilot{v.mhz, 0, QString::fromLatin1(v.name), QString(), 1});
-        if (shots_ && v.on && v.name[0]) d.shots.push_back(PilotShot{v.mhz, float(snr), raceShot(snr, k)});
+        const bool wanted = std::any_of(shots_.begin(), shots_.end(),
+                                        [&](const auto &b) { return v.mhz >= b.first && v.mhz <= b.second; });
+        if (wanted && v.on) d.shots.push_back(PilotShot{v.mhz, float(snr), raceShot(snr, k)});
     }
 }
 
