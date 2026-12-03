@@ -4,6 +4,13 @@
 
 namespace racerec {
 
+QString raceTime(double s) {
+    const int t = std::max(0, static_cast<int>(s));
+    const QLatin1Char zero('0');
+    return t >= 3600 ? QStringLiteral("%1:%2:%3").arg(t / 3600).arg(t / 60 % 60, 2, 10, zero).arg(t % 60, 2, 10, zero)
+                     : QStringLiteral("%1:%2").arg(t / 60).arg(t % 60, 2, 10, zero);
+}
+
 Cat category(Ev k) {
     switch (k) {
     case Ev::Problem:

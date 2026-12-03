@@ -682,6 +682,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     tabs_->addTab(buildRacePage(), QString());
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
     history_ = new RaceHistory;
+    history_->setObjectName(QStringLiteral("history"));
     connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
     connect(history_, &RaceHistory::clearRequested, this, [this] { history_->clear(raceOn_); });
     tabs_->addTab(history_, QString());
@@ -2100,7 +2101,12 @@ void ChannelAnalyzer::feedEvidence() {
             if (!h.ch.hdzero && std::abs(s.freqMHz - h.ch.mhz) < race::kMatchMhz &&
                 (!shot || std::abs(s.freqMHz - h.ch.mhz) < std::abs(shot->freqMHz - h.ch.mhz)))
                 shot = &s;
+        const bool wasOpen = evidence_.open(i);
         const int ep = evidence_.sweep(i, h.now, h.now_db, shot != nullptr);
+        // de cuando a cuando (el informe): empieza al empeorar y acaba al recuperarse
+        const int last = evidence_.episodes(i) - 1;
+        if (!wasOpen && evidence_.open(i)) history_->episodeStarted(i, last);
+        if (wasOpen && !evidence_.open(i)) history_->episodeEnded(i, last);
         if (ep < 0) continue;
         // flojo con buena SNR: es que alguien mas emite encima (race::look)
         const bool intruder = h.now == race::Look::Bad && shot->snrDb >= race::kLowSnrDb;
@@ -2331,6 +2337,7 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
                  tr("Applied: its tracking starts again on the new channel."), m.from);
         pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero};
         race_.moved(m.from, m.to);
+        if (evidence_.open(m.from)) history_->episodeEnded(m.from, evidence_.episodes(m.from) - 1);  // canal nuevo
         evidence_.moved(m.from);
         any = true;
     }

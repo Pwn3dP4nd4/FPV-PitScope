@@ -1873,12 +1873,32 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Guardar...</translation>
     </message>
     <message>
+        <source>Report...</source>
+        <translation>Informe...</translation>
+    </message>
+    <message>
+        <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
+        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo flojo, y la cronología. De la carrera elegida arriba.</translation>
+    </message>
+    <message>
         <source>Clear</source>
         <translation>Borrar</translation>
     </message>
     <message>
         <source>Weak video: picture</source>
         <translation>Vídeo flojo: imagen</translation>
+    </message>
+    <message>
+        <source>Save race report</source>
+        <translation>Guardar el informe de la carrera</translation>
+    </message>
+    <message>
+        <source>Web page (*.html)</source>
+        <translation>Página web (*.html)</translation>
+    </message>
+    <message>
+        <source>Report saved to %1.</source>
+        <translation>Informe guardado en %1.</translation>
     </message>
     <message>
         <source>Double-click to see the picture. It is what the adapter received in the pits, not what the pilot saw in the goggles.</source>
@@ -1994,6 +2014,135 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Its pilot has not been seen.</source>
         <translation>Aún no se ha visto a su piloto.</translation>
+    </message>
+</context>
+<context>
+    <name>RaceReport</name>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <source>%1 min %2 s</source>
+        <translation>%1 min %2 s</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Pilot %1</source>
+        <translation>Piloto %1</translation>
+    </message>
+    <message>
+        <source>+%1 to +%2 from the start</source>
+        <translation>+%1 a +%2 desde la salida</translation>
+    </message>
+    <message>
+        <source>%1 – until the end</source>
+        <translation>%1 – hasta el final</translation>
+    </message>
+    <message>
+        <source>from +%1</source>
+        <translation>desde +%1</translation>
+    </message>
+    <message>
+        <source>Worst moment: %1 (+%2, sweep %3), on %4: %5.</source>
+        <translation>Peor momento: %1 (+%2, barrido %3), en %4: %5.</translation>
+    </message>
+    <message>
+        <source>Weak video</source>
+        <translation>Vídeo flojo</translation>
+    </message>
+    <message>
+        <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB</source>
+        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
+    </message>
+    <message>
+        <source>never seen</source>
+        <translation>nunca visto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n serious</source>
+        <translation>
+            <numerusform>%n grave</numerusform>
+            <numerusform>%n graves</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n weak video(s)</source>
+        <translation>
+            <numerusform>%n vídeo flojo</numerusform>
+            <numerusform>%n vídeos flojos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n aviso</numerusform>
+            <numerusform>%n avisos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s)</source>
+        <translation>
+            <numerusform>%n cambio</numerusform>
+            <numerusform>%n cambios</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>no trouble</source>
+        <translation>sin problemas</translation>
+    </message>
+    <message>
+        <source>Events (%1)</source>
+        <translation>Eventos (%1)</translation>
+    </message>
+    <message>
+        <source>Pilot %1 (%2)</source>
+        <translation>Piloto %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Worst video</source>
+        <translation>Peor vídeo</translation>
+    </message>
+    <message>
+        <source>Weak video episodes</source>
+        <translation>Empeoramientos del vídeo</translation>
+    </message>
+    <message>
+        <source>Channel changes</source>
+        <translation>Cambios de canal</translation>
+    </message>
+    <message>
+        <source>No trouble</source>
+        <translation>Sin problemas</translation>
+    </message>
+    <message>
+        <source>Race %1 · %2</source>
+        <translation>Carrera %1 · %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps</source>
+        <translation>
+            <numerusform>%1 – %2 (%3) · %n piloto en %4 · %5 barridos</numerusform>
+            <numerusform>%1 – %2 (%3) · %n pilotos en %4 · %5 barridos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Timeline (%n event(s))</source>
+        <translation>
+            <numerusform>Cronología (%n evento)</numerusform>
+            <numerusform>Cronología (%n eventos)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Race report · FPV-PitScope</source>
+        <translation>Informe de carrera · FPV-PitScope</translation>
     </message>
 </context>
 <context>

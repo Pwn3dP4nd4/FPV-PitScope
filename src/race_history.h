@@ -44,6 +44,12 @@ public:
     // evento Shot nuevo; las siguientes del mismo episodio lo cambian (su imagen, hora, barrido y detalle)
     void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
                  const QString &detail);
+    // El empeoramiento episode del piloto pilot de la carrera en marcha empieza (su video ha empeorado) o acaba (se
+    // ha recuperado, o se le ha movido de canal): la hora de cada cosa, para el informe
+    void episodeStarted(int pilot, int episode);
+    void episodeEnded(int pilot, int episode);
+    // El informe de las carreras elegidas arriba (src/race_report.h): lo que escribe el boton Informe
+    QString reportHtml() const;
     // Borrar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }
@@ -102,9 +108,11 @@ private:
     // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos
     QString historyText(bool csv, const QString &imagesDir = QString()) const;
     void save();
+    void saveReport();  // el boton Informe: escribirlo y abrirlo en el navegador
 
     QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Borrar las quita)
     QVector<RaceRec> races_;
+    QVector<racerec::Episode> episodes_;  // los empeoramientos (episodeStarted), para el informe
     QElapsedTimer raceClock_;
     QComboBox *histRace_ = nullptr, *histView_ = nullptr;
     QLabel *histRaceLbl_ = nullptr, *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
@@ -114,5 +122,5 @@ private:
     int shownRace_ = -1, shownPilot_ = -2;  // el piloto de pilotEvents_ (al rehacerlo, conservar lo abierto)
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
-    QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
+    QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histReport_ = nullptr, *histClear_ = nullptr;
 };

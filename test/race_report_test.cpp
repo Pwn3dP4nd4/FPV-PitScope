@@ -1,0 +1,142 @@
+// Informe HTML de una carrera (src/race_report.cpp) con un historial hecho a mano, sin ventanas ni adaptador:
+//   race_report_test        todos los casos; sale con 1 si alguno falla
+//   race_report_test --write informe.html     ademas, escribe el informe de prueba (para verlo en el navegador)
+#include <QBuffer>
+#include <QFile>
+#include <QGuiApplication>
+#include <QImage>
+
+#include <cstdio>
+#include <string>
+
+#include "race_report.h"
+
+using racerec::Ev;
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    std::printf("%-72s %s\n", what.c_str(), ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
+const QDateTime kStart(QDate(2026, 12, 3), QTime(18, 30, 12));
+
+racerec::Event event(double s, Ev kind, int pilot, const QString &channel, const QString &what,
+                     const QString &detail = QString(), int sweep = 0) {
+    racerec::Event e;
+    e.when = kStart.addMSecs(qint64(s * 1000));
+    e.raceS = s;
+    e.sweep = sweep;
+    e.kind = kind;
+    e.channel = channel;
+    e.what = what;
+    e.detail = detail;
+    e.race = 1;
+    e.pilot = pilot;
+    return e;
+}
+
+racerec::Pilot pilot(const QStringList &channels, float quality, int seen = 39) {
+    racerec::Pilot p;
+    p.channels = channels;
+    p.health.sweeps = 39;
+    p.health.seen = seen;
+    p.health.snr_med = 24;
+    p.health.snr_low = 23;
+    p.health.quality = quality;
+    return p;
+}
+
+QByteArray jpeg() {
+    QImage img(72, 48, QImage::Format_RGB32);
+    img.fill(Qt::yellow);
+    QByteArray b;
+    QBuffer buf(&b);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, "JPG");
+    return b;
+}
+
+racerec::Episode episode(int pilot, int no, double from, double to) {
+    racerec::Episode e;
+    e.race = 1;
+    e.pilot = pilot;
+    e.episode = no;
+    e.start = kStart.addMSecs(qint64(from * 1000));
+    e.startS = from;
+    if (to >= 0) {
+        e.end = kStart.addMSecs(qint64(to * 1000));
+        e.endS = to;
+    }
+    return e;
+}
+}  // namespace
+
+int main(int argc, char **argv) {
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    QGuiApplication app(argc, argv);
+
+    // carrera 1: R1 sin problemas, R3 movido a R2 con un video flojo que no se cerro, R6 con un intruso
+    racerec::Race race;
+    race.no = 1;
+    race.start = kStart;
+    race.pilots = {pilot({QStringLiteral("R1")}, 21), pilot({QStringLiteral("R3"), QStringLiteral("R2")}, 4),
+                   pilot({QStringLiteral("R6")}, 6), pilot({QStringLiteral("R8")}, 0, 0)};
+    QVector<racerec::Event> ev;
+    ev << event(0, Ev::Start, -1, QString(), QStringLiteral("Race started"));
+    ev << event(1, Ev::Move, 2, QStringLiteral("R6"), QStringLiteral("→ B6 (5828 MHz, +4 dB)"),
+                QStringLiteral("Interference <b>here</b>"), 1);
+    racerec::Event shot = event(198, Ev::Shot, 2, QStringLiteral("R6"), QStringLiteral("Weak video: picture"),
+                                QStringLiteral("SNR 23 dB · someone else on its channel"), 21);
+    shot.episode = 0;
+    shot.jpeg = jpeg();
+    ev << shot;
+    racerec::Event shot2 = event(80, Ev::Shot, 1, QStringLiteral("R3"), QStringLiteral("Weak video: picture"),
+                                 QStringLiteral("SNR 9 dB"), 8);
+    shot2.episode = 0;
+    shot2.jpeg = jpeg();
+    ev << shot2;
+    ev << event(150, Ev::Applied, 1, QStringLiteral("R3"), QStringLiteral("Moved to R2 (5695 MHz)"));
+    for (int i = 0; i < 4; i++) ev << event(372, Ev::Summary, i, QString(), QStringLiteral("Summary"), {}, 39);
+    const QVector<racerec::Episode> eps{episode(2, 0, 2, 340), episode(1, 0, 65, -1)};
+
+    const QString h = racereport::html({race}, ev, eps, 0);
+    if (argc > 2 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--write")) {
+        QFile f(QString::fromLocal8Bit(argv[2]));
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(h.toUtf8());
+    }
+    std::printf("  %d caracteres\n", int(h.size()));
+    check(h.startsWith(QStringLiteral("<!DOCTYPE html>")) && h.contains(QStringLiteral("<meta charset=\"utf-8\">")),
+          "una pagina HTML entera, en UTF-8");
+    check(h.contains(QStringLiteral("18:30:12 – 18:36:24")) && h.contains(QStringLiteral("6 min 12 s")),
+          "la carrera: de que hora a que hora y cuanto duro");
+    check(h.contains(QStringLiteral("18:30:14 – 18:35:52")) && h.contains(QStringLiteral("5 min 38 s")) &&
+              h.contains(QStringLiteral("+0:02")) && h.contains(QStringLiteral("+5:40")),
+          "un empeoramiento: hora de principio y fin, duracion y tiempo desde la salida");
+    check(h.contains(QStringLiteral("18:33:30")) && h.contains(QStringLiteral("+3:18")) &&
+              h.contains(QStringLiteral("sweep 21")),
+          "su peor momento: hora, tiempo desde la salida y barrido");
+    check(h.contains(QStringLiteral("18:31:17 – until the end")), "un empeoramiento sin cerrar: hasta el final");
+    check(h.contains(QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(jpeg().toBase64())),
+          "la imagen, dentro de la pagina");
+    check(h.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "una imagen por empeoramiento");
+    check(h.contains(QStringLiteral("not what the pilot saw")), "la aclaracion: no es lo que vio el piloto");
+    const int r6 = h.indexOf(QStringLiteral("Pilot 3 · R6")), r1 = h.indexOf(QStringLiteral("Pilot 1 · R1"));
+    check(r6 >= 0 && r1 > r6, "primero los pilotos con problemas");
+    check(h.lastIndexOf(QStringLiteral("<details"), r6) == h.lastIndexOf(QStringLiteral("<details open"), r6) &&
+              h.lastIndexOf(QStringLiteral("<details open"), r1) < h.lastIndexOf(QStringLiteral("<details"), r1),
+          "con problemas, abierto; sin problemas, cerrado");
+    check(h.contains(QStringLiteral("Pilot 2 · R3 → R2")), "los canales por los que ha pasado");
+    check(h.contains(QStringLiteral("never seen")), "un piloto que no se ha visto nunca lo dice");
+    check(h.contains(QStringLiteral("Interference &lt;b&gt;here&lt;/b&gt;")) &&
+              !h.contains(QStringLiteral("<b>here</b>")),
+          "los textos del historial, escapados");
+    check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
+    const QString none = racereport::html({race}, ev, eps, 2);
+    check(!none.contains(QStringLiteral("Race 1")), "solo la carrera pedida (la 2 no existe)");
+
+    std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
+    return failures ? 1 : 0;
+}

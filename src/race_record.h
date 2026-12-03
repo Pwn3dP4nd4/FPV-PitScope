@@ -45,6 +45,16 @@ struct Race {
     QDateTime start;
     QVector<Pilot> pilots;
 };
+// un empeoramiento del video de un piloto (race::Evidence): de cuando empeoro a cuando se recupero; su imagen va en
+// el evento Shot con el mismo race, pilot y episode
+struct Episode {
+    int race = 0, pilot = -1, episode = -1;
+    QDateTime start, end;  // end invalido: no se recupero antes de acabar la carrera (o de moverlo de canal)
+    double startS = 0, endS = 0;  // s desde que empezo el seguimiento
+};
+
+// s desde la salida: "4:05", "1:02:03"
+QString raceTime(double s);
 
 // una fila de la vista por piloto: cuantos eventos de cada categoria (Cat) y como le fue
 struct Row {

@@ -534,6 +534,13 @@ int main(int argc, char **argv) {
               "imagenes: se recupera y vuelve a empeorar -> otra imagen");
         drive::setRace(w, false);
         check(!b.shots, "imagenes: parada la carrera ya no se piden");
+        // el informe (boton Informe): cada empeoramiento con su imagen, de que hora a que hora
+        const QString rep = drive::report(w);
+        check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
+        const QRegularExpression span(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}"));
+        check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
+        check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),
+              "informe: el que no se recupero antes de parar, hasta el final");
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana
