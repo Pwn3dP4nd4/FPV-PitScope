@@ -126,15 +126,13 @@ public slots:
     virtual void startScan() = 0;             // barrer 5.8 GHz; al terminar sintoniza el piloto mas fuerte
     virtual void setScanChannels(const QVector<double> &mhz) = 0;  // canales a escanear; vacio = todos
     virtual void watch(double freqMHz) = 0;   // decodificar un piloto
-    // decodificar HDZero en la frecuencia de su canal (chnames::hdzeroWatchMHz; modo experimental). Sin radio (demo):
+    // decodificar HDZero en la frecuencia de su canal (chnames::hdzeroWatchMHz). Sin radio (demo):
     // como watch()
     virtual void watchHdzero(double freqMHz) { watch(freqMHz); }
     virtual void stop() = 0;                  // volver a reposo (sin streaming)
     virtual void setWatchRate(int rateSel) { Q_UNUSED(rateSel); }  // 1 = 40 MS/s, 2 = 20 MS/s
     virtual void setGain(double db) { Q_UNUSED(db); }             // < 0 = AGC
     virtual void record(double seconds, const QString &prefix) { Q_UNUSED(seconds); Q_UNUSED(prefix); }
-    // Modo experimental: listar tambien senales digitales (HDZero...) al escanear; en el siguiente escaneo
-    virtual void setDigitalScan(bool on) { Q_UNUSED(on); }
     // Analizador de canales: barrer lo..hi MHz sin parar (sin ver video) hasta stopSurvey(); surveyUpdated() cada s
     virtual void startSurvey(double loMHz, double hiMHz) { Q_UNUSED(loMHz); Q_UNUSED(hiMHz); }
     virtual void stopSurvey() {}

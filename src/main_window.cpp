@@ -122,7 +122,6 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     if (ScanChannelsDialog::frequencies(scanChannels_).isEmpty()) scanChannels_.clear();
     emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
     expMode_ = expModeAct_->isChecked();
-    emit requestDigitalScan(expMode_);
 
     applyDeveloperMode(devModeAct_->isChecked());
     updateIcons();
@@ -340,7 +339,6 @@ void MainWindow::connectBackend(Backend *backend) {
     connect(this, &MainWindow::requestWatchRate, backend, &Backend::setWatchRate);
     connect(this, &MainWindow::requestGain, backend, &Backend::setGain);
     connect(this, &MainWindow::requestRecord, backend, &Backend::record);
-    connect(this, &MainWindow::requestDigitalScan, backend, &Backend::setDigitalScan);
     // backend -> GUI
     connect(backend, &Backend::frameReady, this, [this](const QImage &img, qint64 producedNs) {
         // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero si:
@@ -547,8 +545,8 @@ void MainWindow::buildOptionsMenu() {
         appSettings().setValue("developerMode", on);
         applyDeveloperMode(on);
     });
-    // Modo experimental: lo que aun no esta probado con equipos reales (deteccion de HDZero y otras senales
-    // digitales al escanear, src/kp_ext/digital_scan.h). Apagado, el escaneo es el de kepyur sin cambios.
+    // Modo experimental: lo que aun no esta probado con equipos reales. Las senales digitales se detectan siempre al
+    // escanear (src/kp_ext/digital_scan.h); HDZero se lista siempre (listed) y las demas solo con este modo.
     expModeAct_ = optMenu_->addAction(QString());
     expModeAct_->setObjectName(QStringLiteral("experimentalMode"));
     expModeAct_->setCheckable(true);
@@ -556,10 +554,9 @@ void MainWindow::buildOptionsMenu() {
     connect(expModeAct_, &QAction::toggled, this, [this](bool on) {
         appSettings().setValue("experimentalMode", on);
         expMode_ = on;
-        emit requestDigitalScan(on);
         onPilots(pilots_);       // mostrar u ocultar las digitales ya encontradas
         onStatus(lastStatus_);   // y dejar de tratar como digital el canal que se esta viendo
-        if (on) statusBar()->showMessage(tr("Experimental mode: digital signals will be listed from the next scan"), 8000);
+        if (on) statusBar()->showMessage(tr("Experimental mode: other digital signals (DJI...) are listed too"), 8000);
     });
 }
 
@@ -669,10 +666,10 @@ void MainWindow::retranslate() {
     autoConnectAct_->setText(tr("&Connect the adapter on startup"));
     devModeAct_->setText(tr("&Developer mode"));
     devModeAct_->setToolTip(tr("Shows sample rate, gain, IQ recording and the receiver's technical data"));
-    expModeAct_->setText(tr("E&xperimental mode (HDZero)"));
-    expModeAct_->setToolTip(tr("Features still being tested: the scan also lists digital signals (HDZero, others), so "
-                               "you can see which channels are taken and record their signal in developer mode, "
-                               "and clicking an HDZero one shows its video (40 MS/s, USB 3)"));
+    expModeAct_->setText(tr("E&xperimental mode"));
+    expModeAct_->setToolTip(tr("Features still being tested: the scan also lists the other digital signals (DJI, "
+                               "HDZero narrow...), so you can see which channels are taken and record their signal "
+                               "in developer mode. HDZero is always listed."));
     onConnectSection_->setText(tr("When Video is first opened"));
     resumeLastAct_->setText(tr("Go back to the &last channel"));
     scanAct_->setText(tr("&Scan the bands"));
@@ -742,7 +739,7 @@ void MainWindow::updatePlaceholder() {
                                                    : QStringLiteral("%1 (%2 MHz)").arg(p.name).arg(p.freqMHz, 0, 'f', 0);
             if (lastStatus_.hdzero) {  // su decodificador, aun sin imagen
                 video_->setPlaceholder(
-                    tr("HDZero on %1: looking for the picture...\n\nExperimental: it needs 40 MS/s on a USB 3 port. If "
+                    tr("HDZero on %1: looking for the picture...\n\nIt needs 40 MS/s on a USB 3 port. If "
                        "no picture comes, move the drone further away or lower its power: too strong a signal also "
                        "loses it.").arg(where));
                 break;
@@ -1264,9 +1261,9 @@ void MainWindow::onLost(const QString &msg) {
 }
 
 void MainWindow::watchPilot(double mhz) {
-    // HDZero (modo experimental, solo el ancho normal): su decodificador, en la frecuencia de su canal
+    // HDZero (solo el ancho normal): su decodificador, en la frecuencia de su canal
     for (const Pilot &p : pilots_)
-        if (expMode_ && qAbs(p.freqMHz - mhz) < 0.05) {
+        if (listed(p) && qAbs(p.freqMHz - mhz) < 0.05) {
             const double hdz = chnames::hdzeroWatchMHz(p);
             if (hdz > 0) {
                 emit requestWatchHdzero(hdz);
@@ -1282,10 +1279,13 @@ void MainWindow::rewatch() {
     else emit requestWatch(watching_);
 }
 
+bool MainWindow::listed(const Pilot &p) const {
+    return !p.isDigital() || expMode_ || chnames::hdzeroWatchMHz(p) > 0;
+}
+
 const Pilot *MainWindow::digitalPilotAt(double mhz) const {
-    if (!expMode_) return nullptr;
     for (const Pilot &p : pilots_)
-        if (p.isDigital() && qAbs(p.freqMHz - mhz) < 4) return &p;
+        if (p.isDigital() && listed(p) && qAbs(p.freqMHz - mhz) < 4) return &p;
     return nullptr;
 }
 
@@ -1295,7 +1295,7 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
     const double sel = list_->currentItem() ? list_->currentItem()->data(Qt::UserRole).toDouble() : 0;
     list_->clear();
     for (const Pilot &p : pilots_) {
-        if (p.isDigital() && !expMode_) continue;  // de un escaneo con el modo experimental activo
+        if (!listed(p)) continue;
         const chnames::Resolved ch = chnames::resolved(p);
         const QString n = ch.label();
         QString text = n.isEmpty() ? QStringLiteral("%1 MHz").arg(p.freqMHz, 0, 'f', 0)
@@ -1326,7 +1326,7 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
             f.setItalic(true);
             it->setFont(f);
             if (chnames::hdzeroWatchMHz(p) > 0)
-                it->setToolTip(tr("HDZero on %1: click to watch it (experimental). It needs 40 MS/s on a USB 3 port.")
+                it->setToolTip(tr("HDZero on %1: click to watch it. It needs 40 MS/s on a USB 3 port.")
                                    .arg(chnames::resolved(p).label()));
             else
                 it->setToolTip(tr("Digital signal, %1 MHz wide: its video cannot be shown (this program decodes "

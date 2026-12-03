@@ -1111,12 +1111,24 @@
         <translation>No se pudo crear el acceso directo.</translation>
     </message>
     <message>
+        <source>Experimental mode: other digital signals (DJI...) are listed too</source>
+        <translation>Modo experimental: también salen en la lista las demás señales digitales (DJI...)</translation>
+    </message>
+    <message>
         <source>Scan 5.8 GHz</source>
         <translation>Escanear 5.8 GHz</translation>
     </message>
     <message>
         <source>Stop</source>
         <translation>Parar</translation>
+    </message>
+    <message>
+        <source>E&amp;xperimental mode</source>
+        <translation>Modo e&amp;xperimental</translation>
+    </message>
+    <message>
+        <source>Features still being tested: the scan also lists the other digital signals (DJI, HDZero narrow...), so you can see which channels are taken and record their signal in developer mode. HDZero is always listed.</source>
+        <translation>Funciones aún en pruebas: el escaneo también lista las demás señales digitales (DJI, HDZero estrecho...), para ver qué canales están ocupados y grabar su señal en modo desarrollador. HDZero sale siempre.</translation>
     </message>
     <message>
         <source>An analyzer is using the adapter to measure: there is no video until it stops.</source>
@@ -1137,6 +1149,14 @@ F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
 S: captura   R: grabar vídeo</translation>
     </message>
     <message>
+        <source>HDZero on %1: looking for the picture...
+
+It needs 40 MS/s on a USB 3 port. If no picture comes, move the drone further away or lower its power: too strong a signal also loses it.</source>
+        <translation>HDZero en %1: buscando la imagen...
+
+Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su potencia: una señal demasiado fuerte también la pierde.</translation>
+    </message>
+    <message>
         <source>Stop recording the &amp;video</source>
         <translation>Parar la grabación de &amp;vídeo</translation>
     </message>
@@ -1151,10 +1171,6 @@ S: captura   R: grabar vídeo</translation>
     <message>
         <source>Pilots found (click to watch):</source>
         <translation>Pilotos encontrados (clic = ver):</translation>
-    </message>
-    <message>
-        <source>Experimental mode: digital signals will be listed from the next scan</source>
-        <translation>Modo experimental: las señales digitales saldrán en la lista desde el próximo escaneo</translation>
     </message>
     <message>
         <source>Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter.</source>
@@ -1313,10 +1329,6 @@ S: captura   R: grabar vídeo</translation>
         <translation>Muestra el muestreo, la ganancia, la grabación IQ y los datos técnicos del receptor</translation>
     </message>
     <message>
-        <source>E&amp;xperimental mode (HDZero)</source>
-        <translation>Modo e&amp;xperimental (HDZero)</translation>
-    </message>
-    <message>
         <source>When Video is first opened</source>
         <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
@@ -1361,10 +1373,6 @@ S: captura   R: grabar vídeo</translation>
         <translation>Desconectar</translation>
     </message>
     <message>
-        <source>HDZero on %1: click to watch it (experimental). It needs 40 MS/s on a USB 3 port.</source>
-        <translation>HDZero en %1: clic para verlo (experimental). Necesita 40 MS/s en un puerto USB 3.</translation>
-    </message>
-    <message>
         <source>Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog video and HDZero only). In developer mode you can record its raw signal (Record IQ).</source>
         <translation>Señal digital de %1 MHz de ancho: su vídeo no se puede mostrar (este programa solo decodifica vídeo analógico y HDZero). En modo desarrollador se puede grabar su señal (Grabar IQ).</translation>
     </message>
@@ -1373,20 +1381,8 @@ S: captura   R: grabar vídeo</translation>
         <translation>Conectar adaptador</translation>
     </message>
     <message>
-        <source>Features still being tested: the scan also lists digital signals (HDZero, others), so you can see which channels are taken and record their signal in developer mode, and clicking an HDZero one shows its video (40 MS/s, USB 3)</source>
-        <translation>Funciones aún en pruebas: el escaneo también lista las señales digitales (HDZero y otras), para ver qué canales están ocupados y grabar su señal en modo desarrollador, y un clic en una HDZero muestra su vídeo (40 MS/s, USB 3)</translation>
-    </message>
-    <message>
         <source>Connecting to the adapter...</source>
         <translation>Conectando con el adaptador...</translation>
-    </message>
-    <message>
-        <source>HDZero on %1: looking for the picture...
-
-Experimental: it needs 40 MS/s on a USB 3 port. If no picture comes, move the drone further away or lower its power: too strong a signal also loses it.</source>
-        <translation>HDZero en %1: buscando la imagen...
-
-Experimental: necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su potencia: una señal demasiado fuerte también la pierde.</translation>
     </message>
     <message>
         <source>%1 on %2, %3 MHz wide.
@@ -1649,6 +1645,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Channel %1, as you chose (it could also be %2). Right-click to change it.</source>
         <translation>Canal %1, como elegiste (también podría ser %2). Clic derecho para cambiarlo.</translation>
+    </message>
+    <message>
+        <source>HDZero on %1: click to watch it. It needs 40 MS/s on a USB 3 port.</source>
+        <translation>HDZero en %1: clic para verlo. Necesita 40 MS/s en un puerto USB 3.</translation>
     </message>
     <message>
         <source>Which channel is it? (%1 MHz)</source>

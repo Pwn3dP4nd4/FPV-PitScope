@@ -359,15 +359,15 @@ int main(int argc, char **argv) {
               "--auto: se abre en Video y escanea");
     }
     {
-        // HDZero con el modo experimental (src/radio/hdz_watch.h): un clic en su piloto lo ve en la frecuencia de su
-        // canal; un analogico, como siempre; y su imagen (960x720) se ve aunque la radio aun no diga que engancha
+        // HDZero, sin el modo experimental (probado con un dron el 2026-12-03, src/radio/hdz_watch.h): un clic en su
+        // piloto lo ve en la frecuencia de su canal; un analogico, como siempre; y su imagen (960x720) se ve aunque la
+        // radio aun no diga que engancha. Las demas digitales (DJI...) siguen en el modo experimental.
         FakeBackend b;
         MainWindow w(&b);
         w.show();
         b.connectAdapter();
         go(w, "nav:video");
-        w.findChild<QAction *>(QStringLiteral("experimentalMode"))->setChecked(true);
-        Pilot hdz, fm;
+        Pilot hdz, fm, dji;
         hdz.freqMHz = 5657.2;  // medida: el canal (R1) es 5658
         hdz.digital = QStringLiteral("hdzero");
         hdz.bwMHz = 27;
@@ -375,15 +375,24 @@ int main(int argc, char **argv) {
         fm.freqMHz = 5769.4;
         fm.stdName = QStringLiteral("NTSC");
         fm.snrDb = 25;
-        emit b.pilotsChanged({hdz, fm});
+        dji.freqMHz = 5840;
+        dji.digital = QStringLiteral("dji");
+        dji.bwMHz = 20;
+        dji.snrDb = 18;
+        emit b.pilotsChanged({hdz, fm, dji});
         auto *list = drive::find<QListWidget>(&w, "pilots");
-        QListWidgetItem *first = nullptr, *second = nullptr;
-        for (int i = 0; i < list->count(); i++) {
-            const double mhz = list->item(i)->data(Qt::UserRole).toDouble();
-            if (std::abs(mhz - 5657.2) < 0.1) first = list->item(i);
-            if (std::abs(mhz - 5769.4) < 0.1) second = list->item(i);
-        }
-        check(first && second, "HDZero: los dos pilotos en la lista");
+        const auto item = [&](double mhz) -> QListWidgetItem * {
+            for (int i = 0; i < list->count(); i++)
+                if (std::abs(list->item(i)->data(Qt::UserRole).toDouble() - mhz) < 0.1) return list->item(i);
+            return nullptr;
+        };
+        QListWidgetItem *first = item(5657.2), *second = item(5769.4);
+        check(first && second, "HDZero: sin el modo experimental, en la lista con el analogico");
+        check(!item(5840), "DJI: sin el modo experimental, no sale");
+        w.findChild<QAction *>(QStringLiteral("experimentalMode"))->setChecked(true);
+        check(item(5840) != nullptr, "DJI: con el modo experimental, sale");
+        w.findChild<QAction *>(QStringLiteral("experimentalMode"))->setChecked(false);
+        first = item(5657.2), second = item(5769.4);
         if (first && second) {
             emit list->itemClicked(first);
             check(b.watchedHdz == QVector<double>{5658.0} && b.watched.isEmpty(), "HDZero: clic, se ve en 5658 (R1)");

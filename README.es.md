@@ -12,8 +12,8 @@ de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
-- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero, experimental** (con el
-  decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero-experimental)).
+- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** (con el
+  decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero)).
 
 Es una app Qt 6 independiente basada en [kepyur](https://github.com/gilankpam/kepyur) (de gilankpam), no su versión de
 escritorio. El decodificador de vídeo analógico es el de kepyur, en la versión fijada en `third_party/kepyur`; la
@@ -50,7 +50,7 @@ libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se
 FPV-PitScope/
 ├── src/                     GUI Qt: ventana, vídeo, backend real y backend demo
 │   ├── radio/               fpv::Radio: la radio (escaneo, vista, grabación IQ), derivada de la de kepyur
-│   └── kp_ext/              detector de señales digitales (HDZero, experimental)
+│   └── kp_ext/              detector de señales digitales (HDZero; las demás, experimental)
 ├── third_party/kepyur/      submódulo -> github.com/gilankpam/kepyur  (SIN modificar)
 │   ├── native/dsp           el decodificador de vídeo analógico de kepyur, en la versión fijada
 │   └── third_party/wifi-sdr, libusb (submódulos fijados por kepyur)
@@ -217,9 +217,10 @@ español, inglés en otro caso).
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero
   y el analizador). Elegir un canal en el desplegable cuenta igual.
-  Con **Opciones → Modo experimental (HDZero)** activado, las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz), *HDZero estrecho* (17 MHz,
-  modo 540p60) u otra señal digital con su ancho (DJI, Walksnail...). Solo las HDZero llevan nombre de canal; de las
-  demás salen sus MHz. Un clic en una *HDZero* muestra su vídeo (ver [HDZero](#hdzero-experimental)); el de las
+  Las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz) siempre; con **Opciones → Modo
+  experimental** activado, además *HDZero estrecho* (17 MHz, modo 540p60) u otra señal digital con su ancho (DJI,
+  Walksnail...). Solo las HDZero llevan nombre de canal; de las
+  demás salen sus MHz. Un clic en una *HDZero* muestra su vídeo (ver [HDZero](#hdzero)); el de las
   demás no se puede ver: sirven para saber qué canales están ocupados y para grabar su señal.
 - **Opciones → Modo desarrollador** (desactivado por defecto, se recuerda) muestra lo que un usuario normal no
   necesita: muestreo 40/20 MS/s y ganancia (AGC o fija), **Grabar IQ 5 s** (guarda
@@ -333,15 +334,14 @@ principio.
 Mide donde está el adaptador, no en el dron; los dos canales de ELRS más bajos (2400,4 y 2401,4 MHz) quedan fuera
 de lo que mide (2402–2482 MHz). La lógica está en `src/elrs_advisor.cpp` (banco: `elrs_advisor_test`).
 
-## HDZero (experimental)
+## HDZero
 
 HDZero es un sistema de vídeo **digital** (OFDM de unos 27 MHz, con un códec propio de Divimath, sin
 documentación pública). Este programa lo decodifica con el **decodificador de kepyur** (`native/dsp/hdz`, el de su
-app de Android y Quest), en el modo experimental.
-**Opciones → Modo experimental (HDZero)**, desactivado por defecto y que se recuerda, añade las señales digitales
-al **escaneo**. El **analizador de 5,8 GHz** las busca siempre, esté o no activado este modo. Con el modo
-desactivado, el escaneo no busca señales digitales, pero sigue añadiendo pasos extra para las señales cortadas por
-el borde de un paso. Lo que hace:
+app de Android y Quest).
+El **escaneo** y el **analizador de 5,8 GHz** buscan siempre las señales digitales. Las HDZero salen siempre; las
+demás (*HDZero estrecho*, DJI...) solo con **Opciones → Modo experimental** activado (desactivado por defecto, se
+recuerda). Lo que hace:
 
 1. **Lo detecta al escanear.** Busca bloques anchos y planos en el espectro (así es una señal OFDM), presentes todo
    el tiempo (HDZero emite sin parar; el WiFi va a ráfagas). Por ancho y frecuencia los marca como *HDZero*
@@ -375,8 +375,8 @@ sea el puerto. Un hilo decodifica a 1,7-1,9 veces tiempo real en un Ryzen 7 3800
 imágenes.
 
 Límites conocidos del detector: se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
-de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), **no con un VTX HDZero real**; los
-umbrales pueden necesitar ajuste con capturas de verdad. **La detección de DJI de 10 y 40 MHz es experimental**: la
+de 27 y 17 MHz, WiFi a ráfagas, FM analógica con barras e imagen cargada), y con un VTX HDZero real (R1 y R7,
+2026-12-03); los umbrales pueden necesitar ajuste con más capturas de verdad. **La detección de DJI de 10 y 40 MHz es experimental**: la
 trama de DJI solo se ha medido con un VTX real en el modo de 20 MHz, y esos dos modos se han probado con señales
 sintéticas que suponen la misma (con los flancos y la ondulación medidos en uno de 20 MHz de cerca). El de 60 MHz (O4)
 no se detecta. Con WiFi cerca, un DJI de 20 MHz puede salir con el ancho y el centro equivocados, y pueden parecer

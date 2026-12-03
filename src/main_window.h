@@ -49,7 +49,6 @@ signals:
     void requestWatchRate(int rateSel);
     void requestGain(double db);
     void requestRecord(double seconds, const QString &prefix);
-    void requestDigitalScan(bool on);
 
 protected:
     void closeEvent(QCloseEvent *e) override;
@@ -87,9 +86,11 @@ private:
     void onLost(const QString &msg);
     void onPilots(const QVector<Pilot> &p);
     void onStatus(const RadioStatus &s);
-    // Senales digitales (HDZero...): salen en la lista de pilotos pero no tienen imagen
-    const Pilot *digitalPilotAt(double mhz) const;
-    void watchPilot(double mhz);  // clic en un piloto: HDZero (modo experimental) con su decodificador, si no watch()
+    // Que pilotos se listan: los analogicos y HDZero siempre; las demas digitales (DJI, HDZero estrecho...), sin imagen
+    // y sin probar con equipos reales, solo en el modo experimental
+    bool listed(const Pilot &p) const;
+    const Pilot *digitalPilotAt(double mhz) const;  // la digital listada en esa frecuencia, si la hay
+    void watchPilot(double mhz);  // clic en un piloto: HDZero con su decodificador, si no watch()
     void rewatch();               // otra vez lo que se ve (tras cambiar tasa o ganancia): HDZero o analogico
     void watchChannelFromCombo();
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
@@ -156,7 +157,7 @@ private:
     // uno de los dos analizadores ha empezado o parado: el otro deja el barrido; sin video mientras alguno barre
     void analyzerRunning(QObject *who, bool on);
     bool analyzing_ = false;               // el analizador barre: sin escaneo ni video
-    QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): senales digitales (HDZero) al escanear
+    QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;
     QAction *langSystemAct_ = nullptr, *manualAct_ = nullptr, *aboutAct_ = nullptr;

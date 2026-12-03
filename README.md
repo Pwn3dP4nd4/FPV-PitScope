@@ -12,8 +12,8 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 
 - **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them.
 - **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
-- **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video, experimental** (kepyur's
-  decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero-experimental)).
+- **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
+  decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
 It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
 version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
@@ -50,7 +50,7 @@ libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as expl
 FPV-PitScope/
 ├── src/                     Qt GUI: window, video, real backend and demo backend
 │   ├── radio/               fpv::Radio: the radio (scan, watch, IQ recording), derived from kepyur's
-│   └── kp_ext/              digital signal detector (HDZero, experimental)
+│   └── kp_ext/              digital signal detector (HDZero; the others, experimental)
 ├── third_party/kepyur/      submodule -> github.com/gilankpam/kepyur  (UNMODIFIED)
 │   ├── native/dsp           kepyur's analog video decoder, at the pinned version
 │   └── third_party/wifi-sdr, libusb (submodules pinned by kepyur)
@@ -215,9 +215,9 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
-  With **Options → Experimental mode (HDZero)** on, **digital signals** are listed too, in italics: *HDZero* (27 MHz), *HDZero narrow* (17 MHz, 540p60 mode) or
-  another digital signal with its width (DJI, Walksnail...). Only HDZero ones get a channel name; the others show
-  their MHz. Clicking an *HDZero* one shows its video (see [HDZero](#hdzero-experimental)); the others' can't be
+  **Digital signals** are listed too, in italics: *HDZero* (27 MHz) always; with **Options → Experimental mode** on,
+  also *HDZero narrow* (17 MHz, 540p60 mode) or another digital signal with its width (DJI, Walksnail...). Only
+  HDZero ones get a channel name; the others show their MHz. Clicking an *HDZero* one shows its video (see [HDZero](#hdzero)); the others' can't be
   shown: they tell you which channels are taken and can be recorded.
 - **Options → Developer mode** (off by default, remembered) shows the tools a normal user doesn't need:
   sample rate 40/20 MS/s and gain (AGC or fixed), **Record IQ 5 s** (saves
@@ -326,14 +326,13 @@ your legal limit. The explanations and the table of modes are under **Why, and m
 It measures where the adapter is, not on the drone; the two lowest ELRS channels (2400.4 and 2401.4 MHz) are outside
 the range it measures (2402–2482 MHz). The logic is in `src/elrs_advisor.cpp` (test bench: `elrs_advisor_test`).
 
-## HDZero (experimental)
+## HDZero
 
 HDZero is a **digital** video system (OFDM about 27 MHz wide, with Divimath's own codec, not publicly
 documented). This program decodes it with **kepyur's decoder** (`native/dsp/hdz`, the one in the Android and Quest
-app), in experimental mode.
-**Options → Experimental mode (HDZero)**, off by default and remembered, adds digital signals to the **scan**. The
-**5.8 GHz analyzer** always looks for them, whether this mode is on or off. With it off, the scan does not look for
-digital signals, but it still adds extra steps for signals cut by the edge of a step. What it does:
+app).
+The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZero ones are always listed; the others
+(*HDZero narrow*, DJI...) only with **Options → Experimental mode** on (off by default, remembered). What it does:
 
 1. **Finds it when scanning.** It looks for wide, flat blocks in the spectrum (what an OFDM signal looks like) that
    are there all the time (HDZero transmits continuously; WiFi comes in bursts). By width and frequency they are
@@ -367,8 +366,8 @@ other tests also had them until the adapter was replugged, so the port may not b
 about 1.7-1.9 × real time on a Ryzen 7 3800X; a slower PC may drop pictures.
 
 Known limits of the detector: it has been tested with synthetic signals (`test/digital_scan_test.cpp`: continuous 27
-and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), **not with a real HDZero VTX**; the
-thresholds may need tuning with real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
+and 17 MHz OFDM, bursty WiFi, analog FM with bars and with a busy picture), and with one real HDZero VTX (R1 and
+R7, 2026-12-03); the thresholds may need tuning with more real captures. **Detection of 10 and 40 MHz DJI is experimental**: the DJI frame was
 measured with a real VTX in 20 MHz mode only, and those two modes are tested with synthetic signals that assume the
 same frame (with the skirts and ripple measured on a close 20 MHz one). 60 MHz (O4) is not detected. With WiFi close
 to it, a 20 MHz DJI may be listed with the wrong width and centre, so free channels may look taken. This also affects

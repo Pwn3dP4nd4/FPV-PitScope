@@ -64,7 +64,9 @@ void RadioBackend::ensureObjects() {
     if (!radio_) {
         radio_ = std::make_unique<fpv::Radio>([this](const kp::Frame &f) { onFrame(f); });
         radio_->set_scan_plan(scanPlan_);  // seleccion recibida antes de crear la radio
-        radio_->set_digital_scan(digitalScan_);
+        // senales digitales (src/kp_ext/digital_scan.h) siempre al escanear: HDZero se lista siempre y las demas en
+        // el modo experimental (MainWindow::listed). Un escaneo nunca se queda viendo una digital (no tiene imagen).
+        radio_->set_digital_scan(true);
         // Filtro peine de croma NTSC (DecoderOpts::comb, de kepyur): menos arcoiris en detalles finos y en el texto
         // del OSD. Siempre activo. Con el decodificador anterior costaba ~6 % de un nucleo (medido); con el de
         // kepyur 01109ba no se ha medido, y kepyur da ~60 % mas de CPU al decodificar.
@@ -228,12 +230,6 @@ void RadioBackend::setGain(double db) {
 
 void RadioBackend::record(double seconds, const QString &prefix) {
     if (radio_) radio_->record(seconds, prefix.toStdString());
-}
-
-void RadioBackend::setDigitalScan(bool on) {
-    digitalScan_ = on;
-    KP_LOGI("escaneo: senales digitales (experimental) %s", on ? "si" : "no");
-    if (radio_) radio_->set_digital_scan(on);  // cmake/kepyur_patches.cmake, conjunto "digital"
 }
 
 void RadioBackend::startSurvey(double loMHz, double hiMHz) {
