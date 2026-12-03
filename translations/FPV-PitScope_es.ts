@@ -376,11 +376,11 @@
     </message>
     <message>
         <source>Weak video: not the channel</source>
-        <translation>Vídeo flojo: no es el canal</translation>
+        <translation>Vídeo degradado: no es el canal</translation>
     </message>
     <message>
         <source>Weak video on a clean channel: changing channel would not fix it. Check its antennas, VTX power and distance.</source>
-        <translation>Vídeo flojo con el canal limpio: cambiar de canal no lo arreglaría. Revisa sus antenas, la potencia del VTX y la distancia.</translation>
+        <translation>Vídeo degradado con el canal limpio: cambiar de canal no lo arreglaría. Revisa sus antenas, la potencia del VTX y la distancia.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1866,7 +1866,7 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>Weak video that is not the channel&apos;s fault (antennas, power, distance), or a signal that would not go away.</source>
-        <translation>Vídeo flojo que no es culpa del canal (antenas, potencia, distancia), o una señal que no se iba.</translation>
+        <translation>Vídeo degradado que no es culpa del canal (antenas, potencia, distancia), o una señal que no se iba.</translation>
     </message>
     <message>
         <source>Channel changes applied.</source>
@@ -1894,7 +1894,7 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
-        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo flojo, y la cronología. De la carrera elegida arriba.</translation>
+        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
     </message>
     <message>
         <source>Automatic saving: the report and/or the data of each race, when it ends.</source>
@@ -1910,7 +1910,7 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>Weak video: picture</source>
-        <translation>Vídeo flojo: imagen</translation>
+        <translation>Vídeo degradado: imagen</translation>
     </message>
     <message>
         <source>Back to the tab</source>
@@ -2132,7 +2132,7 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>Weak video</source>
-        <translation>Vídeo flojo</translation>
+        <translation>Vídeo degradado</translation>
     </message>
     <message>
         <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
@@ -2156,8 +2156,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message numerus="yes">
         <source>%n weak video(s)</source>
         <translation>
-            <numerusform>%n vídeo flojo</numerusform>
-            <numerusform>%n vídeos flojos</numerusform>
+            <numerusform>%n vídeo degradado</numerusform>
+            <numerusform>%n vídeos degradados</numerusform>
         </translation>
     </message>
     <message numerus="yes">
