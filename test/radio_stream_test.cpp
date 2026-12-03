@@ -134,8 +134,13 @@ void check(bool ok, const std::string &what) {
 
 std::function<void()> g_order;  // se da una vez, en el primer "VIDEO" (se pone antes de empezar el escaneo)
 std::atomic<bool> g_armed{false};
+std::atomic<int> g_videos{0}, g_pictures{0}, g_skips{0}, g_restarts{0};  // lineas del log, para explicar un fallo
 void on_log(kp::LogLevel, const char *line) {
   if (std::strstr(line, "-> VIDEO") && g_armed.exchange(false)) g_order();
+  if (std::strstr(line, "-> VIDEO")) g_videos++;
+  if (std::strstr(line, "picture taken")) g_pictures++;
+  if (std::strstr(line, "skipped")) g_skips++;
+  if (std::strstr(line, "restart")) g_restarts++;
 }
 
 bool wait_for(const std::function<bool()> &done, int seconds) {
@@ -262,9 +267,16 @@ int main(int argc, char **argv) {
     radio.set_scan_plan({kMHz * 1e6});
     radio.set_survey_shots({{5764, 5774}});
     radio.survey();
+    g_videos = g_pictures = g_skips = g_restarts = 0;
+    const auto t0 = std::chrono::steady_clock::now();
     const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":3"); }, 30);
-    check(swept && radio.pilots().size() == 1,
-          "imagenes pedidas y un flujo que no aguanta su captura larga: el VTX se sigue viendo");
+    const size_t pilots = radio.pilots().size();
+    std::printf("%s, %.1f s, %zu piloto(s); lineas: %d VIDEO, %d picture taken, %d skipped, %d restart\n",
+                swept ? "3 barridos" : "sin 3 barridos",
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), pilots, g_videos.load(),
+                g_pictures.load(), g_skips.load(), g_restarts.load());
+    std::fflush(stdout);
+    check(swept && pilots == 1, "imagenes pedidas y un flujo que no aguanta su captura larga: el VTX se sigue viendo");
   }
   g_break_every = kBreakEvery;
   g_break_always = false;
