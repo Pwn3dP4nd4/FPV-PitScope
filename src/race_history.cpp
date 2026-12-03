@@ -18,6 +18,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPixmap>
 #include <QPushButton>
 #include <QScrollBar>
@@ -64,6 +65,7 @@ QHBoxLayout *RaceHistory::buildTop() {
     histRaceLbl_ = new QLabel;
     top->addWidget(histRaceLbl_);
     histRace_ = new QComboBox;
+    histRace_->setObjectName(QStringLiteral("historyRace"));
     histRace_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     connect(histRace_, &QComboBox::activated, this, [this] {
         pilotPicked_ = false;
@@ -155,13 +157,16 @@ QHBoxLayout *RaceHistory::buildButtons() {
     auto *r = new QHBoxLayout;
     r->addStretch(1);
     histCopy_ = new QPushButton;
-    connect(histCopy_, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(historyText(false)); });
+    histCopy_->setObjectName(QStringLiteral("historyCopy"));
+    connect(histCopy_, &QPushButton::clicked, this,  // la carrera elegida arriba, como el informe
+            [this] { QApplication::clipboard()->setText(historyText(false, QString(), histRace())); });
     r->addWidget(histCopy_);
     histSave_ = new QPushButton;
     connect(histSave_, &QPushButton::clicked, this, &RaceHistory::save);
     r->addWidget(histSave_);
     histClear_ = new QPushButton;
-    connect(histClear_, &QPushButton::clicked, this, &RaceHistory::clearRequested);
+    histClear_->setObjectName(QStringLiteral("historyClear"));
+    connect(histClear_, &QPushButton::clicked, this, &RaceHistory::askClear);
     r->addWidget(histClear_);
     return r;
 }
@@ -195,7 +200,8 @@ void RaceHistory::retranslate() {
     pilotTable_->headerItem()->setToolTip(4, tr("Channel changes applied."));
     pilotEvents_->setHeaderLabels({tr("Event"), tr("Race"), tr("Details")});
     histCopy_->setText(tr("Copy as text"));
-    histCopy_->setToolTip(tr("The whole history, one line per event, to paste in a message or an e-mail."));
+    histCopy_->setToolTip(
+        tr("The race chosen above (or all), one line per event, to paste in a message or an e-mail."));
     histSave_->setText(tr("Export..."));
     histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
                              "folder next to it."));
@@ -682,7 +688,20 @@ QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
         .arg(h.channel_cost, 0, 'f', 1);
 }
 
-QString RaceHistory::historyText(bool csv, const QString &imagesDir) const {
+void RaceHistory::askClear() {
+    auto *ask = new QMessageBox(QMessageBox::Question, tr("Clear history"), tr("Clear the race history?"),
+                                QMessageBox::Yes | QMessageBox::No, this);
+    ask->setInformativeText(tr("The events and pictures of the finished races go, and the events so far of the one "
+                               "running. It cannot be undone: export it or generate the report first to keep it."));
+    ask->setDefaultButton(QMessageBox::No);
+    ask->setAttribute(Qt::WA_DeleteOnClose);
+    connect(ask, &QMessageBox::finished, this, [this](int r) {
+        if (r == QMessageBox::Yes) emit clearRequested();
+    });
+    ask->open();
+}
+
+QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) const {
     const auto q = [](QString v) {  // CSV: entre comillas, las comillas dobladas
         return QLatin1Char('"') + v.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"');
     };
@@ -692,20 +711,21 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir) const {
                            tr("Category"), tr("Channel"), tr("Event"), tr("Details")}
                    .join(QLatin1Char(','));
     for (const RaceEvent &e : events_) {
-        const QString race = QStringLiteral("+") + raceTime(e.raceS);
+        if (race != 0 && e.race != race) continue;
+        const QString since = QStringLiteral("+") + raceTime(e.raceS);
         const QString cat = catName(category(e.kind));
         QString detail = e.detail;
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),
-                               e.when.toString(QStringLiteral("HH:mm:ss")), race, QString::number(e.sweep),
+                               e.when.toString(QStringLiteral("HH:mm:ss")), since, QString::number(e.sweep),
                                QString::number(e.race), e.pilot >= 0 ? QString::number(e.pilot + 1) : QString(),
                                q(cat), q(e.channel), q(e.what), q(detail)}
                        .join(QLatin1Char(','));
         else
             out << QStringLiteral("%1  %2  [%3] %4%5%6")
-                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), race.leftJustified(7), cat,
+                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
                             detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail);
     }

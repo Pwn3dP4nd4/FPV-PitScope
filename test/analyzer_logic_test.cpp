@@ -563,6 +563,34 @@ int main(int argc, char **argv) {
         check(drive::historyWhere(w) == 0, "historial: el boton del aviso tambien");
     }
     {
+        // Copiar como texto: la carrera elegida arriba (como el informe); Limpiar historial: pregunta antes
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        int sw = 0;
+        for (int race = 0; race < 2; race++) {  // dos carreras de 3 barridos
+            drive::setRace(w, true);
+            for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(sw++, {pilot(kR1), pilot(kR3)}));
+            drive::setRace(w, false);
+        }
+        drive::showHistory(w, true);
+        const int all = drive::history(w).size();
+        drive::chooseRace(w, 1);
+        const int one = drive::history(w).size();
+        const QStringList copied = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        std::printf("    todas: %d eventos; carrera 1: %d; copiados: %d\n", all, one, int(copied.size()));
+        check(one > 0 && one < all && copied.size() == one, "copiar: solo la carrera elegida arriba");
+        drive::chooseRace(w, 0);
+        check(drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts).size() == all,
+              "copiar: con todas elegidas, todas");
+        check(drive::clearHistory(w, false) && drive::history(w).size() == all,
+              "limpiar: pregunta antes; con No no se pierde nada");
+        check(drive::clearHistory(w, true) && drive::history(w).isEmpty(), "limpiar: con Si se limpia");
+    }
+    {
         // leyenda plegable: se recuerda al volver a abrir la ventana
         FakeBackend b;
         ChannelAnalyzer w(&b);

@@ -109,8 +109,10 @@ private:
     void setGroupStates(const std::array<int, kGroups> &count, const GroupsShown *was);
     void sizeEventColumns();
     void countChanged();     // los botones (sin eventos no hay nada que copiar) y eventsChanged
-    // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos
-    QString historyText(bool csv, const QString &imagesDir = QString()) const;
+    // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
+    // (0: todas)
+    QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
+    void askClear();  // el boton Limpiar: pregunta antes (se lleva las imagenes y no se puede deshacer)
     void save();
     void saveReport();  // el boton Informe: escribirlo y abrirlo en el navegador
 

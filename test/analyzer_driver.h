@@ -3,6 +3,7 @@
 // controles (objectName), sin entrar en su estado. Para las pruebas y las capturas de test/.
 #include <QAbstractButton>
 #include <QApplication>
+#include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
@@ -10,6 +11,7 @@
 #include <QMouseEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSpinBox>
@@ -200,6 +202,29 @@ inline QStringList pictures(const ChannelAnalyzer &w) {
         if (!it->icon(3).isNull()) l << QStringLiteral("%1 | %2 | %3").arg(it->text(2), it->text(3), it->text(4));
     }
     return l;
+}
+
+// Elegir arriba en el Historial que carrera se ve (su numero; 0 = todas), como el usuario
+inline void chooseRace(ChannelAnalyzer &w, int race) {
+    auto *c = find<QComboBox>(&w, "historyRace");
+    c->setCurrentIndex(c->findData(race));
+    emit c->activated(c->currentIndex());
+}
+// "Copiar como texto": lo que deja en el portapapeles
+inline QString copyHistory(ChannelAnalyzer &w) {
+    find<QPushButton>(&w, "historyCopy")->click();
+    return QApplication::clipboard()->text();
+}
+// "Limpiar historial" y, a la pregunta que hace, si (yes) o no; false si no ha preguntado
+inline bool clearHistory(ChannelAnalyzer &w, bool yes) {
+    find<QPushButton>(&w, "historyClear")->click();
+    QMessageBox *ask = nullptr;
+    for (QMessageBox *m : w.findChildren<QMessageBox *>())
+        if (m->isVisible()) ask = m;
+    if (!ask) return false;
+    ask->button(yes ? QMessageBox::Yes : QMessageBox::No)->click();
+    QApplication::processEvents();
+    return true;
 }
 
 // El informe HTML del Historial, el que escribe su boton Informe (de las carreras elegidas arriba)

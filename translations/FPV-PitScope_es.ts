@@ -1881,8 +1881,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Copiar como texto</translation>
     </message>
     <message>
-        <source>The whole history, one line per event, to paste in a message or an e-mail.</source>
-        <translation>Todo el historial, una línea por evento, para pegarlo en un mensaje o un correo.</translation>
+        <source>The race chosen above (or all), one line per event, to paste in a message or an e-mail.</source>
+        <translation>La carrera elegida arriba (o todas), una línea por evento, para pegarla en un mensaje o un correo.</translation>
     </message>
     <message>
         <source>Export...</source>
@@ -2006,6 +2006,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).</source>
         <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
+    </message>
+    <message>
+        <source>Clear the race history?</source>
+        <translation>¿Limpiar el historial de carrera?</translation>
+    </message>
+    <message>
+        <source>The events and pictures of the finished races go, and the events so far of the one running. It cannot be undone: export it or generate the report first to keep it.</source>
+        <translation>Se quitan los eventos e imágenes de las carreras terminadas, y los eventos hasta ahora de la que está en marcha. No se puede deshacer: para guardarlo, expórtalo o genera el informe antes.</translation>
     </message>
     <message>
         <source>Date</source>
