@@ -2108,6 +2108,13 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
 </context>
 <context>
+    <name>WifiScanner</name>
+    <message>
+        <source>hidden network</source>
+        <translation>red oculta</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>%1: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. Without options it connects the adapter on startup (configurable in Options).</source>

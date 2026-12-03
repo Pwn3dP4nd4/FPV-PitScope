@@ -33,6 +33,7 @@ class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QVBoxLayout;
+class WifiScanner;
 
 // Grafica del analizador: espectro medio y picos (dB sobre el suelo), zonas con rafagas, los canales candidatos
 // coloreados por interferencia, lo que ya hay en el aire y los canales recomendados (los fijados, distintos).
@@ -48,6 +49,7 @@ public:
     QSize sizeHint() const override { return {760, 300}; }
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
+    void setWifiNames(const WifiScanner *s) { wifiNames_ = s; }  // los nombres de las redes WiFi (o ninguno)
     // test/analyzer_logic_test.cpp (solo se ve en los pixeles de la barra): MHz (de 1 en 1) refrescados en la ultima
     // actualizacion y los ya medidos alguna vez
     QVector<int> sweepHeadForTest() const { return head_; }
@@ -104,6 +106,7 @@ private:
     QElapsedTimer sweepClock_;
     QTimer *anim_ = nullptr;    // repinta mientras se barre (la barra se va apagando)
     bool scanning_ = false;
+    const WifiScanner *wifiNames_ = nullptr;
 };
 
 // Analizador de canales (seccion de la ventana principal): barre las bandas elegidas sin parar y recomienda canales para N pilotos
@@ -113,6 +116,8 @@ class ChannelAnalyzer : public QWidget {
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
     void setAdapterOpen(bool open);
+    // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
+    void setWifiScanner(WifiScanner *s);
     bool isRunning() const { return session_.running(); }
     // el analizador de 2,4 GHz se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
@@ -169,7 +174,9 @@ private:
     };
     Answer answerFor(const advisor::Advice &a, const QStringList &toMove) const;
     void showAnswer(const Answer &a);
-    static QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash);  // "1", "5-7"
+    // "149 (Casa)", "157-161": los canales de cada red, con su nombre si la tarjeta del equipo la ve
+    QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) const;
+    WifiScanner *wifiScan_ = nullptr;
     void logAdvice(const advisor::Advice &a, const QStringList &moving);  // al log, solo si cambia
     QString bands() const;
     // Candidatos de las bandas marcadas sin los canales quitados (excluded_): lo que se analiza y se recomienda

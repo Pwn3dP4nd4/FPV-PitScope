@@ -5,6 +5,7 @@
 #include "card.h"
 #include "collapsible.h"
 #include "log.h"
+#include "wifi_scanner.h"
 #include "wrap_label.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -211,8 +212,11 @@ void ElrsView::drawWifi(QPainter &p, const Geometry &g) const {
         c.setAlpha(220);
         p.setPen(QPen(c, 1.5));
         p.drawLine(QPointF(band.left(), g.top - 2), QPointF(band.right(), g.top - 2));
-        p.drawText(QRectF(band.left(), g.barTop + g.barH + 4, band.width(), g.wifiRowH), Qt::AlignCenter,
-                   QStringLiteral("WiFi %1").arg(w.ch));
+        QString t = QStringLiteral("WiFi %1").arg(w.ch);
+        if (const QString n = wifiNames_ ? wifiNames_->names(w.mhz, w.mhz) : QString(); !n.isEmpty())
+            t += QStringLiteral(" · ") + n;
+        const QRectF row(band.left() - band.width() / 2, g.barTop + g.barH + 4, 2 * band.width(), g.wifiRowH);
+        p.drawText(row, Qt::AlignCenter, g.fm.elidedText(t, Qt::ElideRight, int(row.width())));
     }
 }
 
@@ -917,6 +921,19 @@ void ElrsAnalyzer::updateDetected() {
     showDetectedTexts(keys, t);
 }
 
+void ElrsAnalyzer::setWifiScanner(WifiScanner *s) {
+    wifiScan_ = s;
+    view_->setWifiNames(s);
+    connect(s, &WifiScanner::changed, view_, qOverload<>(&QWidget::update));
+    s->follow(this);
+}
+
+QString ElrsAnalyzer::wifiTitle(const elrs::Wifi &w) const {
+    const QString t = tr("WiFi channel %1").arg(w.ch);
+    const QString n = wifiScan_ ? wifiScan_->names(w.mhz, w.mhz) : QString();
+    return n.isEmpty() ? t : QStringLiteral("%1 (%2)").arg(t, n);
+}
+
 // lo que dice el ultimo informe, en run_.held (una fila por clave; el orden de las claves es el de la lista)
 void ElrsAnalyzer::holdReport(double t) {
     const auto put = [&](const QString &key, const QStringList &cols, const QColor &colour) {
@@ -924,7 +941,7 @@ void ElrsAnalyzer::holdReport(double t) {
     };
     for (const auto &w : run_.report.wifi)
         put(QStringLiteral("a:%1").arg(w.ch, 2, 10, QLatin1Char('0')),
-            {tr("WiFi channel %1").arg(w.ch), QStringLiteral("%1 MHz").arg(w.mhz, 0, 'f', 0),
+            {wifiTitle(w), QStringLiteral("%1 MHz").arg(w.mhz, 0, 'f', 0),
              QStringLiteral("%1 dB").arg(w.peak_db, 0, 'f', 0),
              w.traffic ? tr("traffic, %1 of the time").arg(pct(w.duty)) : tr("beacons only (idle)")},
             kWifiColour);

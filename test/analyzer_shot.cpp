@@ -1,11 +1,12 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
-//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F]
+//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--wifi-names]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
 // propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
-// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio).
+// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --wifi-names: la
+// tarjeta WiFi del equipo, simulada, ve los AP del backend de demo (132 a 40 MHz y 165).
 #include <QApplication>
 #include <QDir>
 #include <QSettings>
@@ -16,6 +17,7 @@
 #include "analyzer_driver.h"
 #include "stub_backend.h"
 #include "theme.h"
+#include "wifi_scanner.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -25,6 +27,7 @@ int main(int argc, char **argv) {
     int tab = -1;  // --tab N
     int autoN = -1;  // --auto N: armar el auto-inicio (0 = todos los fijados) en vez de --race
     double cursor = -1;  // --cursor F
+    bool wifiNames = false;
     theme::Theme look = theme::Theme::System;
     QTranslator tr;
     for (int i = 1; i < argc; i++) {
@@ -35,6 +38,7 @@ int main(int argc, char **argv) {
             race = true;
         } else if (a == QLatin1String("--history")) history = true;
         else if (a == QLatin1String("--idle")) idle = true;
+        else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
         else if (a == QLatin1String("--exclude") && i + 1 < argc)
@@ -63,6 +67,10 @@ int main(int argc, char **argv) {
     backend.moveToThread(&th);
     th.start();
     ChannelAnalyzer w(&backend);
+    WifiScanner scan([] {
+        return std::optional(std::vector<wifinames::Bss>{{"Club_5G", 5660, -55}, {"Cafe", 5825, -75}});
+    });
+    if (wifiNames) w.setWifiScanner(&scan);
     w.setAdapterOpen(true);
     drive::setPinned(w, pins);  // tambien sin --pin: lo de una captura anterior no se queda
     w.show();
