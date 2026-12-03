@@ -598,6 +598,31 @@ int main(int argc, char **argv) {
               "limpiar en carrera: sigue degradado -> su imagen otra vez, aunque sea menos mala");
     }
     {
+        // una imagen peor del mismo empeoramiento: su aviso pasa al final de la cronologia (con su hora nueva)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr3) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        for (int k = 0; k < 9; k++) sweep(25);
+        sweep(9);   // barrido 9: la imagen
+        sweep(9);   // barrido 10 (race::kMinSweeps): los primeros avisos del seguimiento
+        sweep(6);   // barrido 11: una peor
+        drive::showHistory(w, true);
+        const QStringList h = drive::history(w);
+        const int pic = int(h.indexOf(QStringLiteral("Weak video: picture")));
+        const int ok = int(h.indexOf(QStringLiteral("OK")));
+        std::printf("    %s\n", qPrintable(h.join(QStringLiteral(" | "))));
+        check(pic >= 0 && ok >= 0 && pic > ok, "imagen peor: su aviso, detras de los que llegaron entre medias");
+    }
+    {
         // una imagen que llega a medio barrido y no se ha usado no pasa a la carrera nueva (otros fijados)
         FakeBackend b;
         ChannelAnalyzer w(&b);

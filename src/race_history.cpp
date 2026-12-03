@@ -350,12 +350,17 @@ void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &chan
     buf.open(QIODevice::WriteOnly);
     image.save(&buf, "JPG", 85);
     e.thumb = image.scaled(kThumb, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    for (RaceEvent &old : events_)
-        if (old.kind == Ev::Shot && old.race == e.race && old.pilot == pilot && old.episode == episode) {
-            old = e;  // una peor del mismo empeoramiento: en su sitio
-            rebuild();
-            return;
-        }
+    // una peor del mismo empeoramiento sustituye a la de antes, y va al final: con su hora, en su sitio de la
+    // cronologia (en el de la anterior quedaba delante de eventos de antes de ella)
+    const auto same = [&](const RaceEvent &o) {
+        return o.kind == Ev::Shot && o.race == e.race && o.pilot == pilot && o.episode == episode;
+    };
+    if (std::any_of(events_.begin(), events_.end(), same)) {
+        events_.erase(std::remove_if(events_.begin(), events_.end(), same), events_.end());
+        events_.push_back(e);
+        rebuild();
+        return;
+    }
     pushEvent(e);
 }
 

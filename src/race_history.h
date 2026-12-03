@@ -44,7 +44,7 @@ public:
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),
                   int pilot = -1);
     // La imagen del empeoramiento episode (race::Evidence) del piloto pilot de la carrera en marcha: la primera, un
-    // evento Shot nuevo; las siguientes del mismo episodio lo cambian (su imagen, hora, barrido y detalle)
+    // evento Shot nuevo; las siguientes del mismo episodio lo sustituyen, al final de la cronologia (su hora)
     void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
                  const QString &detail);
     // El empeoramiento episode del piloto pilot de la carrera en marcha empieza (su video ha empeorado) o acaba (se
