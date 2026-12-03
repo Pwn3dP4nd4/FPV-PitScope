@@ -27,6 +27,9 @@ class Evidence {
     // nueva de este barrido. Devuelve el episodio (0, 1...) al que guardar esa imagen, en lugar de la que tuviera, o
     // -1 si no se guarda
     int sweep(int i, Look look, float db, bool image);
+    // Las imagenes guardadas ya no estan (se ha limpiado el historial): en un episodio abierto, la siguiente imagen
+    // vuelve a guardarse como si fuera la primera
+    void forgetImages();
     // episodios que ha tenido el piloto i (el abierto incluido)
     int episodes(int i) const;
     // el piloto i esta en un empeoramiento

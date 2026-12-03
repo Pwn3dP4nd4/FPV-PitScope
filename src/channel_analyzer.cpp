@@ -2093,6 +2093,7 @@ void ChannelAnalyzer::beginRaceRec() {
     for (const auto &h : race_.health()) channels << chName(h.ch);
     history_->beginRace(race_.health(), channels);
     evidence_.start(race_.health().size());
+    pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
 }
 
 void ChannelAnalyzer::keepShots(const QVector<PilotShot> &shots) {
@@ -2145,7 +2146,10 @@ QWidget *ChannelAnalyzer::buildHistoryPage() {
     history_ = new RaceHistory;
     history_->setObjectName(QStringLiteral("history"));
     connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
-    connect(history_, &RaceHistory::clearRequested, this, [this] { history_->clear(raceOn_); });
+    connect(history_, &RaceHistory::clearRequested, this, [this] {
+        history_->clear(raceOn_);
+        evidence_.forgetImages();  // sus imagenes se han ido: la siguiente de un empeoramiento abierto vuelve a valer
+    });
     connect(history_, &RaceHistory::windowToggled, this,
             [this] { setHistoryInWindow(!historyWin_ || !historyWin_->isVisible()); });
     historyPage_ = new QStackedWidget;

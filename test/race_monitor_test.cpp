@@ -776,6 +776,10 @@ int main() {
         e.moved(1);
         check(!e.open(1) && e.sweep(1, Look::Bad, 8, true) == 1,
               "evidencia: cambiado de canal -> el siguiente empeoramiento es otro episodio");
+        // limpiado el historial (sus imagenes se van) en pleno empeoramiento: la siguiente imagen vuelve a valer
+        e.forgetImages();
+        check(e.open(1) && e.sweep(1, Look::Bad, 10, true) == 1 && e.episodes(1) == 2,
+              "evidencia: sin las imagenes, la siguiente del mismo episodio se guarda aunque sea menos mala");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

@@ -574,6 +574,48 @@ int main(int argc, char **argv) {
         check(drive::historyWhere(w) == 0, "historial: el boton del aviso tambien");
     }
     {
+        // Limpiar historial en pleno empeoramiento: su siguiente imagen se guarda (la de antes se ha ido)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr3) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(6);
+        drive::showHistory(w, true);
+        check(drive::pictures(w).size() == 1, "limpiar en carrera: antes, la imagen de R3");
+        drive::clearHistory(w, true);
+        sweep(9);  // sigue degradado, menos que antes
+        const QStringList p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 9 dB")),
+              "limpiar en carrera: sigue degradado -> su imagen otra vez, aunque sea menos mala");
+    }
+    {
+        // una imagen que llega a medio barrido y no se ha usado no pasa a la carrera nueva (otros fijados)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(0, {pilot(kR1), pilot(kR3)}));
+        SurveyData mid = survey(0, {pilot(kR1), pilot(kR3, 6)});  // el mismo barrido: aun no cuenta
+        mid.shots = {shot(kR3, 6)};
+        emit b.surveyUpdated(mid);
+        emit drive::view(w)->pinToggled(QStringLiteral("R6"), false);  // otros fijados: otra carrera
+        emit b.surveyUpdated(survey(1, {pilot(kR1), pilot(kR3, 8), pilot(kR6)}));  // R3 degradado, sin imagen
+        drive::showHistory(w, true);
+        check(drive::raceOn(w) && drive::pictures(w).isEmpty(),
+              "carrera nueva: no se usa una imagen de la anterior que no se llego a usar");
+    }
+    {
         // imagenes pedidas: cambian con los fijados en plena carrera; HDZero no tiene
         FakeBackend b;
         ChannelAnalyzer w(&b);

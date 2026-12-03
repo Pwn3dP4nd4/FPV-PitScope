@@ -35,6 +35,10 @@ int Evidence::sweep(int i, Look look, float db, bool image) {
     return p.episodes - 1;
 }
 
+void Evidence::forgetImages() {
+    for (Pilot &p : pilots_) p.has_image = false;
+}
+
 int Evidence::episodes(int i) const {
     return i >= 0 && i < static_cast<int>(pilots_.size()) ? pilots_[i].episodes : 0;
 }
