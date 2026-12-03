@@ -7,7 +7,8 @@
 // reproducir son negros y no se ven en el tema oscuro).
 namespace icons {
 
-enum class Kind { Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna };
+// PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera)
+enum class Kind { Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn };
 
 QIcon make(Kind k, const QColor &colour);
 // El mismo icono con un punto de ese color arriba a la derecha (en marcha)

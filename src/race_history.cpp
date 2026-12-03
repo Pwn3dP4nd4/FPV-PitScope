@@ -1,5 +1,6 @@
 #include "race_history.h"
 #include "analyzer_style.h"
+#include "icons.h"
 #include "log.h"
 #include "race_report.h"
 
@@ -23,6 +24,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -79,10 +81,15 @@ QHBoxLayout *RaceHistory::buildTop() {
     histVerdict_->setWordWrap(true);
     histVerdict_->setTextFormat(Qt::RichText);
     top->addWidget(histVerdict_, 1);
-    // aqui y no con los botones de abajo: en su fila no cabia en la ventana mas estrecha (el veredicto se parte)
-    histWindow_ = new QPushButton;
+    // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha (el veredicto se parte)
+    histReport_ = new QPushButton;
+    histReport_->setObjectName(QStringLiteral("historyReport"));
+    connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
+    top->addWidget(histReport_, 0, Qt::AlignTop);
+    histWindow_ = new QToolButton;
     histWindow_->setObjectName(QStringLiteral("historyDetach"));
-    connect(histWindow_, &QPushButton::clicked, this, &RaceHistory::windowToggled);
+    histWindow_->setAutoRaise(true);
+    connect(histWindow_, &QToolButton::clicked, this, &RaceHistory::windowToggled);
     top->addWidget(histWindow_, 0, Qt::AlignTop);
     return top;
 }
@@ -153,10 +160,6 @@ QHBoxLayout *RaceHistory::buildButtons() {
     histSave_ = new QPushButton;
     connect(histSave_, &QPushButton::clicked, this, &RaceHistory::save);
     r->addWidget(histSave_);
-    histReport_ = new QPushButton;
-    histReport_->setObjectName(QStringLiteral("historyReport"));
-    connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
-    r->addWidget(histReport_);
     histClear_ = new QPushButton;
     connect(histClear_, &QPushButton::clicked, this, &RaceHistory::clearRequested);
     r->addWidget(histClear_);
@@ -165,6 +168,7 @@ QHBoxLayout *RaceHistory::buildButtons() {
 
 void RaceHistory::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
+    if (e->type() == QEvent::PaletteChange && histWindow_) setInWindow(inWindow_);  // el icono, del color del tema
     QWidget::changeEvent(e);
 }
 
@@ -191,8 +195,10 @@ void RaceHistory::retranslate() {
     pilotTable_->headerItem()->setToolTip(4, tr("Channel changes applied."));
     pilotEvents_->setHeaderLabels({tr("Event"), tr("Race"), tr("Details")});
     histCopy_->setText(tr("Copy"));
-    histSave_->setText(tr("Save..."));
-    histReport_->setText(tr("Report..."));
+    histSave_->setText(tr("Export..."));
+    histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
+                             "folder next to it."));
+    histReport_->setText(tr("Generate report..."));
     setInWindow(inWindow_);
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
@@ -350,8 +356,12 @@ void RaceHistory::episodeEnded(int pilot, int episode) {
 
 void RaceHistory::setInWindow(bool on) {
     inWindow_ = on;
-    histWindow_->setText(on ? tr("Back to the tab") : tr("Open in window"));
-    histWindow_->setToolTip(on ? QString() : tr("The history in a window of its own: more room for the pictures."));
+    const QString what = on ? tr("Back to the tab") : tr("Open in window");
+    const QColor ink = palette().color(QPalette::ButtonText);
+    histWindow_->setIcon(icons::make(on ? icons::Kind::PopIn : icons::Kind::PopOut, ink));
+    histWindow_->setText(what);  // lo que lee un lector de pantalla
+    histWindow_->setToolTip(on ? what : what + QStringLiteral(": ") +
+                                            tr("The history in a window of its own: more room for the pictures."));
 }
 
 QString RaceHistory::reportHtml() const { return racereport::html(races_, events_, episodes_, histRace()); }
@@ -702,7 +712,7 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir) const {
 void RaceHistory::save() {
     const QString def = QDir::home().filePath(
         QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
-    const QString fn = QFileDialog::getSaveFileName(this, tr("Save race history"), def,
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Export race history"), def,
                                                     tr("CSV (*.csv);;Text (*.txt)"));
     if (fn.isEmpty()) return;
     QFile f(fn);
@@ -726,5 +736,5 @@ void RaceHistory::save() {
     }
     f.write(historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive), dir).toUtf8());
     KP_LOGI("carrera: historial guardado en %s", qUtf8Printable(fn));
-    histHint_->setText(tr("Saved to %1.").arg(QDir::toNativeSeparators(fn)));
+    histHint_->setText(tr("Exported to %1.").arg(QDir::toNativeSeparators(fn)));
 }

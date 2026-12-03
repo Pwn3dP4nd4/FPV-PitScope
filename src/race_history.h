@@ -14,6 +14,7 @@ class QComboBox;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
+class QToolButton;
 class QStackedWidget;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -126,6 +127,6 @@ private:
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histReport_ = nullptr, *histClear_ = nullptr;
-    QPushButton *histWindow_ = nullptr;
+    QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
     bool inWindow_ = false;
 };

@@ -1881,12 +1881,16 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Copiar</translation>
     </message>
     <message>
-        <source>Save...</source>
-        <translation>Guardar...</translation>
+        <source>Export...</source>
+        <translation>Exportar...</translation>
     </message>
     <message>
-        <source>Report...</source>
-        <translation>Informe...</translation>
+        <source>The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a folder next to it.</source>
+        <translation>Los eventos como tabla (CSV) o texto, para abrirlos en una hoja de cálculo; las imágenes van en una carpeta al lado.</translation>
+    </message>
+    <message>
+        <source>Generate report...</source>
+        <translation>Generar informe...</translation>
     </message>
     <message>
         <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
@@ -2012,8 +2016,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Categoría</translation>
     </message>
     <message>
-        <source>Save race history</source>
-        <translation>Guardar el historial de carrera</translation>
+        <source>Export race history</source>
+        <translation>Exportar el historial de carrera</translation>
     </message>
     <message>
         <source>CSV (*.csv);;Text (*.txt)</source>
@@ -2024,8 +2028,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>No se ha podido guardar %1.</translation>
     </message>
     <message>
-        <source>Saved to %1.</source>
-        <translation>Guardado en %1.</translation>
+        <source>Exported to %1.</source>
+        <translation>Exportado a %1.</translation>
     </message>
     <message>
         <source>not seen</source>

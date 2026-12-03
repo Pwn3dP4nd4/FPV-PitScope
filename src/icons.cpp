@@ -86,6 +86,22 @@ void antenna(QPainter &p) {  // mastil y dos ondas a cada lado
     }
 }
 
+// una ventana (abierta por arriba a la derecha) y una flecha hacia fuera (out) o hacia dentro
+void pop(QPainter &p, bool out) {
+    QPainterPath frame;
+    frame.moveTo(11, 5);
+    frame.lineTo(5, 5);
+    frame.lineTo(5, 19);
+    frame.lineTo(19, 19);
+    frame.lineTo(19, 13);
+    p.drawPath(frame);
+    const QPointF tip = out ? QPointF(20, 4) : QPointF(11, 13), tail = out ? QPointF(11, 13) : QPointF(20, 4);
+    p.drawLine(tail, tip);
+    const double d = out ? -5 : 5;  // las dos alas de la punta
+    p.drawLine(tip, tip + QPointF(d, 0));
+    p.drawLine(tip, tip + QPointF(0, -d));
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -106,6 +122,8 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Video: video(p); break;
     case Kind::Bars: bars(p); break;
     case Kind::Antenna: antenna(p); break;
+    case Kind::PopOut: pop(p, true); break;
+    case Kind::PopIn: pop(p, false); break;
     }
     return px;
 }

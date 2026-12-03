@@ -175,7 +175,7 @@ inline void showHistory(ChannelAnalyzer &w, bool timeline = false) {
 }
 
 // El Historial en su propia ventana (su boton "Open in window") o de vuelta en su pestana (el mismo boton)
-inline void toggleHistoryWindow(ChannelAnalyzer &w) { find<QPushButton>(&w, "historyDetach")->click(); }
+inline void toggleHistoryWindow(ChannelAnalyzer &w) { find<QAbstractButton>(&w, "historyDetach")->click(); }
 // Donde se ve el Historial: 1 = en una ventana suya (visible), 0 = en la pestana, -1 = en ningun sitio
 inline int historyWhere(const ChannelAnalyzer &w) {
     const QWidget *h = find<QWidget>(&w, "history");
