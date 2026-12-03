@@ -2,10 +2,12 @@
 // Manejar las ventanas de los analizadores (src/channel_analyzer.h, src/elrs_analyzer.h) como el usuario: por sus
 // controles (objectName), sin entrar en su estado. Para las pruebas y las capturas de test/.
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QFrame>
 #include <QImage>
 #include <QMouseEvent>
@@ -225,6 +227,14 @@ inline bool clearHistory(ChannelAnalyzer &w, bool yes) {
     ask->button(yes ? QMessageBox::Yes : QMessageBox::No)->click();
     QApplication::processEvents();
     return true;
+}
+
+// Autoguardado al acabar cada carrera (el desplegable de Generar informe): una de sus opciones, por objectName
+// ("autosaveReport", "autosaveCsv")
+inline QAction *autosaveOption(ChannelAnalyzer &w, const char *name) { return find<QAction>(&w, name); }
+// Los ficheros de una carpeta con esta extension ("html", "csv")
+inline QStringList filesIn(const QString &dir, const QString &ext) {
+    return QDir(dir).entryList({QStringLiteral("*.") + ext}, QDir::Files);
 }
 
 // El informe HTML del Historial, el que escribe su boton Informe (de las carreras elegidas arriba)

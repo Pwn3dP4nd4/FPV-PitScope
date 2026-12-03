@@ -1888,6 +1888,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
     if (raceOn_ && !pinned_.isEmpty()) {
         // otros pilotos: lo de hasta ahora se cierra con su resumen y sigue como otra carrera
         addSummary();
+        history_->raceEnded();
         race_.start(pinnedCandidates());
         beginRaceRec();
         addEvent(Ev::Start, QString(), tr("Pinned channels changed by hand"),
@@ -1951,6 +1952,7 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
             addSummary();
             addEvent(Ev::Info, QString(), tr("Race stopped"),
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
+            history_->raceEnded();  // se guarda sola, si se ha pedido
         }
         updateAir();
         recompute();

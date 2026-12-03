@@ -15,6 +15,7 @@
 #include <QTimer>
 
 #include "analyzer_driver.h"
+#include "app_settings.h"
 #include "stub_backend.h"
 #include "theme.h"
 
@@ -57,6 +58,8 @@ int main(int argc, char **argv) {
     }
     if (pos.isEmpty()) return 2;
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::tempPath() + QStringLiteral("/analyzer_shot"));
+    // los informes que se guardan solos al acabar una carrera, ahi tambien (no en los Documentos del usuario)
+    appSettings().setValue("history/autosaveDir", QDir::tempPath() + QStringLiteral("/analyzer_shot/carreras"));
     theme::apply(look);  // tras setPath: guarda el ajuste en el .ini de la captura
     qRegisterMetaType<SurveyData>();
     qRegisterMetaType<RadioStatus>();

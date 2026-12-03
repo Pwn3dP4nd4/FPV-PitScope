@@ -4,6 +4,7 @@
 // espectro cada segundo y un barrido tarda ~3 s), parar y volver a empezar con la respuesta del backend en cola, y el
 // auto-inicio y fin automatico de la carrera con su aviso. Usa su propio .ini (carpeta temporal).
 #include <QApplication>
+#include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QLabel>
@@ -15,6 +16,7 @@
 #include <string>
 
 #include "analyzer_driver.h"
+#include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
 
@@ -108,6 +110,9 @@ int main(int argc, char **argv) {
     QTemporaryDir ini;
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini.path());
     QApplication app(argc, argv);
+    // los informes que se guardan solos al acabar cada carrera, aqui y no en los Documentos del usuario
+    QTemporaryDir reports;
+    appSettings().setValue("history/autosaveDir", reports.path());
 
     {
         // ritmo: el espectro llega cada segundo, a medio barrido; el seguimiento y la recomendacion van por barrido
@@ -589,6 +594,51 @@ int main(int argc, char **argv) {
         check(drive::clearHistory(w, false) && drive::history(w).size() == all,
               "limpiar: pregunta antes; con No no se pierde nada");
         check(drive::clearHistory(w, true) && drive::history(w).isEmpty(), "limpiar: con Si se limpia");
+    }
+    {
+        // autoguardado: al acabar cada carrera, su informe (por defecto) y, si se marca, sus datos (CSV e imagenes)
+        QTemporaryDir out;
+        appSettings().setValue("history/autosaveDir", out.path());
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        int sw = 0;
+        const auto race = [&] {
+            drive::setRace(w, true);
+            for (int k = 0; k < 3; k++) {
+                SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, k == 1 ? 6 : 25)});
+                d.shots = {shot(kR3, k == 1 ? 6 : 25)};
+                emit b.surveyUpdated(d);
+            }
+            drive::setRace(w, false);
+        };
+        check(drive::autosaveOption(w, "autosaveReport")->isChecked() &&
+                  !drive::autosaveOption(w, "autosaveCsv")->isChecked(),
+              "autoguardado: por defecto, el informe si y los datos no");
+        race();
+        QStringList html = drive::filesIn(out.path(), QStringLiteral("html"));
+        check(html.size() == 1 && drive::filesIn(out.path(), QStringLiteral("csv")).isEmpty(),
+              "autoguardado: al parar la carrera, su informe (sin datos)");
+        QFile f(QDir(out.path()).filePath(html.value(0)));
+        check(f.open(QIODevice::ReadOnly) && f.readAll().contains("data:image/jpeg;base64,"),
+              "autoguardado: el informe, con la imagen del video flojo");
+        drive::autosaveOption(w, "autosaveCsv")->trigger();
+        race();
+        html = drive::filesIn(out.path(), QStringLiteral("html"));
+        const QStringList csv = drive::filesIn(out.path(), QStringLiteral("csv"));
+        std::printf("    %s\n", qPrintable((html + csv).join(QStringLiteral(", "))));
+        check(html.size() == 2 && csv.size() == 1, "autoguardado: marcados los datos, la carrera 2 con informe y CSV");
+        check(!QDir(out.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty(),
+              "autoguardado: las imagenes del CSV, en su carpeta");
+        check(appSettings().value("history/autosaveCsv").toBool(), "autoguardado: lo marcado se recuerda");
+        drive::autosaveOption(w, "autosaveReport")->trigger();
+        drive::autosaveOption(w, "autosaveCsv")->trigger();
+        race();
+        check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2, "autoguardado: sin nada marcado, nada");
+        appSettings().remove("history");
+        appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana

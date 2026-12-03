@@ -15,6 +15,8 @@ class QHBoxLayout;
 class QLabel;
 class QPushButton;
 class QToolButton;
+class QAction;
+class QMenu;
 class QStackedWidget;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -49,6 +51,9 @@ public:
     // ha recuperado, o se le ha movido de canal): la hora de cada cosa, para el informe
     void episodeStarted(int pilot, int episode);
     void episodeEnded(int pilot, int episode);
+    // la carrera en marcha ha acabado (parada, o empieza otra con otros fijados): se guarda sola, si se ha pedido
+    // (desplegable de Generar informe: su informe, sus datos o los dos, en autosaveDir())
+    void raceEnded();
     // esta en una ventana suya (el texto de su boton: volver a la pestana)
     void setInWindow(bool on);
     // El informe de las carreras elegidas arriba (src/race_report.h): lo que escribe el boton Informe
@@ -128,7 +133,18 @@ private:
     int shownRace_ = -1, shownPilot_ = -2;  // el piloto de pilotEvents_ (al rehacerlo, conservar lo abierto)
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
-    QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histReport_ = nullptr, *histClear_ = nullptr;
+    QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
+    QToolButton *histReport_ = nullptr;  // Generar informe; su desplegable, el autoguardado
+    // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
+    QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
+            *autoOpen_ = nullptr;
+    QMenu *buildAutosaveMenu();
+    static QString autosaveDir();
+    void chooseAutosaveDir();
+    // escribir el informe / los datos (CSV o texto, con las imagenes en una carpeta al lado) de la carrera race (0:
+    // todas) en fn; false si no se pudo
+    bool writeReport(const QString &fn, int race);
+    bool writeExport(const QString &fn, int race);
     QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
     bool inWindow_ = false;
 };
