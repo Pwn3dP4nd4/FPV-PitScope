@@ -5,7 +5,9 @@
 // 5770 MHz; test/digital_scan_test --write makes synthetic ones). Prints status_json() once a second (stderr).
 //   radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] [--rate 1|2]
 //             [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] [--usb2] [--hdzero]
-//             [--gain DB] [-v]
+//             [--gain DB] [--shots] [-v]
+//   --shots: analizador, guardar una imagen de cada piloto analogico al comprobar su video
+//            (Radio::set_survey_shots); al acabar, las que tiene
 //   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, soft_deadline, ganancia fija); con radio_sim,
 //             KP_SIM_CENTRE=<Hz> da el centro de la grabacion (p. ej. 5660e6 para una de R1 hecha con "Grabar IQ")
 //   --gain DB: ganancia fija para ver HDZero (sin ella, la automatica: src/radio/hdz_gain.h); -v escribe el nivel de
@@ -46,7 +48,7 @@ int main(int argc, char **argv) {
   std::string mode = "scan";
   double mhz = 5769, secs = 60, run_s = 0;
   int rate = 1;
-  bool frames = false, digital = false, comb = false, usb2 = false, hdzero = false;
+  bool frames = false, digital = false, comb = false, usb2 = false, hdzero = false, shots = false;
   int watch_rate = 0;
   double gain = -1;  // --gain DB
   double rec_s = 0, survey_lo = 0, survey_hi = 0;
@@ -60,6 +62,7 @@ int main(int argc, char **argv) {
     else if (k == "--test" && i + 2 < argc) { mode = "test"; rate = std::atoi(argv[++i]); secs = std::atof(argv[++i]); }
     else if (k == "--seconds" && i + 1 < argc) run_s = std::atof(argv[++i]);
     else if (k == "--digital") digital = true;
+    else if (k == "--shots") shots = true;
     else if (k == "--rate" && i + 1 < argc) watch_rate = std::atoi(argv[++i]);
     else if (k == "--record" && i + 2 < argc) { rec_s = std::atof(argv[++i]); rec_prefix = argv[++i]; }
     else if (k == "--comb") comb = true;
@@ -81,7 +84,7 @@ int main(int argc, char **argv) {
     else {
       std::fprintf(stderr, "usage: radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] "
                            "[--rate 1|2] [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] "
-                           "[--usb2] [--hdzero] [--gain DB] [-v]\n");
+                           "[--usb2] [--hdzero] [--gain DB] [--shots] [-v]\n");
       return 2;
     }
   }
@@ -112,6 +115,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   radio.set_digital_scan(digital);
+  radio.set_survey_shots(shots);
   radio.set_comb(comb);
   if (watch_rate) radio.set_watch_rate(watch_rate);
   if (gain >= 0) radio.set_gain(gain);
@@ -171,6 +175,8 @@ int main(int argc, char **argv) {
     int sweeps = 0;
     const auto bins = radio.survey_spectrum(&sweeps);
     std::fprintf(stderr, "survey: %d sweep(s), %zu bins\n", sweeps, bins.size());
+    for (const auto &sh : radio.survey_shots())  // --shots
+      std::fprintf(stderr, "survey: picture of %.1f MHz, %dx%d, SNR %.1f dB\n", sh.mhz, sh.width, sh.height, sh.snr_db);
     if (!dump.empty()) {
       if (FILE *f = std::fopen(dump.c_str(), "w")) {
         std::fprintf(f, "mhz,mean_db,peak_db,duty\n");

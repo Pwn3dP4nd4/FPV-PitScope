@@ -48,6 +48,11 @@ constexpr double kFs = 40e6;
 constexpr double kEdge = 16.5e6;     // usable +- span at 40 MS/s (BW40 DFIR is flat to ~17 MHz)
 constexpr double kStep = 20e6;       // a hump up to ~13 MHz wide is fully inside some step's span
 constexpr double kCapture = 0.09;    // s of IQ per scan step (60 ms acquisition + ~300 lines)
+// With pictures (set_survey_shots) the capture is longer: a field comes out at the field start after it, so after
+// the acquisition the decoder waits up to a field for a field start and then needs a whole one: 60 + 20 + 20 ms for
+// PAL, with some to spare. Measured in radio_sim, NTSC FM in R4: a picture in 1 check of 2 with kCapture, in 2 of 2
+// with this. The sync check still reads only kCapture of it
+constexpr double kShotCapture = 0.13;
 constexpr double kPsdSpan = 0.012;   // s of it for the spectrum
 constexpr int kSettleBanks = 40;     // ~8 ms after a retune (chip AGC)
 // A scan step needs ~550 contiguous banks (settle, spectrum, kCapture). A link that cannot carry 40 MS/s never
@@ -110,6 +115,19 @@ std::vector<double> scan_plan() {
   for (double c = 5652e6; c <= 5940e6; c += kStep) p.push_back(c);
   for (double c = 5370e6; c <= 5630e6; c += kStep) p.push_back(c);
   return p;
+}
+
+// The last field the video decoder gets from a sync check's capture (kShotCapture); none if it never locks. A
+// second decode of the same samples: check_video keeps no picture.
+SurveyShot take_shot(const cf *x, size_t n, double offset_hz) {
+  SurveyShot s;
+  FrontEnd fe(kFs, offset_hz, [&](const Frame &f) {
+    s.width = f.width;
+    s.height = f.height;
+    s.rgbx.assign(f.data, f.data + static_cast<size_t>(f.width) * f.height * 4);
+  });
+  fe.feed(x, n);
+  return s;
 }
 }  // namespace
 
@@ -288,6 +306,7 @@ void Radio::survey(double lo_hz, double hi_hz, bool spectrum_only) {
   _survey_gain.clear();
   _survey_known.clear();
   _pilots.clear();
+  _shots.clear();
   _mode = Mode::Scan;
   _mode_epoch++;
 }
@@ -347,6 +366,24 @@ void Radio::set_gain(double db) {
 void Radio::set_scan_plan(std::vector<double> centres_hz) {
   std::lock_guard<std::mutex> l(_m);
   _scan_plan_override = std::move(centres_hz);
+}
+
+void Radio::set_survey_shots(bool on) {
+  std::lock_guard<std::mutex> l(_m);
+  _shots_on = on;
+  if (!on) _shots.clear();
+}
+
+std::vector<SurveyShot> Radio::survey_shots(int64_t since_ms) {
+  std::lock_guard<std::mutex> l(_m);
+  std::vector<SurveyShot> out;
+  for (const auto &s : _shots) {
+    const bool listed = std::any_of(_pilots.begin(), _pilots.end(), [&](const Pilot &p) {
+      return p.digital.empty() && std::fabs(p.mhz - s.mhz) < 4;
+    });
+    if (listed && s.t_ms > since_ms) out.push_back(s);
+  }
+  return out;
 }
 
 void Radio::set_digital_scan(bool on) {
@@ -824,7 +861,8 @@ bool Radio::capture(const Bank &b) {
   if (!_cap.empty() && b.seq != _cap_last_seq + 1) _cap.clear();  // a gap: start the capture over
   _cap_last_seq = b.seq;
   _cap_centre = b.centre_hz;
-  const size_t need = static_cast<size_t>((_phase == StepPhase::Spectrum ? kPsdSpan : kCapture) * kFs);
+  const double secs = _phase == StepPhase::Spectrum ? kPsdSpan : _step_shots ? kShotCapture : kCapture;
+  const size_t need = static_cast<size_t>(secs * kFs);
   const size_t ns = b.data.size() / 8;
   const uint8_t *p = b.data.data();
   for (size_t i = 0; i < ns && _cap.size() < need; i++) {
@@ -840,6 +878,7 @@ Radio::SurveyView Radio::survey_view(double req) const {
   SurveyView v;
   v.survey = _survey;
   v.spectrum_only = _survey && _survey_spectrum_only;
+  v.shots = _survey && _shots_on;
   v.floor_hint = _grid.reference(_cap_centre);
   v.gain = survey_gain(req);
   v.grid_lo = _grid.lo_hz();
@@ -857,6 +896,7 @@ bool Radio::spectrum_step(double req) {
   const std::vector<float> psd_db = psd.db();
   _humps = find_humps(psd_db, kFs, kEdge);
   const SurveyView sv = survey_view(req);
+  _step_shots = sv.shots;
   // the survey streams gapped (one bank of ~0.2 ms, then a gap): fine for the spectrum, but the digital scan's
   // timing (band_duty, tdd_frame) needs contiguous samples. A step with a block that may be digital is taken
   // again streaming, as for the video sync check, and that capture replaces this one. Measured with a real DJI
@@ -970,12 +1010,14 @@ void Radio::add_cut_steps(const std::vector<float> &psd_db) {
   }
 }
 
-std::vector<Pilot> Radio::step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked) {
+std::vector<Pilot> Radio::step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked,
+                                     std::vector<SurveyShot> *shots) {
   std::vector<cf> x(_humps.empty() ? 0 : _cap.size());
   for (size_t i = 0; i < x.size(); i++) x[i] = cf(_cap[i].real(), _cap[i].imag());
   std::vector<Pilot> found;
   for (const auto &h : _humps) {
-    const auto vc = check_video(x.data(), x.size(), kFs, h.offset_hz);
+    // the sync check as without pictures: on the first kCapture
+    const auto vc = check_video(x.data(), std::min(x.size(), static_cast<size_t>(kCapture * kFs)), kFs, h.offset_hz);
     const double mhz = (centre + h.offset_hz) / 1e6;
     if (recheck) checked.push_back({mhz, vc.video, 0});
     KP_LOGI("scan: %.1f MHz hump %+.2f MHz (%.1f MHz wide, %.1f dB) -> %s %s lock %.2f", centre / 1e6,
@@ -990,6 +1032,17 @@ std::vector<Pilot> Radio::step_pilots(double centre, bool recheck, std::vector<S
     pl.lock = vc.lock;
     pl.seen_ms = now_ms();
     found.push_back(pl);
+    if (shots) {
+      const auto t0 = std::chrono::steady_clock::now();
+      SurveyShot sh = take_shot(x.data(), x.size(), h.offset_hz);
+      KP_LOGI("survey: %.1f MHz picture %s (%.0f ms)", mhz, sh.rgbx.empty() ? "none" : "taken",
+              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+      if (sh.rgbx.empty()) continue;
+      sh.mhz = mhz;
+      sh.snr_db = h.snr_db;
+      sh.t_ms = pl.seen_ms;
+      shots->push_back(std::move(sh));
+    }
   }
   if (_digital)
     for (const auto &d : _digital->step_done(centre)) {
@@ -1037,6 +1090,15 @@ void Radio::merge_pilots(std::vector<SurveyKnown> &checked, const std::vector<Pi
     if (!copy) kept.push_back(p);
   }
   _pilots.swap(kept);
+}
+
+void Radio::merge_shots(std::vector<SurveyShot> &shots) {
+  for (auto &n : shots) {
+    auto it = std::find_if(_shots.begin(), _shots.end(),
+                           [&](const SurveyShot &s) { return std::fabs(s.mhz - n.mhz) < 4; });
+    if (it == _shots.end()) _shots.push_back(std::move(n));
+    else *it = std::move(n);
+  }
 }
 
 void Radio::end_sweep() {
@@ -1094,7 +1156,9 @@ void Radio::scan_step_done(bool measured) {
     _phase = StepPhase::Retuned;
   }
   std::vector<SurveyKnown> checked;
-  const std::vector<Pilot> found = measured ? step_pilots(centre, recheck, checked) : std::vector<Pilot>{};
+  std::vector<SurveyShot> shots;
+  const std::vector<Pilot> found =
+      measured ? step_pilots(centre, recheck, checked, _step_shots ? &shots : nullptr) : std::vector<Pilot>{};
   const bool done = _step >= _plan.size();
   bool restart = false;
   {
@@ -1103,6 +1167,7 @@ void Radio::scan_step_done(bool measured) {
     // starts it with the next bank. Ending the scan here would overwrite it
     if (mode_changed()) return;
     merge_pilots(checked, found);
+    merge_shots(shots);
     if (done && _survey) {
       end_sweep();
       restart = true;

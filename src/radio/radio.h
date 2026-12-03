@@ -54,6 +54,15 @@ struct Pilot {
   float bw_mhz = 0;      // occupied width of a digital signal
 };
 
+// A picture of an analog pilot from a survey's video sync check (set_survey_shots): the last field the check decoded
+struct SurveyShot {
+  double mhz = 0;        // the pilot's carrier
+  float snr_db = 0;      // its hump's SNR in that step (Pilot::snr_db)
+  int64_t t_ms = 0;      // steady-clock ms when it was taken
+  int width = 0, height = 0;
+  std::vector<uint8_t> rgbx;  // R, G, B, 0xff per pixel (kp::Frame)
+};
+
 
 // What watch() decodes. HDZero is always watched at 40 MS/s (its ~27 MHz do not fit in 20), with
 // soft_deadline (cmake/kepyur_patches.cmake, set "soft") and a fixed gain (HdzGain when it is automatic).
@@ -91,6 +100,11 @@ public:
   // Survey: sweeps in the sliding average (src/radio/survey.h); applies at once, data kept
   void set_survey_memory(int sweeps);
   std::vector<SurveyBin> survey_spectrum(int *sweeps = nullptr);
+  // Survey: also keep a picture of each analog pilot each time its video is checked (survey_shots). Off by default:
+  // the check's capture is decoded a second time, for the picture. Takes effect on the next check.
+  void set_survey_shots(bool on);
+  // The latest picture of each analog pilot still listed, taken after since_ms (steady-clock ms)
+  std::vector<SurveyShot> survey_shots(int64_t since_ms = 0);
   void watch(double hz, VideoKind kind = VideoKind::Analog);
   void stream_test(int rate_sel, double seconds);
   void idle();
@@ -143,7 +157,7 @@ private:
   bool capture(const Bank &b);
   // What the spectrum step reads of the survey, in one lock
   struct SurveyView {
-    bool survey = false, spectrum_only = false;
+    bool survey = false, spectrum_only = false, shots = false;
     double floor_hint = 0, gain = 0, grid_lo = 0, lo = 0, hi = 0;
   };
   SurveyView survey_view(double req) const;
@@ -159,9 +173,12 @@ private:
   struct SurveyKnown;
   // the pilots of this step: its humps with video (sync check) and the digital scan's; recheck: what each check
   // found goes to checked (survey)
-  std::vector<Pilot> step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked);
+  // shots: also a picture of each one with video (set_survey_shots)
+  std::vector<Pilot> step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked,
+                                 std::vector<SurveyShot> *shots);
   // (under _m) into _survey_known and _pilots; survey: an analog pilot's sideband copy is dropped
   void merge_pilots(std::vector<SurveyKnown> &checked, const std::vector<Pilot> &found);
+  void merge_shots(std::vector<SurveyShot> &shots);  // (under _m) into _shots, the latest per pilot
   void end_sweep();  // (under _m) survey: the sweep is over; pilots not seen for a while are gone
   void end_scan();   // (under _m) scan: watch the pilot it found (or the one before), or go idle
   void add_cut_steps(const std::vector<float> &psd_db);
@@ -249,7 +266,7 @@ private:
     Retuned,    // just retuned: the next bank starts the step
     Settling,   // dropping _settle more banks while the chip settles
     Spectrum,   // capturing kPsdSpan for the spectrum
-    SyncCheck,  // the spectrum has candidates: capturing kCapture for the video sync check
+    SyncCheck,  // the spectrum has candidates: capturing kCapture (kShotCapture) for the video sync check
   };
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
@@ -283,6 +300,9 @@ private:
     int sweep;
   };
   std::vector<SurveyKnown> _survey_known;  // (under _m)
+  bool _shots_on = false;                  // set_survey_shots (under _m)
+  std::vector<SurveyShot> _shots;          // survey: the latest picture of each pilot (under _m)
+  bool _step_shots = false;  // this step's sync check also takes pictures (kShotCapture; DSP thread)
   double survey_gain(double hz) const;     // (under _m)
   int64_t _sweep_start_ms = 0, _sweep_ms = 0;  // survey: how long a sweep takes
   // test
