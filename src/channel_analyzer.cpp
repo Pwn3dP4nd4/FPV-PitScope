@@ -700,6 +700,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(this, &ChannelAnalyzer::requestStart, backend, &Backend::startSurvey);
     connect(this, &ChannelAnalyzer::requestStop, backend, &Backend::stopSurvey);
     connect(this, &ChannelAnalyzer::requestMemory, backend, &Backend::setSurveyMemory);
+    connect(this, &ChannelAnalyzer::requestShots, backend, &Backend::setSurveyShots);
     emit requestMemory(memory_->currentData().toInt());
     connect(backend, &Backend::surveyUpdated, this, &ChannelAnalyzer::onSurvey);
     connect(backend, &Backend::surveyStopped, this, &ChannelAnalyzer::onStopped);
@@ -1476,12 +1477,14 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     const bool raceSweep = raceOn_ && (newSweep || !wasRace);
     if (raceOn_) {
         const std::vector<advisor::Signal> air = raceSignals();
+        keepShots(d.shots);
         if (raceSweep) {
             // el espectro tal cual (el monitor quita los fijados) y lo que esta en el aire
             std::vector<advisor::Bin> bins;
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
             race_.update(bins, air, wifiMem_.known(surveyT_));
+            feedEvidence();
         }
         checkLanded(air);  // por tiempo: en cada actualizacion
     }
@@ -1923,6 +1926,8 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
     }
     if (on != raceOn_) {
         raceOn_ = on;
+        emit requestShots(on);
+        pendingShots_.clear();
         moves_.clear();
         raceLogKeys_.clear();
         noBetter_.clear();
@@ -2073,6 +2078,37 @@ void ChannelAnalyzer::beginRaceRec() {
     QStringList channels;
     for (const auto &h : race_.health()) channels << chName(h.ch);
     history_->beginRace(race_.health(), channels);
+    evidence_.start(race_.health().size());
+}
+
+void ChannelAnalyzer::keepShots(const QVector<PilotShot> &shots) {
+    for (const PilotShot &s : shots) {
+        auto it = std::find_if(pendingShots_.begin(), pendingShots_.end(),
+                               [&](const PilotShot &p) { return std::abs(p.freqMHz - s.freqMHz) < race::kMatchMhz; });
+        if (it == pendingShots_.end()) pendingShots_.push_back(s);
+        else *it = s;
+    }
+}
+
+void ChannelAnalyzer::feedEvidence() {
+    const auto &hs = race_.health();
+    for (int i = 0; i < static_cast<int>(hs.size()); i++) {
+        const race::ChannelHealth &h = hs[i];
+        // la de su piloto: la mas cercana a su canal (como race::Monitor, a menos de kMatchMhz); HDZero no tiene
+        const PilotShot *shot = nullptr;
+        for (const PilotShot &s : pendingShots_)
+            if (!h.ch.hdzero && std::abs(s.freqMHz - h.ch.mhz) < race::kMatchMhz &&
+                (!shot || std::abs(s.freqMHz - h.ch.mhz) < std::abs(shot->freqMHz - h.ch.mhz)))
+                shot = &s;
+        const int ep = evidence_.sweep(i, h.now, h.now_db, shot != nullptr);
+        if (ep < 0) continue;
+        // flojo con buena SNR: es que alguien mas emite encima (race::look)
+        const bool intruder = h.now == race::Look::Bad && shot->snrDb >= race::kLowSnrDb;
+        const QString snr = tr("SNR %1 dB").arg(shot->snrDb, 0, 'f', 0);
+        history_->addShot(i, ep, race_.sweeps(), chName(h.ch), shot->image,
+                          intruder ? snr + QStringLiteral(" · ") + tr("someone else on its channel") : snr);
+    }
+    pendingShots_.clear();
 }
 
 void ChannelAnalyzer::addSummary() {
@@ -2295,6 +2331,7 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
                  tr("Applied: its tracking starts again on the new channel."), m.from);
         pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero};
         race_.moved(m.from, m.to);
+        evidence_.moved(m.from);
         any = true;
     }
     if (!any) return;

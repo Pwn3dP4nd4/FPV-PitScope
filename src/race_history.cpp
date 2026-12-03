@@ -3,15 +3,19 @@
 #include "log.h"
 
 #include <QApplication>
+#include <QBuffer>
+#include <QDialog>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QPixmap>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -30,6 +34,9 @@ QString raceTime(double s) {
                      : QStringLiteral("%1:%2").arg(t / 60).arg(t % 60, 2, 10, zero);
 }
 
+// la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
+const QSize kThumb(64, 48);
+
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     static const QColor cs[] = {kBadColour, kWarnColour, kInfoColour, kNeutralColour};
     return cs[std::clamp(c, 0, 3)];
@@ -40,7 +47,8 @@ RaceHistory::Cat RaceHistory::category(Ev k) {
     switch (k) {
     case Ev::Problem:
     case Ev::Move: return Cat::Serious;
-    case Ev::Warn: return Cat::Warning;
+    case Ev::Warn:
+    case Ev::Shot: return Cat::Warning;
     case Ev::Applied: return Cat::Change;
     case Ev::Info:
     case Ev::Start:
@@ -118,6 +126,11 @@ QWidget *RaceHistory::buildPilotView() {
     pilotEvents_->setColumnCount(3);
     pilotEvents_->header()->setStretchLastSection(true);
     pilotEvents_->setWordWrap(true);
+    pilotEvents_->setIconSize(kThumb);  // la imagen de un video flojo (solo esas filas son mas altas)
+    connect(pilotEvents_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *it) {
+        const QVariant i = it->data(0, Qt::UserRole);
+        if (i.isValid()) showShot(i.toInt());
+    });
     rv->addWidget(pilotEvents_, 1);
     split->addWidget(right);
     split->setStretchFactor(0, 5);
@@ -134,6 +147,11 @@ QWidget *RaceHistory::buildTimeline() {
     histTable_->header()->setStretchLastSection(true);
     histTable_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     histTable_->setWordWrap(true);
+    histTable_->setIconSize(kThumb);
+    connect(histTable_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *it) {
+        const QVariant i = it->data(3, Qt::UserRole);
+        if (i.isValid()) showShot(i.toInt());
+    });
     return histTable_;
 }
 
@@ -270,13 +288,77 @@ void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QSt
     e.detail = detail;
     e.race = races_.isEmpty() ? 0 : races_.back().no;
     e.pilot = pilot;
+    pushEvent(e);
+}
+
+void RaceHistory::pushEvent(const RaceEvent &e) {
     events_.push_back(e);
     if (histShows(e)) {
-        addHistRow(e);
+        addHistRow(events_.size() - 1);
         histTable_->scrollToItem(histTable_->topLevelItem(histTable_->topLevelItemCount() - 1));
     }
     rebuildPilotView();
     countChanged();
+}
+
+void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
+                          const QString &detail) {
+    if (races_.isEmpty() || image.isNull()) return;
+    RaceEvent e;
+    e.when = QDateTime::currentDateTime();
+    e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    e.sweep = sweep;
+    e.kind = Ev::Shot;
+    e.channel = channel;
+    e.what = tr("Weak video: picture");
+    e.detail = detail;
+    e.race = races_.back().no;
+    e.pilot = pilot;
+    e.episode = episode;
+    QBuffer buf(&e.jpeg);
+    buf.open(QIODevice::WriteOnly);
+    image.save(&buf, "JPG", 85);
+    e.thumb = image.scaled(kThumb, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    for (RaceEvent &old : events_)
+        if (old.kind == Ev::Shot && old.race == e.race && old.pilot == pilot && old.episode == episode) {
+            old = e;  // una peor del mismo empeoramiento: en su sitio
+            rebuild();
+            return;
+        }
+    pushEvent(e);
+}
+
+void RaceHistory::setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index) {
+    if (e.kind != Ev::Shot) return;
+    it->setIcon(col, QIcon(QPixmap::fromImage(e.thumb)));
+    it->setData(col, Qt::UserRole, index);
+    it->setToolTip(col, tr("Double-click to see the picture. It is what the adapter received in the pits, not what "
+                           "the pilot saw in the goggles."));
+}
+
+void RaceHistory::showShot(int index) {
+    if (index < 0 || index >= events_.size()) return;
+    const RaceEvent &e = events_[index];
+    QImage img;
+    if (!img.loadFromData(e.jpeg, "JPG")) return;
+    auto *d = new QDialog(this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(QStringLiteral("%1 · +%2 · %3").arg(pilotLabel(e.race, e.pilot, true), raceTime(e.raceS),
+                                                         e.detail));
+    auto *v = new QVBoxLayout(d);
+    auto *pic = new QLabel;
+    pic->setPixmap(QPixmap::fromImage(img));
+    v->addWidget(pic);
+    auto *note = new QLabel(tr("What the adapter received in the pits, not what the pilot saw in the goggles."));
+    note->setWordWrap(true);
+    v->addWidget(note);
+    d->show();
+}
+
+QString RaceHistory::shotFile(const RaceEvent &e) const {
+    // "carrera1-piloto2-R3-1.jpg": la carrera, el piloto, su canal y el empeoramiento (desde 1)
+    return QStringLiteral("carrera%1-piloto%2-%3-%4.jpg")
+        .arg(e.race).arg(e.pilot + 1).arg(e.channel).arg(e.episode + 1);
 }
 
 void RaceHistory::countChanged() {
@@ -286,7 +368,8 @@ void RaceHistory::countChanged() {
     emit eventsChanged(events_.size());
 }
 
-void RaceHistory::addHistRow(const RaceEvent &e) {
+void RaceHistory::addHistRow(int index) {
+    const RaceEvent &e = events_[index];
     const Ev kind = e.kind;
     auto *it = new QTreeWidgetItem(histTable_);
     it->setText(0, e.when.toString(QStringLiteral("HH:mm:ss")));
@@ -301,7 +384,8 @@ void RaceHistory::addHistRow(const RaceEvent &e) {
     QColor col;
     switch (kind) {
     case Ev::Ok: col = green; break;
-    case Ev::Warn: col = orange; break;
+    case Ev::Warn:
+    case Ev::Shot: col = orange; break;
     case Ev::Problem:
     case Ev::Move: col = red; break;
     case Ev::Applied: col = blue; break;
@@ -310,6 +394,7 @@ void RaceHistory::addHistRow(const RaceEvent &e) {
     case Ev::Summary: break;
     }
     if (col.isValid()) it->setForeground(3, col);
+    setShotCell(it, 3, e, index);
     if (kind == Ev::Info || kind == Ev::Start || kind == Ev::Move) {
         QFont bold = histTable_->font();
         bold.setBold(true);
@@ -338,8 +423,8 @@ void RaceHistory::rebuild() {
         histRace_->setCurrentIndex(at >= 0 ? at : 0);
     }
     histTable_->clear();
-    for (const RaceEvent &e : events_)
-        if (histShows(e)) addHistRow(e);
+    for (int i = 0; i < events_.size(); i++)
+        if (histShows(events_[i])) addHistRow(i);
     rebuildPilotView();
     countChanged();
 }
@@ -509,7 +594,8 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         cats[c]->setFirstColumnSpanned(true);
     }
     std::array<int, kGroups> count{};
-    for (const RaceEvent &e : events_) {
+    for (int i = 0; i < events_.size(); i++) {
+        const RaceEvent &e = events_[i];
         if (e.race != race || e.pilot != pilot) continue;
         const int c = static_cast<int>(category(e.kind));
         count[c]++;
@@ -521,6 +607,7 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         it->setText(2, e.detail);
         it->setToolTip(2, e.detail);
         if (e.kind == Ev::Ok) it->setForeground(0, kGoodColour);
+        setShotCell(it, 0, e, i);
     }
     return count;
 }
@@ -566,7 +653,7 @@ QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
         .arg(h.channel_cost, 0, 'f', 1);
 }
 
-QString RaceHistory::historyText(bool csv) const {
+QString RaceHistory::historyText(bool csv, const QString &imagesDir) const {
     const auto q = [](QString v) {  // CSV: entre comillas, las comillas dobladas
         return QLatin1Char('"') + v.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"');
     };
@@ -578,17 +665,20 @@ QString RaceHistory::historyText(bool csv) const {
     for (const RaceEvent &e : events_) {
         const QString race = QStringLiteral("+") + raceTime(e.raceS);
         const QString cat = catName(category(e.kind));
+        QString detail = e.detail;
+        if (e.kind == Ev::Shot && !imagesDir.isEmpty())
+            detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),
                                e.when.toString(QStringLiteral("HH:mm:ss")), race, QString::number(e.sweep),
                                QString::number(e.race), e.pilot >= 0 ? QString::number(e.pilot + 1) : QString(),
-                               q(cat), q(e.channel), q(e.what), q(e.detail)}
+                               q(cat), q(e.channel), q(e.what), q(detail)}
                        .join(QLatin1Char(','));
         else
             out << QStringLiteral("%1  %2  [%3] %4%5%6")
                        .arg(e.when.toString(QStringLiteral("HH:mm:ss")), race.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
-                            e.detail.isEmpty() ? QString() : QStringLiteral(" - ") + e.detail);
+                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail);
     }
     return out.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }
@@ -605,7 +695,20 @@ void RaceHistory::save() {
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
         return;
     }
-    f.write(historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)).toUtf8());
+    // las imagenes, en una carpeta al lado ("carrera-20261203-1830-imagenes"); el historial dice cual es la de cada una
+    const QFileInfo fi(fn);
+    QString dir;
+    if (std::any_of(events_.begin(), events_.end(), [](const RaceEvent &e) { return e.kind == Ev::Shot; })) {
+        dir = fi.dir().filePath(fi.completeBaseName() + QStringLiteral("-imagenes"));
+        QDir().mkpath(dir);
+        for (const RaceEvent &e : events_) {
+            if (e.kind != Ev::Shot) continue;
+            QFile img(QDir(dir).filePath(shotFile(e)));
+            if (!img.open(QIODevice::WriteOnly | QIODevice::Truncate) || img.write(e.jpeg) != e.jpeg.size())
+                KP_LOGW("carrera: no se puede guardar la imagen %s", qUtf8Printable(img.fileName()));
+        }
+    }
+    f.write(historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive), dir).toUtf8());
     KP_LOGI("carrera: historial guardado en %s", qUtf8Printable(fn));
     histHint_->setText(tr("Saved to %1.").arg(QDir::toNativeSeparators(fn)));
 }

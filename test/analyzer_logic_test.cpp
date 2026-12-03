@@ -31,6 +31,7 @@ class FakeBackend : public Backend {
 public:
     bool queued = true;
     int starts = 0, stops = 0;
+    bool shots = false;  // setSurveyShots
     QString name() const override { return QStringLiteral("fake"); }
     void openDevice() override {}
     void closeDevice() override {}
@@ -39,6 +40,7 @@ public:
     void watch(double) override {}
     void stop() override {}
     void startSurvey(double, double) override { starts++; }
+    void setSurveyShots(bool on) override { shots = on; }
     void stopSurvey() override {
         stops++;
         if (queued) QTimer::singleShot(0, this, [this] { emit surveyStopped(); });
@@ -85,6 +87,13 @@ SurveyData survey(int sweeps, const QVector<Pilot> &pilots) {
     }
     d.pilots = pilots;
     return d;
+}
+
+// una imagen de video de un piloto analogico, como las de la comprobacion de su video (Backend::setSurveyShots)
+PilotShot shot(double mhz, double snr) {
+    QImage img(720, 480, QImage::Format_RGBX8888);
+    img.fill(QColor::fromHsv(int(snr * 10) % 360, 200, 200));
+    return PilotShot{mhz, float(snr), img};
 }
 
 void open(FakeBackend &b) {
@@ -483,6 +492,48 @@ int main(int argc, char **argv) {
               "cursor: MHz, canales cerca y dB medios y de pico");
         check(SpectrumView::cursorText(5990, cells) == QStringList{QStringLiteral("5990 MHz")},
               "cursor: sin canal cerca ni medida, solo los MHz");
+    }
+    {
+        // prueba visual: con la carrera en marcha se piden imagenes; una por empeoramiento, la del peor momento
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        check(!b.shots, "imagenes: sin carrera no se piden");
+        drive::setRace(w, true);
+        check(b.shots, "imagenes: con la carrera en marcha se piden al backend");
+        int sw = 0;
+        // un barrido con R1 bien y R3 con esta SNR; withShot: llega una imagen de cada uno
+        const auto sweep = [&](double snr3, bool withShot = true) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            if (withShot) d.shots = {shot(kR1, 25), shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(25);
+        sweep(25);
+        check(drive::pictures(w).isEmpty(), "imagenes: con buen video no se guarda ninguna");
+        sweep(9);
+        QStringList p = drive::pictures(w);
+        std::printf("    %s\n", qPrintable(p.join(QStringLiteral("\n    "))));
+        check(p.size() == 1 && p[0].startsWith(QStringLiteral("R3 | Weak video: picture | SNR 9 dB")),
+              "imagenes: R3 empeora -> su imagen en el Historial");
+        sweep(10);
+        p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 9 dB")), "imagenes: una menos mala no la cambia");
+        sweep(6, false);
+        sweep(6);
+        p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 6 dB")),
+              "imagenes: una peor la sustituye, en el mismo evento");
+        sweep(25);
+        sweep(8);
+        p = drive::pictures(w);
+        check(p.size() == 2 && p[1].contains(QStringLiteral("SNR 8 dB")),
+              "imagenes: se recupera y vuelve a empeorar -> otra imagen");
+        drive::setRace(w, false);
+        check(!b.shots, "imagenes: parada la carrera ya no se piden");
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana

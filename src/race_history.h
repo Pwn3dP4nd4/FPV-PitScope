@@ -25,8 +25,9 @@ class RaceHistory : public QWidget {
     Q_OBJECT
 public:
     // Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
-    // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica
-    enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary };
+    // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
+    // Shot: su video ha empeorado; lleva la imagen de su peor momento (addShot)
+    enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot };
     // de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
     // es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
     enum class Cat { Serious, Warning, Change, Info };
@@ -43,6 +44,10 @@ public:
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),
                   int pilot = -1);
+    // La imagen del empeoramiento episode (race::Evidence) del piloto pilot de la carrera en marcha: la primera, un
+    // evento Shot nuevo; las siguientes del mismo episodio lo cambian (su imagen, hora, barrido y detalle)
+    void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
+                 const QString &detail);
     // Borrar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }
@@ -69,6 +74,11 @@ private:
         QString channel, what, detail;
         int race = 0;    // numero de carrera (races_), 0 = fuera de ninguna
         int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
+        // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (~50 KB; la imagen tal cual, ~1,4 MB) y en
+        // pequeno para las listas
+        int episode = -1;
+        QByteArray jpeg;
+        QImage thumb;
     };
     // un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
     struct PilotRec {
@@ -87,7 +97,11 @@ private:
     QString pilotLabel(int race, int pilot, bool withRace) const;  // "Pilot 2 (R3 → R2)"
     int histRace() const;  // la carrera elegida arriba; 0 = todas
     bool histShows(const RaceEvent &e) const;
-    void addHistRow(const RaceEvent &e);  // a la vista cronologica
+    void addHistRow(int index);           // events_[index], a la vista cronologica
+    void pushEvent(const RaceEvent &e);   // a events_ y a las dos vistas
+    static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
+    void showShot(int index);  // la imagen de events_[index], en grande
+    QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar
     void rebuild();  // las dos vistas (cambia la carrera elegida, Borrar, idioma)
     // una fila de la vista por piloto: cuantos eventos de cada categoria (Cat) y como le fue
     struct PilotRow {
@@ -118,7 +132,8 @@ private:
     void setGroupStates(const std::array<int, kGroups> &count, const GroupsShown *was);
     void sizeEventColumns();
     void countChanged();     // los botones (sin eventos no hay nada que copiar) y eventsChanged
-    QString historyText(bool csv) const;
+    // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos
+    QString historyText(bool csv, const QString &imagesDir = QString()) const;
     void save();
 
     QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Borrar las quita)

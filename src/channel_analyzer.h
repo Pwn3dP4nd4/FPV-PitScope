@@ -13,6 +13,7 @@
 #include "backend.h"
 #include "card.h"
 #include "channel_advisor.h"
+#include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
 #include "survey_session.h"
@@ -126,6 +127,7 @@ public:
 signals:
     void requestStart(double loMHz, double hiMHz);
     void requestMemory(int sweeps);
+    void requestShots(bool on);  // imagenes de los pilotos (Backend::setSurveyShots): con la carrera en marcha
     void requestStop();
     void runningChanged(bool running);
 
@@ -250,6 +252,11 @@ private:
     void beginRaceRec();    // empieza el seguimiento (o vuelve a empezar con otros fijados)
     void updateHistoryTab(int events);  // el titulo de la pestana
     RaceHistory *history_ = nullptr;
+    // ---- prueba visual (src/race_evidence.h): la imagen del peor momento de cada empeoramiento, al Historial ----
+    race::Evidence evidence_;
+    QVector<PilotShot> pendingShots_;  // las llegadas desde el ultimo barrido de la carrera, la ultima de cada piloto
+    void keepShots(const QVector<PilotShot> &shots);  // a pendingShots_
+    void feedEvidence();  // un barrido de la carrera: a cada fijado analogico, su imagen (si llego) y como se ha visto
 
     QVector<Pin> pinned_;
     race::Monitor race_;

@@ -148,6 +148,14 @@
         <translation>Aún sin medir</translation>
     </message>
     <message>
+        <source>SNR %1 dB</source>
+        <translation>SNR %1 dB</translation>
+    </message>
+    <message>
+        <source>someone else on its channel</source>
+        <translation>otro emitiendo en su canal</translation>
+    </message>
+    <message>
         <source>History</source>
         <translation>Historial</translation>
     </message>
@@ -1867,6 +1875,18 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Clear</source>
         <translation>Borrar</translation>
+    </message>
+    <message>
+        <source>Weak video: picture</source>
+        <translation>Vídeo flojo: imagen</translation>
+    </message>
+    <message>
+        <source>Double-click to see the picture. It is what the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Doble clic para ver la imagen. Es lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
+    </message>
+    <message>
+        <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
         <source>All</source>

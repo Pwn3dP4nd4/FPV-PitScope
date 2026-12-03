@@ -182,6 +182,17 @@ inline QStringList history(const ChannelAnalyzer &w) {
     return l;
 }
 
+// Las imagenes de video flojo del Historial (vista cronologica): de cada evento con imagen, "canal | que | detalle"
+inline QStringList pictures(const ChannelAnalyzer &w) {
+    QStringList l;
+    const auto *t = find<QTreeWidget>(&w, "historyTimeline");
+    for (int i = 0; i < t->topLevelItemCount(); i++) {
+        const QTreeWidgetItem *it = t->topLevelItem(i);
+        if (!it->icon(3).isNull()) l << QStringLiteral("%1 | %2 | %3").arg(it->text(2), it->text(3), it->text(4));
+    }
+    return l;
+}
+
 // La tabla por piloto del Historial, de mas a menos problemas: "R3>R2: 2 serious, 1 warnings, 1 changes (race 1)";
 // lo de toda la carrera, "race: ..."
 inline QStringList pilotSummary(const ChannelAnalyzer &w) {
