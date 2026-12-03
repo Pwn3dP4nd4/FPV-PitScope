@@ -132,6 +132,26 @@ SurveyShot take_shot(const cf *x, size_t n, double offset_hz) {
   fe.feed(x, n);
   return s;
 }
+
+// How far over the floor the spectrum gets within +-half_hz of offset_hz, measured as find_humps measures a hump
+// (median over ~0.6 MHz, floor the lower quartile): a pinned pilot's level when it no longer makes a hump
+float level_at(const std::vector<float> &db, double offset_hz, double half_hz) {
+  const int n = static_cast<int>(db.size());
+  const double bin = kFs / n;
+  const int hw = std::max(2, static_cast<int>(0.3e6 / bin));
+  auto median = [&](int i) {
+    std::vector<float> win(db.begin() + std::max(0, i - hw), db.begin() + std::min(n, i + hw + 1));
+    std::nth_element(win.begin(), win.begin() + win.size() / 2, win.end());
+    return win[win.size() / 2];
+  };
+  std::vector<float> sm(n);
+  for (int i = 0; i < n; i++) sm[i] = median(i);
+  float pk = -1e9f;
+  for (int i = 0; i < n; i++)
+    if (std::fabs((i - n / 2) * bin - offset_hz) <= half_hz) pk = std::max(pk, sm[i]);
+  std::nth_element(sm.begin(), sm.begin() + n / 4, sm.end());
+  return pk - sm[n / 4];
+}
 }  // namespace
 
 Radio::Radio(FrameSink frames) : _frames(std::move(frames)) {}
@@ -916,6 +936,7 @@ bool Radio::spectrum_step(double req) {
   const SurveyView sv = survey_view(req);
   _step_shots = false;
   _step_bands = sv.shots;
+  add_pinned_humps(psd_db, req);
   // the survey streams gapped (one bank of ~0.2 ms, then a gap): fine for the spectrum, but the digital scan's
   // timing (band_duty, tdd_frame) needs contiguous samples. A step with a block that may be digital is taken
   // again streaming, as for the video sync check, and that capture replaces this one. Measured with a real DJI
@@ -1005,6 +1026,25 @@ void Radio::skip_known_humps() {
       if (p.digital.empty() && std::fabs(p.mhz - mhz) < 4) p.seen_ms = now_ms();
   }
   _humps.clear();
+}
+
+void Radio::add_pinned_humps(const std::vector<float> &psd_db, double req) {
+  // a pinned pilot (its picture asked for: _step_bands) is checked in its channel even with no hump there. As it
+  // gets weaker its hump goes before its video does, and its worse video is what a race watches. Measured with the
+  // adapter (2026-12-03): the VTX carried away lost its hump within a sweep, never between 6 and 12 dB, and the race
+  // saw no worse video and kept no picture. In its nearest step only: one check per sweep
+  for (const auto &[lo, hi] : _step_bands) {
+    const double c = (lo + hi) / 2 * 1e6;
+    const auto own = std::min_element(_plan.begin(), _plan.end(),
+                                      [&](double a, double b) { return std::fabs(a - c) < std::fabs(b - c); });
+    if (own == _plan.end() || *own != req) continue;
+    const double off = c - _cap_centre;
+    const bool seen = std::any_of(_humps.begin(), _humps.end(), [&](const Hump &h) {
+      return std::fabs(h.offset_hz - off) < (hi - lo) / 2 * 1e6;
+    });
+    if (seen || std::fabs(off) > kEdge) continue;
+    _humps.push_back(Hump{off, 0, 0, level_at(psd_db, off, 3e6)});
+  }
 }
 
 // find_humps lists only humps whole inside the step's +-kEdge. With steps kStep apart that is sure only up to

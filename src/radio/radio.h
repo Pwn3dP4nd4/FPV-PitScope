@@ -168,6 +168,7 @@ private:
   bool spectrum_step(double req);
   void survey_step(const std::vector<cf> &x, double req, const SurveyView &sv);  // measure and merge into _grid
   void skip_known_humps();  // survey: humps checked in the last few sweeps, not again
+  void add_pinned_humps(const std::vector<float> &psd_db, double req);  // a pinned pilot's channel, hump or not
   void handle_test(Bank &b);
   void scan_step_done(bool measured = true);  // measured: the step's spectrum was taken (skip_step)
   void skip_step(double req);  // the stream keeps restarting in this step (kStepRestarts): on without it

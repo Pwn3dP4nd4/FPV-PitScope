@@ -57,6 +57,17 @@ tries=$(grep -cE 'survey: 576[89]\.[0-9] MHz picture (taken|none)' <<<"$out" || 
 echo "$sweeps barridos, $tries comprobaciones con imagen"
 if [ "$sweeps" -ge 3 ] && [ "$tries" -ge $((sweeps - 1)) ]; then echo "ok"
 else echo "FALLO: se esperaba una comprobacion con imagen por barrido"; failed+=("imagen en cada barrido"); fi
+# un fijado tan flojo que ya no hace joroba (FM a -2: ninguna; a 0, 10 dB) se comprueba igual en su canal: su video
+# empeorando es lo que la carrera vigila. Medido con el adaptador (2026-12-03): al alejar el VTX, su joroba se perdio
+# en menos de un barrido sin pasar por 6-12 dB, y la carrera no vio ningun empeoramiento ni guardo imagen
+"$BUILD/digital_scan_test" --write "$SIM/fm-weak.cs16" fm 5769 -2 >/dev/null
+echo "==== analizador: fijado sin joroba"
+weak=$(KP_SIM_FILE="$SIM/fm-weak.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 20 \
+       2>&1 || true)
+grep -E 'hump|picture' <<<"$weak" | head -3 || true
+if grep -qE 'picture of 576[89]\.[0-9] MHz' <<<"$weak" &&
+   grep '^{"open"' <<<"$weak" | tail -1 | grep -qE '"pilots":\[\{"mhz":57(6[6-9]|7[0-2])[^}]*"name":"R4"'; then echo "ok"
+else echo "FALLO: se esperaba R4 listado y con imagen aunque no haga joroba"; failed+=("fijado sin joroba"); fi
 echo "==== analizador: imagen pedida de otro canal"
 other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
         grep -E 'picture|^\{"open"' | tail -3 || true)
