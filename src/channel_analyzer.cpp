@@ -1485,6 +1485,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
             race_.update(bins, air, wifiMem_.known(surveyT_));
+            raceFedT_ = session_.now();
             feedEvidence();
         }
         checkLanded(air);  // por tiempo: en cada actualizacion
@@ -1994,11 +1995,18 @@ void ChannelAnalyzer::updateRaceControls() {
 }
 
 std::vector<advisor::Signal> ChannelAnalyzer::raceSignals() const {
-    // visto hace menos de kRaceHoldS: los pilotos se miden menos a menudo que el espectro
+    // visto hace menos de kRaceHoldS: los pilotos se miden menos a menudo que el espectro. Su SNR cuenta si se midio
+    // desde el barrido anterior: el seguimiento va al acabar el barrido y el piloto se mide en su paso, segundos
+    // antes. Medido con el adaptador (2026-12-03): con "en el ultimo segundo" (ageS == 0), "SNR 0 / 0 dB" toda la
+    // carrera con R1 medido a 53, 47, 21 y 39 dB
+    const double since = raceFedT_ < 0 ? kRaceHoldS : session_.now() - raceFedT_;
     std::vector<advisor::Signal> now;
     for (const Pilot &p : last_.pilots)
-        if (p.ageS < kRaceHoldS)
-            now.push_back(toSignal(p));
+        if (p.ageS < kRaceHoldS) {
+            advisor::Signal s = toSignal(p);
+            s.fresh = p.ageS == 0 || p.ageS < since;
+            now.push_back(s);
+        }
     return now;
 }
 

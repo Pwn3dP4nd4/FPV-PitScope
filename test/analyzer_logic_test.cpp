@@ -499,6 +499,35 @@ int main(int argc, char **argv) {
               "cursor: sin canal cerca ni medida, solo los MHz");
     }
     {
+        // la SNR de un piloto medido a principio del barrido cuenta: el seguimiento va al acabar el barrido, cuando
+        // su medida ya tiene unos segundos. Medido con el adaptador (2026-12-03): barridos de ~7,7 s, R1 en el
+        // segundo paso, "SNR 0 / 0 dB" toda la carrera aunque la radio lo listaba a 53, 47, 21 y 39 dB
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 1, 0);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        w.setTimeForTest(0);
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr) {
+            w.setTimeForTest(8.0 * (sw + 1));
+            Pilot r1 = pilot(kR1, snr);
+            r1.ageS = 6;  // medido 6 s antes de acabar el barrido
+            SurveyData d = survey(sw++, {r1});
+            d.shots = {shot(kR1, snr)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(30);
+        sweep(30);
+        sweep(8);
+        const QStringList p = drive::pictures(w);
+        std::printf("    %s\n", qPrintable(p.join(QStringLiteral("\n    "))));
+        check(p.size() == 1 && p[0].startsWith(QStringLiteral("R1 | Weak video: picture | SNR 8 dB")),
+              "SNR medida a principio del barrido: su empeoramiento sale, con imagen");
+    }
+    {
         // prueba visual: con la carrera en marcha se piden imagenes; una por empeoramiento, la del peor momento
         QTemporaryDir out;  // su informe, que se guarda solo al pararla
         appSettings().setValue("history/autosaveDir", out.path());

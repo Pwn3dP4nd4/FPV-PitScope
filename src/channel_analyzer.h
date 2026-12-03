@@ -317,6 +317,8 @@ private:
     // seguimiento de carrera, la memoria WiFi y la recomendacion solo avanzan con un barrido nuevo (o, la
     // recomendacion, si cambian los pilotos en el aire); en medio solo se repinta la grafica
     int lastSweep_ = -1;
+    // session_.now() del ultimo barrido pasado al seguimiento de carrera (raceSignals: que se midio desde entonces)
+    double raceFedT_ = -1;
     QByteArray airKey_;           // los pilotos en el aire (sin la edad) del ultimo recompute
     advisor::Advice advice_;      // la ultima recomendacion (para repintar la grafica entre barridos)
     int recomputes_ = 0;
