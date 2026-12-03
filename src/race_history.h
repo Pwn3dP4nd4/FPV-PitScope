@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "race_monitor.h"
+#include "race_record.h"
 
 class QComboBox;
 class QHBoxLayout;
@@ -24,14 +25,9 @@ class QFont;
 class RaceHistory : public QWidget {
     Q_OBJECT
 public:
-    // Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
-    // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
-    // Shot: su video ha empeorado; lleva la imagen de su peor momento (addShot)
-    enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot };
-    // de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
-    // es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
-    enum class Cat { Serious, Warning, Change, Info };
-    static Cat category(Ev k);
+    using Ev = racerec::Ev;
+    using Cat = racerec::Cat;
+    static Cat category(Ev k) { return racerec::category(k); }
 
     explicit RaceHistory(QWidget *parent = nullptr);
 
@@ -66,30 +62,10 @@ protected:
     void changeEvent(QEvent *e) override;
 
 private:
-    struct RaceEvent {
-        QDateTime when;
-        double raceS = 0;  // s desde que empezo el seguimiento
-        int sweep = 0;
-        Ev kind = Ev::Info;
-        QString channel, what, detail;
-        int race = 0;    // numero de carrera (races_), 0 = fuera de ninguna
-        int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
-        // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (~50 KB; la imagen tal cual, ~1,4 MB) y en
-        // pequeno para las listas
-        int episode = -1;
-        QByteArray jpeg;
-        QImage thumb;
-    };
-    // un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
-    struct PilotRec {
-        QStringList channels;
-        race::ChannelHealth health;
-    };
-    struct RaceRec {
-        int no = 0;
-        QDateTime start;
-        QVector<PilotRec> pilots;
-    };
+    using RaceEvent = racerec::Event;
+    using PilotRec = racerec::Pilot;
+    using RaceRec = racerec::Race;
+    using PilotRow = racerec::Row;
 
     void retranslate();
     QString catName(Cat c) const;
@@ -103,15 +79,6 @@ private:
     void showShot(int index);  // la imagen de events_[index], en grande
     QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar
     void rebuild();  // las dos vistas (cambia la carrera elegida, Borrar, idioma)
-    // una fila de la vista por piloto: cuantos eventos de cada categoria (Cat) y como le fue
-    struct PilotRow {
-        int race = 0, pilot = -1;  // pilot -1: lo de toda la carrera
-        int n[4] = {0, 0, 0, 0};
-        const PilotRec *rec = nullptr;
-        // no se le ha visto nunca (VTX apagado o roto): no ha tenido video, cuenta como un grave
-        bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
-        int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
-    };
     QVector<PilotRow> pilotRows() const;  // de la carrera elegida, de mas a menos problemas
     QTreeWidgetItem *addPilotRow(const PilotRow &r, bool withRace, const QFont &bold);
     QString verdictText(const QVector<PilotRow> &rows, bool withRace) const;  // "Most trouble: ..."

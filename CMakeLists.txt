@@ -172,7 +172,7 @@ set(KP_GUI_SRC
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
-  src/race_evidence.cpp src/race_evidence.h
+  src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
@@ -272,7 +272,7 @@ add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
-               src/race_evidence.cpp
+               src/race_evidence.cpp src/race_record.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
 target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
@@ -299,7 +299,7 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
-               src/race_evidence.cpp
+               src/race_evidence.cpp src/race_record.cpp
                src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src)
 target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets kepyur_dsp)

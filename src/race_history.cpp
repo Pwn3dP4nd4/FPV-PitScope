@@ -43,21 +43,6 @@ QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
 }
 }  // namespace
 
-RaceHistory::Cat RaceHistory::category(Ev k) {
-    switch (k) {
-    case Ev::Problem:
-    case Ev::Move: return Cat::Serious;
-    case Ev::Warn:
-    case Ev::Shot: return Cat::Warning;
-    case Ev::Applied: return Cat::Change;
-    case Ev::Info:
-    case Ev::Start:
-    case Ev::Ok:
-    case Ev::Summary: break;
-    }
-    return Cat::Info;
-}
-
 RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(4, 4, 4, 4);
@@ -429,37 +414,7 @@ void RaceHistory::rebuild() {
     countChanged();
 }
 
-QVector<RaceHistory::PilotRow> RaceHistory::pilotRows() const {
-    // cuenta por piloto (carrera, indice) de cada categoria
-    QVector<PilotRow> rows;
-    const auto rowOf = [&](int race, int pilot) -> PilotRow & {
-        for (PilotRow &r : rows)
-            if (r.race == race && r.pilot == pilot) return r;
-        PilotRow r;
-        r.race = race;
-        r.pilot = pilot;
-        const RaceRec *rr = raceRec(race);
-        if (rr && pilot >= 0 && pilot < rr->pilots.size()) r.rec = &rr->pilots[pilot];
-        rows.push_back(r);
-        return rows.back();
-    };
-    const int sel = histRace();
-    for (const RaceRec &r : races_)
-        if (sel == 0 || r.no == sel)
-            for (int i = 0; i < r.pilots.size(); i++) rowOf(r.no, i);
-    for (const RaceEvent &e : events_)
-        if (e.race > 0 && histShows(e)) rowOf(e.race, e.pilot).n[static_cast<int>(category(e.kind))]++;
-    // de mas a menos problemas: graves, avisos, peor video; lo de toda la carrera al final
-    std::stable_sort(rows.begin(), rows.end(), [](const PilotRow &a, const PilotRow &b) {
-        if ((a.pilot < 0) != (b.pilot < 0)) return b.pilot < 0;
-        if (a.score() != b.score()) return a.score() > b.score();
-        const float qa = a.rec && a.rec->health.seen > 0 ? a.rec->health.quality : 1e9f;
-        const float qb = b.rec && b.rec->health.seen > 0 ? b.rec->health.quality : 1e9f;
-        if (qa != qb) return qa < qb;
-        return a.race != b.race ? a.race > b.race : a.pilot < b.pilot;
-    });
-    return rows;
-}
+QVector<RaceHistory::PilotRow> RaceHistory::pilotRows() const { return racerec::rows(races_, events_, histRace()); }
 
 QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, const QFont &bold) {
     auto *it = new QTreeWidgetItem(pilotTable_);
