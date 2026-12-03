@@ -9,8 +9,9 @@
 namespace pilotcard {
 
 // SNR del video: por debajo de kLowSnrDb, flojo (el mismo umbral que la carrera); desde kGoodSnrDb, bueno.
-// kGoodSnrDb y kFullSnrDb (barra llena) son orientativos, sin medida: la demo da 18,5 y 11,2 dB.
-inline constexpr double kGoodSnrDb = 18, kFullSnrDb = 30;
+// kGoodSnrDb es orientativo (por encima de kLowSnrDb); kFullSnrDb (barra llena), lo medido con el VTX cerca (~50 dB,
+// 2026-12-03). La demo da 18,5 y 11,2 dB.
+inline constexpr double kGoodSnrDb = 35, kFullSnrDb = 50;
 enum class Snr { Poor, Fair, Good };
 Snr snrLevel(double snrDb);
 double snrFill(double snrDb);  // 0..1

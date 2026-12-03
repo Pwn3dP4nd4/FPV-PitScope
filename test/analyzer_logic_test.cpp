@@ -553,8 +553,8 @@ int main(int argc, char **argv) {
             if (withShot) d.shots = {shot(kR1, 25), shot(kR3, snr3)};
             emit b.surveyUpdated(d);
         };
-        sweep(25);
-        sweep(25);
+        sweep(45);
+        sweep(45);
         check(drive::pictures(w).isEmpty(), "imagenes: con buen video no se guarda ninguna");
         sweep(9);
         QStringList p = drive::pictures(w);
@@ -569,7 +569,7 @@ int main(int argc, char **argv) {
         p = drive::pictures(w);
         check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 6 dB")),
               "imagenes: una peor la sustituye, en el mismo evento");
-        sweep(25);
+        sweep(45);
         sweep(8);
         p = drive::pictures(w);
         check(p.size() == 2 && p[1].contains(QStringLiteral("SNR 8 dB")),
@@ -646,7 +646,7 @@ int main(int argc, char **argv) {
             d.shots = {shot(kR3, snr3)};
             emit b.surveyUpdated(d);
         };
-        for (int k = 0; k < 9; k++) sweep(25);
+        for (int k = 0; k < 9; k++) sweep(45);
         sweep(9);   // barrido 9: la imagen
         sweep(9);   // barrido 10 (race::kMinSweeps): los primeros avisos del seguimiento
         sweep(6);   // barrido 11: una peor
@@ -736,8 +736,8 @@ int main(int argc, char **argv) {
         const auto race = [&] {
             drive::setRace(w, true);
             for (int k = 0; k < 3; k++) {
-                SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, k == 1 ? 6 : 25)});
-                d.shots = {shot(kR3, k == 1 ? 6 : 25)};
+                SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, k == 1 ? 6 : 45)});
+                d.shots = {shot(kR3, k == 1 ? 6 : 45)};
                 emit b.surveyUpdated(d);
             }
             drive::setRace(w, false);

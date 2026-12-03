@@ -45,8 +45,9 @@ constexpr int kForeignMemory = 10;
 // kLeaveSweeps barridos seguidos (ya ha cambiado) o, como mucho, kLeaveMaxSweeps barridos
 constexpr int kLeaveSweeps = 3, kLeaveMaxSweeps = 120;
 // Por debajo de esta SNR (dB) el video de un piloto se tiene por flojo (la tabla de carrera, las fichas de piloto y
-// la prueba visual, src/race_evidence.h)
-constexpr float kLowSnrDb = 12;
+// la prueba visual, src/race_evidence.h). Medido con el adaptador (2026-12-03, NTSC en R1): ~50 con el VTX cerca;
+// con video, 21,6 / 20 / 15,6; a 17,4 ya sin sincronismo. Con 12 no salia nunca un video flojo con su imagen
+constexpr float kLowSnrDb = 25;
 // Un video flojo se da por recuperado cuando su SNR vuelve a pasar de kLowSnrDb + esto (orientativo, sin medida): sin
 // margen, una SNR rondando kLowSnrDb abriria y cerraria un empeoramiento en cada barrido
 constexpr float kRecoverDb = 3;

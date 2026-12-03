@@ -103,6 +103,11 @@ void show(const std::optional<race::Move> &mv, const race::Monitor &m) {
 }  // namespace
 
 int main() {
+    // video flojo: medido con el adaptador (2026-12-03, NTSC en R1) el sincronismo se pierde hacia 15-17 dB y el VTX
+    // cerca da ~50; con video solo se vio de 15,6 dB para arriba. Un umbral de 12 no marcaba nunca un video flojo
+    check(race::look(20, false) == race::Look::Bad && race::look(26, false) == race::Look::Fair &&
+              race::look(30, false) == race::Look::Good,
+          "video flojo: 20 dB flojo, 26 regular, 30 bueno");
     {
         // carrera limpia: los cuatro se ven siempre, SNR 25; nada que mover
         race::Monitor m;
@@ -726,7 +731,7 @@ int main() {
     }
     {
         // como se ha visto cada piloto en el ultimo barrido (para la prueba visual): R1 con SNR 8, R3 con un intruso
-        // en 5748, R6 con 13 (entre kLowSnrDb y kLowSnrDb + kRecoverDb), R8 con 25; un barrido despues, R3 no esta
+        // en 5748, R6 con 26 (entre kLowSnrDb y kLowSnrDb + kRecoverDb), R8 con 45; un barrido despues, R3 no esta
         // y la SNR de R8 es de antes
         race::Monitor m;
         m.start(kRace);
@@ -734,18 +739,18 @@ int main() {
             fly(b, now, R1.mhz, 8);
             fly(b, now, R3.mhz, 25);
             fly(b, now, 5748, 20);
-            fly(b, now, R6.mhz, 13);
-            fly(b, now, R8.mhz, 25);
+            fly(b, now, R6.mhz, 26);
+            fly(b, now, R8.mhz, 45);
         });
         const auto &h = m.health();
         check(h[0].now == race::Look::Bad && std::fabs(h[0].now_db - 8) < 0.01f, "ahora: SNR 8 -> flojo, nota 8");
         check(h[1].now == race::Look::Bad && std::fabs(h[1].now_db - (25 - race::kIntruderCost)) < 0.01f,
               "ahora: un intruso encima -> flojo, nota SNR - kIntruderCost");
-        check(h[2].now == race::Look::Fair, "ahora: SNR 13 -> regular (ni empeora ni se recupera)");
-        check(h[3].now == race::Look::Good && std::fabs(h[3].now_db - 25) < 0.01f, "ahora: SNR 25 -> bien");
+        check(h[2].now == race::Look::Fair, "ahora: SNR 26 -> regular (ni empeora ni se recupera)");
+        check(h[3].now == race::Look::Good && std::fabs(h[3].now_db - 45) < 0.01f, "ahora: SNR 45 -> bien");
         run(m, 1, [](int, auto &b, auto &now, auto &) {
             fly(b, now, R1.mhz, 8);
-            fly(b, now, R8.mhz, 25);
+            fly(b, now, R8.mhz, 45);
             now.back().fresh = false;
         });
         check(m.health()[3].now == race::Look::Unknown, "ahora: su SNR es de antes -> sin medir");
