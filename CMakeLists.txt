@@ -352,6 +352,14 @@ add_executable(video_recorder_test EXCLUDE_FROM_ALL test/video_recorder_test.cpp
 target_include_directories(video_recorder_test PRIVATE src)
 target_link_libraries(video_recorder_test PRIVATE Qt6::Gui kepyur_dsp ${KP_VIDEO_LIBS})
 
+# Nombres de las redes WiFi detectadas (tarjeta del equipo): cmake --build <dir> --target wifi_names_test
+add_executable(wifi_names_test EXCLUDE_FROM_ALL test/wifi_names_test.cpp src/wifi_names.cpp src/wifi_names.h)
+target_include_directories(wifi_names_test PRIVATE src)
+target_compile_options(wifi_names_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(wifi_names_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # Lectura del estado de la radio (status_json) para la GUI: cmake --build <dir> --target radio_status_test
 add_executable(radio_status_test EXCLUDE_FROM_ALL test/radio_status_test.cpp src/radio_status.cpp src/radio_status.h
                src/backend.h)

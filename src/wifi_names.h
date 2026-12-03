@@ -1,0 +1,23 @@
+// Nombres de las redes WiFi que detecta el analizador, con lo que ve la tarjeta WiFi del equipo (src/wifi_scanner.h).
+// El analizador solo ve la forma de la senal; la tarjeta lee los beacons de cada AP: su SSID y su canal principal.
+// Un AP emite los beacons solo en su canal principal (channel_advisor.h, Wifi): se empareja por ese canal.
+#pragma once
+#include <string>
+#include <vector>
+
+namespace wifinames {
+
+struct Bss {             // un AP que ve la tarjeta del equipo
+    std::string ssid;    // UTF-8; "" = oculta
+    double mhz = 0;      // centro de su canal principal de 20 MHz
+    int rssi_dbm = -100;
+};
+
+// Los AP cuyo canal principal cae entre los canales first_mhz y last_mhz (centros, inclusive): del mas fuerte al
+// mas flojo, una vez cada SSID (varios AP de una misma red) y las ocultas como una sola
+std::vector<Bss> on_channels(const std::vector<Bss> &all, double first_mhz, double last_mhz);
+
+// Para una etiqueta: como mucho dos nombres, con nombre antes que ocultas, y "+N" por el resto. "" si no hay ninguna
+std::string label(const std::vector<Bss> &nets, const std::string &hidden);
+
+}  // namespace wifinames
