@@ -90,6 +90,7 @@ void Receiver::worker() {
   int run_banks = 0;
   bool broken = false;  // este flujo ya se ha reiniciado
   BankMeta m;           // seq no vuelve a cero: cuenta desde start(), como en wsdr
+  auto next = std::chrono::steady_clock::now();
   while (_active) {
     {
       std::lock_guard<std::mutex> l(_m);
@@ -119,8 +120,11 @@ void Receiver::worker() {
     }
     _sink(bank.data(), bank.size(), m);
     m.seq++;
-    // mas despacio que en la realidad, para que la radio no pierda ninguno (su hueco en seq tambien cortaria la captura)
-    std::this_thread::sleep_for(std::chrono::microseconds(500));
+    // mas despacio que en la realidad, para que la radio no pierda ninguno (su hueco en seq tambien cortaria la captura).
+    // Con su reloj, no un sleep_for por banco: en la CI de Windows cada espera corta dura mucho mas (medido: 3 barridos
+    // con la captura larga, 1,1 s aqui y mas de 37 s alli); asi va a rafagas cortas, pero la media es la misma
+    next += std::chrono::microseconds(500);
+    std::this_thread::sleep_until(next);
   }
 }
 }  // namespace wsdr
