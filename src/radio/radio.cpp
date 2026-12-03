@@ -881,6 +881,7 @@ bool Radio::spectrum_step(double req) {
     // the video sync check needs contiguous samples, and the survey streams gapped: the same step again,
     // streaming (the humps are found again on its spectrum)
     _pass = _humps.empty() ? SurveyPass::DigitalRecheck : SurveyPass::Recheck;
+    _gapped_mhz = hump_mhz();  // the retune clears _humps; skip_step still needs them
     tune(req, 1);
     _phase = StepPhase::Retuned;
     return false;
@@ -934,12 +935,20 @@ void Radio::skip_known_humps() {
     });
     if (k == _survey_known.end()) return;
   }
-  for (const auto &h : _humps) {
-    const double mhz = (_cap_centre + h.offset_hz) / 1e6;
-    for (auto &p : _pilots)
-      if (p.digital.empty() && std::fabs(p.mhz - mhz) < 4) p.seen_ms = now_ms();
-  }
+  keep_pilots_at(hump_mhz());
   _humps.clear();
+}
+
+std::vector<double> Radio::hump_mhz() const {
+  std::vector<double> out;
+  for (const auto &h : _humps) out.push_back((_cap_centre + h.offset_hz) / 1e6);
+  return out;
+}
+
+void Radio::keep_pilots_at(const std::vector<double> &mhz) {
+  for (double f : mhz)
+    for (auto &p : _pilots)
+      if (p.digital.empty() && std::fabs(p.mhz - f) < 4) p.seen_ms = now_ms();
 }
 
 // find_humps lists only humps whole inside the step's +-kEdge. With steps kStep apart that is sure only up to
@@ -1077,6 +1086,13 @@ void Radio::end_scan() {
 
 void Radio::skip_step(double req) {
   KP_LOGW("scan: %.1f MHz: the stream restarted %d times in this step, skipped", req / 1e6, _step_restarts);
+  // survey: a pilot whose hump the gapped pass still saw is still there, even if its video could not be checked.
+  // Measured with the 8812BU: a VTX close by (R1, 53 dB) made its step skip in 13 of ~16 sweeps; it was forgotten
+  // after kSurveyLostSweeps and the advisor took its hump for a busy WiFi network
+  if (_pass == SurveyPass::Recheck) {
+    std::lock_guard<std::mutex> l(_m);
+    keep_pilots_at(_gapped_mhz);
+  }
   _humps.clear();
   // its spectrum (and the digital scan's analyse) was taken only if the survey was taking it again, streaming
   scan_step_done(_pass != SurveyPass::Gapped);

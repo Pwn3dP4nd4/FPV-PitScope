@@ -130,8 +130,10 @@ void check(bool ok, const std::string &what) {
 
 std::function<void()> g_order;  // se da una vez, en el primer "VIDEO" (se pone antes de empezar el escaneo)
 std::atomic<bool> g_armed{false};
+std::atomic<int> g_skipped{0};  // pasos saltados (Radio::skip_step)
 void on_log(kp::LogLevel, const char *line) {
   if (std::strstr(line, "-> VIDEO") && g_armed.exchange(false)) g_order();
+  if (std::strstr(line, "skipped")) g_skipped++;
 }
 
 bool wait_for(const std::function<bool()> &done, int seconds) {
@@ -250,6 +252,24 @@ int main(int argc, char **argv) {
     check(swept, "flujo continuo que siempre se reinicia: el analizador sigue barriendo");
   }
   g_break_always = false;
+  {
+    // un VTX fuerte y cerca: su paso se ha comprobado una vez y luego el flujo continuo falla siempre (medido con el
+    // 8812BU: R1 a 53 dB, saltado en 13 de ~16 barridos). La pasada con huecos aun ve su joroba: sigue en la lista,
+    // y no deja el canal a la memoria de WiFi del recomendador (channel_advisor.cpp) como "red WiFi en uso"
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.survey();
+    const bool seen = wait_for([&] { return radio.pilots().size() == 1; }, 20);
+    check(seen, "VTX cuyo paso luego se salta: primero se lista");
+    g_skipped = 0;
+    g_break_always = true;
+    // mas de kSurveyLostSweeps barridos (de 1 s como minimo) y de kSurveyRecheckSweeps, ya sin comprobarlo
+    std::this_thread::sleep_for(std::chrono::seconds(8));
+    check(g_skipped > 0, "VTX cuyo paso luego se salta: se salta");
+    check(seen && radio.pilots().size() == 1, "VTX cuyo paso luego se salta: sigue en la lista");
+    g_break_always = false;
+  }
 
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
   return failures ? 1 : 0;
