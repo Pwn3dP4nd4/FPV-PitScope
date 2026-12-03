@@ -1,6 +1,7 @@
 #include "app_name.h"
 #include "main_window.h"
 #include "stub_backend.h"
+#include "wifi_scanner.h"
 #ifdef KP_WITH_RADIO
 #include "radio_backend.h"
 #endif
@@ -158,7 +159,9 @@ int main(int argc, char **argv) {
     backend->moveToThread(&thread);
     thread.start();
 
+    WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
     MainWindow w(backend);
+    w.setWifiScanner(&wifi);
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
     if (opt.fullscreen) w.toggleFullScreen();

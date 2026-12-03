@@ -182,8 +182,11 @@ set(KP_GUI_SRC
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
-add_executable(FPV-PitScope src/main.cpp ${KP_GUI_SRC})
+add_executable(FPV-PitScope src/main.cpp src/wifi_scanner_system.cpp ${KP_GUI_SRC})
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp)
+if(WIN32)
+  target_link_libraries(FPV-PitScope PRIVATE wlanapi)  # la tarjeta WiFi del equipo (src/wifi_scanner_system.cpp)
+endif()
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
