@@ -44,6 +44,22 @@ constexpr int kForeignMemory = 10;
 // El canal que deja un piloto movido (moved): su senal ahi sigue siendo suya (no ajena) hasta que no se la ve en
 // kLeaveSweeps barridos seguidos (ya ha cambiado) o, como mucho, kLeaveMaxSweeps barridos
 constexpr int kLeaveSweeps = 3, kLeaveMaxSweeps = 120;
+// Por debajo de esta SNR (dB) el video de un piloto se tiene por flojo (la tabla de carrera, las fichas de piloto y
+// la prueba visual, src/race_evidence.h)
+constexpr float kLowSnrDb = 12;
+// Un video flojo se da por recuperado cuando su SNR vuelve a pasar de kLowSnrDb + esto (orientativo, sin medida): sin
+// margen, una SNR rondando kLowSnrDb abriria y cerraria un empeoramiento en cada barrido
+constexpr float kRecoverDb = 3;
+
+// Como se ha visto el video de un piloto en un barrido
+enum class Look {
+    Unknown,  // no se ha medido en este barrido (no esta o su SNR es de antes)
+    Bad,      // flojo: SNR por debajo de kLowSnrDb o una senal ajena encima de su canal
+    Fair,     // entre kLowSnrDb y kLowSnrDb + kRecoverDb, sin senales ajenas: ni empeora ni se recupera
+    Good,     // SNR de al menos kLowSnrDb + kRecoverDb, sin senales ajenas
+};
+// La SNR de un barrido y si una senal ajena pisaba su canal -> como se ha visto
+Look look(float snr_db, bool intruder);
 
 struct ChannelHealth {
     advisor::Candidate ch;   // el canal fijado
@@ -59,6 +75,10 @@ struct ChannelHealth {
     float penalty = 0;       // lo atribuible al canal: channel_cost + kIntruderCost * intruders / sweeps
     float quality = 0;       // estimacion del video (dB, mas es mejor):
                              //   snr_low - penalty - kLostCost * lost / (barridos entre la primera y la ultima vez)
+    // el ultimo barrido: como se ha visto su video (si su SNR se ha medido en el) y su nota (dB, menos es peor): la
+    // SNR, con kIntruderCost menos si una senal ajena lo pisaba
+    Look now = Look::Unknown;
+    float now_db = 0;
 };
 
 enum class Cause {

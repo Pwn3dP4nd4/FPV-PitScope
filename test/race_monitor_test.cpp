@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "channel_advisor.h"
+#include "race_evidence.h"
 #include "race_monitor.h"
 
 using namespace advisor;
@@ -722,6 +723,59 @@ int main() {
         check(other.size() == 4 && other[2].empty(), "already_on: un DJI en el R3 de HDZero no es suyo");
         const auto hdz = race::already_on(picks, {sig(5731, true)});
         check(hdz.size() == 4 && hdz[2] == std::vector<int>{0}, "already_on: un HDZero en el R3 de HDZero");
+    }
+    {
+        // como se ha visto cada piloto en el ultimo barrido (para la prueba visual): R1 con SNR 8, R3 con un intruso
+        // en 5748, R6 con 13 (entre kLowSnrDb y kLowSnrDb + kRecoverDb), R8 con 25; un barrido despues, R3 no esta
+        // y la SNR de R8 es de antes
+        race::Monitor m;
+        m.start(kRace);
+        run(m, 1, [](int, auto &b, auto &now, auto &) {
+            fly(b, now, R1.mhz, 8);
+            fly(b, now, R3.mhz, 25);
+            fly(b, now, 5748, 20);
+            fly(b, now, R6.mhz, 13);
+            fly(b, now, R8.mhz, 25);
+        });
+        const auto &h = m.health();
+        check(h[0].now == race::Look::Bad && std::fabs(h[0].now_db - 8) < 0.01f, "ahora: SNR 8 -> flojo, nota 8");
+        check(h[1].now == race::Look::Bad && std::fabs(h[1].now_db - (25 - race::kIntruderCost)) < 0.01f,
+              "ahora: un intruso encima -> flojo, nota SNR - kIntruderCost");
+        check(h[2].now == race::Look::Fair, "ahora: SNR 13 -> regular (ni empeora ni se recupera)");
+        check(h[3].now == race::Look::Good && std::fabs(h[3].now_db - 25) < 0.01f, "ahora: SNR 25 -> bien");
+        run(m, 1, [](int, auto &b, auto &now, auto &) {
+            fly(b, now, R1.mhz, 8);
+            fly(b, now, R8.mhz, 25);
+            now.back().fresh = false;
+        });
+        check(m.health()[3].now == race::Look::Unknown, "ahora: su SNR es de antes -> sin medir");
+        check(m.health()[1].now == race::Look::Unknown, "ahora: su piloto no se ve -> sin medir");
+    }
+    {
+        // prueba visual: una imagen por empeoramiento, la del peor momento
+        using race::Look;
+        race::Evidence e;
+        e.start(2);
+        check(e.sweep(0, Look::Good, 25, true) == -1 && e.episodes(0) == 0, "evidencia: bien -> no se guarda nada");
+        check(e.sweep(0, Look::Bad, 9, true) == 0 && e.open(0), "evidencia: empeora -> episodio 0, se guarda");
+        check(e.sweep(0, Look::Bad, 10, true) == -1, "evidencia: en el mismo episodio, una menos mala no");
+        check(e.sweep(0, Look::Bad, 6, true) == 0, "evidencia: una peor sustituye a la del episodio");
+        check(e.sweep(0, Look::Fair, 13, true) == -1 && e.open(0), "evidencia: regular -> sigue el episodio");
+        check(e.sweep(0, Look::Unknown, 0, false) == -1 && e.open(0), "evidencia: sin medir -> sigue el episodio");
+        check(e.sweep(0, Look::Bad, 7, true) == -1 && e.episodes(0) == 1,
+              "evidencia: vuelve a empeorar sin haberse recuperado -> el mismo episodio");
+        check(e.sweep(0, Look::Good, 20, true) == -1 && !e.open(0), "evidencia: se recupera -> se cierra");
+        check(e.sweep(0, Look::Bad, 11, true) == 1 && e.episodes(0) == 2,
+              "evidencia: empeora otra vez -> episodio 1, aunque sea menos mala que la del 0");
+        check(e.episodes(1) == 0, "evidencia: cada piloto lleva lo suyo");
+        // sin imagen al empeorar: se queda la primera que llegue en el episodio, aunque sea de un momento regular
+        check(e.sweep(1, Look::Bad, 5, false) == -1 && e.open(1), "evidencia: empeora sin imagen -> abierto, nada");
+        check(e.sweep(1, Look::Fair, 13, true) == 0, "evidencia: la primera imagen del episodio, aunque sea regular");
+        check(e.sweep(1, Look::Bad, 14, true) == 0, "evidencia: una floja cambia a la regular (nota mas alta)");
+        check(e.sweep(1, Look::Fair, 12, true) == -1, "evidencia: una regular ya no cambia a una floja");
+        e.moved(1);
+        check(!e.open(1) && e.sweep(1, Look::Bad, 8, true) == 1,
+              "evidencia: cambiado de canal -> el siguiente empeoramiento es otro episodio");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

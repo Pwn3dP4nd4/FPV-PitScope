@@ -45,6 +45,11 @@ bool overlaps(const advisor::Signal &s, const advisor::Candidate &c) {
 }
 }  // namespace
 
+Look look(float snr_db, bool intruder) {
+    if (intruder || snr_db < kLowSnrDb) return Look::Bad;
+    return snr_db < kLowSnrDb + kRecoverDb ? Look::Fair : Look::Good;
+}
+
 void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     health_.clear();
     for (const auto &c : pinned) {
@@ -154,6 +159,7 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     // otra vez en la interferencia del canal (lo que asoma de las que solo estan cerca si cuenta)
     const std::vector<advisor::Bin> *cb = &last_bins_;
     std::vector<advisor::Bin> masked;
+    const int before = h.intruders;
     for (const auto &f : foreign_)
         if (overlaps(f, h.ch)) {
             if (cb == &last_bins_) {
@@ -165,6 +171,10 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
         }
     // sin vecinos (seen vacio): lo que se mide es el canal, no si esta ocupado (los ajenos van en intruders)
     cost_sum_[i] += advisor::rate(h.ch, *cb, {}, wifi).cost;
+    const bool intruder = h.intruders > before;
+    const bool measured = pilot >= 0 && now[pilot].fresh;
+    h.now = measured ? look(now[pilot].snr_db, intruder) : Look::Unknown;
+    h.now_db = measured ? now[pilot].snr_db - (intruder ? kIntruderCost : 0) : 0;
 
     auto v = snr_[i];
     std::sort(v.begin(), v.end());
