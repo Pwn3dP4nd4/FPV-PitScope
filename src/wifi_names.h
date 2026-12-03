@@ -13,6 +13,13 @@ struct Bss {             // un AP que ve la tarjeta del equipo
     int rssi_dbm = -100;
 };
 
+// ---- lo que dan las tarjetas se comprueba al entrar (src/wifi_scanner_system.cpp) ----
+// Una oculta puede anunciar su nombre con ceros (la longitud del de verdad, sin el texto): "", como las demas
+std::string clean_ssid(std::string ssid);
+// NetworkManager (Linux) da la senal en % (0-100), no en dBm: se pasa a dBm, aproximado (lineal de -100 a -40, el
+// tramo que NetworkManager reparte en su %), para ordenar igual que con Windows
+Bss from_networkmanager(std::string ssid, unsigned mhz, int strength_pct);
+
 // Los AP cuyo canal principal cae entre los canales first_mhz y last_mhz (centros, inclusive): del mas fuerte al
 // mas flojo, una vez cada SSID (varios AP de una misma red) y las ocultas como una sola
 std::vector<Bss> on_channels(const std::vector<Bss> &all, double first_mhz, double last_mhz);

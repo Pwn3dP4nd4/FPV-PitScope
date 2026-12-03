@@ -182,11 +182,23 @@ set(KP_GUI_SRC
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
-add_executable(FPV-PitScope src/main.cpp src/wifi_scanner_system.cpp ${KP_GUI_SRC})
-target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp)
+# La tarjeta WiFi del equipo (WifiScanner::system), solo en la app: Windows con wlanapi, Linux con NetworkManager por
+# D-Bus (QtDBus viene con qt6-base-dev / qt6-qtbase-devel); sin ninguna, sin nombres de redes WiFi
 if(WIN32)
-  target_link_libraries(FPV-PitScope PRIVATE wlanapi)  # la tarjeta WiFi del equipo (src/wifi_scanner_system.cpp)
+  set(KP_WIFI_SRC src/wifi_scanner_win.cpp)
+  set(KP_WIFI_LIBS wlanapi)
+else()
+  find_package(Qt6 QUIET COMPONENTS DBus)
+  if(TARGET Qt6::DBus)
+    set(KP_WIFI_SRC src/wifi_scanner_nm.cpp)
+    set(KP_WIFI_LIBS Qt6::DBus)
+  else()
+    set(KP_WIFI_SRC src/wifi_scanner_none.cpp)
+    message(STATUS "Sin QtDBus: sin nombres de redes WiFi (wifi_scanner_none.cpp)")
+  endif()
 endif()
+add_executable(FPV-PitScope src/main.cpp ${KP_WIFI_SRC} ${KP_GUI_SRC})
+target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de

@@ -9,6 +9,16 @@ namespace {
 constexpr double kChannelTol = 2.5;
 }  // namespace
 
+std::string clean_ssid(std::string ssid) {
+    if (std::all_of(ssid.begin(), ssid.end(), [](char c) { return c == '\0'; })) ssid.clear();
+    return ssid;
+}
+
+Bss from_networkmanager(std::string ssid, unsigned mhz, int strength_pct) {
+    const int pct = std::clamp(strength_pct, 0, 100);
+    return {clean_ssid(std::move(ssid)), double(mhz), -100 + pct * 60 / 100};
+}
+
 std::vector<Bss> on_channels(const std::vector<Bss> &all, double first_mhz, double last_mhz) {
     std::vector<Bss> in;
     for (const Bss &b : all)

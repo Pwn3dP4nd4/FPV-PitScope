@@ -1,9 +1,8 @@
-// La lista de AP de la tarjeta WiFi del equipo (WifiScanner::system). Solo la usa la app (src/main.cpp): las pruebas
-// y capturas de las ventanas le dan una lista hecha. Windows: la API Native WiFi (wlanapi), sin administrador. En
-// otros sistemas aun no: sin nombres.
+// La lista de AP de la tarjeta WiFi del equipo en Windows (WifiScanner::system): la API Native WiFi (wlanapi), sin
+// administrador. Solo la usa la app (src/main.cpp): las pruebas y capturas de las ventanas le dan una lista hecha.
+// Linux: wifi_scanner_nm.cpp; sin ninguna de las dos, wifi_scanner_none.cpp.
 #include "wifi_scanner.h"
 
-#ifdef _WIN32
 #include <windows.h>
 #include <wlanapi.h>
 
@@ -14,10 +13,9 @@ namespace {
 // Lo que da la API se comprueba aqui; dentro solo circula wifinames::Bss
 wifinames::Bss toBss(const WLAN_BSS_ENTRY &e) {
     const auto *p = reinterpret_cast<const char *>(e.dot11Ssid.ucSSID);
-    std::string ssid(p, std::min<ULONG>(e.dot11Ssid.uSSIDLength, DOT11_SSID_MAX_LENGTH));
-    // una oculta puede anunciar su nombre con ceros (la longitud del de verdad, sin el texto)
-    if (std::all_of(ssid.begin(), ssid.end(), [](char c) { return c == '\0'; })) ssid.clear();
-    return {ssid, e.ulChCenterFrequency / 1000.0, int(e.lRssi)};  // kHz: la del canal principal (el de los beacons)
+    const std::string ssid(p, std::min<ULONG>(e.dot11Ssid.uSSIDLength, DOT11_SSID_MAX_LENGTH));
+    // ulChCenterFrequency (kHz): la del canal principal, el de los beacons
+    return {wifinames::clean_ssid(ssid), e.ulChCenterFrequency / 1000.0, int(e.lRssi)};
 }
 
 // Conexion con el servicio WiFi (WLAN AutoConfig). Si no esta en marcha, se vuelve a intentar en la siguiente
@@ -72,6 +70,3 @@ WifiScanner::Source WifiScanner::system() {
     auto w = std::make_shared<Wlan>();
     return [w] { return w->poll(); };
 }
-#else
-WifiScanner::Source WifiScanner::system() { return {}; }
-#endif

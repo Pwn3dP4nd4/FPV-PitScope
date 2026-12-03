@@ -52,5 +52,16 @@ int main() {
     check(b.size() == 3 && b[0].ssid == "Bar" && b[1].ssid == "Casa_5G" && b[2].ssid == "Vecino" &&
               b[2].rssi_dbm == -70,
           "on_channels: por RSSI, cada SSID con su AP mas fuerte");
+
+    // lo que dan las tarjetas, al entrar
+    check(wifinames::clean_ssid(std::string("\0\0\0\0", 4)).empty(), "SSID de ceros: oculta");
+    check(wifinames::clean_ssid("Casa") == "Casa", "SSID normal: igual");
+    // NetworkManager (Linux) da la senal en % (0-100); se pasa a dBm, aproximado, para ordenar como en Windows
+    const Bss nm = wifinames::from_networkmanager("Bar", 5745, 100);
+    check(nm.ssid == "Bar" && nm.mhz == 5745 && nm.rssi_dbm == -40, "NetworkManager: 100 % = -40 dBm");
+    check(wifinames::from_networkmanager("", 2412, 0).rssi_dbm == -100, "NetworkManager: 0 % = -100 dBm");
+    check(wifinames::from_networkmanager("A", 2412, 70).rssi_dbm >
+              wifinames::from_networkmanager("B", 2412, 40).rssi_dbm,
+          "NetworkManager: mas % = mas fuerte");
     return failures ? 1 : 0;
 }

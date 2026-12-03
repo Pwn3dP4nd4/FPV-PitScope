@@ -20,7 +20,8 @@ public:
     // La lista de AP que ve la tarjeta; nullopt = no hay tarjeta o no se puede leer. Se llama en el hilo de la GUI:
     // tiene que volver en seguida (la de Windows lee la ultima lista de la tarjeta y le pide otra para la siguiente)
     using Source = std::function<std::optional<std::vector<wifinames::Bss>>()>;
-    static Source system();  // la de este sistema (wifi_scanner_win.cpp); sin ella, siempre nullopt
+    // la de este sistema: Windows (wifi_scanner_win.cpp), Linux con NetworkManager (wifi_scanner_nm.cpp); si no, vacia
+    static Source system();
 
     explicit WifiScanner(Source source, QObject *parent = nullptr);
     // who empieza o deja de analizar: mientras haya alguno, se pregunta (la primera vez, en seguida)
