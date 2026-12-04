@@ -213,7 +213,7 @@ void RaceHistory::retranslate() {
     histSave_->setText(tr("Export..."));
     histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
                              "folder next to it."));
-    histReport_->setText(tr("Generate report..."));
+    histReport_->setText(tr("Report..."));
     autoTitle_->setText(tr("When each race ends, save automatically:"));
     autoReport_->setText(tr("Its report"));
     autoCsv_->setText(tr("Its data (CSV and pictures)"));

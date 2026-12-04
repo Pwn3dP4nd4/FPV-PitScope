@@ -1912,10 +1912,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Los eventos como tabla (CSV) o texto, para abrirlos en una hoja de cálculo; las imágenes van en una carpeta al lado.</translation>
     </message>
     <message>
-        <source>Generate report...</source>
-        <translation>Generar informe...</translation>
-    </message>
-    <message>
         <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
         <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
     </message>
@@ -2018,6 +2014,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Which race to show, copy and report: all, or one of them.</source>
         <translation>Qué carrera mostrar, copiar y poner en el informe: todas, o una de ellas.</translation>
+    </message>
+    <message>
+        <source>Report...</source>
+        <translation>Informe...</translation>
     </message>
     <message>
         <source>When each race ends, save automatically:</source>
