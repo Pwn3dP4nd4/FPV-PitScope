@@ -1,54 +1,51 @@
 #include "race_history.h"
 #include "analyzer_style.h"
+#include "icons.h"
+#include "app_settings.h"
 #include "log.h"
+#include "race_report.h"
 
 #include <QApplication>
+#include <QBuffer>
+#include <QDesktopServices>
+#include <QDialog>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPixmap>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSplitter>
+#include <QStandardPaths>
 #include <QStackedWidget>
+#include <QToolButton>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace {
-QString raceTime(double s) {
-    const int t = std::max(0, static_cast<int>(s));
-    const QLatin1Char zero('0');
-    return t >= 3600 ? QStringLiteral("%1:%2:%3").arg(t / 3600).arg(t / 60 % 60, 2, 10, zero).arg(t % 60, 2, 10, zero)
-                     : QStringLiteral("%1:%2").arg(t / 60).arg(t % 60, 2, 10, zero);
-}
+using racerec::raceTime;
+
+// la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
+const QSize kThumb(64, 48);
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     static const QColor cs[] = {kBadColour, kWarnColour, kInfoColour, kNeutralColour};
     return cs[std::clamp(c, 0, 3)];
 }
 }  // namespace
-
-RaceHistory::Cat RaceHistory::category(Ev k) {
-    switch (k) {
-    case Ev::Problem:
-    case Ev::Move: return Cat::Serious;
-    case Ev::Warn: return Cat::Warning;
-    case Ev::Applied: return Cat::Change;
-    case Ev::Info:
-    case Ev::Start:
-    case Ev::Ok:
-    case Ev::Summary: break;
-    }
-    return Cat::Info;
-}
 
 RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
@@ -68,9 +65,8 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
 // arriba: que carrera, que vista (por piloto / cronologica) y el veredicto
 QHBoxLayout *RaceHistory::buildTop() {
     auto *top = new QHBoxLayout;
-    histRaceLbl_ = new QLabel;
-    top->addWidget(histRaceLbl_);
     histRace_ = new QComboBox;
+    histRace_->setObjectName(QStringLiteral("historyRace"));
     histRace_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     connect(histRace_, &QComboBox::activated, this, [this] {
         pilotPicked_ = false;
@@ -88,6 +84,22 @@ QHBoxLayout *RaceHistory::buildTop() {
     histVerdict_->setWordWrap(true);
     histVerdict_->setTextFormat(Qt::RichText);
     top->addWidget(histVerdict_, 1);
+    // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha (el veredicto se parte)
+    histReport_ = new QPushButton;
+    histReport_->setObjectName(QStringLiteral("historyReport"));
+    connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
+    top->addWidget(histReport_, 0, Qt::AlignTop);
+    histAuto_ = new QToolButton;  // al lado: es lo mismo, pero solo al acabar cada carrera
+    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
+    histAuto_->setAutoRaise(true);
+    histAuto_->setPopupMode(QToolButton::InstantPopup);
+    histAuto_->setMenu(buildAutosaveMenu());
+    top->addWidget(histAuto_, 0, Qt::AlignTop);
+    histWindow_ = new QToolButton;
+    histWindow_->setObjectName(QStringLiteral("historyDetach"));
+    histWindow_->setAutoRaise(true);
+    connect(histWindow_, &QToolButton::clicked, this, &RaceHistory::windowToggled);
+    top->addWidget(histWindow_, 0, Qt::AlignTop);
     return top;
 }
 
@@ -118,6 +130,11 @@ QWidget *RaceHistory::buildPilotView() {
     pilotEvents_->setColumnCount(3);
     pilotEvents_->header()->setStretchLastSection(true);
     pilotEvents_->setWordWrap(true);
+    pilotEvents_->setIconSize(kThumb);  // la imagen de un video flojo (solo esas filas son mas altas)
+    connect(pilotEvents_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *it) {
+        const QVariant i = it->data(0, Qt::UserRole);
+        if (i.isValid()) showShot(i.toInt());
+    });
     rv->addWidget(pilotEvents_, 1);
     split->addWidget(right);
     split->setStretchFactor(0, 5);
@@ -134,6 +151,11 @@ QWidget *RaceHistory::buildTimeline() {
     histTable_->header()->setStretchLastSection(true);
     histTable_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     histTable_->setWordWrap(true);
+    histTable_->setIconSize(kThumb);
+    connect(histTable_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *it) {
+        const QVariant i = it->data(3, Qt::UserRole);
+        if (i.isValid()) showShot(i.toInt());
+    });
     return histTable_;
 }
 
@@ -142,19 +164,23 @@ QHBoxLayout *RaceHistory::buildButtons() {
     auto *r = new QHBoxLayout;
     r->addStretch(1);
     histCopy_ = new QPushButton;
-    connect(histCopy_, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(historyText(false)); });
+    histCopy_->setObjectName(QStringLiteral("historyCopy"));
+    connect(histCopy_, &QPushButton::clicked, this,  // la carrera elegida arriba, como el informe
+            [this] { QApplication::clipboard()->setText(historyText(false, QString(), histRace())); });
     r->addWidget(histCopy_);
     histSave_ = new QPushButton;
     connect(histSave_, &QPushButton::clicked, this, &RaceHistory::save);
     r->addWidget(histSave_);
     histClear_ = new QPushButton;
-    connect(histClear_, &QPushButton::clicked, this, &RaceHistory::clearRequested);
+    histClear_->setObjectName(QStringLiteral("historyClear"));
+    connect(histClear_, &QPushButton::clicked, this, &RaceHistory::askClear);
     r->addWidget(histClear_);
     return r;
 }
 
 void RaceHistory::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
+    if (e->type() == QEvent::PaletteChange && histWindow_) setInWindow(inWindow_);  // los iconos, del color del tema
     QWidget::changeEvent(e);
 }
 
@@ -163,7 +189,8 @@ void RaceHistory::retranslate() {
     histTable_->headerItem()->setToolTip(1, tr("Time since race tracking started (sweep number in the tooltip)."));
     histHint_->setText(tr("Warnings, recommendations and changes of every race since the program started, and a "
                           "summary of each channel when it stops."));
-    histRaceLbl_->setText(tr("Race:"));
+    // sin etiqueta "Carrera:" delante (lo que dice ya lo deja claro): su sitio es del engranaje del autoguardado
+    histRace_->setToolTip(tr("Which race to show, copy and report: all, or one of them."));
     histView_->setItemText(0, tr("By pilot"));
     histView_->setItemText(1, tr("Timeline"));
     histView_->setToolTip(tr("By pilot: who had the most trouble and which, grouped as serious, warnings, channel "
@@ -180,9 +207,27 @@ void RaceHistory::retranslate() {
                                                 "distance), or a signal that would not go away."));
     pilotTable_->headerItem()->setToolTip(4, tr("Channel changes applied."));
     pilotEvents_->setHeaderLabels({tr("Event"), tr("Race"), tr("Details")});
-    histCopy_->setText(tr("Copy"));
-    histSave_->setText(tr("Save..."));
-    histClear_->setText(tr("Clear"));
+    histCopy_->setText(tr("Copy as text"));
+    histCopy_->setToolTip(
+        tr("The race chosen above (or all), one line per event, to paste in a message or an e-mail."));
+    histSave_->setText(tr("Export..."));
+    histSave_->setToolTip(tr("The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a "
+                             "folder next to it."));
+    histReport_->setText(tr("Generate report..."));
+    autoTitle_->setText(tr("When each race ends, save automatically:"));
+    autoReport_->setText(tr("Its report"));
+    autoCsv_->setText(tr("Its data (CSV and pictures)"));
+    autoDir_->setText(tr("Folder: %1 (change...)").arg(QDir::toNativeSeparators(autosaveDir())));
+    autoOpen_->setText(tr("Open the folder"));
+    setInWindow(inWindow_);
+    histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
+                               "pictures and times, and the timeline. Of the race chosen above."));
+    const QString autoTip = tr("Automatic saving: the report and/or the data of each race, when it ends.");
+    histAuto_->setText(autoTip);  // lo que lee un lector de pantalla
+    histAuto_->setToolTip(autoTip);
+    histClear_->setText(tr("Clear history"));
+    histClear_->setToolTip(tr("Removes the events and pictures of the races already finished, and the events so far "
+                              "of the one running (it carries on)."));
     rebuild();
 }
 
@@ -233,6 +278,10 @@ void RaceHistory::clear(bool keepCurrent) {
     // la carrera en marcha sigue (sus eventos nuevos van a la misma); las ya terminadas se olvidan
     if (keepCurrent && !races_.isEmpty()) races_ = {races_.back()};
     else races_.clear();
+    const int keep = races_.isEmpty() ? -1 : races_.back().no;
+    episodes_.erase(std::remove_if(episodes_.begin(), episodes_.end(),
+                                   [&](const racerec::Episode &e) { return e.race != keep; }),
+                    episodes_.end());
     rebuild();
 }
 
@@ -270,23 +319,217 @@ void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QSt
     e.detail = detail;
     e.race = races_.isEmpty() ? 0 : races_.back().no;
     e.pilot = pilot;
+    pushEvent(e);
+}
+
+void RaceHistory::pushEvent(const RaceEvent &e) {
     events_.push_back(e);
     if (histShows(e)) {
-        addHistRow(e);
+        addHistRow(events_.size() - 1);
         histTable_->scrollToItem(histTable_->topLevelItem(histTable_->topLevelItemCount() - 1));
     }
     rebuildPilotView();
     countChanged();
 }
 
+void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
+                          const QString &detail) {
+    if (races_.isEmpty() || image.isNull()) return;
+    RaceEvent e;
+    e.when = QDateTime::currentDateTime();
+    e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    e.sweep = sweep;
+    e.kind = Ev::Shot;
+    e.channel = channel;
+    e.what = tr("Weak video: picture");
+    e.detail = detail;
+    e.race = races_.back().no;
+    e.pilot = pilot;
+    e.episode = episode;
+    QBuffer buf(&e.jpeg);
+    buf.open(QIODevice::WriteOnly);
+    image.save(&buf, "JPG", 85);
+    e.thumb = image.scaled(kThumb, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // una peor del mismo empeoramiento sustituye a la de antes, y va al final: con su hora, en su sitio de la
+    // cronologia (en el de la anterior quedaba delante de eventos de antes de ella)
+    const auto same = [&](const RaceEvent &o) {
+        return o.kind == Ev::Shot && o.race == e.race && o.pilot == pilot && o.episode == episode;
+    };
+    if (std::any_of(events_.begin(), events_.end(), same)) {
+        events_.erase(std::remove_if(events_.begin(), events_.end(), same), events_.end());
+        events_.push_back(e);
+        rebuild();
+        return;
+    }
+    pushEvent(e);
+}
+
+void RaceHistory::episodeStarted(int pilot, int episode) {
+    if (races_.isEmpty()) return;
+    racerec::Episode e;
+    e.race = races_.back().no;
+    e.pilot = pilot;
+    e.episode = episode;
+    e.start = QDateTime::currentDateTime();
+    e.startS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    episodes_.push_back(e);
+}
+
+void RaceHistory::episodeEnded(int pilot, int episode) {
+    if (races_.isEmpty()) return;
+    for (racerec::Episode &e : episodes_)
+        if (e.race == races_.back().no && e.pilot == pilot && e.episode == episode && !e.end.isValid()) {
+            e.end = QDateTime::currentDateTime();
+            e.endS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+        }
+}
+
+void RaceHistory::setInWindow(bool on) {
+    inWindow_ = on;
+    const QString what = on ? tr("Back to the tab") : tr("Open in window");
+    const QColor ink = palette().color(QPalette::ButtonText);
+    histWindow_->setIcon(icons::make(on ? icons::Kind::PopIn : icons::Kind::PopOut, ink));
+    if (histAuto_) histAuto_->setIcon(icons::make(icons::Kind::Gear, ink));
+    histWindow_->setText(what);  // lo que lee un lector de pantalla
+    histWindow_->setToolTip(on ? what : what + QStringLiteral(": ") +
+                                            tr("The history in a window of its own: more room for the pictures."));
+}
+
+
+bool RaceHistory::writeReport(const QString &fn, int race) {
+    QFile f(fn);
+    const QByteArray html = racereport::html(races_, events_, episodes_, race).toUtf8();
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(html) != html.size() || !f.flush()) {
+        KP_LOGW("carrera: no se puede guardar el informe en %s", qUtf8Printable(fn));
+        histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
+        return false;
+    }
+    KP_LOGI("carrera: informe guardado en %s", qUtf8Printable(fn));
+    return true;
+}
+
+void RaceHistory::saveReport() {
+    const QString def = QDir::home().filePath(
+        QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
+    if (fn.isEmpty() || !writeReport(fn, histRace())) return;
+    histHint_->setText(tr("Report saved to %1.").arg(QDir::toNativeSeparators(fn)));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(fn));
+}
+
+QMenu *RaceHistory::buildAutosaveMenu() {
+    auto *m = new QMenu(this);
+    autoTitle_ = m->addAction(QString());
+    autoTitle_->setEnabled(false);  // solo el titulo
+    const auto option = [&](const char *name, const char *key, bool def) {
+        QAction *a = m->addAction(QString());
+        a->setObjectName(QLatin1String(name));
+        a->setCheckable(true);
+        a->setChecked(appSettings().value(QLatin1String(key), def).toBool());
+        connect(a, &QAction::toggled, this, [key](bool on) { appSettings().setValue(QLatin1String(key), on); });
+        return a;
+    };
+    // por defecto, el informe: es lo que se lee despues; los datos, para quien los quiera en una hoja de calculo
+    autoReport_ = option("autosaveReport", "history/autosaveReport", true);
+    autoCsv_ = option("autosaveCsv", "history/autosaveCsv", false);
+    m->addSeparator();
+    autoDir_ = m->addAction(QString(), this, &RaceHistory::chooseAutosaveDir);
+    autoOpen_ = m->addAction(QString(), this, [] {
+        QDir().mkpath(autosaveDir());
+        QDesktopServices::openUrl(QUrl::fromLocalFile(autosaveDir()));
+    });
+    return m;
+}
+
+QString RaceHistory::autosaveDir() {
+    // junto a las grabaciones (Documentos/FPV-PitScope), en su carpeta
+    const QString def = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') +
+                        QLatin1String(kAppName) + QStringLiteral("/carreras");
+    return appSettings().value("history/autosaveDir", def).toString();
+}
+
+void RaceHistory::chooseAutosaveDir() {
+    QDir().mkpath(autosaveDir());
+    const QString d = QFileDialog::getExistingDirectory(this, tr("Folder for the race reports"), autosaveDir());
+    if (d.isEmpty()) return;
+    appSettings().setValue("history/autosaveDir", d);
+    retranslate();  // la carpeta, en el desplegable
+}
+
+void RaceHistory::raceEnded() {
+    if (races_.isEmpty() || (!autoReport_->isChecked() && !autoCsv_->isChecked())) return;
+    const RaceRec &r = races_.back();
+    if (std::none_of(events_.begin(), events_.end(), [&](const RaceEvent &e) { return e.race == r.no; })) return;
+    const QString dir = autosaveDir();
+    if (!QDir().mkpath(dir)) {
+        KP_LOGW("carrera: no se puede crear la carpeta %s", qUtf8Printable(dir));
+        histHint_->setText(tr("Could not create the folder %1.").arg(QDir::toNativeSeparators(dir)));
+        return;
+    }
+    // "carrera-20261203-183012-1": cuando empezo y su numero (dos en el mismo segundo, al cambiar los fijados)
+    const QString base = QDir(dir).filePath(QStringLiteral("carrera-%1-%2")
+                                                .arg(r.start.toString(QStringLiteral("yyyyMMdd-HHmmss")))
+                                                .arg(r.no));
+    QStringList saved;
+    const QString name = QFileInfo(base).fileName();
+    bool ok = true;  // si algo falla, se queda el aviso de que fallo (writeReport / writeExport)
+    if (autoReport_->isChecked()) {
+        if (writeReport(base + QStringLiteral(".html"), r.no)) saved << name + ".html";
+        else ok = false;
+    }
+    if (autoCsv_->isChecked()) {
+        if (writeExport(base + QStringLiteral(".csv"), r.no)) saved << name + ".csv";
+        else ok = false;
+    }
+    if (ok)
+        histHint_->setText(tr("Race %1 saved automatically in %2: %3.")
+                               .arg(r.no)
+                               .arg(QDir::toNativeSeparators(dir), saved.join(QStringLiteral(", "))));
+}
+
+void RaceHistory::setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index) {
+    if (e.kind != Ev::Shot) return;
+    it->setIcon(col, QIcon(QPixmap::fromImage(e.thumb)));
+    it->setData(col, Qt::UserRole, index);
+    it->setToolTip(col, tr("Double-click to see the picture. It is what the adapter received in the pits, not what "
+                           "the pilot saw in the goggles."));
+}
+
+void RaceHistory::showShot(int index) {
+    if (index < 0 || index >= events_.size()) return;
+    const RaceEvent &e = events_[index];
+    QImage img;
+    if (!img.loadFromData(e.jpeg, "JPG")) return;
+    auto *d = new QDialog(this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(QStringLiteral("%1 · +%2 · %3").arg(pilotLabel(e.race, e.pilot, true), raceTime(e.raceS),
+                                                         e.detail));
+    auto *v = new QVBoxLayout(d);
+    auto *pic = new QLabel;
+    pic->setPixmap(QPixmap::fromImage(img));
+    v->addWidget(pic);
+    auto *note = new QLabel(tr("What the adapter received in the pits, not what the pilot saw in the goggles."));
+    note->setWordWrap(true);
+    v->addWidget(note);
+    d->show();
+}
+
+QString RaceHistory::shotFile(const RaceEvent &e) const {
+    // "carrera1-piloto2-R3-1.jpg": la carrera, el piloto, su canal y el empeoramiento (desde 1)
+    return QStringLiteral("carrera%1-piloto%2-%3-%4.jpg")
+        .arg(e.race).arg(e.pilot + 1).arg(e.channel).arg(e.episode + 1);
+}
+
 void RaceHistory::countChanged() {
     histCopy_->setEnabled(!events_.isEmpty());
     histSave_->setEnabled(!events_.isEmpty());
+    histReport_->setEnabled(!events_.isEmpty());
     histClear_->setEnabled(!events_.isEmpty());
     emit eventsChanged(events_.size());
 }
 
-void RaceHistory::addHistRow(const RaceEvent &e) {
+void RaceHistory::addHistRow(int index) {
+    const RaceEvent &e = events_[index];
     const Ev kind = e.kind;
     auto *it = new QTreeWidgetItem(histTable_);
     it->setText(0, e.when.toString(QStringLiteral("HH:mm:ss")));
@@ -301,7 +544,8 @@ void RaceHistory::addHistRow(const RaceEvent &e) {
     QColor col;
     switch (kind) {
     case Ev::Ok: col = green; break;
-    case Ev::Warn: col = orange; break;
+    case Ev::Warn:
+    case Ev::Shot: col = orange; break;
     case Ev::Problem:
     case Ev::Move: col = red; break;
     case Ev::Applied: col = blue; break;
@@ -310,6 +554,7 @@ void RaceHistory::addHistRow(const RaceEvent &e) {
     case Ev::Summary: break;
     }
     if (col.isValid()) it->setForeground(3, col);
+    setShotCell(it, 3, e, index);
     if (kind == Ev::Info || kind == Ev::Start || kind == Ev::Move) {
         QFont bold = histTable_->font();
         bold.setBold(true);
@@ -338,43 +583,13 @@ void RaceHistory::rebuild() {
         histRace_->setCurrentIndex(at >= 0 ? at : 0);
     }
     histTable_->clear();
-    for (const RaceEvent &e : events_)
-        if (histShows(e)) addHistRow(e);
+    for (int i = 0; i < events_.size(); i++)
+        if (histShows(events_[i])) addHistRow(i);
     rebuildPilotView();
     countChanged();
 }
 
-QVector<RaceHistory::PilotRow> RaceHistory::pilotRows() const {
-    // cuenta por piloto (carrera, indice) de cada categoria
-    QVector<PilotRow> rows;
-    const auto rowOf = [&](int race, int pilot) -> PilotRow & {
-        for (PilotRow &r : rows)
-            if (r.race == race && r.pilot == pilot) return r;
-        PilotRow r;
-        r.race = race;
-        r.pilot = pilot;
-        const RaceRec *rr = raceRec(race);
-        if (rr && pilot >= 0 && pilot < rr->pilots.size()) r.rec = &rr->pilots[pilot];
-        rows.push_back(r);
-        return rows.back();
-    };
-    const int sel = histRace();
-    for (const RaceRec &r : races_)
-        if (sel == 0 || r.no == sel)
-            for (int i = 0; i < r.pilots.size(); i++) rowOf(r.no, i);
-    for (const RaceEvent &e : events_)
-        if (e.race > 0 && histShows(e)) rowOf(e.race, e.pilot).n[static_cast<int>(category(e.kind))]++;
-    // de mas a menos problemas: graves, avisos, peor video; lo de toda la carrera al final
-    std::stable_sort(rows.begin(), rows.end(), [](const PilotRow &a, const PilotRow &b) {
-        if ((a.pilot < 0) != (b.pilot < 0)) return b.pilot < 0;
-        if (a.score() != b.score()) return a.score() > b.score();
-        const float qa = a.rec && a.rec->health.seen > 0 ? a.rec->health.quality : 1e9f;
-        const float qb = b.rec && b.rec->health.seen > 0 ? b.rec->health.quality : 1e9f;
-        if (qa != qb) return qa < qb;
-        return a.race != b.race ? a.race > b.race : a.pilot < b.pilot;
-    });
-    return rows;
-}
+QVector<RaceHistory::PilotRow> RaceHistory::pilotRows() const { return racerec::rows(races_, events_, histRace()); }
 
 QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, const QFont &bold) {
     auto *it = new QTreeWidgetItem(pilotTable_);
@@ -509,7 +724,8 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         cats[c]->setFirstColumnSpanned(true);
     }
     std::array<int, kGroups> count{};
-    for (const RaceEvent &e : events_) {
+    for (int i = 0; i < events_.size(); i++) {
+        const RaceEvent &e = events_[i];
         if (e.race != race || e.pilot != pilot) continue;
         const int c = static_cast<int>(category(e.kind));
         count[c]++;
@@ -521,6 +737,7 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         it->setText(2, e.detail);
         it->setToolTip(2, e.detail);
         if (e.kind == Ev::Ok) it->setForeground(0, kGoodColour);
+        setShotCell(it, 0, e, i);
     }
     return count;
 }
@@ -566,7 +783,20 @@ QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
         .arg(h.channel_cost, 0, 'f', 1);
 }
 
-QString RaceHistory::historyText(bool csv) const {
+void RaceHistory::askClear() {
+    auto *ask = new QMessageBox(QMessageBox::Question, tr("Clear history"), tr("Clear the race history?"),
+                                QMessageBox::Yes | QMessageBox::No, this);
+    ask->setInformativeText(tr("The events and pictures of the finished races go, and the events so far of the one "
+                               "running. It cannot be undone: export it or generate the report first to keep it."));
+    ask->setDefaultButton(QMessageBox::No);
+    ask->setAttribute(Qt::WA_DeleteOnClose);
+    connect(ask, &QMessageBox::finished, this, [this](int r) {
+        if (r == QMessageBox::Yes) emit clearRequested();
+    });
+    ask->open();
+}
+
+QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) const {
     const auto q = [](QString v) {  // CSV: entre comillas, las comillas dobladas
         return QLatin1Char('"') + v.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"');
     };
@@ -576,19 +806,23 @@ QString RaceHistory::historyText(bool csv) const {
                            tr("Category"), tr("Channel"), tr("Event"), tr("Details")}
                    .join(QLatin1Char(','));
     for (const RaceEvent &e : events_) {
-        const QString race = QStringLiteral("+") + raceTime(e.raceS);
+        if (race != 0 && e.race != race) continue;
+        const QString since = QStringLiteral("+") + raceTime(e.raceS);
         const QString cat = catName(category(e.kind));
+        QString detail = e.detail;
+        if (e.kind == Ev::Shot && !imagesDir.isEmpty())
+            detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),
-                               e.when.toString(QStringLiteral("HH:mm:ss")), race, QString::number(e.sweep),
+                               e.when.toString(QStringLiteral("HH:mm:ss")), since, QString::number(e.sweep),
                                QString::number(e.race), e.pilot >= 0 ? QString::number(e.pilot + 1) : QString(),
-                               q(cat), q(e.channel), q(e.what), q(e.detail)}
+                               q(cat), q(e.channel), q(e.what), q(detail)}
                        .join(QLatin1Char(','));
         else
             out << QStringLiteral("%1  %2  [%3] %4%5%6")
-                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), race.leftJustified(7), cat,
+                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
-                            e.detail.isEmpty() ? QString() : QStringLiteral(" - ") + e.detail);
+                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail);
     }
     return out.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }
@@ -596,16 +830,43 @@ QString RaceHistory::historyText(bool csv) const {
 void RaceHistory::save() {
     const QString def = QDir::home().filePath(
         QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
-    const QString fn = QFileDialog::getSaveFileName(this, tr("Save race history"), def,
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Export race history"), def,
                                                     tr("CSV (*.csv);;Text (*.txt)"));
-    if (fn.isEmpty()) return;
+    if (fn.isEmpty() || !writeExport(fn, 0)) return;
+    histHint_->setText(tr("Exported to %1.").arg(QDir::toNativeSeparators(fn)));
+}
+
+bool RaceHistory::writeExport(const QString &fn, int race) {
     QFile f(fn);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         KP_LOGW("carrera: no se puede guardar el historial en %s", qUtf8Printable(fn));
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
-        return;
+        return false;
     }
-    f.write(historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)).toUtf8());
+    // las imagenes, en una carpeta al lado ("carrera-20261203-1830-imagenes"); el historial dice cual es la de cada una
+    const QFileInfo fi(fn);
+    QString dir;
+    bool ok = true;  // lo que no se ha podido escribir: lo dice (no "exportado") y va al log
+    const auto mine = [race](const RaceEvent &e) { return e.kind == Ev::Shot && (race == 0 || e.race == race); };
+    if (std::any_of(events_.begin(), events_.end(), mine)) {
+        dir = fi.dir().filePath(fi.completeBaseName() + QStringLiteral("-imagenes"));
+        ok = QDir().mkpath(dir);
+        for (const RaceEvent &e : events_) {
+            if (!ok || !mine(e)) continue;
+            QFile img(QDir(dir).filePath(shotFile(e)));
+            if (!img.open(QIODevice::WriteOnly | QIODevice::Truncate) || img.write(e.jpeg) != e.jpeg.size()) {
+                KP_LOGW("carrera: no se puede guardar la imagen %s", qUtf8Printable(img.fileName()));
+                ok = false;
+            }
+        }
+    }
+    const QByteArray text = historyText(!fn.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive), dir, race).toUtf8();
+    ok = f.write(text) == text.size() && f.flush() && ok;
+    if (!ok) {
+        KP_LOGW("carrera: el historial (o sus imagenes) no se ha guardado entero en %s", qUtf8Printable(fn));
+        histHint_->setText(tr("Could not save all of %1 (or its pictures).").arg(QDir::toNativeSeparators(fn)));
+        return false;
+    }
     KP_LOGI("carrera: historial guardado en %s", qUtf8Printable(fn));
-    histHint_->setText(tr("Saved to %1.").arg(QDir::toNativeSeparators(fn)));
+    return true;
 }

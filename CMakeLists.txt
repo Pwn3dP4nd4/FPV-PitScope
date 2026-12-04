@@ -172,6 +172,8 @@ set(KP_GUI_SRC
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
   src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
+  src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
+  src/race_report.cpp src/race_report.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
@@ -287,6 +289,7 @@ add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
+               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
 target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
@@ -316,6 +319,7 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
+               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp
                src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src)
 target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets kepyur_dsp)
@@ -441,8 +445,15 @@ if(WIN32)
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
 endif()
 
+# Informe HTML de la carrera con un historial hecho a mano: cmake --build <dir> --target race_report_test
+add_executable(race_report_test EXCLUDE_FROM_ALL test/race_report_test.cpp src/race_report.cpp src/race_report.h
+               src/race_record.cpp src/race_record.h)
+target_include_directories(race_report_test PRIVATE src)
+target_link_libraries(race_report_test PRIVATE Qt6::Gui kepyur_dsp)
+
 # Seguimiento de carrera (canales fijados) con espectros sinteticos: cmake --build <dir> --target race_monitor_test
-add_executable(race_monitor_test EXCLUDE_FROM_ALL test/race_monitor_test.cpp src/race_monitor.cpp src/channel_advisor.cpp)
+add_executable(race_monitor_test EXCLUDE_FROM_ALL test/race_monitor_test.cpp src/race_monitor.cpp src/race_evidence.cpp
+               src/channel_advisor.cpp)
 target_include_directories(race_monitor_test PRIVATE src)
 target_link_libraries(race_monitor_test PRIVATE kepyur_dsp)
 target_compile_options(race_monitor_test PRIVATE -Wall -Wextra)

@@ -13,6 +13,7 @@
 #include "backend.h"
 #include "card.h"
 #include "channel_advisor.h"
+#include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
 #include "survey_session.h"
@@ -131,11 +132,14 @@ public:
 signals:
     void requestStart(double loMHz, double hiMHz);
     void requestMemory(int sweeps);
+    // imagenes de los pilotos analogicos fijados (Backend::setSurveyShots): con la carrera en marcha
+    void requestShots(const QVector<QPair<double, double>> &bands);
     void requestStop();
     void runningChanged(bool running);
 
 protected:
     void changeEvent(QEvent *e) override;
+    bool eventFilter(QObject *o, QEvent *e) override;  // cerrar la ventana del Historial lo devuelve a su pestana
 
 private:
     // ---- el constructor, por bloques de la ventana ----
@@ -257,6 +261,22 @@ private:
     void beginRaceRec();    // empieza el seguimiento (o vuelve a empezar con otros fijados)
     void updateHistoryTab(int events);  // el titulo de la pestana
     RaceHistory *history_ = nullptr;
+    // el Historial puede ir en una ventana suya (mas sitio para las imagenes): en la pestana, su sitio (historyHost_)
+    // o un aviso con un boton para traerlo de vuelta
+    QWidget *buildHistoryPage();
+    void setHistoryInWindow(bool on);
+    bool historyShown() const;  // a la vista: su pestana elegida o su ventana abierta
+    QString historyTitle() const;  // el de su ventana
+    QStackedWidget *historyPage_ = nullptr;
+    QWidget *historyHost_ = nullptr, *historyWin_ = nullptr;
+    QLabel *historyElsewhere_ = nullptr;
+    QPushButton *historyBack_ = nullptr;
+    // ---- prueba visual (src/race_evidence.h): la imagen del peor momento de cada empeoramiento, al Historial ----
+    race::Evidence evidence_;
+    QVector<PilotShot> pendingShots_;  // las llegadas desde el ultimo barrido de la carrera, la ultima de cada piloto
+    void keepShots(const QVector<PilotShot> &shots);  // a pendingShots_
+    void updateShots();  // requestShots: los analogicos fijados de la carrera en marcha (ninguno parada)
+    void feedEvidence();  // un barrido de la carrera: a cada fijado analogico, su imagen (si llego) y como se ha visto
 
     QVector<Pin> pinned_;
     race::Monitor race_;
@@ -304,6 +324,8 @@ private:
     // seguimiento de carrera, la memoria WiFi y la recomendacion solo avanzan con un barrido nuevo (o, la
     // recomendacion, si cambian los pilotos en el aire); en medio solo se repinta la grafica
     int lastSweep_ = -1;
+    // session_.now() del ultimo barrido pasado al seguimiento de carrera (raceSignals: que se midio desde entonces)
+    double raceFedT_ = -1;
     QByteArray airKey_;           // los pilotos en el aire (sin la edad) del ultimo recompute
     advisor::Advice advice_;      // la ultima recomendacion (para repintar la grafica entre barridos)
     int recomputes_ = 0;

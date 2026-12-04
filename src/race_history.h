@@ -8,11 +8,15 @@
 #include <vector>
 
 #include "race_monitor.h"
+#include "race_record.h"
 
 class QComboBox;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
+class QToolButton;
+class QAction;
+class QMenu;
 class QStackedWidget;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -24,13 +28,9 @@ class QFont;
 class RaceHistory : public QWidget {
     Q_OBJECT
 public:
-    // Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
-    // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica
-    enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary };
-    // de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
-    // es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
-    enum class Cat { Serious, Warning, Change, Info };
-    static Cat category(Ev k);
+    using Ev = racerec::Ev;
+    using Cat = racerec::Cat;
+    static Cat category(Ev k) { return racerec::category(k); }
 
     explicit RaceHistory(QWidget *parent = nullptr);
 
@@ -43,7 +43,20 @@ public:
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),
                   int pilot = -1);
-    // Borrar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
+    // La imagen del empeoramiento episode (race::Evidence) del piloto pilot de la carrera en marcha: la primera, un
+    // evento Shot nuevo; las siguientes del mismo episodio lo sustituyen, al final de la cronologia (su hora)
+    void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
+                 const QString &detail);
+    // El empeoramiento episode del piloto pilot de la carrera en marcha empieza (su video ha empeorado) o acaba (se
+    // ha recuperado, o se le ha movido de canal): la hora de cada cosa, para el informe
+    void episodeStarted(int pilot, int episode);
+    void episodeEnded(int pilot, int episode);
+    // la carrera en marcha ha acabado (parada, o empieza otra con otros fijados): se guarda automaticamente, si
+    // se ha pedido (engranaje: su informe, sus datos o los dos, en autosaveDir())
+    void raceEnded();
+    // esta en una ventana suya (el texto de su boton: volver a la pestana)
+    void setInWindow(bool on);
+    // Limpiar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }
     // la tabla por piloto otra vez (su video, en vivo, con la pestana a la vista)
@@ -55,31 +68,17 @@ public:
 
 signals:
     void eventsChanged(int count);  // para el titulo de la pestana
-    void clearRequested();          // el boton Borrar: quien lo tiene sabe si hay una carrera en marcha
+    void clearRequested();          // el boton Limpiar: quien lo tiene sabe si hay una carrera en marcha
+    void windowToggled();           // el boton "Open in window" / "Back to the tab": quien lo tiene lo mueve
 
 protected:
     void changeEvent(QEvent *e) override;
 
 private:
-    struct RaceEvent {
-        QDateTime when;
-        double raceS = 0;  // s desde que empezo el seguimiento
-        int sweep = 0;
-        Ev kind = Ev::Info;
-        QString channel, what, detail;
-        int race = 0;    // numero de carrera (races_), 0 = fuera de ninguna
-        int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
-    };
-    // un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
-    struct PilotRec {
-        QStringList channels;
-        race::ChannelHealth health;
-    };
-    struct RaceRec {
-        int no = 0;
-        QDateTime start;
-        QVector<PilotRec> pilots;
-    };
+    using RaceEvent = racerec::Event;
+    using PilotRec = racerec::Pilot;
+    using RaceRec = racerec::Race;
+    using PilotRow = racerec::Row;
 
     void retranslate();
     QString catName(Cat c) const;
@@ -87,17 +86,12 @@ private:
     QString pilotLabel(int race, int pilot, bool withRace) const;  // "Pilot 2 (R3 → R2)"
     int histRace() const;  // la carrera elegida arriba; 0 = todas
     bool histShows(const RaceEvent &e) const;
-    void addHistRow(const RaceEvent &e);  // a la vista cronologica
-    void rebuild();  // las dos vistas (cambia la carrera elegida, Borrar, idioma)
-    // una fila de la vista por piloto: cuantos eventos de cada categoria (Cat) y como le fue
-    struct PilotRow {
-        int race = 0, pilot = -1;  // pilot -1: lo de toda la carrera
-        int n[4] = {0, 0, 0, 0};
-        const PilotRec *rec = nullptr;
-        // no se le ha visto nunca (VTX apagado o roto): no ha tenido video, cuenta como un grave
-        bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
-        int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
-    };
+    void addHistRow(int index);           // events_[index], a la vista cronologica
+    void pushEvent(const RaceEvent &e);   // a events_ y a las dos vistas
+    static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
+    void showShot(int index);  // la imagen de events_[index], en grande
+    QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar
+    void rebuild();  // las dos vistas (cambia la carrera elegida, Limpiar, idioma)
     QVector<PilotRow> pilotRows() const;  // de la carrera elegida, de mas a menos problemas
     QTreeWidgetItem *addPilotRow(const PilotRow &r, bool withRace, const QFont &bold);
     QString verdictText(const QVector<PilotRow> &rows, bool withRace) const;  // "Most trouble: ..."
@@ -118,14 +112,19 @@ private:
     void setGroupStates(const std::array<int, kGroups> &count, const GroupsShown *was);
     void sizeEventColumns();
     void countChanged();     // los botones (sin eventos no hay nada que copiar) y eventsChanged
-    QString historyText(bool csv) const;
+    // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
+    // (0: todas)
+    QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
+    void askClear();  // el boton Limpiar: pregunta antes (se lleva las imagenes y no se puede deshacer)
     void save();
+    void saveReport();  // el boton Informe: escribirlo y abrirlo en el navegador
 
-    QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Borrar las quita)
+    QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Limpiar las quita)
     QVector<RaceRec> races_;
+    QVector<racerec::Episode> episodes_;  // los empeoramientos (episodeStarted), para el informe
     QElapsedTimer raceClock_;
     QComboBox *histRace_ = nullptr, *histView_ = nullptr;
-    QLabel *histRaceLbl_ = nullptr, *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
+    QLabel *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
     QStackedWidget *histStack_ = nullptr;
     QTreeWidget *pilotTable_ = nullptr, *pilotEvents_ = nullptr;
     bool pilotPicked_ = false;  // el usuario ha elegido un piloto (si no, se muestra el de mas problemas)
@@ -133,4 +132,18 @@ private:
     QTreeWidget *histTable_ = nullptr;
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
+    QPushButton *histReport_ = nullptr;
+    QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
+    // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
+    QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
+            *autoOpen_ = nullptr;
+    QMenu *buildAutosaveMenu();
+    static QString autosaveDir();
+    void chooseAutosaveDir();
+    // escribir el informe / los datos (CSV o texto, con las imagenes en una carpeta al lado) de la carrera race (0:
+    // todas) en fn; false si no se pudo
+    bool writeReport(const QString &fn, int race);
+    bool writeExport(const QString &fn, int race);
+    QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
+    bool inWindow_ = false;
 };

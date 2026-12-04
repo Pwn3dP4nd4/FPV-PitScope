@@ -117,7 +117,26 @@ void StubBackend::raceTick(SurveyData &d) {
         const double snr = v.snr + ((qHash(qint64(k * 13 + v.mhz)) % 30) / 10.0 - 1.5);
         if (v.on) d.pilots.push_back(Pilot{v.mhz, snr, QString::fromLatin1(v.name), QString(), 0});
         else if (v.name[0]) d.pilots.push_back(Pilot{v.mhz, 0, QString::fromLatin1(v.name), QString(), 1});
+        const bool wanted = std::any_of(shots_.begin(), shots_.end(),
+                                        [&](const auto &b) { return v.mhz >= b.first && v.mhz <= b.second; });
+        if (wanted && v.on) d.shots.push_back(PilotShot{v.mhz, float(snr), raceShot(snr, k)});
     }
+}
+
+// La imagen de un piloto del escenario de carrera: barras de color con tanta nieve como le falte de SNR
+QImage StubBackend::raceShot(double snr, int sweep) {
+    QImage img(720, 480, QImage::Format_RGBX8888);
+    QPainter p(&img);
+    static const QColor c[] = {Qt::white, Qt::yellow, Qt::cyan, Qt::green, Qt::magenta, Qt::red, Qt::blue, Qt::black};
+    for (int i = 0; i < 8; ++i) p.fillRect(i * 90, 0, 90, 480, c[i]);
+    p.end();
+    const int snow = std::clamp(int((25 - snr) * 4000), 0, 720 * 480 / 2);
+    for (int i = 0; i < snow; i++) {
+        const quint32 h = qHash(qint64(i) * 7919 + sweep);
+        const int g = int(h >> 24);
+        img.setPixel(int(h % 720), int((h / 720) % 480), qRgb(g, g, g));
+    }
+    return img;
 }
 
 // Banda de 2,4 GHz simulada (analizador ELRS): un AP con trafico en el canal WiFi 1, otro mas fuerte en el 6, uno

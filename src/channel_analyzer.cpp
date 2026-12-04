@@ -1,6 +1,7 @@
 #include "channel_analyzer.h"
 #include "action_button.h"
 #include "analyzer_style.h"
+#include "app_name.h"
 #include "app_settings.h"
 #include "collapsible.h"
 #include "channel_names.h"
@@ -689,10 +690,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     tabs_->addTab(buildAdvicePage(), QString());
     tabs_->addTab(buildRacePage(), QString());
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
-    history_ = new RaceHistory;
-    connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
-    connect(history_, &RaceHistory::clearRequested, this, [this] { history_->clear(raceOn_); });
-    tabs_->addTab(history_, QString());
+    tabs_->addTab(buildHistoryPage(), QString());
     main->addWidget(tabs_, 2);
     // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
@@ -708,6 +706,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(this, &ChannelAnalyzer::requestStart, backend, &Backend::startSurvey);
     connect(this, &ChannelAnalyzer::requestStop, backend, &Backend::stopSurvey);
     connect(this, &ChannelAnalyzer::requestMemory, backend, &Backend::setSurveyMemory);
+    connect(this, &ChannelAnalyzer::requestShots, backend, &Backend::setSurveyShots);
     emit requestMemory(memory_->currentData().toInt());
     connect(backend, &Backend::surveyUpdated, this, &ChannelAnalyzer::onSurvey);
     connect(backend, &Backend::surveyStopped, this, &ChannelAnalyzer::onStopped);
@@ -1083,6 +1082,9 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
 
 void ChannelAnalyzer::retranslate() {
     title_->setText(tr("5.8 GHz channels"));
+    historyElsewhere_->setText(tr("The history is open in a window of its own."));
+    historyBack_->setText(tr("Bring it back here"));
+    if (historyWin_) historyWin_->setWindowTitle(historyTitle());
     bandsTitle_->setText(tr("Bands to analyse"));
     updateBandTexts();
     pilotsTitle_->setText(tr("Pilots flying together"));
@@ -1484,12 +1486,15 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     const bool raceSweep = raceOn_ && (newSweep || !wasRace);
     if (raceOn_) {
         const std::vector<advisor::Signal> air = raceSignals();
+        keepShots(d.shots);
         if (raceSweep) {
             // el espectro tal cual (el monitor quita los fijados) y lo que esta en el aire
             std::vector<advisor::Bin> bins;
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
-            race_.update(bins, air, wifiMem_.known(surveyT_));
+            race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_));
+            raceFedT_ = session_.now();
+            feedEvidence();
         }
         checkLanded(air);  // por tiempo: en cada actualizacion
     }
@@ -1903,8 +1908,10 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
     if (raceOn_ && !pinned_.isEmpty()) {
         // otros pilotos: lo de hasta ahora se cierra con su resumen y sigue como otra carrera
         addSummary();
+        history_->raceEnded();
         race_.start(pinnedCandidates());
         beginRaceRec();
+        updateShots();
         addEvent(Ev::Start, QString(), tr("Pinned channels changed by hand"),
                  tr("Tracking starts again with %1.").arg(pinsText()));
     } else if (raceOn_) setRace(false, tr("No pinned channels left"));
@@ -1942,6 +1949,7 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
     }
     if (on != raceOn_) {
         raceOn_ = on;
+        pendingShots_.clear();
         moves_.clear();
         raceLogKeys_.clear();
         noBetter_.clear();
@@ -1964,11 +1972,23 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
             addSummary();
             addEvent(Ev::Info, QString(), tr("Race stopped"),
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
+            history_->raceEnded();  // se guarda automaticamente, si se ha pedido
         }
+        updateShots();
         updateAir();
         recompute();
     }
     updateRace();
+}
+
+void ChannelAnalyzer::updateShots() {
+    // solo los pilotos analogicos fijados, cada uno en su canal (a menos de race::kMatchMhz, como el seguimiento):
+    // solo sus pasos alargan la captura y solo ellos se decodifican otra vez
+    QVector<QPair<double, double>> bands;
+    if (raceOn_)
+        for (const auto &h : race_.health())
+            if (!h.ch.hdzero) bands.push_back({h.ch.mhz - race::kMatchMhz, h.ch.mhz + race::kMatchMhz});
+    emit requestShots(bands);
 }
 
 void ChannelAnalyzer::updateRaceControls() {
@@ -1994,11 +2014,18 @@ void ChannelAnalyzer::updateRaceControls() {
 }
 
 std::vector<advisor::Signal> ChannelAnalyzer::raceSignals() const {
-    // visto hace menos de kRaceHoldS: los pilotos se miden menos a menudo que el espectro
+    // visto hace menos de kRaceHoldS: los pilotos se miden menos a menudo que el espectro. Su SNR cuenta si se midio
+    // desde el barrido anterior: el seguimiento va al acabar el barrido y el piloto se mide en su paso, segundos
+    // antes. Medido con el adaptador (2026-12-03): con "en el ultimo segundo" (ageS == 0), "SNR 0 / 0 dB" toda la
+    // carrera con R1 medido a 53, 47, 21 y 39 dB
+    const double since = raceFedT_ < 0 ? kRaceHoldS : session_.now() - raceFedT_;
     std::vector<advisor::Signal> now;
     for (const Pilot &p : last_.pilots)
-        if (p.ageS < kRaceHoldS)
-            now.push_back(toSignal(p));
+        if (p.ageS < kRaceHoldS) {
+            advisor::Signal s = toSignal(p);
+            s.fresh = p.ageS == 0 || p.ageS < since;
+            now.push_back(s);
+        }
     return now;
 }
 
@@ -2092,6 +2119,43 @@ void ChannelAnalyzer::beginRaceRec() {
     QStringList channels;
     for (const auto &h : race_.health()) channels << chName(h.ch);
     history_->beginRace(race_.health(), channels);
+    evidence_.start(race_.health().size());
+    pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
+}
+
+void ChannelAnalyzer::keepShots(const QVector<PilotShot> &shots) {
+    for (const PilotShot &s : shots) {
+        auto it = std::find_if(pendingShots_.begin(), pendingShots_.end(),
+                               [&](const PilotShot &p) { return std::abs(p.freqMHz - s.freqMHz) < race::kMatchMhz; });
+        if (it == pendingShots_.end()) pendingShots_.push_back(s);
+        else *it = s;
+    }
+}
+
+void ChannelAnalyzer::feedEvidence() {
+    const auto &hs = race_.health();
+    for (int i = 0; i < static_cast<int>(hs.size()); i++) {
+        const race::ChannelHealth &h = hs[i];
+        // la de su piloto: la mas cercana a su canal (como race::Monitor, a menos de kMatchMhz); HDZero no tiene
+        const PilotShot *shot = nullptr;
+        for (const PilotShot &s : pendingShots_)
+            if (!h.ch.hdzero && std::abs(s.freqMHz - h.ch.mhz) < race::kMatchMhz &&
+                (!shot || std::abs(s.freqMHz - h.ch.mhz) < std::abs(shot->freqMHz - h.ch.mhz)))
+                shot = &s;
+        const bool wasOpen = evidence_.open(i);
+        const int ep = evidence_.sweep(i, h.now, h.now_db, shot != nullptr);
+        // de cuando a cuando (el informe): empieza al empeorar y acaba al recuperarse
+        const int last = evidence_.episodes(i) - 1;
+        if (!wasOpen && evidence_.open(i)) history_->episodeStarted(i, last);
+        if (wasOpen && !evidence_.open(i)) history_->episodeEnded(i, last);
+        if (ep < 0) continue;
+        // flojo con buena SNR: es que alguien mas emite encima (race::look)
+        const bool intruder = h.now == race::Look::Bad && shot->snrDb >= race::kLowSnrDb;
+        const QString snr = tr("SNR %1 dB").arg(shot->snrDb, 0, 'f', 0);
+        history_->addShot(i, ep, race_.sweeps(), chName(h.ch), shot->image,
+                          intruder ? snr + QStringLiteral(" · ") + tr("someone else on its channel") : snr);
+    }
+    pendingShots_.clear();
 }
 
 void ChannelAnalyzer::addSummary() {
@@ -2103,6 +2167,76 @@ void ChannelAnalyzer::addSummary() {
         addEvent(Ev::Summary, chName(hs[i].ch),
                  i == worst && hs.size() > 1 ? tr("Summary (worst video)") : tr("Summary"),
                  RaceHistory::healthText(hs[i], true), i);
+}
+
+QWidget *ChannelAnalyzer::buildHistoryPage() {
+    history_ = new RaceHistory;
+    history_->setObjectName(QStringLiteral("history"));
+    connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
+    connect(history_, &RaceHistory::clearRequested, this, [this] {
+        history_->clear(raceOn_);
+        evidence_.forgetImages();  // sus imagenes se han ido: la siguiente de un empeoramiento abierto vuelve a valer
+    });
+    connect(history_, &RaceHistory::windowToggled, this,
+            [this] { setHistoryInWindow(!historyWin_ || !historyWin_->isVisible()); });
+    historyPage_ = new QStackedWidget;
+    historyHost_ = new QWidget;
+    auto *hv = new QVBoxLayout(historyHost_);
+    hv->setContentsMargins(0, 0, 0, 0);
+    hv->addWidget(history_);
+    historyPage_->addWidget(historyHost_);
+    auto *away = new QWidget;
+    auto *av = new QVBoxLayout(away);
+    historyElsewhere_ = new QLabel;
+    historyElsewhere_->setObjectName(QStringLiteral("historyElsewhere"));
+    historyElsewhere_->setWordWrap(true);
+    av->addWidget(historyElsewhere_);
+    historyBack_ = new QPushButton;
+    historyBack_->setObjectName(QStringLiteral("historyBack"));
+    connect(historyBack_, &QPushButton::clicked, this, [this] { setHistoryInWindow(false); });
+    av->addWidget(historyBack_, 0, Qt::AlignLeft);
+    av->addStretch(1);
+    historyPage_->addWidget(away);
+    return historyPage_;
+}
+
+void ChannelAnalyzer::setHistoryInWindow(bool on) {
+    if (on && !historyWin_) {
+        historyWin_ = new QWidget(this, Qt::Window);  // se cierra con el analizador
+        auto *wl = new QVBoxLayout(historyWin_);
+        wl->setContentsMargins(0, 0, 0, 0);
+        historyWin_->resize(1000, 720);
+        historyWin_->installEventFilter(this);
+    }
+    if (on) {
+        historyWin_->layout()->addWidget(history_);
+        historyWin_->setWindowTitle(historyTitle());
+        historyWin_->show();
+        historyWin_->raise();
+        historyWin_->activateWindow();
+        historyPage_->setCurrentIndex(1);
+    } else {
+        historyHost_->layout()->addWidget(history_);
+        if (historyWin_) historyWin_->hide();
+        historyPage_->setCurrentIndex(0);
+    }
+    history_->show();
+    history_->setInWindow(on);
+    history_->refreshPilots();
+}
+
+QString ChannelAnalyzer::historyTitle() const {
+    return tr("Race history") + QStringLiteral(" · ") + QLatin1String(kAppName);
+}
+
+bool ChannelAnalyzer::historyShown() const {
+    return tabs_->currentIndex() == 2 || (historyWin_ && historyWin_->isVisible());
+}
+
+bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
+    if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
+        setHistoryInWindow(false);
+    return QWidget::eventFilter(o, e);
 }
 
 void ChannelAnalyzer::updateHistoryTab(int events) {
@@ -2274,7 +2408,7 @@ void ChannelAnalyzer::updateRace() {
     raceAdvice_->setText(raceAdviceText(allOk));
     if (raceOn_) {
         history_->syncHealth(race_.health());
-        if (tabs_->currentIndex() == 2) history_->refreshPilots();  // su video, en vivo
+        if (historyShown()) history_->refreshPilots();  // su video, en vivo
     }
     raceAdvice_->setStyleSheet(moves_.empty() ? QString() : QStringLiteral("color:%1;").arg(kBadColour.name()));
     applyBtn_->setText(moves_.size() > 1 ? tr("Apply all (%1)").arg(moves_.size()) : tr("Apply"));
@@ -2314,9 +2448,12 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
                  tr("Applied: its tracking starts again on the new channel."), m.from);
         pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero};
         race_.moved(m.from, m.to);
+        if (evidence_.open(m.from)) history_->episodeEnded(m.from, evidence_.episodes(m.from) - 1);  // canal nuevo
+        evidence_.moved(m.from);
         any = true;
     }
     if (!any) return;
+    updateShots();  // los canales nuevos
     moves_.clear();
     savePins();
     updateAir();

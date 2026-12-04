@@ -4,6 +4,7 @@
 // espectro cada segundo y un barrido tarda ~3 s), parar y volver a empezar con la respuesta del backend en cola, y el
 // auto-inicio y fin automatico de la carrera con su aviso. Usa su propio .ini (carpeta temporal).
 #include <QApplication>
+#include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QLabel>
@@ -15,6 +16,7 @@
 #include <string>
 
 #include "analyzer_driver.h"
+#include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
 #include "wifi_scanner.h"
@@ -32,6 +34,7 @@ class FakeBackend : public Backend {
 public:
     bool queued = true;
     int starts = 0, stops = 0;
+    QVector<QPair<double, double>> shots;  // setSurveyShots
     QString name() const override { return QStringLiteral("fake"); }
     void openDevice() override {}
     void closeDevice() override {}
@@ -40,6 +43,7 @@ public:
     void watch(double) override {}
     void stop() override {}
     void startSurvey(double, double) override { starts++; }
+    void setSurveyShots(const QVector<QPair<double, double>> &bands) override { shots = bands; }
     void stopSurvey() override {
         stops++;
         if (queued) QTimer::singleShot(0, this, [this] { emit surveyStopped(); });
@@ -97,6 +101,13 @@ SurveyData withWifi(int sweeps, const QVector<double> &wifi) {
     return d;
 }
 
+// una imagen de video de un piloto analogico, como las de la comprobacion de su video (Backend::setSurveyShots)
+PilotShot shot(double mhz, double snr) {
+    QImage img(720, 480, QImage::Format_RGBX8888);
+    img.fill(QColor::fromHsv(int(snr * 10) % 360, 200, 200));
+    return PilotShot{mhz, float(snr), img};
+}
+
 void open(FakeBackend &b) {
     RadioStatus s;
     s.open = true;
@@ -109,6 +120,9 @@ int main(int argc, char **argv) {
     QTemporaryDir ini;
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini.path());
     QApplication app(argc, argv);
+    // los informes que se guardan solos al acabar cada carrera, aqui y no en los Documentos del usuario
+    QTemporaryDir reports;
+    appSettings().setValue("history/autosaveDir", reports.path());
 
     {
         // ritmo: el espectro llega cada segundo, a medio barrido; el seguimiento y la recomendacion van por barrido
@@ -518,6 +532,276 @@ int main(int argc, char **argv) {
               "cursor: MHz, canales cerca y dB medios y de pico");
         check(SpectrumView::cursorText(5990, cells) == QStringList{QStringLiteral("5990 MHz")},
               "cursor: sin canal cerca ni medida, solo los MHz");
+    }
+    {
+        // la SNR de un piloto medido a principio del barrido cuenta: el seguimiento va al acabar el barrido, cuando
+        // su medida ya tiene unos segundos. Medido con el adaptador (2026-12-03): barridos de ~7,7 s, R1 en el
+        // segundo paso, "SNR 0 / 0 dB" toda la carrera aunque la radio lo listaba a 53, 47, 21 y 39 dB
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 1, 0);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        w.setTimeForTest(0);
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr) {
+            w.setTimeForTest(8.0 * (sw + 1));
+            Pilot r1 = pilot(kR1, snr);
+            r1.ageS = 6;  // medido 6 s antes de acabar el barrido
+            SurveyData d = survey(sw++, {r1});
+            d.shots = {shot(kR1, snr)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(30);
+        sweep(30);
+        sweep(8);
+        const QStringList p = drive::pictures(w);
+        std::printf("    %s\n", qPrintable(p.join(QStringLiteral("\n    "))));
+        check(p.size() == 1 && p[0].startsWith(QStringLiteral("R1 | Weak video: picture | SNR 8 dB")),
+              "SNR medida a principio del barrido: su empeoramiento sale, con imagen");
+    }
+    {
+        // prueba visual: con la carrera en marcha se piden imagenes; una por empeoramiento, la del peor momento
+        QTemporaryDir out;  // su informe, que se guarda solo al pararla
+        appSettings().setValue("history/autosaveDir", out.path());
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        check(b.shots.isEmpty(), "imagenes: sin carrera no se piden");
+        drive::setRace(w, true);
+        // las de los fijados, cada uno en su canal (R1 5658, R3 5732)
+        const auto covers = [&](double mhz) {
+            return std::any_of(b.shots.begin(), b.shots.end(),
+                               [&](const auto &x) { return mhz >= x.first && mhz <= x.second; });
+        };
+        check(b.shots.size() == 2 && covers(kR1) && covers(kR3) && !covers(kR6),
+              "imagenes: con la carrera en marcha se piden al backend, solo de los fijados");
+        int sw = 0;
+        // un barrido con R1 bien y R3 con esta SNR; withShot: llega una imagen de cada uno
+        const auto sweep = [&](double snr3, bool withShot = true) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            if (withShot) d.shots = {shot(kR1, 25), shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(45);
+        sweep(45);
+        check(drive::pictures(w).isEmpty(), "imagenes: con buen video no se guarda ninguna");
+        sweep(9);
+        QStringList p = drive::pictures(w);
+        std::printf("    %s\n", qPrintable(p.join(QStringLiteral("\n    "))));
+        check(p.size() == 1 && p[0].startsWith(QStringLiteral("R3 | Weak video: picture | SNR 9 dB")),
+              "imagenes: R3 empeora -> su imagen en el Historial");
+        sweep(10);
+        p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 9 dB")), "imagenes: una menos mala no la cambia");
+        sweep(6, false);
+        sweep(6);
+        p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 6 dB")),
+              "imagenes: una peor la sustituye, en el mismo evento");
+        sweep(45);
+        sweep(8);
+        p = drive::pictures(w);
+        check(p.size() == 2 && p[1].contains(QStringLiteral("SNR 8 dB")),
+              "imagenes: se recupera y vuelve a empeorar -> otra imagen");
+        drive::setRace(w, false);
+        check(b.shots.isEmpty(), "imagenes: parada la carrera ya no se piden");
+        // el informe (el que se guarda solo al pararla): cada empeoramiento con su imagen, de que hora a que hora
+        const QStringList html = drive::filesIn(out.path(), QStringLiteral("html"));
+        QFile f(QDir(out.path()).filePath(html.value(0)));
+        const bool read = html.size() == 1 && f.open(QIODevice::ReadOnly);
+        const QString rep = read ? QString::fromUtf8(f.readAll()) : QString();
+        appSettings().setValue("history/autosaveDir", reports.path());
+        check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
+        const QRegularExpression span(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}"));
+        check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
+        check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),
+              "informe: el que no se recupero antes de parar, hasta el final");
+    }
+    {
+        // el Historial en una ventana aparte (mas sitio para las imagenes), y de vuelta a su pestana
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        drive::showHistory(w);
+        check(drive::historyWhere(w) == 0, "historial: en su pestana");
+        drive::toggleHistoryWindow(w);
+        check(drive::historyWhere(w) == 1, "historial: su boton lo abre en una ventana aparte");
+        check(drive::find<QLabel>(&w, "historyElsewhere")->isVisibleTo(&w),
+              "historial: en la pestana, el aviso de que esta en otra ventana");
+        drive::toggleHistoryWindow(w);
+        check(drive::historyWhere(w) == 0, "historial: el mismo boton lo devuelve a la pestana");
+        drive::toggleHistoryWindow(w);
+        drive::find<QWidget>(&w, "history")->window()->close();
+        check(drive::historyWhere(w) == 0, "historial: cerrar su ventana lo devuelve a la pestana");
+        drive::toggleHistoryWindow(w);
+        drive::find<QPushButton>(&w, "historyBack")->click();
+        check(drive::historyWhere(w) == 0, "historial: el boton del aviso tambien");
+    }
+    {
+        // Limpiar historial en pleno empeoramiento: su siguiente imagen se guarda (la de antes se ha ido)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr3) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        sweep(6);
+        drive::showHistory(w, true);
+        check(drive::pictures(w).size() == 1, "limpiar en carrera: antes, la imagen de R3");
+        drive::clearHistory(w, true);
+        sweep(9);  // sigue degradado, menos que antes
+        const QStringList p = drive::pictures(w);
+        check(p.size() == 1 && p[0].contains(QStringLiteral("SNR 9 dB")),
+              "limpiar en carrera: sigue degradado -> su imagen otra vez, aunque sea menos mala");
+    }
+    {
+        // una imagen peor del mismo empeoramiento: su aviso pasa al final de la cronologia (con su hora nueva)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        int sw = 0;
+        const auto sweep = [&](double snr3) {
+            SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, snr3)});
+            d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        };
+        for (int k = 0; k < 9; k++) sweep(45);
+        sweep(9);   // barrido 9: la imagen
+        sweep(9);   // barrido 10 (race::kMinSweeps): los primeros avisos del seguimiento
+        sweep(6);   // barrido 11: una peor
+        drive::showHistory(w, true);
+        const QStringList h = drive::history(w);
+        const int pic = int(h.indexOf(QStringLiteral("Weak video: picture")));
+        const int ok = int(h.indexOf(QStringLiteral("OK")));
+        std::printf("    %s\n", qPrintable(h.join(QStringLiteral(" | "))));
+        check(pic >= 0 && ok >= 0 && pic > ok, "imagen peor: su aviso, detras de los que llegaron entre medias");
+    }
+    {
+        // una imagen que llega a medio barrido y no se ha usado no pasa a la carrera nueva (otros fijados)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(0, {pilot(kR1), pilot(kR3)}));
+        SurveyData mid = survey(0, {pilot(kR1), pilot(kR3, 6)});  // el mismo barrido: aun no cuenta
+        mid.shots = {shot(kR3, 6)};
+        emit b.surveyUpdated(mid);
+        emit drive::view(w)->pinToggled(QStringLiteral("R6"), false);  // otros fijados: otra carrera
+        emit b.surveyUpdated(survey(1, {pilot(kR1), pilot(kR3, 8), pilot(kR6)}));  // R3 degradado, sin imagen
+        drive::showHistory(w, true);
+        check(drive::raceOn(w) && drive::pictures(w).isEmpty(),
+              "carrera nueva: no se usa una imagen de la anterior que no se llego a usar");
+    }
+    {
+        // imagenes pedidas: cambian con los fijados en plena carrera; HDZero no tiene
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 1, 1);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("hdz:R6")});
+        drive::start(w);
+        drive::setRace(w, true);
+        const auto covers = [&](double mhz) {
+            return std::any_of(b.shots.begin(), b.shots.end(),
+                               [&](const auto &x) { return mhz >= x.first && mhz <= x.second; });
+        };
+        check(b.shots.size() == 1 && covers(kR1), "imagenes: solo de los analogicos fijados (HDZero no tiene)");
+        // como el usuario en la grafica (clic derecho): fijar R3 y quitar R1, sin parar la carrera
+        emit drive::view(w)->pinToggled(QStringLiteral("R3"), false);
+        emit drive::view(w)->pinToggled(QStringLiteral("R1"), false);
+        check(drive::raceOn(w) && b.shots.size() == 1 && covers(kR3) && !covers(kR1),
+              "imagenes: cambian los fijados en plena carrera, cambian las pedidas");
+    }
+    {
+        // Copiar como texto: la carrera elegida arriba (como el informe); Limpiar historial: pregunta antes
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.show();
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        int sw = 0;
+        for (int race = 0; race < 2; race++) {  // dos carreras de 3 barridos
+            drive::setRace(w, true);
+            for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(sw++, {pilot(kR1), pilot(kR3)}));
+            drive::setRace(w, false);
+        }
+        drive::showHistory(w, true);
+        const int all = drive::history(w).size();
+        drive::chooseRace(w, 1);
+        const int one = drive::history(w).size();
+        const QStringList copied = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        std::printf("    todas: %d eventos; carrera 1: %d; copiados: %d\n", all, one, int(copied.size()));
+        check(one > 0 && one < all && copied.size() == one, "copiar: solo la carrera elegida arriba");
+        drive::chooseRace(w, 0);
+        check(drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts).size() == all,
+              "copiar: con todas elegidas, todas");
+        check(drive::clearHistory(w, false) && drive::history(w).size() == all,
+              "limpiar: pregunta antes; con No no se pierde nada");
+        check(drive::clearHistory(w, true) && drive::history(w).isEmpty(), "limpiar: con Si se limpia");
+    }
+    {
+        // autoguardado: al acabar cada carrera, su informe (por defecto) y, si se marca, sus datos (CSV e imagenes)
+        QTemporaryDir out;
+        appSettings().setValue("history/autosaveDir", out.path());
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        int sw = 0;
+        const auto race = [&] {
+            drive::setRace(w, true);
+            for (int k = 0; k < 3; k++) {
+                SurveyData d = survey(sw++, {pilot(kR1), pilot(kR3, k == 1 ? 6 : 45)});
+                d.shots = {shot(kR3, k == 1 ? 6 : 45)};
+                emit b.surveyUpdated(d);
+            }
+            drive::setRace(w, false);
+        };
+        check(drive::autosaveOption(w, "autosaveReport")->isChecked() &&
+                  !drive::autosaveOption(w, "autosaveCsv")->isChecked(),
+              "autoguardado: por defecto, el informe si y los datos no");
+        race();
+        QStringList html = drive::filesIn(out.path(), QStringLiteral("html"));
+        check(html.size() == 1 && drive::filesIn(out.path(), QStringLiteral("csv")).isEmpty(),
+              "autoguardado: al parar la carrera, su informe (sin datos)");
+        QFile f(QDir(out.path()).filePath(html.value(0)));
+        check(f.open(QIODevice::ReadOnly) && f.readAll().contains("data:image/jpeg;base64,"),
+              "autoguardado: el informe, con la imagen del video flojo");
+        drive::autosaveOption(w, "autosaveCsv")->trigger();
+        race();
+        html = drive::filesIn(out.path(), QStringLiteral("html"));
+        const QStringList csv = drive::filesIn(out.path(), QStringLiteral("csv"));
+        std::printf("    %s\n", qPrintable((html + csv).join(QStringLiteral(", "))));
+        check(html.size() == 2 && csv.size() == 1, "autoguardado: marcados los datos, la carrera 2 con informe y CSV");
+        check(!QDir(out.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty(),
+              "autoguardado: las imagenes del CSV, en su carpeta");
+        check(appSettings().value("history/autosaveCsv").toBool(), "autoguardado: lo marcado se recuerda");
+        drive::autosaveOption(w, "autosaveReport")->trigger();
+        drive::autosaveOption(w, "autosaveCsv")->trigger();
+        race();
+        check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2, "autoguardado: sin nada marcado, nada");
+        appSettings().remove("history");
+        appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana
