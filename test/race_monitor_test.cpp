@@ -52,15 +52,16 @@ const std::vector<Candidate> kRace{R1, R3, R6, R8};  // reparto tipico de 4 en R
 
 std::vector<Candidate> raceband() { return {R1, R2, R3, R4, R5, R6, R7, R8}; }
 
-// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno
+// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno. averaged: de
+// cuantos barridos es la media del espectro (el analizador pasa la de los ultimos N: su "Recordar")
 using Scene = std::function<void(int, std::vector<Bin> &, std::vector<Signal> &, std::vector<Wifi> &)>;
-void run(race::Monitor &m, int n, const Scene &scene) {
+void run(race::Monitor &m, int n, const Scene &scene, int averaged = 1) {
     for (int sw = 0; sw < n; sw++) {
         auto b = flat();
         std::vector<Signal> now;
         std::vector<Wifi> wifi;
         scene(sw, b, now, wifi);
-        m.update(b, now, wifi);
+        m.update(b, averaged, now, wifi);
     }
 }
 // los cuatro de kRace volando con esta SNR
@@ -202,6 +203,30 @@ int main() {
         const auto mv = m.suggest(raceband(), {});
         show(mv, m);
         check(!mv, "cortes con el canal limpio: no recomienda cambiar de canal");
+    }
+    {
+        // su video se pierde (VTX tapado, medido con el adaptador 2026-12-04): la radio deja de listar a R1 a los 3
+        // barridos, pero la media del espectro (de 20) aun lleva su portadora. Eso es suyo, no interferencia de su
+        // canal: con ella se recomendaba "R1 -> R2 (+7 dB), Interferencia o Wi-Fi en su canal"
+        const std::vector<Candidate> pins{R1};
+        race::Monitor m;
+        m.start(pins);
+        run(m, 12, [](int sw, auto &b, auto &now, auto &) {
+            if (sw < 5) fly(b, now, 5658, 35);
+            else add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);  // ya no se lista, su media sigue ahi
+        }, 20);
+        std::printf("  R1 se pierde, su portadora sigue en la media:\n");
+        show(m);
+        check(m.health()[0].channel_cost < 2, "un fijado que deja de verse: su senal en la media no es interferencia");
+        check(!m.suggest(raceband(), {}), "y no se recomienda moverlo de canal por ella");
+        // pasado lo que abarca la media, lo que haya en su canal ya no es suyo: cuenta
+        race::Monitor m2;
+        m2.start(pins);
+        run(m2, 30, [](int sw, auto &b, auto &now, auto &) {
+            if (sw < 5) fly(b, now, 5658, 35);
+            else if (sw >= 10) add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);
+        }, 5);
+        check(m2.health()[0].channel_cost > 3, "lo que hay en su canal mas alla de la media: cuenta");
     }
     {
         // SNR que va y viene: la mediana entre medias, el percentil 10 en lo peor

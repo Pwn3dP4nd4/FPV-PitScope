@@ -6,7 +6,8 @@
 // (compatible con los demas fijados), se recomienda moverlo.
 //
 // Lo que no se puede ver: la interferencia que cae justo debajo de la portadora de un piloto que esta emitiendo
-// (se quita con su senal). Se ve en los barridos en que ese piloto no esta, en las redes WiFi recordadas
+// (se quita con su senal). Se ve en los barridos en que ese piloto no esta (pasado lo que abarca la media del
+// espectro, que aun lleva su senal), en las redes WiFi recordadas
 // (advisor::WifiMemory) y en lo que asoma fuera de su ancho. Una SNR baja con el canal limpio no se arregla
 // cambiando de canal (antena, potencia, distancia): ahi no se recomienda mover. Mientras el piloto de un fijado no
 // ha salido, una senal ajena del mismo sistema a menos de kMatchMhz de su canal se toma por el (con dos, la mas
@@ -109,11 +110,13 @@ class Monitor {
    public:
     // Empieza (o vuelve a empezar) con estos canales fijados; borra lo apuntado
     void start(const std::vector<advisor::Candidate> &pinned);
-    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro); now: lo que esta en el aire,
+    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro), media de los ultimos averaged
+    // barridos: la senal de un fijado que deja de verse se sigue quitando mientras puede estar en esa media (es
+    // suya, no interferencia de su canal); now: lo que esta en el aire,
     // con su snr_db, fijados y ajenos mezclados (el analizador pasa los vistos hace poco, kRaceHoldS en
     // src/channel_analyzer.cpp: los pilotos se miden menos a menudo que el espectro); wifi: las redes a tener en
     // cuenta (WifiMemory::known)
-    void update(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &now,
+    void update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
                 const std::vector<advisor::Wifi> &wifi);
     // El piloto de health()[i] se ha cambiado al canal c: lo suyo vuelve a empezar, lo de los demas sigue. Hasta
     // que aterrice y cambie, su senal en el canal viejo es suya (leaving()), no la de un intruso
@@ -148,6 +151,11 @@ class Monitor {
     std::vector<int> first_, last_;          // barrido (indice local) de la primera / ultima vez que se vio, -1
     std::vector<double> cost_sum_;           // suma de channel_cost
     std::vector<advisor::Bin> last_bins_;    // ultimo espectro, con los fijados vistos quitados
+    struct Held {
+        advisor::Signal s;  // la ultima senal de su piloto
+        int seen;           // barrido (sweeps_) en que se vio
+    };
+    std::vector<std::optional<Held>> held_;  // por fijado: su piloto, para quitarlo de la media si deja de verse
     std::vector<advisor::Signal> foreign_;   // senales ajenas del ultimo barrido
     struct Recent {
         advisor::Signal s;

@@ -62,6 +62,7 @@ void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     first_.assign(n, -1);
     last_.assign(n, -1);
     cost_sum_.assign(n, 0);
+    held_.assign(n, std::nullopt);
     last_bins_.clear();
     foreign_.clear();
     recent_.clear();
@@ -78,6 +79,7 @@ void Monitor::reset(size_t i) {
     snr_[i].clear();
     first_[i] = last_[i] = -1;
     cost_sum_[i] = 0;
+    held_[i].reset();  // lo que deja en el canal viejo lo lleva leaving_
 }
 
 std::vector<int> Monitor::match_pilots(const std::vector<advisor::Signal> &now) const {
@@ -190,7 +192,7 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     if (span > 0) h.quality -= kLostCost * static_cast<float>(h.lost) / static_cast<float>(span);
 }
 
-void Monitor::update(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &now,
+void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
                      const std::vector<advisor::Wifi> &wifi) {
     sweeps_++;
     const std::vector<int> pilot = match_pilots(now);
@@ -201,6 +203,14 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, const std::vector<ad
     last_bins_ = bins;
     for (size_t s = 0; s < now.size(); s++)
         if (own[s]) advisor::mask_signal(last_bins_, now[s], now);  // el nivel de alrededor, sin otras senales
+    // un fijado que ha dejado de verse (la radio lo deja de listar a los 3 barridos sin video): su senal sigue en la
+    // media del espectro hasta averaged barridos despues. Medido (2026-12-04, R1 tapado): sin quitarla, su canal
+    // costaba 7,6 dB en el barrido 10 y se recomendaba moverlo a R2 por "interferencia"
+    for (size_t i = 0; i < held_.size(); i++) {
+        if (pilot[i] >= 0) held_[i] = Held{now[pilot[i]], sweeps_};
+        else if (held_[i] && sweeps_ - held_[i]->seen < averaged) advisor::mask_signal(last_bins_, held_[i]->s, now);
+        else held_[i].reset();
+    }
     foreign_.clear();
     for (size_t s = 0; s < now.size(); s++)
         if (!own[s]) foreign_.push_back(now[s]);
