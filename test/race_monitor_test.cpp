@@ -229,6 +229,22 @@ int main() {
         check(m2.health()[0].channel_cost > 3, "lo que hay en su canal mas alla de la media: cuenta");
     }
     {
+        // lo mismo, pero antes de perderse se le vio flojo (SNR 7, medido: 17:15:31, lock 0,65): la media aun lleva
+        // sus bandas laterales de cuando estaba a 44 dB, y con el anillo de alrededor sobre ellas su canal costaba
+        // 3 dB ("Interferencia o Wi-Fi en su canal"). Se quita con la SNR mas alta que puede estar en la media
+        race::Monitor m;
+        m.start({R1});
+        run(m, 14, [](int sw, auto &b, auto &now, auto &) {
+            add_block(b, 5658 - 40, 5658 + 40, 14, 14, 1);  // sus bandas laterales (~30 dB por debajo)
+            if (sw < 5) fly(b, now, 5658, 44);
+            else if (sw < 7) fly(b, now, 5658, 7);
+            else add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);
+        }, 20);
+        std::printf("  R1 fuerte, luego flojo, luego se pierde:\n");
+        show(m);
+        check(m.health()[0].channel_cost < 2, "visto flojo antes de perderse: sus bandas laterales tampoco cuentan");
+    }
+    {
         // SNR que va y viene: la mediana entre medias, el percentil 10 en lo peor
         race::Monitor m;
         m.start(kRace);

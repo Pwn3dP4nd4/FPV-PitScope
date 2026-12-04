@@ -206,10 +206,21 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const 
     // un fijado que ha dejado de verse (la radio lo deja de listar a los 3 barridos sin video): su senal sigue en la
     // media del espectro hasta averaged barridos despues. Medido (2026-12-04, R1 tapado): sin quitarla, su canal
     // costaba 7,6 dB en el barrido 10 y se recomendaba moverlo a R2 por "interferencia"
+    // Se quita con la SNR mas alta que aun puede estar en la media: visto flojo justo antes (medido: SNR 6,7, lock
+    // 0,65), el anillo de mask_signal caia en las bandas laterales de cuando estaba a 44 dB y su canal costaba 3 dB
     for (size_t i = 0; i < held_.size(); i++) {
-        if (pilot[i] >= 0) held_[i] = Held{now[pilot[i]], sweeps_};
-        else if (held_[i] && sweeps_ - held_[i]->seen < averaged) advisor::mask_signal(last_bins_, held_[i]->s, now);
-        else held_[i].reset();
+        auto &h = held_[i];
+        if (pilot[i] >= 0) {
+            const advisor::Signal &p = now[pilot[i]];
+            const bool peak = !h || sweeps_ - h->peak_seen >= averaged || p.snr_db >= h->peak;
+            h = peak ? Held{p, sweeps_, p.snr_db, sweeps_} : Held{p, sweeps_, h->peak, h->peak_seen};
+        } else if (h && sweeps_ - h->seen >= averaged) {
+            h.reset();
+        }
+        if (!h) continue;
+        advisor::Signal m = h->s;
+        m.snr_db = h->peak;
+        advisor::mask_signal(last_bins_, m, now);
     }
     foreign_.clear();
     for (size_t s = 0; s < now.size(); s++)

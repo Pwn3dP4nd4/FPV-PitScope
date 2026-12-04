@@ -154,6 +154,8 @@ class Monitor {
     struct Held {
         advisor::Signal s;  // la ultima senal de su piloto
         int seen;           // barrido (sweeps_) en que se vio
+        float peak;         // la SNR mas alta que puede estar aun en la media (sus bandas laterales llegan mas lejos)
+        int peak_seen;      // barrido en que se midio
     };
     std::vector<std::optional<Held>> held_;  // por fijado: su piloto, para quitarlo de la media si deja de verse
     std::vector<advisor::Signal> foreign_;   // senales ajenas del ultimo barrido
