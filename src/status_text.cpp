@@ -46,8 +46,8 @@ QString devInfo(const RadioStatus &s) {
              .arg(s.fps, 0, 'f', 1) + QLatin1Char('\n');
     t += T::tr("dropped: %1  restarts: %2").arg(s.dropped).arg(s.restarts);
     if (s.hdzero)
-        t += QLatin1Char('\n') + T::tr("HDZero: EVM %1 dB  late banks: %2  damaged: %3")
-                                     .arg(s.evmDb, 0, 'f', 1).arg(s.lateBanks).arg(s.damagedBanks);
+        t += QLatin1Char('\n') + T::tr("HDZero: EVM %1 dB  late banks: %2  missing packets: %3")
+                                     .arg(s.evmDb, 0, 'f', 1).arg(s.lateBanks).arg(s.missingPackets);
     return t;
 }
 

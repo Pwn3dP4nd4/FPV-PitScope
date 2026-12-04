@@ -346,10 +346,11 @@ The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZer
    channel's frequency, always at **40 MS/s** (its 27 MHz do not fit in 20, so it needs a USB 3 port), 960 × 720 at
    60 frames/s, with antenna A only and without the OSD. The gain is fixed: the one chosen in developer mode or, on
    AGC, it follows the signal level (`src/radio/hdz_gain.h`, from 12 dB). Windows' USB makes the chip finish some
-   banks late or cut them short at 40 MS/s, and each one used to restart the stream: with **soft_deadline**
-   (`cmake/kepyur_patches.cmake`, set `soft`, from an unmerged wifi-sdr pull request) they are delivered marked
-   instead. **Measured** (2026-12-02, one PC, adapter on the chipset's USB controller, 20 s per test): 3 % of the
-   samples and 66 restarts without it, 99 % and none with it; one HDZero VTX on R1 at 3 m and 25 mW: 299 pictures
+   banks late or cut them short at 40 MS/s, and each one used to restart the stream: wifi-sdr now delivers them
+   instead (since kepyur 2c27910, wifi-sdr 7619def; the missing parts as zeros), in any continuous 40 MS/s stream,
+   analog and the analyser included. **Measured** with this app's earlier version of the same idea (2026-12-02, one
+   PC, adapter on the chipset's USB controller, 20 s per test): 3 % of the samples and 66 restarts without it, 99 %
+   and none with it; upstream's version has not been tested with this app and the adapter yet; one HDZero VTX on R1 at 3 m and 25 mW: 299 pictures
    in 5 s (59 per second), EVM −24 dB, the damaged ones where the late banks were. Snapshots and MP4 recording work
    at 960 × 720 and 60 frames/s. If no picture comes, the signal may be too strong: 60 cm away at 200 mW it never
    showed a picture.
@@ -361,7 +362,7 @@ The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZer
 Known limits of the video: tested with **one VTX, on R1, on one PC**, with a test program and recordings; in this
 app with the adapter, still to be tested. Every picture has scattered coloured specks, also with a clean signal and
 away from the late banks: the cause is unknown (decoder or VTX mode). On this PC's other USB controller (the CPU's),
-an earlier test at 40 MS/s had about 2 "no packet" stalls a second, which soft_deadline does not cover; that day
+an earlier test at 40 MS/s had about 2 "no packet" stalls a second, which delivering late banks does not cover; that day
 other tests also had them until the adapter was replugged, so the port may not be the cause. One thread decodes at
 about 1.7-1.9 × real time on a Ryzen 7 3800X; a slower PC may drop pictures.
 

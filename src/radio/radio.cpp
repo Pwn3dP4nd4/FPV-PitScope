@@ -231,8 +231,6 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
   s.freq = hz;
   s.rate_sel = rate_sel;
   s.wide = true;
-  // HDZero: a late or cut-short bank costs one picture, a restart ~150 ms; analog keeps the strict stream
-  s.soft_deadline = hdzero;
   if (hdzero) {  // never the chip's AGC (kepyur): the fixed gain chosen, or HdzGain's
     std::lock_guard<std::mutex> l(_m);
     s.allow_gapped = false;
@@ -474,9 +472,9 @@ void Radio::account_load(std::chrono::steady_clock::time_point t0) {
     const HdzWatch::Stats h = _hdz->stats();
     const wsdr::RxStatus rs = _rx ? _rx->status() : wsdr::RxStatus{};
     KP_LOGI("status: watch %.1f MHz HDZero, cpu dsp %.0f%%, dropped usb %llu queue %llu, restarts %llu, late %llu "
-            "damaged %llu, %s evm %.1f dB fps %.0f frames %llu dropped %llu, gain %.0f dB level %.0f", _watch_hz / 1e6,
+            "missing %llu, %s evm %.1f dB fps %.0f frames %llu dropped %llu, gain %.0f dB level %.0f", _watch_hz / 1e6,
             _load * 100, (unsigned long long)_dropped.load(), (unsigned long long)h.queue_dropped,
-            (unsigned long long)rs.restarts, (unsigned long long)rs.late_banks, (unsigned long long)rs.damaged_banks,
+            (unsigned long long)rs.restarts, (unsigned long long)rs.late_banks, (unsigned long long)rs.missing_packets,
             h.locked ? "locked" : "searching", h.evm_db, h.fps, (unsigned long long)h.frames,
             (unsigned long long)h.dropped, _hdz_gain_db, _hdz_level);
   } else if (_status_ticks % 5 == 0 && _mode == Mode::Watch)
@@ -1181,7 +1179,7 @@ std::string Radio::status_json() {
     << ",\"watch_msps\":" << (_mode == Mode::Watch ? wsdr::Receiver::rate_of(_req_rate) / 1e6 : 0)
     << ",\"fallback\":" << (_fallback ? "true" : "false")
     << ",\"kind\":" << (_watch_kind == VideoKind::Hdzero ? "\"hdzero\"" : "\"analog\"")
-    << ",\"late_banks\":" << rs.late_banks << ",\"damaged_banks\":" << rs.damaged_banks;
+    << ",\"late_banks\":" << rs.late_banks << ",\"missing_packets\":" << rs.missing_packets;
   if (_mode == Mode::Watch && _snr_db >= 0) o << ",\"snr_db\":" << _snr_db;
   if (_mode == Mode::Scan) o << ",\"scan_step\":" << _step << ",\"scan_steps\":" << _plan.size();
   if (_survey) o << ",\"survey\":true,\"sweeps\":" << _grid.sweeps();

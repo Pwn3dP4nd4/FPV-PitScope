@@ -6,7 +6,7 @@
 //   radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] [--rate 1|2]
 //             [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] [--usb2] [--hdzero]
 //             [--gain DB] [-v]
-//   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, soft_deadline, ganancia fija); con radio_sim,
+//   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, ganancia fija); con radio_sim,
 //             KP_SIM_CENTRE=<Hz> da el centro de la grabacion (p. ej. 5660e6 para una de R1 hecha con "Grabar IQ")
 //   --gain DB: ganancia fija para ver HDZero (sin ella, la automatica: src/radio/hdz_gain.h); -v escribe el nivel de
 //              cada ventana de ~100 ms
