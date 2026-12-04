@@ -1912,10 +1912,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Los eventos como tabla (CSV) o texto, para abrirlos en una hoja de cálculo; las imágenes van en una carpeta al lado.</translation>
     </message>
     <message>
-        <source>Generate report...</source>
-        <translation>Generar informe...</translation>
-    </message>
-    <message>
         <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
         <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
     </message>
@@ -1968,10 +1964,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
-        <source>All</source>
-        <translation>Todos</translation>
-    </message>
-    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>
@@ -1999,13 +1991,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <source>Sweep %1</source>
         <translation>Barrido %1</translation>
     </message>
-    <message numerus="yes">
-        <source>Race %1 (%2, %n pilot(s))</source>
-        <translation>
-            <numerusform>Carrera %1 (%2, %n piloto)</numerusform>
-            <numerusform>Carrera %1 (%2, %n pilotos)</numerusform>
-        </translation>
-    </message>
     <message>
         <source>The most trouble</source>
         <translation>El que más problemas ha tenido</translation>
@@ -2029,6 +2014,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Which race to show, copy and report: all, or one of them.</source>
         <translation>Qué carrera mostrar, copiar y poner en el informe: todas, o una de ellas.</translation>
+    </message>
+    <message>
+        <source>Report...</source>
+        <translation>Informe...</translation>
     </message>
     <message>
         <source>When each race ends, save automatically:</source>
@@ -2061,6 +2050,24 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Race %1 saved automatically in %2: %3.</source>
         <translation>Carrera %1 guardada automáticamente en %2: %3.</translation>
+    </message>
+    <message>
+        <source>All races</source>
+        <translation>Todas las carreras</translation>
+    </message>
+    <message numerus="yes">
+        <source>Race %1 · %2–%3 · %n pilot(s)</source>
+        <translation>
+            <numerusform>Carrera %1 · %2–%3 · %n piloto</numerusform>
+            <numerusform>Carrera %1 · %2–%3 · %n pilotos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Race %1 · %2, in progress · %n pilot(s)</source>
+        <translation>
+            <numerusform>Carrera %1 · %2, en marcha · %n piloto</numerusform>
+            <numerusform>Carrera %1 · %2, en marcha · %n pilotos</numerusform>
+        </translation>
     </message>
     <message>
         <source>Its pilot was never seen.</source>

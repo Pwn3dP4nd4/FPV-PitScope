@@ -755,10 +755,22 @@ int main(int argc, char **argv) {
         open(b);
         drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
         drive::start(w);
+        check(!drive::raceChoiceEnabled(w) && drive::raceChoices(w) == QStringList{QStringLiteral("All races")},
+              "historial: sin carreras, nada que elegir");
         int sw = 0;
         for (int race = 0; race < 2; race++) {  // dos carreras de 3 barridos
             drive::setRace(w, true);
             for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(sw++, {pilot(kR1), pilot(kR3)}));
+            if (race == 1) {
+                // la ultima primero; la terminada, de cuando a cuando; la que sigue, en marcha
+                const QStringList c = drive::raceChoices(w);
+                for (const QString &l : c) std::printf("    %s\n", qUtf8Printable(l));
+                const QRegularExpression now(QStringLiteral("^Race 2 · \\d\\d:\\d\\d, in progress · 2 pilot\\(s\\)$"));
+                const QRegularExpression done(QStringLiteral("^Race 1 · \\d\\d:\\d\\d–\\d\\d:\\d\\d · 2 pilot\\(s\\)$"));
+                check(drive::raceChoiceEnabled(w) && c.size() == 3 && c[0] == QStringLiteral("All races") &&
+                          now.match(c[1]).hasMatch() && done.match(c[2]).hasMatch(),
+                      "historial: cada carrera con su numero, de cuando a cuando (o en marcha) y sus pilotos");
+            }
             drive::setRace(w, false);
         }
         drive::showHistory(w, true);

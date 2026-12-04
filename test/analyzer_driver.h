@@ -227,6 +227,14 @@ inline void chooseRace(ChannelAnalyzer &w, int race) {
     c->setCurrentIndex(c->findData(race));
     emit c->activated(c->currentIndex());
 }
+// Lo que se puede elegir arriba en el Historial (los textos del desplegable de carreras), y si se puede
+inline QStringList raceChoices(const ChannelAnalyzer &w) {
+    auto *c = find<QComboBox>(&w, "historyRace");
+    QStringList l;
+    for (int i = 0; i < c->count(); i++) l << c->itemText(i);
+    return l;
+}
+inline bool raceChoiceEnabled(const ChannelAnalyzer &w) { return find<QComboBox>(&w, "historyRace")->isEnabled(); }
 // "Copiar como texto": lo que deja en el portapapeles
 inline QString copyHistory(ChannelAnalyzer &w) {
     find<QPushButton>(&w, "historyCopy")->click();
