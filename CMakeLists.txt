@@ -118,7 +118,11 @@ if(KP_WITH_RADIO)
   # da todos los simbolos de wsdr::Receiver, asi que el receiver.o de wsdrcore no se enlaza.
   #   cmake --build build/msys2 --target radio_sim  ->  radio_sim --scan [--digital] (ver test/radio_sim.cpp)
   find_package(Threads REQUIRED)
-  add_executable(radio_sim EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp src/elrs_advisor.cpp ${_fpv_radio_src} "${KEPYUR_DIR}/native/tools/sim_receiver.cpp")
+  # simgap: sus bancos a huecos van marcados, como los del 8812BU (cmake/kepyur_patches.cmake)
+  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" simgap)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KEPYUR_DIR}/native/tools/sim_receiver.cpp")
+  add_executable(radio_sim EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
+    src/elrs_advisor.cpp ${_fpv_radio_src} "${_kp_out}/native/tools/sim_receiver.cpp")
   target_include_directories(radio_sim PRIVATE src src/radio src/kp_ext)
   target_link_libraries(radio_sim PRIVATE kepyur_dsp hdz_dsp wsdrcore Threads::Threads)
   target_compile_options(radio_sim PRIVATE -O2 -Wall -Wextra)
