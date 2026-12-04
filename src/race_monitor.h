@@ -6,7 +6,8 @@
 // (compatible con los demas fijados), se recomienda moverlo.
 //
 // Lo que no se puede ver: la interferencia que cae justo debajo de la portadora de un piloto que esta emitiendo
-// (se quita con su senal). Se ve en los barridos en que ese piloto no esta, en las redes WiFi recordadas
+// (se quita con su senal). Se ve en los barridos en que ese piloto no esta (pasado lo que abarca la media del
+// espectro, que aun lleva su senal), en las redes WiFi recordadas
 // (advisor::WifiMemory) y en lo que asoma fuera de su ancho. Una SNR baja con el canal limpio no se arregla
 // cambiando de canal (antena, potencia, distancia): ahi no se recomienda mover. Mientras el piloto de un fijado no
 // ha salido, una senal ajena del mismo sistema a menos de kMatchMhz de su canal se toma por el (con dos, la mas
@@ -44,6 +45,23 @@ constexpr int kForeignMemory = 10;
 // El canal que deja un piloto movido (moved): su senal ahi sigue siendo suya (no ajena) hasta que no se la ve en
 // kLeaveSweeps barridos seguidos (ya ha cambiado) o, como mucho, kLeaveMaxSweeps barridos
 constexpr int kLeaveSweeps = 3, kLeaveMaxSweeps = 120;
+// Por debajo de esta SNR (dB) el video de un piloto se tiene por flojo (la tabla de carrera, las fichas de piloto y
+// la prueba visual, src/race_evidence.h). Medido con el adaptador (2026-12-03, NTSC en R1): ~50 con el VTX cerca;
+// con video, 21,6 / 20 / 15,6; a 17,4 ya sin sincronismo. Con 12 no salia nunca un video flojo con su imagen
+constexpr float kLowSnrDb = 25;
+// Un video flojo se da por recuperado cuando su SNR vuelve a pasar de kLowSnrDb + esto (orientativo, sin medida): sin
+// margen, una SNR rondando kLowSnrDb abriria y cerraria un empeoramiento en cada barrido
+constexpr float kRecoverDb = 3;
+
+// Como se ha visto el video de un piloto en un barrido
+enum class Look {
+    Unknown,  // no se ha medido en este barrido (no esta o su SNR es de antes)
+    Bad,      // flojo: SNR por debajo de kLowSnrDb o una senal ajena encima de su canal
+    Fair,     // entre kLowSnrDb y kLowSnrDb + kRecoverDb, sin senales ajenas: ni empeora ni se recupera
+    Good,     // SNR de al menos kLowSnrDb + kRecoverDb, sin senales ajenas
+};
+// La SNR de un barrido y si una senal ajena pisaba su canal -> como se ha visto
+Look look(float snr_db, bool intruder);
 
 struct ChannelHealth {
     advisor::Candidate ch;   // el canal fijado
@@ -59,6 +77,10 @@ struct ChannelHealth {
     float penalty = 0;       // lo atribuible al canal: channel_cost + kIntruderCost * intruders / sweeps
     float quality = 0;       // estimacion del video (dB, mas es mejor):
                              //   snr_low - penalty - kLostCost * lost / (barridos entre la primera y la ultima vez)
+    // el ultimo barrido: como se ha visto su video (si su SNR se ha medido en el) y su nota (dB, menos es peor): la
+    // SNR, con kIntruderCost menos si una senal ajena lo pisaba
+    Look now = Look::Unknown;
+    float now_db = 0;
 };
 
 enum class Cause {
@@ -88,11 +110,13 @@ class Monitor {
    public:
     // Empieza (o vuelve a empezar) con estos canales fijados; borra lo apuntado
     void start(const std::vector<advisor::Candidate> &pinned);
-    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro); now: lo que esta en el aire,
+    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro), media de los ultimos averaged
+    // barridos: la senal de un fijado que deja de verse se sigue quitando mientras puede estar en esa media (es
+    // suya, no interferencia de su canal); now: lo que esta en el aire,
     // con su snr_db, fijados y ajenos mezclados (el analizador pasa los vistos hace poco, kRaceHoldS en
     // src/channel_analyzer.cpp: los pilotos se miden menos a menudo que el espectro); wifi: las redes a tener en
     // cuenta (WifiMemory::known)
-    void update(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &now,
+    void update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
                 const std::vector<advisor::Wifi> &wifi);
     // El piloto de health()[i] se ha cambiado al canal c: lo suyo vuelve a empezar, lo de los demas sigue. Hasta
     // que aterrice y cambie, su senal en el canal viejo es suya (leaving()), no la de un intruso
@@ -127,6 +151,13 @@ class Monitor {
     std::vector<int> first_, last_;          // barrido (indice local) de la primera / ultima vez que se vio, -1
     std::vector<double> cost_sum_;           // suma de channel_cost
     std::vector<advisor::Bin> last_bins_;    // ultimo espectro, con los fijados vistos quitados
+    struct Held {
+        advisor::Signal s;  // la ultima senal de su piloto
+        int seen;           // barrido (sweeps_) en que se vio
+        float peak;         // la SNR mas alta que puede estar aun en la media (sus bandas laterales llegan mas lejos)
+        int peak_seen;      // barrido en que se midio
+    };
+    std::vector<std::optional<Held>> held_;  // por fijado: su piloto, para quitarlo de la media si deja de verse
     std::vector<advisor::Signal> foreign_;   // senales ajenas del ultimo barrido
     struct Recent {
         advisor::Signal s;

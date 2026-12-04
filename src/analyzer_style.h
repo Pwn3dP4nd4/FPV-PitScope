@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "backend.h"  // SpectrumPoint
+#include "race_monitor.h"  // kLowSnrDb
 
 // Lo que comparten la ventana del analizador de 5,8 GHz (src/channel_analyzer.cpp) y su historial de carrera
 // (src/race_history.cpp): colores por sistema, la chincheta de un canal fijado y cuando un video es flojo. El cursor
@@ -39,7 +40,7 @@ inline QColor withAlpha(QColor c, int alpha) {
     return c;
 }
 // seguimiento de carrera: por debajo de esta SNR (dB) el video de un piloto se tiene por flojo
-inline constexpr float kLowSnrDb = 12;
+using race::kLowSnrDb;
 
 // chincheta de un canal fijado: cabeza redonda y punta en at
 inline void drawPin(QPainter &p, QPointF at, const QColor &c) {

@@ -67,10 +67,18 @@ struct SpectrumPoint {
     // para mostrar que parte del espectro se acaba de refrescar
     quint32 seq = 0;
 };
+// Una imagen del video de un piloto analogico, de la comprobacion de su video durante el analisis
+// (Backend::setSurveyShots; fpv::SurveyShot): el ultimo campo que saco el decodificador
+struct PilotShot {
+    double freqMHz = 0;
+    float snrDb = 0;  // la SNR de su senal en ese paso
+    QImage image;     // 720x480 (NTSC) / 720x576 (PAL), RGBX8888
+};
 struct SurveyData {
     QVector<SpectrumPoint> bins;  // por frecuencia, cada 156.25 kHz
     QVector<Pilot> pilots;        // lo que hay en el aire (analogicos y digitales)
     int sweeps = 0;               // barridos completos hasta ahora
+    QVector<PilotShot> shots;     // imagenes nuevas desde la actualizacion anterior (setSurveyShots)
 };
 
 Q_DECLARE_METATYPE(Pilot)
@@ -138,6 +146,10 @@ public slots:
     virtual void stopSurvey() {}
     // Analizador: cuantos barridos recuerda (media deslizante); se aplica al momento
     virtual void setSurveyMemory(int sweeps) { Q_UNUSED(sweeps); }
+    // Analizador: imagenes (SurveyData::shots) de los pilotos analogicos dentro de estas bandas (MHz, de..a: los
+    // canales fijados de la carrera) al comprobar su video; vacio, ninguna. Cuesta algo de CPU y alarga esas
+    // comprobaciones (fpv::Radio::set_survey_shots). Las pide el seguimiento de carrera
+    virtual void setSurveyShots(const QVector<QPair<double, double>> &bands) { Q_UNUSED(bands); }
 
 signals:
     void opened(bool ok, const QString &error);

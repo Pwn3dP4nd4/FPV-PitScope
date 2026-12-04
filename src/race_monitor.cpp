@@ -45,6 +45,11 @@ bool overlaps(const advisor::Signal &s, const advisor::Candidate &c) {
 }
 }  // namespace
 
+Look look(float snr_db, bool intruder) {
+    if (intruder || snr_db < kLowSnrDb) return Look::Bad;
+    return snr_db < kLowSnrDb + kRecoverDb ? Look::Fair : Look::Good;
+}
+
 void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     health_.clear();
     for (const auto &c : pinned) {
@@ -57,6 +62,7 @@ void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     first_.assign(n, -1);
     last_.assign(n, -1);
     cost_sum_.assign(n, 0);
+    held_.assign(n, std::nullopt);
     last_bins_.clear();
     foreign_.clear();
     recent_.clear();
@@ -73,6 +79,7 @@ void Monitor::reset(size_t i) {
     snr_[i].clear();
     first_[i] = last_[i] = -1;
     cost_sum_[i] = 0;
+    held_[i].reset();  // lo que deja en el canal viejo lo lleva leaving_
 }
 
 std::vector<int> Monitor::match_pilots(const std::vector<advisor::Signal> &now) const {
@@ -154,6 +161,7 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     // otra vez en la interferencia del canal (lo que asoma de las que solo estan cerca si cuenta)
     const std::vector<advisor::Bin> *cb = &last_bins_;
     std::vector<advisor::Bin> masked;
+    const int before = h.intruders;
     for (const auto &f : foreign_)
         if (overlaps(f, h.ch)) {
             if (cb == &last_bins_) {
@@ -165,6 +173,10 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
         }
     // sin vecinos (seen vacio): lo que se mide es el canal, no si esta ocupado (los ajenos van en intruders)
     cost_sum_[i] += advisor::rate(h.ch, *cb, {}, wifi).cost;
+    const bool intruder = h.intruders > before;
+    const bool measured = pilot >= 0 && now[pilot].fresh;
+    h.now = measured ? look(now[pilot].snr_db, intruder) : Look::Unknown;
+    h.now_db = measured ? now[pilot].snr_db - (intruder ? kIntruderCost : 0) : 0;
 
     auto v = snr_[i];
     std::sort(v.begin(), v.end());
@@ -180,7 +192,7 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     if (span > 0) h.quality -= kLostCost * static_cast<float>(h.lost) / static_cast<float>(span);
 }
 
-void Monitor::update(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &now,
+void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
                      const std::vector<advisor::Wifi> &wifi) {
     sweeps_++;
     const std::vector<int> pilot = match_pilots(now);
@@ -191,6 +203,25 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, const std::vector<ad
     last_bins_ = bins;
     for (size_t s = 0; s < now.size(); s++)
         if (own[s]) advisor::mask_signal(last_bins_, now[s], now);  // el nivel de alrededor, sin otras senales
+    // un fijado que ha dejado de verse (la radio lo deja de listar a los 3 barridos sin video): su senal sigue en la
+    // media del espectro hasta averaged barridos despues. Medido (2026-12-04, R1 tapado): sin quitarla, su canal
+    // costaba 7,6 dB en el barrido 10 y se recomendaba moverlo a R2 por "interferencia"
+    // Se quita con la SNR mas alta que aun puede estar en la media: visto flojo justo antes (medido: SNR 6,7, lock
+    // 0,65), el anillo de mask_signal caia en las bandas laterales de cuando estaba a 44 dB y su canal costaba 3 dB
+    for (size_t i = 0; i < held_.size(); i++) {
+        auto &h = held_[i];
+        if (pilot[i] >= 0) {
+            const advisor::Signal &p = now[pilot[i]];
+            const bool peak = !h || sweeps_ - h->peak_seen >= averaged || p.snr_db >= h->peak;
+            h = peak ? Held{p, sweeps_, p.snr_db, sweeps_} : Held{p, sweeps_, h->peak, h->peak_seen};
+        } else if (h && sweeps_ - h->seen >= averaged) {
+            h.reset();
+        }
+        if (!h) continue;
+        advisor::Signal m = h->s;
+        m.snr_db = h->peak;
+        advisor::mask_signal(last_bins_, m, now);
+    }
     foreign_.clear();
     for (size_t s = 0; s < now.size(); s++)
         if (!own[s]) foreign_.push_back(now[s]);

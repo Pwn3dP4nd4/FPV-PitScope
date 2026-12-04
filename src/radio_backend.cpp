@@ -8,6 +8,7 @@
 #include <QThread>
 #include <QTimer>
 
+#include <algorithm>
 #include <exception>
 #include <string>
 
@@ -71,6 +72,7 @@ void RadioBackend::ensureObjects() {
         // del OSD. Siempre activo. Con el decodificador anterior costaba ~6 % de un nucleo (medido); con el de
         // kepyur 01109ba no se ha medido, y kepyur da ~60 % mas de CPU al decodificar.
         radio_->set_comb(true);
+        radio_->set_survey_shots(surveyShots_);
     }
 }
 
@@ -256,6 +258,11 @@ void RadioBackend::setSurveyMemory(int sweeps) {
     if (radio_) radio_->set_survey_memory(sweeps);
 }
 
+void RadioBackend::setSurveyShots(const QVector<QPair<double, double>> &bands) {
+    surveyShots_.assign(bands.begin(), bands.end());
+    if (radio_) radio_->set_survey_shots(surveyShots_);
+}
+
 void RadioBackend::stopSurvey() {
     // la ventana espera una respuesta por cada stopSurvey suyo (ChannelAnalyzer::onStopped): tambien si ya estaba
     // parado. Las paradas internas (escanear, ver, adaptador perdido) solo lo llaman con el analizador en marcha
@@ -279,6 +286,11 @@ void RadioBackend::emitSurvey(const QVector<Pilot> &pilots) {
     d.bins.reserve(int(bins.size()));
     for (const auto &b : bins) d.bins.push_back(SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq});
     d.pilots = pilots;
+    for (const auto &s : radio_->survey_shots(lastShotMs_)) {
+        lastShotMs_ = std::max(lastShotMs_, s.t_ms);
+        const QImage img(s.rgbx.data(), s.width, s.height, s.width * 4, QImage::Format_RGBX8888);
+        d.shots.push_back(PilotShot{s.mhz, s.snr_db, img.copy()});  // s.rgbx se va al salir
+    }
     emit surveyUpdated(d);
 }
 

@@ -52,6 +52,14 @@
         <translation>WiFi visto (discontinua: resto de su bloque mientras no se sabe su ancho)</translation>
     </message>
     <message>
+        <source>The history is open in a window of its own.</source>
+        <translation>El historial está abierto en su propia ventana.</translation>
+    </message>
+    <message>
+        <source>Bring it back here</source>
+        <translation>Traerlo aquí</translation>
+    </message>
+    <message>
         <source>Pinned channel (right-click a mark to pin)</source>
         <translation>Canal fijado (clic derecho en una marca para fijar)</translation>
     </message>
@@ -146,6 +154,18 @@
     <message>
         <source>Not measured yet</source>
         <translation>Aún sin medir</translation>
+    </message>
+    <message>
+        <source>SNR %1 dB</source>
+        <translation>SNR %1 dB</translation>
+    </message>
+    <message>
+        <source>someone else on its channel</source>
+        <translation>otro emitiendo en su canal</translation>
+    </message>
+    <message>
+        <source>Race history</source>
+        <translation>Historial de carrera</translation>
     </message>
     <message>
         <source>History</source>
@@ -356,11 +376,11 @@
     </message>
     <message>
         <source>Weak video: not the channel</source>
-        <translation>Vídeo flojo: no es el canal</translation>
+        <translation>Vídeo degradado: no es el canal</translation>
     </message>
     <message>
         <source>Weak video on a clean channel: changing channel would not fix it. Check its antennas, VTX power and distance.</source>
-        <translation>Vídeo flojo con el canal limpio: cambiar de canal no lo arreglaría. Revisa sus antenas, la potencia del VTX y la distancia.</translation>
+        <translation>Vídeo degradado con el canal limpio: cambiar de canal no lo arreglaría. Revisa sus antenas, la potencia del VTX y la distancia.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1797,10 +1817,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Avisos, recomendaciones y cambios de cada carrera desde que se abrió el programa, y un resumen de cada canal al pararla.</translation>
     </message>
     <message>
-        <source>Race:</source>
-        <translation>Carrera:</translation>
-    </message>
-    <message>
         <source>By pilot</source>
         <translation>Por piloto</translation>
     </message>
@@ -1850,27 +1866,91 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
     <message>
         <source>Weak video that is not the channel&apos;s fault (antennas, power, distance), or a signal that would not go away.</source>
-        <translation>Vídeo flojo que no es culpa del canal (antenas, potencia, distancia), o una señal que no se iba.</translation>
+        <translation>Vídeo degradado que no es culpa del canal (antenas, potencia, distancia), o una señal que no se iba.</translation>
     </message>
     <message>
         <source>Channel changes applied.</source>
         <translation>Cambios de canal aplicados.</translation>
     </message>
     <message>
-        <source>Copy</source>
-        <translation>Copiar</translation>
+        <source>Copy as text</source>
+        <translation>Copiar como texto</translation>
     </message>
     <message>
-        <source>Save...</source>
-        <translation>Guardar...</translation>
+        <source>The race chosen above (or all), one line per event, to paste in a message or an e-mail.</source>
+        <translation>La carrera elegida arriba (o todas), una línea por evento, para pegarla en un mensaje o un correo.</translation>
     </message>
     <message>
-        <source>Clear</source>
-        <translation>Borrar</translation>
+        <source>Export...</source>
+        <translation>Exportar...</translation>
+    </message>
+    <message>
+        <source>The events as a table (CSV) or text, to open in a spreadsheet; the pictures go in a folder next to it.</source>
+        <translation>Los eventos como tabla (CSV) o texto, para abrirlos en una hoja de cálculo; las imágenes van en una carpeta al lado.</translation>
+    </message>
+    <message>
+        <source>Generate report...</source>
+        <translation>Generar informe...</translation>
+    </message>
+    <message>
+        <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
+        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
+    </message>
+    <message>
+        <source>Automatic saving: the report and/or the data of each race, when it ends.</source>
+        <translation>Guardado automático: el informe y/o los datos de cada carrera, al acabar.</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Limpiar historial</translation>
+    </message>
+    <message>
+        <source>Removes the events and pictures of the races already finished, and the events so far of the one running (it carries on).</source>
+        <translation>Quita los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
+    </message>
+    <message>
+        <source>Weak video: picture</source>
+        <translation>Vídeo degradado: imagen</translation>
+    </message>
+    <message>
+        <source>Back to the tab</source>
+        <translation>Volver a la pestaña</translation>
+    </message>
+    <message>
+        <source>Open in window</source>
+        <translation>Abrir en ventana</translation>
+    </message>
+    <message>
+        <source>The history in a window of its own: more room for the pictures.</source>
+        <translation>El historial en su propia ventana: más sitio para las imágenes.</translation>
+    </message>
+    <message>
+        <source>Save race report</source>
+        <translation>Guardar el informe de la carrera</translation>
+    </message>
+    <message>
+        <source>Web page (*.html)</source>
+        <translation>Página web (*.html)</translation>
+    </message>
+    <message>
+        <source>Report saved to %1.</source>
+        <translation>Informe guardado en %1.</translation>
+    </message>
+    <message>
+        <source>Double-click to see the picture. It is what the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Doble clic para ver la imagen. Es lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
+    </message>
+    <message>
+        <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
         <source>All</source>
         <translation>Todos</translation>
+    </message>
+    <message>
+        <source>Could not save all of %1 (or its pictures).</source>
+        <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>
     <message>
         <source>Channel changes</source>
@@ -1924,12 +2004,56 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Ningún piloto ha tenido problemas.</translation>
     </message>
     <message>
+        <source>Which race to show, copy and report: all, or one of them.</source>
+        <translation>Qué carrera mostrar, copiar y poner en el informe: todas, o una de ellas.</translation>
+    </message>
+    <message>
+        <source>When each race ends, save automatically:</source>
+        <translation>Al acabar cada carrera, guardar automáticamente:</translation>
+    </message>
+    <message>
+        <source>Its report</source>
+        <translation>Su informe</translation>
+    </message>
+    <message>
+        <source>Its data (CSV and pictures)</source>
+        <translation>Sus datos (CSV e imágenes)</translation>
+    </message>
+    <message>
+        <source>Folder: %1 (change...)</source>
+        <translation>Carpeta: %1 (cambiar...)</translation>
+    </message>
+    <message>
+        <source>Open the folder</source>
+        <translation>Abrir la carpeta</translation>
+    </message>
+    <message>
+        <source>Folder for the race reports</source>
+        <translation>Carpeta para los informes de carrera</translation>
+    </message>
+    <message>
+        <source>Could not create the folder %1.</source>
+        <translation>No se pudo crear la carpeta %1.</translation>
+    </message>
+    <message>
+        <source>Race %1 saved automatically in %2: %3.</source>
+        <translation>Carrera %1 guardada automáticamente en %2: %3.</translation>
+    </message>
+    <message>
         <source>Its pilot was never seen.</source>
         <translation>No se ha visto nunca a su piloto.</translation>
     </message>
     <message>
         <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).</source>
         <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
+    </message>
+    <message>
+        <source>Clear the race history?</source>
+        <translation>¿Limpiar el historial de carrera?</translation>
+    </message>
+    <message>
+        <source>The events and pictures of the finished races go, and the events so far of the one running. It cannot be undone: export it or generate the report first to keep it.</source>
+        <translation>Se quitan los eventos e imágenes de las carreras terminadas, y los eventos hasta ahora de la que está en marcha. No se puede deshacer: para guardarlo, expórtalo o genera el informe antes.</translation>
     </message>
     <message>
         <source>Date</source>
@@ -1948,8 +2072,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Categoría</translation>
     </message>
     <message>
-        <source>Save race history</source>
-        <translation>Guardar el historial de carrera</translation>
+        <source>Export race history</source>
+        <translation>Exportar el historial de carrera</translation>
     </message>
     <message>
         <source>CSV (*.csv);;Text (*.txt)</source>
@@ -1960,8 +2084,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>No se ha podido guardar %1.</translation>
     </message>
     <message>
-        <source>Saved to %1.</source>
-        <translation>Guardado en %1.</translation>
+        <source>Exported to %1.</source>
+        <translation>Exportado a %1.</translation>
     </message>
     <message>
         <source>not seen</source>
@@ -1974,6 +2098,135 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Its pilot has not been seen.</source>
         <translation>Aún no se ha visto a su piloto.</translation>
+    </message>
+</context>
+<context>
+    <name>RaceReport</name>
+    <message>
+        <source>%1 h %2 min</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <source>%1 min %2 s</source>
+        <translation>%1 min %2 s</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Pilot %1</source>
+        <translation>Piloto %1</translation>
+    </message>
+    <message>
+        <source>+%1 to +%2 from the start</source>
+        <translation>+%1 a +%2 desde la salida</translation>
+    </message>
+    <message>
+        <source>%1 – until the end</source>
+        <translation>%1 – hasta el final</translation>
+    </message>
+    <message>
+        <source>from +%1</source>
+        <translation>desde +%1</translation>
+    </message>
+    <message>
+        <source>Worst moment: %1 (+%2, sweep %3), on %4: %5.</source>
+        <translation>Peor momento: %1 (+%2, barrido %3), en %4: %5.</translation>
+    </message>
+    <message>
+        <source>Weak video</source>
+        <translation>Vídeo degradado</translation>
+    </message>
+    <message>
+        <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
+        <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB</source>
+        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
+    </message>
+    <message>
+        <source>never seen</source>
+        <translation>nunca visto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n serious</source>
+        <translation>
+            <numerusform>%n grave</numerusform>
+            <numerusform>%n graves</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n weak video(s)</source>
+        <translation>
+            <numerusform>%n vídeo degradado</numerusform>
+            <numerusform>%n vídeos degradados</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n aviso</numerusform>
+            <numerusform>%n avisos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n change(s)</source>
+        <translation>
+            <numerusform>%n cambio</numerusform>
+            <numerusform>%n cambios</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>no trouble</source>
+        <translation>sin problemas</translation>
+    </message>
+    <message>
+        <source>Events (%1)</source>
+        <translation>Eventos (%1)</translation>
+    </message>
+    <message>
+        <source>Pilot %1 (%2)</source>
+        <translation>Piloto %1 (%2)</translation>
+    </message>
+    <message>
+        <source>Worst video</source>
+        <translation>Peor vídeo</translation>
+    </message>
+    <message>
+        <source>Weak video episodes</source>
+        <translation>Empeoramientos del vídeo</translation>
+    </message>
+    <message>
+        <source>Channel changes</source>
+        <translation>Cambios de canal</translation>
+    </message>
+    <message>
+        <source>No trouble</source>
+        <translation>Sin problemas</translation>
+    </message>
+    <message>
+        <source>Race %1 · %2</source>
+        <translation>Carrera %1 · %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps</source>
+        <translation>
+            <numerusform>%1 – %2 (%3) · %n piloto en %4 · %5 barridos</numerusform>
+            <numerusform>%1 – %2 (%3) · %n pilotos en %4 · %5 barridos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Timeline (%n event(s))</source>
+        <translation>
+            <numerusform>Cronología (%n evento)</numerusform>
+            <numerusform>Cronología (%n eventos)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Race report</source>
+        <translation>Informe de carrera</translation>
     </message>
 </context>
 <context>

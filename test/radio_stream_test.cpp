@@ -3,6 +3,7 @@
 //   - una orden que llega mientras se procesa el ultimo paso de un escaneo o de un barrido
 //   - un reinicio del flujo en mitad de la captura de un paso: wsdr cambia gen y sigue con seq (BankMeta)
 //   - un flujo continuo que se reinicia siempre antes de acabar la captura (8812BU a 40 MS/s en algunos puertos USB 3)
+//   - un VTX que se debilita en mitad del analisis (g_noise)
 //   radio_stream_test fm.cs16     (digital_scan_test --write fm.cs16 fm 5769 20); sale con 1 si algo falla
 // Para dar la orden justo en el ultimo paso se usa el log: "scan: ... VIDEO" sale en el hilo DSP, sin bloqueos, despues
 // de comprobar la senal y antes de acabar el paso.
@@ -27,11 +28,13 @@ std::vector<int16_t> g_rec;                // I,Q (valor << 4), 40 MS/s
 std::atomic<bool> g_break_run{false};      // cada flujo nuevo se estropea y se reinicia una vez
 std::mutex g_set_m;
 wsdr::RxSettings g_set;                    // lo ultimo que la radio pidio al receptor (Receiver::set)
-std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada kBreakEvery bancos, sin fin
+std::atomic<bool> g_break_always{false};  // un flujo continuo se reinicia cada g_break_every bancos, sin fin
 constexpr int kBreakEvery = 150;           // medido con el 8812BU en AMD 1022:43D5: falla antes del banco ~200
+std::atomic<int> g_break_every{kBreakEvery};
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
+std::atomic<float> g_noise{3};             // ruido anadido (desviacion); la grabacion trae el suyo, a 20 dB
 }  // namespace
 
 namespace wsdr {
@@ -80,13 +83,14 @@ RxStatus Receiver::status() const {
 }
 void Receiver::worker() {
   std::mt19937 rng(7);
-  std::normal_distribution<float> nd(0, 3);
+  std::normal_distribution<float> nd(0, 1);
   const size_t N = Stream8822b::kBankSamples;
   std::vector<uint8_t> bank(N * 8);
   size_t pos = 0;
   int run_banks = 0;
   bool broken = false;  // este flujo ya se ha reiniciado
   BankMeta m;           // seq no vuelve a cero: cuenta desde start(), como en wsdr
+  auto next = std::chrono::steady_clock::now();
   while (_active) {
     {
       std::lock_guard<std::mutex> l(_m);
@@ -99,7 +103,7 @@ void Receiver::worker() {
         broken = false;
       }
     }
-    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % kBreakEvery == 0) m.gen = ++_gen;
+    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % g_break_every == 0) m.gen = ++_gen;
     if (g_break_run && !broken && run_banks == kGoodBanks + kNoiseBanks) {
       m.gen = ++_gen;
       broken = true;
@@ -107,7 +111,8 @@ void Receiver::worker() {
     const bool noise = g_break_run && !broken && run_banks >= kGoodBanks;
     run_banks++;
     for (size_t i = 0; i < N; i++) {
-      const float re = (noise ? 0 : g_rec[pos] / 16.f) + nd(rng), im = (noise ? 0 : g_rec[pos + 1] / 16.f) + nd(rng);
+      const float k = noise ? 0 : 1 / 16.f, sd = g_noise;
+      const float re = k * g_rec[pos] + sd * nd(rng), im = k * g_rec[pos + 1] + sd * nd(rng);
       pos = (pos + 2) % g_rec.size();
       const uint64_t w = static_cast<uint64_t>(static_cast<int>(re) & 0xFFF) |
                          (static_cast<uint64_t>(static_cast<int>(im) & 0xFFF) << 12);
@@ -115,8 +120,11 @@ void Receiver::worker() {
     }
     _sink(bank.data(), bank.size(), m);
     m.seq++;
-    // mas despacio que en la realidad, para que la radio no pierda ninguno (su hueco en seq tambien cortaria la captura)
-    std::this_thread::sleep_for(std::chrono::microseconds(500));
+    // mas despacio que en la realidad, para que la radio no pierda ninguno (su hueco en seq tambien cortaria la captura).
+    // Con su reloj, no un sleep_for por banco: en la CI de Windows cada espera corta dura mucho mas (medido: 3 barridos
+    // con la captura larga, 1,1 s aqui y mas de 37 s alli); asi va a rafagas cortas, pero la media es la misma
+    next += std::chrono::microseconds(500);
+    std::this_thread::sleep_until(next);
   }
 }
 }  // namespace wsdr
@@ -130,10 +138,13 @@ void check(bool ok, const std::string &what) {
 
 std::function<void()> g_order;  // se da una vez, en el primer "VIDEO" (se pone antes de empezar el escaneo)
 std::atomic<bool> g_armed{false};
-std::atomic<int> g_skipped{0};  // pasos saltados (Radio::skip_step)
+std::atomic<int> g_videos{0}, g_pictures{0}, g_skips{0}, g_restarts{0};  // lineas del log, para explicar un fallo
 void on_log(kp::LogLevel, const char *line) {
   if (std::strstr(line, "-> VIDEO") && g_armed.exchange(false)) g_order();
-  if (std::strstr(line, "skipped")) g_skipped++;
+  if (std::strstr(line, "-> VIDEO")) g_videos++;
+  if (std::strstr(line, "picture taken")) g_pictures++;
+  if (std::strstr(line, "skipped")) g_skips++;
+  if (std::strstr(line, "restart")) g_restarts++;
 }
 
 bool wait_for(const std::function<bool()> &done, int seconds) {
@@ -253,6 +264,27 @@ int main(int argc, char **argv) {
     const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2"); }, 20);
     check(swept, "flujo continuo que siempre se reinicia: el analizador sigue barriendo");
   }
+  // con imagenes del VTX pedidas (la carrera), su paso captura 130 ms (~790 bancos seguidos) en vez de 90 (~550): un
+  // flujo que aguanta los 90 ms pero no los 130 no debe hacer que se salte el paso y se deje de ver al piloto
+  g_break_every = 650;
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.set_survey_shots({{5764, 5774}});
+    radio.survey();
+    g_videos = g_pictures = g_skips = g_restarts = 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":3"); }, 30);
+    const size_t pilots = radio.pilots().size();
+    std::printf("%s, %.1f s, %zu piloto(s); lineas: %d VIDEO, %d picture taken, %d skipped, %d restart\n",
+                swept ? "3 barridos" : "sin 3 barridos",
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), pilots, g_videos.load(),
+                g_pictures.load(), g_skips.load(), g_restarts.load());
+    std::fflush(stdout);
+    check(swept && pilots == 1, "imagenes pedidas y un flujo que no aguanta su captura larga: el VTX se sigue viendo");
+  }
+  g_break_every = kBreakEvery;
   g_break_always = false;
   {
     // un VTX fuerte y cerca: su paso se ha comprobado una vez y luego el flujo continuo falla siempre (medido con el
@@ -264,20 +296,40 @@ int main(int argc, char **argv) {
     radio.survey();
     const bool seen = wait_for([&] { return radio.pilots().size() == 1; }, 20);
     check(seen, "VTX cuyo paso luego se salta: primero se lista");
-    g_skipped = 0;
+    g_skips = 0;
     g_break_always = true;
     // los primeros kSurveyRecheckSweeps barridos no se comprueba otra vez (ni se salta); despues, se salta en cada uno.
     // Sin tiempo fijo (en la CI de Windows, 8 s no llegaban al primer salto): mas de kSurveyLostSweeps barridos
     // saltados seguidos y mas de 3 s (los barridos cuentan como de 1 s como minimo) desde el primero
-    const bool skipping = wait_for([] { return g_skipped > 0; }, 40);
-    const int first = g_skipped;
+    const bool skipping = wait_for([] { return g_skips > 0; }, 40);
+    const int first = g_skips;
     const auto t0 = std::chrono::steady_clock::now();
     const bool skipped = skipping && wait_for([&] {
-      return g_skipped >= first + 4 && std::chrono::steady_clock::now() - t0 > std::chrono::seconds(4);
+      return g_skips >= first + 4 && std::chrono::steady_clock::now() - t0 > std::chrono::seconds(4);
     }, 40);
     check(skipped, "VTX cuyo paso luego se salta: se salta");
     check(seen && radio.pilots().size() == 1, "VTX cuyo paso luego se salta: sigue en la lista");
     g_break_always = false;
+  }
+
+  // el video de un fijado empeora en plena carrera: cada comprobacion nueva da su SNR, aunque sea mucho mas flojo. Si
+  // se quedaba el del primer avistamiento, la carrera no veia empeorar nada (medido con el adaptador, 2026-12-03: R1
+  // comprobado a 20 dB y el estado seguia en 42,4)
+  {
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.set_survey_shots({{5764, 5774}});
+    radio.survey();
+    const auto snr = [&] { const auto p = radio.pilots(); return p.empty() ? 0.f : p[0].snr_db; };
+    const bool seen = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2") && snr() > 0; }, 30);
+    const float strong = snr();
+    g_noise = 40;  // el suelo sube por encima del de la grabacion: la SNR baja
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":5"); }, 30);
+    const float weak = snr();
+    std::printf("SNR del VTX: %.1f dB -> %.1f dB\n", strong, weak);
+    check(seen && swept && weak > 0 && weak < strong - 6, "el VTX se debilita: su SNR baja con el");
+    g_noise = 3;
   }
 
   std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
