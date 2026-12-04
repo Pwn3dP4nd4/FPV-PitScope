@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // fpv::Radio: one RTL8812BU (wifi-sdr Receiver) + a DSP thread for FPV-PitScope.
 // Derived from kepyur's native/radio/radio.cpp (https://github.com/gilankpam/kepyur, GPL-2.0), with this app's
-// additions as plain code: scan plans (set_scan_plan), the NTSC chroma comb (set_comb), digital signals in the
+// additions as plain code: scan plans (set_scan_plan), the comb filter (set_comb), digital signals in the
 // scan (set_digital_scan, src/kp_ext/digital_scan.cpp) and stream gaps in IQ recordings. The video DSP stays
 // kepyur's own native/dsp, used unmodified.
 #include "radio.h"
@@ -132,6 +132,10 @@ SurveyShot take_shot(const cf *x, size_t n, double offset_hz) {
   fe.feed(x, n);
   return s;
 }
+
+// A picture is coming: most lines find their hsync, or the signal is weak and the decoder holds its grid by the
+// fold of the lines (holding; lock_recent is then the few lines that still find theirs). As kepyur's radio.
+bool locked(const DecoderStats &s) { return !s.acquiring && (s.lock_recent > 0.5f || s.holding); }
 
 // How far over the floor the spectrum gets within +-half_hz of offset_hz, measured as find_humps measures a hump
 // (median over ~0.6 MHz, floor the lower quartile): a pinned pilot's level when it no longer makes a hump
@@ -549,12 +553,15 @@ void Radio::account_load(std::chrono::steady_clock::time_point t0) {
             (unsigned long long)h.dropped, _hdz_gain_db, _hdz_level);
   } else if (_status_ticks % 5 == 0 && _mode == Mode::Watch)
     KP_LOGI("status: watch %.1f MHz, cpu demod %.0f%% decode %.0f%%, dropped usb %llu decode %llu, restarts %llu, "
-            "%s %s lock %.2f fps %.0f, acq %llu lost %llu rephase %llu", _watch_hz / 1e6, _load * 100, _dload * 100,
+            "%s %s%s lock %.2f fps %.0f, acq %llu lost %llu rephase %llu, holds %llu, fields coasted %llu, "
+            "sync snr %.0f, filter %.0f MHz (%llu changes)", _watch_hz / 1e6, _load * 100, _dload * 100,
             (unsigned long long)_dropped.load(), (unsigned long long)_ddropped.load(),
             (unsigned long long)(_rx ? _rx->status().restarts : 0), _vstats.std_name,
-            _vstats.colour ? "colour" : "grey", _vstats.lock_recent, _fps,
+            _vstats.colour ? "colour" : "grey", _vstats.holding ? " held" : "", _vstats.lock_recent, _fps,
             (unsigned long long)_vstats.acquisitions, (unsigned long long)_vstats.losses,
-            (unsigned long long)_vstats.rephases);
+            (unsigned long long)_vstats.rephases, (unsigned long long)_vstats.holds,
+            (unsigned long long)_vstats.fields_coasted, _vstats.sync_snr, _vstats.filter_mhz,
+            (unsigned long long)_vstats.filter_changes);
 }
 
 void Radio::dsp_loop() {
@@ -699,9 +706,7 @@ void Radio::handle_watch(Bank &b) {
   // ignore banks from before the retune (or the rate change of a fallback)
   if (std::fabs(b.centre_hz + b.shift_hz - req) > 1e3 || b.fs != wsdr::Receiver::rate_of(req_rate)) return;
   if (!_fe || b.fs != _fe_fs || b.shift_hz != _fe_shift) {
-    DecoderOpts o;
-    o.comb = _watch_comb;
-    _fe = std::make_shared<FrontEnd>(b.fs, b.shift_hz, _frames, o);
+    _fe = std::make_shared<FrontEnd>(b.fs, b.shift_hz, _frames, DecoderOpts{}, PictureOpts{.comb = _watch_comb});
     _fe_fs = b.fs;
     _fe_shift = b.shift_hz;
   } else if (b.gen != _fe_gen) {
@@ -829,7 +834,7 @@ void Radio::decode_loop() {
       _frames_at_last = 0;
       _fps_t0_ms = now_ms();
     }
-    cur->decode(blk.d.data(), blk.d.size());
+    cur->decode(blk.d);
     busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - ta).count();
     {
       std::lock_guard<std::mutex> l(_dqm);
@@ -1348,8 +1353,8 @@ std::string Radio::status_json() {
       << ",\"frames\":" << h.frames << ",\"frames_dropped\":" << h.dropped << ",\"queue_dropped\":" << h.queue_dropped
       << ",\"gain_db\":" << _hdz_gain_db << ",\"level\":" << _hdz_level << "}";
   } else {
-    o << ",\"video\":{\"locked\":" << (!_vstats.acquiring && _vstats.lock_recent > 0.5f ? "true" : "false")
-      << ",\"lock\":" << _vstats.lock_recent << ",\"std\":" << jstr(_vstats.std_name) << ",\"fps\":" << _fps
+    o << ",\"video\":{\"locked\":" << (locked(_vstats) ? "true" : "false")
+      << ",\"holding\":" << (_vstats.holding ? "true" : "false") << ",\"lock\":" << _vstats.lock_recent << ",\"std\":" << jstr(_vstats.std_name) << ",\"fps\":" << _fps
       << ",\"acquisitions\":" << _vstats.acquisitions << ",\"losses\":" << _vstats.losses
       << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false") << "}";
   }

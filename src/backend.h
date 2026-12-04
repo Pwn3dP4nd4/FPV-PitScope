@@ -72,7 +72,7 @@ struct SpectrumPoint {
 struct PilotShot {
     double freqMHz = 0;
     float snrDb = 0;  // la SNR de su senal en ese paso
-    QImage image;     // 720x480 (NTSC) / 720x576 (PAL), RGBX8888
+    QImage image;     // 720x484 (NTSC) / 720x576 (PAL), RGBX8888
 };
 struct SurveyData {
     QVector<SpectrumPoint> bins;  // por frecuencia, cada 156.25 kHz
@@ -153,7 +153,7 @@ public slots:
 
 signals:
     void opened(bool ok, const QString &error);
-    // 720x480 (NTSC) / 720x576 (PAL), RGBX8888; producedNs = perf_now_ns() al tenerlo el backend
+    // 720x484 (NTSC) / 720x576 (PAL), RGBX8888; producedNs = perf_now_ns() al tenerlo el backend
     void frameReady(const QImage &frame, qint64 producedNs);
     void pilotsChanged(const QVector<Pilot> &pilots);
     void statusChanged(const RadioStatus &status);

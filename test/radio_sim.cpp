@@ -17,7 +17,7 @@
 //   --survey 2402 2482: el analizador de 2,4 GHz (ELRS, solo espectro): al acabar, lo que dice src/elrs_advisor.cpp
 //   --dump FILE: survey, al acabar escribe cada bin (mhz,mean_db,peak_db,duty) en FILE (CSV), para probar el
 //                recomendador sin adaptador
-//   ... --frames | ffplay -f rawvideo -pixel_format rgb0 -video_size 720x480 -framerate 60 -fflags nobuffer -i -
+//   ... --frames | ffplay -f rawvideo -pixel_format rgb0 -video_size 720x484 -framerate 60 -fflags nobuffer -i -
 #include <atomic>
 #include <chrono>
 #include <csignal>

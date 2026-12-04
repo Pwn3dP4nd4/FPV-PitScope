@@ -8,7 +8,7 @@ class QPainter;
 
 class QTimer;
 
-// Pinta el ultimo fotograma escalado a la forma elegida (4:3 por defecto: 720x480 NTSC / 720x576 PAL son
+// Pinta el ultimo fotograma escalado a la forma elegida (4:3 por defecto: 720x484 NTSC / 720x576 PAL son
 // pixeles no cuadrados), con recorte opcional del sobrebarrido, y un OSD opcional con canal / SNR / estado.
 class VideoWidget : public QWidget {
     Q_OBJECT

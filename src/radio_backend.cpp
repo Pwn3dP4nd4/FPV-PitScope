@@ -68,9 +68,9 @@ void RadioBackend::ensureObjects() {
         // senales digitales (src/kp_ext/digital_scan.h) siempre al escanear: HDZero se lista siempre y las demas en
         // el modo experimental (MainWindow::listed). Un escaneo nunca se queda viendo una digital (no tiene imagen).
         radio_->set_digital_scan(true);
-        // Filtro peine de croma NTSC (DecoderOpts::comb, de kepyur): menos arcoiris en detalles finos y en el texto
-        // del OSD. Siempre activo. Con el decodificador anterior costaba ~6 % de un nucleo (medido); con el de
-        // kepyur 01109ba no se ha medido, y kepyur da ~60 % mas de CPU al decodificar.
+        // Filtro peine (PictureOpts::comb, de kepyur): un peine de 3 lineas enteras, NTSC y PAL; conserva el detalle
+        // fino sin arcoiris en el ni en el texto del OSD. Siempre activo. Con el decodificador de kepyur 3c9f51d
+        // no se ha medido su CPU (kepyur: quitarlo ahorra un octavo del decodificador con senal limpia).
         radio_->set_comb(true);
         radio_->set_survey_shots(surveyShots_);
     }
