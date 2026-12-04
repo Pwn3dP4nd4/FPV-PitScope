@@ -14,6 +14,8 @@
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   hdzdc      decodificador HDZero (native/dsp/hdz/frontend.cpp): quitar la DC tambien con una antena; si no, en los
 #              canales de la rejilla de 5 MHz del chip (R2, R7) no engancha
+#   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
+#              van marcados "a huecos", como los del 8812BU con el conjunto gapped
 #
 # Ya no esta "soft" (soft_deadline): desde kepyur 2c27910, wifi-sdr 7619def entrega los bancos tarde y los que pierden
 # su ultimo paquete en todo flujo continuo a 40 MS/s del 8822B (StreamCfg::late_ok_us, lapped_ok; RxStatus::late_banks,
@@ -118,6 +120,18 @@ _kp_change(hdzdc native/dsp/hdz/frontend.cpp
   [=[  // [FPV-PitScope, added at build time] the DC out of antenna A too: one antenna on a 5 MHz grid channel
   rs_.remove_dc();  // (push only: push_resampled's caller has its own resamplers)
   if (ants_ == 2) rs_b_.remove_dc();
+]=])
+
+# ---- simgap ------------------------------------------------------------------------------------------------
+# El analizador toma otra vez sin huecos (misma frecuencia) el paso con una joroba; los bancos de antes del cambio que
+# aun esperan en la cola se reconocen por venir "a huecos" (BankMeta::gapped, fpv::Radio::capture). sim_receiver no los
+# marcaba: la comprobacion empezaba con ellos y el reinicio que pedia el propio cambio contaba como uno del paso (uno
+# por paso tomado otra vez en radio_sim; con kStepRestarts el paso se salta). scripts/radio-sim-test.sh lo comprueba.
+_kp_change(simgap native/tools/sim_receiver.cpp
+  [=[      m.shift_hz = s.freq - m.centre_hz;
+]=]
+  [=[      m.shift_hz = s.freq - m.centre_hz;
+      m.gapped = s.allow_gapped;  // [FPV-PitScope, added at build time] as the 8812BU with "gapped"
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)
