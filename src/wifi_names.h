@@ -27,4 +27,10 @@ std::vector<Bss> on_channels(const std::vector<Bss> &all, double first_mhz, doub
 // Para una etiqueta: como mucho dos nombres, con nombre antes que ocultas, y "+N" por el resto. "" si no hay ninguna
 std::string label(const std::vector<Bss> &nets, const std::string &hidden);
 
+// Para dibujar las etiquetas centradas en sus grupos (centros en px, de izquierda a derecha): el ancho de cada una
+// (lo que necesita, como mucho max_width) sin pisar a sus vecinas, con gap entre ellas. Junto a una corta, la larga
+// usa el sitio que la corta no necesita; dos largas se reparten el hueco
+std::vector<double> label_widths(const std::vector<double> &centers, const std::vector<double> &needs,
+                                 double max_width, double gap);
+
 }  // namespace wifinames

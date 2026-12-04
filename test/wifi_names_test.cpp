@@ -63,5 +63,22 @@ int main() {
     check(wifinames::from_networkmanager("A", 2412, 70).rssi_dbm >
               wifinames::from_networkmanager("B", 2412, 40).rssi_dbm,
           "NetworkManager: mas % = mas fuerte");
+
+    // etiquetas en la grafica (centradas en su grupo): con nombres son largas y no deben pisar a la de al lado.
+    // Medido con el adaptador: "WiFi 124-128 · Livebox6-0801, 9D02 +1" encima de "WiFi 132-136", a 125 px
+    using W = std::vector<double>;
+    check(wifinames::label_widths({100, 400}, {150, 80}, 180, 6) == W{150, 80}, "etiquetas lejos: cada una entera");
+    check(wifinames::label_widths({100}, {250}, 180, 6) == W{180}, "etiqueta sola: como mucho el maximo");
+    check(wifinames::label_widths({100, 225}, {200, 80}, 180, 6) == W{158, 80},
+          "larga junto a corta: la corta entera, la larga hasta ella");
+    check(wifinames::label_widths({100, 225}, {180, 180}, 180, 6) == W{119, 119},
+          "dos largas juntas: la mitad del hueco cada una");
+    bool apart = true;
+    const W centers = {50, 120, 135, 260, 300, 520};
+    const W needs = {180, 40, 180, 90, 170, 60};
+    const W got = wifinames::label_widths(centers, needs, 180, 6);
+    for (size_t i = 0; i + 1 < centers.size(); i++)
+        apart = apart && centers[i] + got[i] / 2 + 6 <= centers[i + 1] - got[i + 1] / 2 + 1e-9;
+    check(apart && got.size() == centers.size(), "varias seguidas: ninguna pisa a la siguiente");
     return failures ? 1 : 0;
 }

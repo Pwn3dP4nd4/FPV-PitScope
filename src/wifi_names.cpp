@@ -1,6 +1,7 @@
 #include "wifi_names.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace wifinames {
 
@@ -41,6 +42,25 @@ std::string label(const std::vector<Bss> &nets, const std::string &hidden) {
     }
     if (named.size() > kMaxNames) s += " +" + std::to_string(named.size() - kMaxNames);
     return s;
+}
+
+std::vector<double> label_widths(const std::vector<double> &centers, const std::vector<double> &needs,
+                                 double max_width, double gap) {
+    const auto want = [&](size_t i) { return std::min(needs[i], max_width) / 2; };  // media etiqueta
+    // hasta donde puede llegar la i hacia su vecina j: si a j le basta su mitad del hueco, todo lo que j no usa
+    const auto toward = [&](size_t i, size_t j) {
+        const double d = std::abs(centers[j] - centers[i]);
+        const double share = (d - gap) / 2;
+        return want(j) <= share ? d - gap - want(j) : share;
+    };
+    std::vector<double> out;
+    for (size_t i = 0; i < centers.size(); i++) {
+        double half = want(i);
+        if (i > 0) half = std::min(half, toward(i, i - 1));
+        if (i + 1 < centers.size()) half = std::min(half, toward(i, i + 1));
+        out.push_back(std::max(0.0, 2 * half));
+    }
+    return out;
 }
 
 }  // namespace wifinames

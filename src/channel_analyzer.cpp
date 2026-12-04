@@ -458,6 +458,8 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
     const QColor wc = kWifiSeenColour;
     const double y = g.top + g.fm.height() + 6;
     const auto clip = [&](double mhz) { return g.x(std::clamp(mhz, lo_, hi_)); };
+    QStringList texts;
+    std::vector<double> centers, needs;
     for (const auto &grp : advisor::group_wifi(advice_.wifi)) {
         bool unknownWidth = false;
         double blo = grp.lo, bhi = grp.hi;
@@ -473,13 +475,19 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
         }
         if (grp.hi < lo_ || grp.lo > hi_) continue;
         p.fillRect(QRectF(QPointF(clip(grp.lo), y - 2), QPointF(clip(grp.hi), y + 2)), wc);
-        p.setPen(wc);
         QString t = grp.first == grp.last ? QStringLiteral("WiFi %1").arg(grp.first)
                                           : QStringLiteral("WiFi %1\u2013%2").arg(grp.first).arg(grp.last);
         if (const QString n = groupNames(wifiNames_, grp); !n.isEmpty()) t += QStringLiteral(" \u00b7 ") + n;
-        const double cx = g.x((grp.lo + grp.hi) / 2);
-        p.drawText(QRectF(cx - 90, y + 3, 180, g.fm.height()), Qt::AlignHCenter | Qt::AlignTop,
-                   g.fm.elidedText(t, Qt::ElideRight, 180));
+        texts << t;
+        centers.push_back(g.x((grp.lo + grp.hi) / 2));
+        needs.push_back(g.fm.horizontalAdvance(t));
+    }
+    // con nombres son largas: cada una sin pisar a la de al lado (medido: dos grupos a 125 px se montaban)
+    const std::vector<double> widths = wifinames::label_widths(centers, needs, 180, 6);
+    p.setPen(wc);
+    for (qsizetype i = 0; i < texts.size(); i++) {
+        const QRectF r(centers[i] - widths[i] / 2, y + 3, widths[i], g.fm.height());
+        p.drawText(r, Qt::AlignHCenter | Qt::AlignTop, g.fm.elidedText(texts[i], Qt::ElideRight, int(widths[i])));
     }
 }
 
