@@ -480,7 +480,9 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
         if (const QString n = groupNames(wifiNames_, grp); !n.isEmpty()) t += QStringLiteral(" \u00b7 ") + n;
         texts << t;
         centers.push_back(g.x((grp.lo + grp.hi) / 2));
-        needs.push_back(g.fm.horizontalAdvance(t));
+        // con decimales y hacia arriba: al ancho entero de horizontalAdvance, elidedText recorta "WiFi 153" a
+        // "WiFi 1..." (medido con el adaptador; y en 1042-1198 de 2124 etiquetas con 4 fuentes)
+        needs.push_back(std::ceil(QFontMetricsF(font()).horizontalAdvance(t)));
     }
     // con nombres son largas: cada una sin pisar a la de al lado (medido: dos grupos a 125 px se montaban)
     const std::vector<double> widths = wifinames::label_widths(centers, needs, 180, 6);
