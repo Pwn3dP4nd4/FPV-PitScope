@@ -1711,12 +1711,12 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>perdidos: %1  reinicios: %2</translation>
     </message>
     <message>
-        <source>dropped: %1</source>
-        <translation>perdidos: %1</translation>
+        <source>HDZero: EVM %1 dB  late banks: %2  missing packets: %3</source>
+        <translation>HDZero: EVM %1 dB  bancos tarde: %2  paquetes que faltan: %3</translation>
     </message>
     <message>
-        <source>HDZero: EVM %1 dB  late banks: %2  damaged: %3</source>
-        <translation>HDZero: EVM %1 dB  bancos tarde: %2  dañados: %3</translation>
+        <source>dropped: %1</source>
+        <translation>perdidos: %1</translation>
     </message>
     <message>
         <source>error: %1</source>

@@ -191,8 +191,9 @@ int main(int argc, char **argv) {
   order_in_last_step("escaneo, sin otra orden", false, [](fpv::Radio &) {}, "\"mode\":\"watch\"");
 
   {
-    // HDZero (src/radio/hdz_watch.h): siempre 40 MS/s, con soft_deadline y ganancia fija (12 dB si es automatica, como
-    // kepyur); el analogico de despues, como antes (la tasa elegida, sin soft_deadline, AGC del chip)
+    // HDZero (src/radio/hdz_watch.h): siempre 40 MS/s y ganancia fija (12 dB si es automatica, como kepyur); el
+    // analogico de despues, como antes (la tasa elegida, AGC del chip). Los bancos tarde y los paquetes que no llegan los
+    // entrega wifi-sdr a 40 MS/s en continuo (StreamCfg::late_ok_us, desde 7619def): el estado los cuenta
     fpv::Radio radio([](const kp::Frame &) {});
     radio.open(-1);
     const auto last = [] {
@@ -205,8 +206,9 @@ int main(int argc, char **argv) {
     bool ok = wait_for([&] { return has(radio.status_json(), "\"kind\":\"hdzero\"") && last().freq == 5658e6; }, 5);
     const auto h = last();
     check(ok && has(radio.status_json(), "\"watch_msps\":40"), "HDZero: el estado lo dice, a 40 MS/s");
-    check(h.rate_sel == 1 && h.soft_deadline && !h.agc && h.gain_db == 12,
-          "HDZero: 40 MS/s, soft_deadline y ganancia fija de 12 dB");
+    check(has(radio.status_json(), "\"late_banks\":0,\"missing_packets\":0"),
+          "HDZero: el estado cuenta bancos tarde y paquetes que faltan");
+    check(h.rate_sel == 1 && !h.agc && h.gain_db == 12, "HDZero: 40 MS/s y ganancia fija de 12 dB");
     radio.set_gain(20);
     radio.watch(5658e6, fpv::VideoKind::Hdzero);
     wait_for([&] { return last().gain_db == 20; }, 5);
@@ -215,7 +217,7 @@ int main(int argc, char **argv) {
     radio.watch(5769e6);
     ok = wait_for([&] { return has(radio.status_json(), "\"kind\":\"analog\"") && last().freq == 5769e6; }, 5);
     const auto a = last();
-    check(ok && a.rate_sel == 2 && !a.soft_deadline && a.agc, "analogico despues: 20 MS/s, sin soft_deadline, AGC");
+    check(ok && a.rate_sel == 2 && a.agc, "analogico despues: 20 MS/s, AGC");
   }
 
   {
