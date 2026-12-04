@@ -1968,10 +1968,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
-        <source>All</source>
-        <translation>Todos</translation>
-    </message>
-    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>
@@ -1998,13 +1994,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Sweep %1</source>
         <translation>Barrido %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>Race %1 (%2, %n pilot(s))</source>
-        <translation>
-            <numerusform>Carrera %1 (%2, %n piloto)</numerusform>
-            <numerusform>Carrera %1 (%2, %n pilotos)</numerusform>
-        </translation>
     </message>
     <message>
         <source>The most trouble</source>
@@ -2061,6 +2050,24 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Race %1 saved automatically in %2: %3.</source>
         <translation>Carrera %1 guardada automáticamente en %2: %3.</translation>
+    </message>
+    <message>
+        <source>All races</source>
+        <translation>Todas las carreras</translation>
+    </message>
+    <message numerus="yes">
+        <source>Race %1 · %2–%3 · %n pilot(s)</source>
+        <translation>
+            <numerusform>Carrera %1 · %2–%3 · %n piloto</numerusform>
+            <numerusform>Carrera %1 · %2–%3 · %n pilotos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Race %1 · %2, in progress · %n pilot(s)</source>
+        <translation>
+            <numerusform>Carrera %1 · %2, en marcha · %n piloto</numerusform>
+            <numerusform>Carrera %1 · %2, en marcha · %n pilotos</numerusform>
+        </translation>
     </message>
     <message>
         <source>Its pilot was never seen.</source>

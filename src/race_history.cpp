@@ -457,7 +457,10 @@ void RaceHistory::chooseAutosaveDir() {
 }
 
 void RaceHistory::raceEnded() {
-    if (races_.isEmpty() || (!autoReport_->isChecked() && !autoCsv_->isChecked())) return;
+    if (races_.isEmpty()) return;
+    races_.back().end = QDateTime::currentDateTime();
+    rebuild();  // en el desplegable de arriba, de cuando a cuando
+    if (!autoReport_->isChecked() && !autoCsv_->isChecked()) return;
     const RaceRec &r = races_.back();
     if (std::none_of(events_.begin(), events_.end(), [&](const RaceEvent &e) { return e.race == r.no; })) return;
     const QString dir = autosaveDir();
@@ -567,20 +570,27 @@ void RaceHistory::addHistRow(int index) {
 }
 
 void RaceHistory::rebuild() {
-    // carreras para elegir: todas y cada una (la ultima primero)
+    // carreras para elegir: todas y cada una (la ultima primero), que se distingan solas: numero, de cuando a
+    // cuando (o en marcha) y cuantos pilotos. Sin carreras no hay nada que elegir
     const int want = histRace();
     {
         const QSignalBlocker b(histRace_);
         histRace_->clear();
-        histRace_->addItem(tr("All"), 0);
+        histRace_->addItem(tr("All races"), 0);
+        const QString hhmm = QStringLiteral("HH:mm");
         for (int i = races_.size() - 1; i >= 0; i--) {
             const RaceRec &r = races_[i];
-            histRace_->addItem(tr("Race %1 (%2, %n pilot(s))", nullptr, int(r.pilots.size()))
-                                   .arg(r.no).arg(r.start.toString(QStringLiteral("HH:mm"))),
+            const int n = int(r.pilots.size());
+            const QString from = r.start.toString(hhmm);
+            histRace_->addItem(r.end.isValid() ? tr("Race %1 · %2–%3 · %n pilot(s)", nullptr, n)
+                                                     .arg(r.no).arg(from, r.end.toString(hhmm))
+                                               : tr("Race %1 · %2, in progress · %n pilot(s)", nullptr, n)
+                                                     .arg(r.no).arg(from),
                                r.no);
         }
         const int at = histRace_->findData(want);
         histRace_->setCurrentIndex(at >= 0 ? at : 0);
+        histRace_->setEnabled(!races_.isEmpty());
     }
     histTable_->clear();
     for (int i = 0; i < events_.size(); i++)

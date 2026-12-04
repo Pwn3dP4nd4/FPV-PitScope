@@ -42,7 +42,7 @@ struct Pilot {
 };
 struct Race {
     int no = 0;
-    QDateTime start;
+    QDateTime start, end;  // end invalido: sigue en marcha
     QVector<Pilot> pilots;
 };
 // un empeoramiento del video de un piloto (race::Evidence): de cuando empeoro a cuando se recupero; su imagen va en
