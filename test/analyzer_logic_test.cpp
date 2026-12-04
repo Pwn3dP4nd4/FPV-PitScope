@@ -19,6 +19,7 @@
 #include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
+#include "wifi_scanner.h"
 
 namespace {
 int failures = 0;
@@ -91,6 +92,15 @@ SurveyData survey(int sweeps, const QVector<Pilot> &pilots) {
     return d;
 }
 
+// con redes WiFi en estos canales (centros, MHz): a rafagas en su ancho ocupado, sin trafico (solo beacons)
+SurveyData withWifi(int sweeps, const QVector<double> &wifi) {
+    SurveyData d = survey(sweeps, {});
+    for (SpectrumPoint &b : d.bins)
+        for (double c : wifi)
+            if (std::abs(b.mhz - c) < 8.3) b = SpectrumPoint{b.mhz, 0.8f, 25.f, 0.05f};
+    return d;
+}
+
 // una imagen de video de un piloto analogico, como las de la comprobacion de su video (Backend::setSurveyShots)
 PilotShot shot(double mhz, double snr) {
     QImage img(720, 480, QImage::Format_RGBX8888);
@@ -134,6 +144,31 @@ int main(int argc, char **argv) {
         emit b.surveyUpdated(survey(2, more));
         check(w.recomputesForTest() - r0 == 4 && drive::raceSweeps(w) == 3,
               "un piloto nuevo a medio barrido: se recomienda de nuevo, sin contar otro barrido");
+    }
+    {
+        // redes WiFi con nombre: los que ve la tarjeta del equipo en los canales que detecta el analizador
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        bool card = true;  // la tarjeta deja leer la lista
+        WifiScanner scan([&card] {
+            return card ? std::optional(std::vector<wifinames::Bss>{{"Casa_5G", 5745, -60}, {"Bar", 5825, -55},
+                                                                     {"Lejos", 5785, -80}})
+                        : std::nullopt;
+        });
+        w.setWifiScanner(&scan);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::start(w);
+        emit b.surveyUpdated(withWifi(1, {5745, 5825}));
+        const QString a = drive::answer(w);
+        check(a.contains(QStringLiteral("channel(s) 149 (Casa_5G), 165 (Bar):")),
+              "WiFi en 149 y 165: con el nombre que ve la tarjeta (el del 157 no se detecta: no sale)");
+        drive::stop(w);
+        card = false;
+        drive::start(w);
+        emit b.surveyUpdated(withWifi(1, {5745, 5825}));
+        check(drive::answer(w).contains(QStringLiteral("channel(s) 149, 165:")),
+              "sin acceso a la tarjeta: solo los canales");
     }
     {
         // la respuesta (que canales usar), en grande encima de la grafica; los avisos, debajo y aparte

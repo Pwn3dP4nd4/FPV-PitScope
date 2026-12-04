@@ -13,6 +13,7 @@
 #include "analyzer_driver.h"
 #include "app_name.h"
 #include "elrs_analyzer.h"
+#include "wifi_scanner.h"
 
 namespace {
 int failures = 0;
@@ -70,6 +71,11 @@ int main(int argc, char **argv) {
     qRegisterMetaType<SurveyData>();
     NullBackend backend_w;
     ElrsAnalyzer w(&backend_w);
+    // la tarjeta WiFi del equipo ve un AP en el 3 (el que se enciende mas abajo) y otro en el 9, que no se detecta
+    WifiScanner scan([] {
+        return std::optional(std::vector<wifinames::Bss>{{"Movil", 2422, -50}, {"Lejos", 2452, -80}});
+    });
+    w.setWifiScanner(&scan);
     w.setAdapterOpen(true);
     w.setTimeForTest(0);
     drive::start(w);
@@ -111,9 +117,9 @@ int main(int argc, char **argv) {
     for (double t = 40; t < 50; t += 0.5) at(t, band(sw++, false, 3));
     check(drive::tips(w).contains(QStringLiteral("strong network")), "AP fuerte en el 3: consejo de la WiFi");
     check(drive::detected(w).size() == 1 &&
-              drive::detected(w)[0].startsWith(QStringLiteral("WiFi channel 3 | 2422 MHz | 25 dB | traffic")) &&
+              drive::detected(w)[0].startsWith(QStringLiteral("WiFi channel 3 (Movil) | 2422 MHz | 25 dB | traffic")) &&
               !drive::detected(w)[0].endsWith(QStringLiteral("(tenue)")),
-          "en el aire, AP en el 3: su fila (las de 1, 6 y 11 se fueron)");
+          "en el aire, AP en el 3: su fila, con su nombre (las de 1, 6 y 11 se fueron)");
     for (double t = 50; t < 58; t += 0.5) at(t, band(sw++, false));
     check(drive::tips(w).contains(QStringLiteral("strong network")), "el AP calla 8 s: el consejo sigue");
     check(drive::detected(w).size() == 1 && drive::detected(w)[0].endsWith(QStringLiteral("(tenue)")),

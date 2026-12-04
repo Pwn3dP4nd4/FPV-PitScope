@@ -873,7 +873,10 @@ bool Radio::capture(const Bank &b) {
   if (b.gen != _cap_gen) {
     _cap_gen = b.gen;
     long_cut();
-    if (_phase != StepPhase::Retuned) _step_restarts++;  // not the restart of its own retune
+    if (_phase != StepPhase::Retuned) {  // not the restart of its own retune
+      _step_restarts++;
+      KP_LOGI("scan: %.1f MHz: stream restarted during the step (%d)", _plan[_step] / 1e6, _step_restarts);
+    }
     _phase = StepPhase::Retuned;
   }
   if (_phase == StepPhase::Retuned) {

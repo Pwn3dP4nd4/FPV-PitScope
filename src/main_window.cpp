@@ -160,6 +160,11 @@ QWidget *MainWindow::buildAlert() {
 // conectando (~5 s) aun no se sabe si falta; en pantalla completa, solo el video (que ya dice que se ha perdido)
 void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !isFullScreen()); }
 
+void MainWindow::setWifiScanner(WifiScanner *s) {
+    analyzer_->setWifiScanner(s);
+    elrs_->setWifiScanner(s);
+}
+
 // las paginas, en el orden de Section. Los analizadores, con barras de desplazamiento: si no, la ventana no podria
 // ser mas pequena que el mayor de los dos, tampoco viendo el video
 void MainWindow::buildPages() {

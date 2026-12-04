@@ -7,6 +7,7 @@
 #include "channel_names.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
+#include "wifi_scanner.h"
 #include "wrap_label.h"
 
 #include <QApplication>
@@ -445,6 +446,11 @@ void SpectrumView::drawSpectrum(QPainter &p, const Geometry &g) const {
     p.setBrush(Qt::NoBrush);
 }
 
+// los nombres de los AP cuyo canal principal esta en ese grupo, si se ven desde la tarjeta del equipo
+static QString groupNames(const WifiScanner *s, const advisor::WifiGroup &g) {
+    return s ? s->names(g.lo + advisor::kWifiOccupied / 2, g.hi - advisor::kWifiOccupied / 2) : QString();
+}
+
 // redes WiFi (las que recuerda el analisis), en la fila bajo los pilotos: barra en los canales que se le han
 // visto (seguidos del mismo bloque: una red en 40/80 MHz, una etiqueta) y discontinua por el resto de su bloque
 // mientras no se sabe su ancho (sin trafico visto)
@@ -452,6 +458,8 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
     const QColor wc = kWifiSeenColour;
     const double y = g.top + g.fm.height() + 6;
     const auto clip = [&](double mhz) { return g.x(std::clamp(mhz, lo_, hi_)); };
+    QStringList texts;
+    std::vector<double> centers, needs;
     for (const auto &grp : advisor::group_wifi(advice_.wifi)) {
         bool unknownWidth = false;
         double blo = grp.lo, bhi = grp.hi;
@@ -467,11 +475,21 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
         }
         if (grp.hi < lo_ || grp.lo > hi_) continue;
         p.fillRect(QRectF(QPointF(clip(grp.lo), y - 2), QPointF(clip(grp.hi), y + 2)), wc);
-        p.setPen(wc);
-        const QString t = grp.first == grp.last ? QStringLiteral("WiFi %1").arg(grp.first)
-                                            : QStringLiteral("WiFi %1\u2013%2").arg(grp.first).arg(grp.last);
-        const double cx = g.x((grp.lo + grp.hi) / 2);
-        p.drawText(QRectF(cx - 60, y + 3, 120, g.fm.height()), Qt::AlignHCenter | Qt::AlignTop, t);
+        QString t = grp.first == grp.last ? QStringLiteral("WiFi %1").arg(grp.first)
+                                          : QStringLiteral("WiFi %1\u2013%2").arg(grp.first).arg(grp.last);
+        if (const QString n = groupNames(wifiNames_, grp); !n.isEmpty()) t += QStringLiteral(" \u00b7 ") + n;
+        texts << t;
+        centers.push_back(g.x((grp.lo + grp.hi) / 2));
+        // con decimales y hacia arriba: al ancho entero de horizontalAdvance, elidedText recorta "WiFi 153" a
+        // "WiFi 1..." (medido con el adaptador; y en 1042-1198 de 2124 etiquetas con 4 fuentes)
+        needs.push_back(std::ceil(QFontMetricsF(font()).horizontalAdvance(t)));
+    }
+    // con nombres son largas: cada una sin pisar a la de al lado (medido: dos grupos a 125 px se montaban)
+    const std::vector<double> widths = wifinames::label_widths(centers, needs, 180, 6);
+    p.setPen(wc);
+    for (qsizetype i = 0; i < texts.size(); i++) {
+        const QRectF r(centers[i] - widths[i] / 2, y + 3, widths[i], g.fm.height());
+        p.drawText(r, Qt::AlignHCenter | Qt::AlignTop, g.fm.elidedText(texts[i], Qt::ElideRight, int(widths[i])));
     }
 }
 
@@ -1777,11 +1795,22 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
     return out;
 }
 
-QStringList ChannelAnalyzer::wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) {
+QStringList ChannelAnalyzer::wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) const {
     QStringList chs;
-    for (const auto &g : advisor::group_wifi(wifi))
-        chs << (g.first == g.last ? QString::number(g.first) : QString::number(g.first) + dash + QString::number(g.last));
+    for (const auto &g : advisor::group_wifi(wifi)) {
+        QString c = g.first == g.last ? QString::number(g.first)
+                                      : QString::number(g.first) + dash + QString::number(g.last);
+        if (const QString n = groupNames(wifiScan_, g); !n.isEmpty()) c += QStringLiteral(" (%1)").arg(n);
+        chs << c;
+    }
     return chs;
+}
+
+void ChannelAnalyzer::setWifiScanner(WifiScanner *s) {
+    wifiScan_ = s;
+    view_->setWifiNames(s);
+    connect(s, &WifiScanner::changed, view_, qOverload<>(&QWidget::update));
+    s->follow(this);
 }
 
 void ChannelAnalyzer::logAdvice(const advisor::Advice &a, const QStringList &moving) {

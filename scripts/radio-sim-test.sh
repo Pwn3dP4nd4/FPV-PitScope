@@ -57,6 +57,17 @@ tries=$(grep -cE 'survey: 576[89]\.[0-9] MHz picture (taken|none)' <<<"$out" || 
 echo "$sweeps barridos, $tries comprobaciones con imagen"
 if [ "$sweeps" -ge 3 ] && [ "$tries" -ge $((sweeps - 1)) ]; then echo "ok"
 else echo "FALLO: se esperaba una comprobacion con imagen por barrido"; failed+=("imagen en cada barrido"); fi
+# el paso tomado otra vez sin huecos (misma frecuencia) reinicia el flujo a proposito: no cuenta como reinicio del
+# paso. sim_receiver no reinicia por si solo, asi que aqui no tiene que salir ninguno. Antes salia uno por cada paso
+# tomado otra vez: los bancos de antes del cambio no venian marcados como "a huecos" (el 8812BU si los marca) y la
+# comprobacion empezaba con ellos (kStepRestarts reinicios en un paso lo saltan)
+echo "==== analizador: el paso tomado otra vez no cuenta como reinicio"
+again=$(grep -c 'taken again streaming' <<<"$out" || true)
+extra=$(grep -c 'restarted during the step' <<<"$out" || true)
+echo "$again pasos tomados otra vez, $extra reinicios contados"
+if [ "$again" -ge 3 ] && [ "$extra" = 0 ]; then echo "ok"
+else echo "FALLO: se esperaban pasos tomados otra vez sin reinicios contados"; failed+=("reinicio al tomar otra vez")
+fi
 # un fijado tan flojo que ya no hace joroba (FM a -2: ninguna; a 0, 10 dB) se comprueba igual en su canal: su video
 # empeorando es lo que la carrera vigila. Medido con el adaptador (2026-12-03): al alejar el VTX, su joroba se perdio
 # en menos de un barrido sin pasar por 6-12 dB, y la carrera no vio ningun empeoramiento ni guardo imagen

@@ -17,6 +17,7 @@ class QComboBox;
 class QLabel;
 class QSettings;
 class QStackedWidget;
+class WifiScanner;
 class QTimer;
 class ActionButton;
 class ChannelAnalyzer;
@@ -31,6 +32,8 @@ public:
     explicit MainWindow(Backend *backend, QWidget *parent = nullptr);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
+    // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
+    void setWifiScanner(WifiScanner *s);
 
     // Arranque: conecta si el ajuste "Conectar el adaptador al abrir" esta activo (por defecto) o si se pidio
     // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el

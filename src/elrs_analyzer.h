@@ -33,6 +33,8 @@ class QTreeWidget;
 // 16.6 MHz) y, debajo, los 80 canales de ELRS coloreados por lo ocupados que estan. Arriba, la barra de barrido: cada MHz
 // se ilumina al volver a medirse (SpectrumPoint::seq) y se va apagando; donde va el barrido, una franja tenue. Con el
 // raton encima, su frecuencia.
+class WifiScanner;
+
 class ElrsView : public QWidget {
     Q_OBJECT
 public:
@@ -40,6 +42,7 @@ public:
     void setData(const QVector<SpectrumPoint> &bins, const elrs::Report &r);
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
+    void setWifiNames(const WifiScanner *s) { wifiNames_ = s; }  // los nombres de las redes WiFi (o ninguno)
     QSize sizeHint() const override { return {760, 300}; }
     static constexpr double kLo = 2398, kHi = 2484;
     static constexpr int kFadeMs = 900;  // lo que tarda un MHz recien medido en apagarse en la barra
@@ -72,6 +75,7 @@ private:
     void drawCursor(QPainter &p, const Geometry &g) const;       // la frecuencia bajo el raton
     QVector<SpectrumPoint> bins_;
     elrs::Report report_;
+    const WifiScanner *wifiNames_ = nullptr;
     QHash<int, quint32> cellSeq_;  // por MHz: el ultimo seq visto
     QHash<int, qint64> cellT_;     // y cuando cambio (ms de clock_)
     QElapsedTimer clock_;
@@ -89,6 +93,8 @@ public:
     ElrsAnalyzer(Backend *backend, QWidget *parent = nullptr);
     bool isRunning() const { return session_.running(); }
     void setAdapterOpen(bool open);  // tambien llega solo, con el estado del backend
+    // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
+    void setWifiScanner(WifiScanner *s);
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
     void stop();  // si esta en marcha (tambien desde la seccion de video)
@@ -159,6 +165,8 @@ private:
     Collapsible *legend_ = nullptr;  // la leyenda y su nota, plegables (src/collapsible.h)
     QLabel *legendGraph_ = nullptr, *legendElrs_ = nullptr, *legendNote_ = nullptr;
     ElrsView *view_ = nullptr;
+    WifiScanner *wifiScan_ = nullptr;
+    QString wifiTitle(const elrs::Wifi &w) const;  // "WiFi channel 6 (Casa)"
     QTreeWidget *detected_ = nullptr;
     QTextBrowser *tips_ = nullptr;
     SurveySession session_;  // en marcha, adaptador, paradas pendientes y el reloj del analisis
