@@ -51,7 +51,7 @@ void VideoWidget::clear() {
 
 QRectF VideoWidget::sourceRect() const {
     QRectF src(frame_.rect());
-    // el sobrebarrido es del video analogico (720x480 / 720x576); HDZero (960x720) se ve entero
+    // el sobrebarrido es del video analogico (720x484 / 720x576); HDZero (960x720) se ve entero
     if (crop_ && frame_.height() < 700)
         src.adjust(src.width() * kCropX, src.height() * kCropY, -src.width() * kCropX, -src.height() * kCropY);
     return src;
