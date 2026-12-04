@@ -174,6 +174,7 @@ set(KP_GUI_SRC
   src/channel_analyzer.cpp src/channel_analyzer.h src/channel_advisor.cpp src/channel_advisor.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
+  src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
   src/race_report.cpp src/race_report.h
@@ -186,8 +187,23 @@ set(KP_GUI_SRC
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
-add_executable(FPV-PitScope src/main.cpp ${KP_GUI_SRC})
-target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp)
+# La tarjeta WiFi del equipo (WifiScanner::system), solo en la app: Windows con wlanapi, Linux con NetworkManager por
+# D-Bus (QtDBus viene con qt6-base-dev / qt6-qtbase-devel); sin ninguna, sin nombres de redes WiFi
+if(WIN32)
+  set(KP_WIFI_SRC src/wifi_scanner_win.cpp)
+  set(KP_WIFI_LIBS wlanapi)
+else()
+  find_package(Qt6 QUIET COMPONENTS DBus)
+  if(TARGET Qt6::DBus)
+    set(KP_WIFI_SRC src/wifi_scanner_nm.cpp)
+    set(KP_WIFI_LIBS Qt6::DBus)
+  else()
+    set(KP_WIFI_SRC src/wifi_scanner_none.cpp)
+    message(STATUS "Sin QtDBus: sin nombres de redes WiFi (wifi_scanner_none.cpp)")
+  endif()
+endif()
+add_executable(FPV-PitScope src/main.cpp ${KP_WIFI_SRC} ${KP_GUI_SRC})
+target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
@@ -273,6 +289,7 @@ endif()
 
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
 add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src/channel_analyzer.h
+               src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
@@ -283,6 +300,7 @@ target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
 
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
+               src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/elrs_advisor.cpp src/backend.h)
@@ -291,6 +309,7 @@ target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h
 
 # Captura del analizador de 2,4 GHz (ELRS) con el backend de demo: QT_QPA_PLATFORM=offscreen elrs_shot salida.png [s]
 add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp
+               src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/stub_backend.cpp src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
@@ -300,6 +319,7 @@ target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
 # Logica de la ventana del analizador (ritmo de barridos, parar/empezar, auto-inicio y fin de la carrera) con un
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
 add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp src/channel_analyzer.cpp
+               src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
@@ -358,6 +378,14 @@ add_executable(video_recorder_test EXCLUDE_FROM_ALL test/video_recorder_test.cpp
                src/video_recorder.h src/video_params.cpp ${KP_VIDEO_SRC})
 target_include_directories(video_recorder_test PRIVATE src)
 target_link_libraries(video_recorder_test PRIVATE Qt6::Gui kepyur_dsp ${KP_VIDEO_LIBS})
+
+# Nombres de las redes WiFi detectadas (tarjeta del equipo): cmake --build <dir> --target wifi_names_test
+add_executable(wifi_names_test EXCLUDE_FROM_ALL test/wifi_names_test.cpp src/wifi_names.cpp src/wifi_names.h)
+target_include_directories(wifi_names_test PRIVATE src)
+target_compile_options(wifi_names_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(wifi_names_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
 
 # Lectura del estado de la radio (status_json) para la GUI: cmake --build <dir> --target radio_status_test
 add_executable(radio_status_test EXCLUDE_FROM_ALL test/radio_status_test.cpp src/radio_status.cpp src/radio_status.h

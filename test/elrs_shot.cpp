@@ -1,6 +1,7 @@
 // Captura del analizador de 2,4 GHz (ELRS) con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   elrs_shot SALIDA.png [SEGUNDOS] [--qm TRADUCCION.qm] [--use 0|1|2] [--eu] [--pilots N] [--cursor F] [--theme dark|light]
-// (QT_QPA_PLATFORM=offscreen: sin pantalla). --cursor: el raton sobre la grafica, a esa fraccion de su ancho. Usa su propio .ini (en la carpeta temporal), no el del usuario.
+//   elrs_shot SALIDA.png [SEGUNDOS] [--qm TRADUCCION.qm] [--use 0|1|2] [--eu] [--pilots N] [--cursor F] [--theme dark|light] [--wifi-names]
+// (QT_QPA_PLATFORM=offscreen: sin pantalla). --wifi-names: la tarjeta WiFi del equipo, simulada, ve los AP del
+// backend de demo (1, 6 y 11; el del 11 oculto). --cursor: el raton sobre la grafica, a esa fraccion de su ancho. Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
 #include <QSettings>
@@ -15,6 +16,7 @@
 #include "elrs_analyzer.h"
 #include "stub_backend.h"
 #include "theme.h"
+#include "wifi_scanner.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -24,6 +26,7 @@ int main(int argc, char **argv) {
     bool eu = false;
     int pilots = 0;
     double cursor = -1;
+    bool wifiNames = false;
     theme::Theme look = theme::Theme::System;
     for (int i = 1; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
@@ -31,6 +34,7 @@ int main(int argc, char **argv) {
             if (tr.load(QString::fromLocal8Bit(argv[++i]))) QCoreApplication::installTranslator(&tr);
         } else if (a == QLatin1String("--use") && i + 1 < argc) use = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--eu")) eu = true;
+        else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
         else if (a == QLatin1String("--theme") && i + 1 < argc) look = theme::parse(QString::fromLocal8Bit(argv[++i]));
         else if (a == QLatin1String("--pilots") && i + 1 < argc) pilots = QString::fromLocal8Bit(argv[++i]).toInt();
@@ -53,6 +57,11 @@ int main(int argc, char **argv) {
     backend.moveToThread(&th);
     th.start();
     ElrsAnalyzer w(&backend);
+    WifiScanner scan([] {
+        return std::optional(
+            std::vector<wifinames::Bss>{{"Club_WiFi", 2412, -60}, {"Pits", 2437, -45}, {"", 2462, -70}});
+    });
+    if (wifiNames) w.setWifiScanner(&scan);
     w.setAdapterOpen(true);
     w.show();
     const QString out = pos[0];
