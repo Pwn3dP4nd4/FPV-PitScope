@@ -168,6 +168,9 @@ private:
   bool spectrum_step(double req);
   void survey_step(const std::vector<cf> &x, double req, const SurveyView &sv);  // measure and merge into _grid
   void skip_known_humps();  // survey: humps checked in the last few sweeps, not again
+  // where the step's humps (_humps) are, MHz; found_only: not the ones add_pinned_humps put where nothing was seen
+  std::vector<double> hump_mhz(bool found_only = false) const;
+  void keep_pilots_at(const std::vector<double> &mhz);  // (under _m) analog pilots there are still there: seen now
   void add_pinned_humps(const std::vector<float> &psd_db, double req);  // a pinned pilot's channel, hump or not
   void handle_test(Bank &b);
   void scan_step_done(bool measured = true);  // measured: the step's spectrum was taken (skip_step)
@@ -280,6 +283,7 @@ private:
   std::vector<std::complex<int16_t>> _cap;
   double _cap_centre = 0;
   std::vector<Hump> _humps;  // this step's candidates (from the first kPsdSpan of the capture)  // hardware centre of the capture (humps are measured from it)
+  std::vector<double> _gapped_mhz;  // survey: the step's humps in its gapped pass, MHz (for skip_step)
   double _resume_hz = 0;
   std::vector<double> _cut_steps;  // extra steps this scan added for signals cut by a step's edge (add_cut_steps)
   std::vector<std::pair<double, double>> _whole_spans;  // Hz: humps seen whole in this scan (they need no extra step)

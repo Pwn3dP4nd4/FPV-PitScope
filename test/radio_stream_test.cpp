@@ -286,6 +286,31 @@ int main(int argc, char **argv) {
   }
   g_break_every = kBreakEvery;
   g_break_always = false;
+  {
+    // un VTX fuerte y cerca: su paso se ha comprobado una vez y luego el flujo continuo falla siempre (medido con el
+    // 8812BU: R1 a 53 dB, saltado en 13 de ~16 barridos). La pasada con huecos aun ve su joroba: sigue en la lista,
+    // y no deja el canal a la memoria de WiFi del recomendador (channel_advisor.cpp) como "red WiFi en uso"
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.survey();
+    const bool seen = wait_for([&] { return radio.pilots().size() == 1; }, 20);
+    check(seen, "VTX cuyo paso luego se salta: primero se lista");
+    g_skips = 0;
+    g_break_always = true;
+    // los primeros kSurveyRecheckSweeps barridos no se comprueba otra vez (ni se salta); despues, se salta en cada uno.
+    // Sin tiempo fijo (en la CI de Windows, 8 s no llegaban al primer salto): mas de kSurveyLostSweeps barridos
+    // saltados seguidos y mas de 3 s (los barridos cuentan como de 1 s como minimo) desde el primero
+    const bool skipping = wait_for([] { return g_skips > 0; }, 40);
+    const int first = g_skips;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool skipped = skipping && wait_for([&] {
+      return g_skips >= first + 4 && std::chrono::steady_clock::now() - t0 > std::chrono::seconds(4);
+    }, 40);
+    check(skipped, "VTX cuyo paso luego se salta: se salta");
+    check(seen && radio.pilots().size() == 1, "VTX cuyo paso luego se salta: sigue en la lista");
+    g_break_always = false;
+  }
 
   // el video de un fijado empeora en plena carrera: cada comprobacion nueva da su SNR, aunque sea mucho mas flojo. Si
   // se quedaba el del primer avistamiento, la carrera no veia empeorar nada (medido con el adaptador, 2026-12-03: R1
