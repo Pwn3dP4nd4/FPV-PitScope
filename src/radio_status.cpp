@@ -29,7 +29,7 @@ RadioStatus parseStatus(const QJsonObject &o) {
     s.hdzero = o.value("kind").toString() == QLatin1String("hdzero");
     s.evmDb = v.value("evm_db").toDouble();
     s.lateBanks = static_cast<quint64>(o.value("late_banks").toDouble());
-    s.damagedBanks = static_cast<quint64>(o.value("damaged_banks").toDouble());
+    s.missingPackets = static_cast<quint64>(o.value("missing_packets").toDouble());
     return s;
 }
 

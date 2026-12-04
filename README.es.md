@@ -355,10 +355,11 @@ recuerda). Lo que hace:
    en la frecuencia de su canal, siempre a **40 MS/s** (sus 27 MHz no caben en 20: necesita un puerto USB 3),
    960 × 720 a 60 imágenes/s, solo con la antena A y sin el OSD. La ganancia es fija: la elegida en modo
    desarrollador o, con AGC, sigue el nivel de la señal (`src/radio/hdz_gain.h`, desde 12 dB). A 40 MS/s, el USB de
-   Windows hace que el chip termine algunos bancos tarde o los corte, y cada uno reiniciaba el flujo: con
-   **soft_deadline** (`cmake/kepyur_patches.cmake`, conjunto `soft`, de una PR de wifi-sdr sin fusionar) se entregan
-   marcados. **Medido** (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin él, un
-   3 % de las muestras y 66 reinicios; con él, un 99 % y ninguno. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
+   Windows hace que el chip termine algunos bancos tarde o los corte, y cada uno reiniciaba el flujo: ahora wifi-sdr
+   los entrega (desde kepyur 2c27910, wifi-sdr 7619def; lo que falta, a ceros) en todo flujo continuo a 40 MS/s,
+   también el analógico y el del analizador. **Medido** con la versión anterior de esta app de la misma idea
+   (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin ella, un 3 % de las muestras
+   y 66 reinicios; con ella, un 99 % y ninguno. La de wifi-sdr aún no se ha probado con esta app y el adaptador. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
    imágenes en 5 s (59 por segundo), EVM −24 dB, y las dañadas donde llegaron bancos tarde. Las capturas y la
    grabación en MP4 van a 960 × 720 y 60 imágenes/s. Si no sale imagen, la señal puede ser demasiado fuerte: a 60 cm
    y 200 mW no salió imagen.
@@ -370,7 +371,7 @@ Límites conocidos del vídeo: probado con **un VTX, en R1 y en un PC**, con un 
 esta app con el adaptador, aún sin probar. En todas las imágenes salen puntos de colores sueltos, también con buena
 señal y lejos de los bancos tarde: no se sabe por qué (el decodificador o el modo del VTX). En el otro controlador USB
 de este PC (el de la CPU), una prueba anterior a 40 MS/s tuvo unos 2 cortes `no packet` por segundo, que
-soft_deadline no cubre; ese día otras pruebas también los tuvieron hasta reconectar el adaptador, así que puede que no
+entregar los bancos tarde no cubre; ese día otras pruebas también los tuvieron hasta reconectar el adaptador, así que puede que no
 sea el puerto. Un hilo decodifica a 1,7-1,9 veces tiempo real en un Ryzen 7 3800X; un PC más lento puede perder
 imágenes.
 
