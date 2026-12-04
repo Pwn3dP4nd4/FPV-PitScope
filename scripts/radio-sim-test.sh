@@ -41,6 +41,38 @@ run "escaneo: FM en R4" fm.cs16 20 '"mode":"watch".*"locked":true.*"pilots":\[\{
 # el analizador lo lista sin sintonizarlo (el paso, otra vez sin huecos para el sincronismo)
 run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' \
   --survey 5640 5950
+# con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera); solo de los
+# pilotos pedidos (los fijados): pidiendo otro canal, ninguna (y el VTX se sigue viendo)
+echo "==== analizador: imagen de FM en R4"
+out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 || true)
+pics=$(grep 'picture of' <<<"$out" || true)
+echo "$pics"
+if grep -qE 'picture of 576[89]\.[0-9] MHz, 720x480' <<<"$pics" && [ "$(wc -l <<<"$pics")" = 1 ]; then echo "ok"
+else echo "FALLO: se esperaba una imagen de 720x480 en 5768-5769 MHz"; failed+=("imagen del analizador"); fi
+# el fijado se comprueba (y se fotografia) en cada barrido, no 1 de cada kSurveyRecheckSweeps como los demas: si no,
+# la imagen del peor momento sale cada ~40 s. Medido con el adaptador (2026-12-03): 1 imagen en 10 barridos
+echo "==== analizador: imagen del fijado en cada barrido"
+sweeps=$(grep -oE '^survey: [0-9]+ sweep' <<<"$out" | grep -oE '[0-9]+' || echo 0)
+tries=$(grep -cE 'survey: 576[89]\.[0-9] MHz picture (taken|none)' <<<"$out" || true)
+echo "$sweeps barridos, $tries comprobaciones con imagen"
+if [ "$sweeps" -ge 3 ] && [ "$tries" -ge $((sweeps - 1)) ]; then echo "ok"
+else echo "FALLO: se esperaba una comprobacion con imagen por barrido"; failed+=("imagen en cada barrido"); fi
+# un fijado tan flojo que ya no hace joroba (FM a -2: ninguna; a 0, 10 dB) se comprueba igual en su canal: su video
+# empeorando es lo que la carrera vigila. Medido con el adaptador (2026-12-03): al alejar el VTX, su joroba se perdio
+# en menos de un barrido sin pasar por 6-12 dB, y la carrera no vio ningun empeoramiento ni guardo imagen
+"$BUILD/digital_scan_test" --write "$SIM/fm-weak.cs16" fm 5769 -2 >/dev/null
+echo "==== analizador: fijado sin joroba"
+weak=$(KP_SIM_FILE="$SIM/fm-weak.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 20 \
+       2>&1 || true)
+grep -E 'hump|picture' <<<"$weak" | head -3 || true
+if grep -qE 'picture of 576[89]\.[0-9] MHz' <<<"$weak" &&
+   grep '^{"open"' <<<"$weak" | tail -1 | grep -qE '"pilots":\[\{"mhz":57(6[6-9]|7[0-2])[^}]*"name":"R4"'; then echo "ok"
+else echo "FALLO: se esperaba R4 listado y con imagen aunque no haga joroba"; failed+=("fijado sin joroba"); fi
+echo "==== analizador: imagen pedida de otro canal"
+other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
+        grep -E 'picture|^\{"open"' | tail -3 || true)
+if ! grep -q 'picture' <<<"$other" && grep -qE '"pilots":\[\{"mhz":576[89]' <<<"$other"; then echo "ok"
+else echo "FALLO: pidiendo R5, ni imagen de R4 ni dejar de listarlo"; failed+=("imagen de otro canal"); fi
 # HDZero en R4 con las senales digitales: su tiempo de trama, tambien con el paso tomado otra vez sin huecos
 run "analizador: HDZero en R4" hdz.cs16 25 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' \
   --survey 5640 5950 --digital

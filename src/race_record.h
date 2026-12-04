@@ -1,0 +1,72 @@
+#pragma once
+#include <QByteArray>
+#include <QDateTime>
+#include <QImage>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+#include "race_monitor.h"
+
+// Lo que se apunta de las carreras de una ventana del analizador, sin widgets: los eventos, los pilotos y las
+// carreras. Lo muestra el Historial (src/race_history.h) y lo escribe el informe (src/race_report.h).
+namespace racerec {
+
+// Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
+// Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
+// Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot)
+enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot };
+// de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
+// es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
+enum class Cat { Serious, Warning, Change, Info };
+Cat category(Ev k);
+
+struct Event {
+    QDateTime when;
+    double raceS = 0;  // s desde que empezo el seguimiento
+    int sweep = 0;
+    Ev kind = Ev::Info;
+    QString channel, what, detail;
+    int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna
+    int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
+    // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (~50 KB; la imagen tal cual, ~1,4 MB) y en
+    // pequeno para las listas
+    int episode = -1;
+    QByteArray jpeg;
+    QImage thumb;
+};
+// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
+struct Pilot {
+    QStringList channels;
+    race::ChannelHealth health;
+};
+struct Race {
+    int no = 0;
+    QDateTime start;
+    QVector<Pilot> pilots;
+};
+// un empeoramiento del video de un piloto (race::Evidence): de cuando empeoro a cuando se recupero; su imagen va en
+// el evento Shot con el mismo race, pilot y episode
+struct Episode {
+    int race = 0, pilot = -1, episode = -1;
+    QDateTime start, end;  // end invalido: no se recupero antes de acabar la carrera (o de moverlo de canal)
+    double startS = 0, endS = 0;  // s desde que empezo el seguimiento
+};
+
+// s desde la salida: "4:05", "1:02:03"
+QString raceTime(double s);
+
+// una fila de la vista por piloto: cuantos eventos de cada categoria (Cat) y como le fue
+struct Row {
+    int race = 0, pilot = -1;  // pilot -1: lo de toda la carrera
+    int n[4] = {0, 0, 0, 0};
+    const Pilot *rec = nullptr;
+    // no se le ha visto nunca (VTX apagado o roto): no ha tenido video, cuenta como un grave
+    bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
+    int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
+};
+// Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera, de mas a menos problemas (graves, avisos,
+// peor video); lo de toda la carrera al final. Row::rec apunta a races: valido mientras no cambie
+QVector<Row> rows(const QVector<Race> &races, const QVector<Event> &events, int race);
+
+}  // namespace racerec

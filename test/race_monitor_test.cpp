@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "channel_advisor.h"
+#include "race_evidence.h"
 #include "race_monitor.h"
 
 using namespace advisor;
@@ -51,15 +52,16 @@ const std::vector<Candidate> kRace{R1, R3, R6, R8};  // reparto tipico de 4 en R
 
 std::vector<Candidate> raceband() { return {R1, R2, R3, R4, R5, R6, R7, R8}; }
 
-// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno
+// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno. averaged: de
+// cuantos barridos es la media del espectro (el analizador pasa la de los ultimos N: su "Recordar")
 using Scene = std::function<void(int, std::vector<Bin> &, std::vector<Signal> &, std::vector<Wifi> &)>;
-void run(race::Monitor &m, int n, const Scene &scene) {
+void run(race::Monitor &m, int n, const Scene &scene, int averaged = 1) {
     for (int sw = 0; sw < n; sw++) {
         auto b = flat();
         std::vector<Signal> now;
         std::vector<Wifi> wifi;
         scene(sw, b, now, wifi);
-        m.update(b, now, wifi);
+        m.update(b, averaged, now, wifi);
     }
 }
 // los cuatro de kRace volando con esta SNR
@@ -102,6 +104,11 @@ void show(const std::optional<race::Move> &mv, const race::Monitor &m) {
 }  // namespace
 
 int main() {
+    // video flojo: medido con el adaptador (2026-12-03, NTSC en R1) el sincronismo se pierde hacia 15-17 dB y el VTX
+    // cerca da ~50; con video solo se vio de 15,6 dB para arriba. Un umbral de 12 no marcaba nunca un video flojo
+    check(race::look(20, false) == race::Look::Bad && race::look(26, false) == race::Look::Fair &&
+              race::look(30, false) == race::Look::Good,
+          "video flojo: 20 dB flojo, 26 regular, 30 bueno");
     {
         // carrera limpia: los cuatro se ven siempre, SNR 25; nada que mover
         race::Monitor m;
@@ -196,6 +203,46 @@ int main() {
         const auto mv = m.suggest(raceband(), {});
         show(mv, m);
         check(!mv, "cortes con el canal limpio: no recomienda cambiar de canal");
+    }
+    {
+        // su video se pierde (VTX tapado, medido con el adaptador 2026-12-04): la radio deja de listar a R1 a los 3
+        // barridos, pero la media del espectro (de 20) aun lleva su portadora. Eso es suyo, no interferencia de su
+        // canal: con ella se recomendaba "R1 -> R2 (+7 dB), Interferencia o Wi-Fi en su canal"
+        const std::vector<Candidate> pins{R1};
+        race::Monitor m;
+        m.start(pins);
+        run(m, 12, [](int sw, auto &b, auto &now, auto &) {
+            if (sw < 5) fly(b, now, 5658, 35);
+            else add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);  // ya no se lista, su media sigue ahi
+        }, 20);
+        std::printf("  R1 se pierde, su portadora sigue en la media:\n");
+        show(m);
+        check(m.health()[0].channel_cost < 2, "un fijado que deja de verse: su senal en la media no es interferencia");
+        check(!m.suggest(raceband(), {}), "y no se recomienda moverlo de canal por ella");
+        // pasado lo que abarca la media, lo que haya en su canal ya no es suyo: cuenta
+        race::Monitor m2;
+        m2.start(pins);
+        run(m2, 30, [](int sw, auto &b, auto &now, auto &) {
+            if (sw < 5) fly(b, now, 5658, 35);
+            else if (sw >= 10) add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);
+        }, 5);
+        check(m2.health()[0].channel_cost > 3, "lo que hay en su canal mas alla de la media: cuenta");
+    }
+    {
+        // lo mismo, pero antes de perderse se le vio flojo (SNR 7, medido: 17:15:31, lock 0,65): la media aun lleva
+        // sus bandas laterales de cuando estaba a 44 dB, y con el anillo de alrededor sobre ellas su canal costaba
+        // 3 dB ("Interferencia o Wi-Fi en su canal"). Se quita con la SNR mas alta que puede estar en la media
+        race::Monitor m;
+        m.start({R1});
+        run(m, 14, [](int sw, auto &b, auto &now, auto &) {
+            add_block(b, 5658 - 40, 5658 + 40, 14, 14, 1);  // sus bandas laterales (~30 dB por debajo)
+            if (sw < 5) fly(b, now, 5658, 44);
+            else if (sw < 7) fly(b, now, 5658, 7);
+            else add_block(b, 5658 - 8, 5658 + 8, 25, 25, 1);
+        }, 20);
+        std::printf("  R1 fuerte, luego flojo, luego se pierde:\n");
+        show(m);
+        check(m.health()[0].channel_cost < 2, "visto flojo antes de perderse: sus bandas laterales tampoco cuentan");
     }
     {
         // SNR que va y viene: la mediana entre medias, el percentil 10 en lo peor
@@ -722,6 +769,63 @@ int main() {
         check(other.size() == 4 && other[2].empty(), "already_on: un DJI en el R3 de HDZero no es suyo");
         const auto hdz = race::already_on(picks, {sig(5731, true)});
         check(hdz.size() == 4 && hdz[2] == std::vector<int>{0}, "already_on: un HDZero en el R3 de HDZero");
+    }
+    {
+        // como se ha visto cada piloto en el ultimo barrido (para la prueba visual): R1 con SNR 8, R3 con un intruso
+        // en 5748, R6 con 26 (entre kLowSnrDb y kLowSnrDb + kRecoverDb), R8 con 45; un barrido despues, R3 no esta
+        // y la SNR de R8 es de antes
+        race::Monitor m;
+        m.start(kRace);
+        run(m, 1, [](int, auto &b, auto &now, auto &) {
+            fly(b, now, R1.mhz, 8);
+            fly(b, now, R3.mhz, 25);
+            fly(b, now, 5748, 20);
+            fly(b, now, R6.mhz, 26);
+            fly(b, now, R8.mhz, 45);
+        });
+        const auto &h = m.health();
+        check(h[0].now == race::Look::Bad && std::fabs(h[0].now_db - 8) < 0.01f, "ahora: SNR 8 -> flojo, nota 8");
+        check(h[1].now == race::Look::Bad && std::fabs(h[1].now_db - (25 - race::kIntruderCost)) < 0.01f,
+              "ahora: un intruso encima -> flojo, nota SNR - kIntruderCost");
+        check(h[2].now == race::Look::Fair, "ahora: SNR 26 -> regular (ni empeora ni se recupera)");
+        check(h[3].now == race::Look::Good && std::fabs(h[3].now_db - 45) < 0.01f, "ahora: SNR 45 -> bien");
+        run(m, 1, [](int, auto &b, auto &now, auto &) {
+            fly(b, now, R1.mhz, 8);
+            fly(b, now, R8.mhz, 45);
+            now.back().fresh = false;
+        });
+        check(m.health()[3].now == race::Look::Unknown, "ahora: su SNR es de antes -> sin medir");
+        check(m.health()[1].now == race::Look::Unknown, "ahora: su piloto no se ve -> sin medir");
+    }
+    {
+        // prueba visual: una imagen por empeoramiento, la del peor momento
+        using race::Look;
+        race::Evidence e;
+        e.start(2);
+        check(e.sweep(0, Look::Good, 25, true) == -1 && e.episodes(0) == 0, "evidencia: bien -> no se guarda nada");
+        check(e.sweep(0, Look::Bad, 9, true) == 0 && e.open(0), "evidencia: empeora -> episodio 0, se guarda");
+        check(e.sweep(0, Look::Bad, 10, true) == -1, "evidencia: en el mismo episodio, una menos mala no");
+        check(e.sweep(0, Look::Bad, 6, true) == 0, "evidencia: una peor sustituye a la del episodio");
+        check(e.sweep(0, Look::Fair, 13, true) == -1 && e.open(0), "evidencia: regular -> sigue el episodio");
+        check(e.sweep(0, Look::Unknown, 0, false) == -1 && e.open(0), "evidencia: sin medir -> sigue el episodio");
+        check(e.sweep(0, Look::Bad, 7, true) == -1 && e.episodes(0) == 1,
+              "evidencia: vuelve a empeorar sin haberse recuperado -> el mismo episodio");
+        check(e.sweep(0, Look::Good, 20, true) == -1 && !e.open(0), "evidencia: se recupera -> se cierra");
+        check(e.sweep(0, Look::Bad, 11, true) == 1 && e.episodes(0) == 2,
+              "evidencia: empeora otra vez -> episodio 1, aunque sea menos mala que la del 0");
+        check(e.episodes(1) == 0, "evidencia: cada piloto lleva lo suyo");
+        // sin imagen al empeorar: se queda la primera que llegue en el episodio, aunque sea de un momento regular
+        check(e.sweep(1, Look::Bad, 5, false) == -1 && e.open(1), "evidencia: empeora sin imagen -> abierto, nada");
+        check(e.sweep(1, Look::Fair, 13, true) == 0, "evidencia: la primera imagen del episodio, aunque sea regular");
+        check(e.sweep(1, Look::Bad, 14, true) == 0, "evidencia: una floja cambia a la regular (nota mas alta)");
+        check(e.sweep(1, Look::Fair, 12, true) == -1, "evidencia: una regular ya no cambia a una floja");
+        e.moved(1);
+        check(!e.open(1) && e.sweep(1, Look::Bad, 8, true) == 1,
+              "evidencia: cambiado de canal -> el siguiente empeoramiento es otro episodio");
+        // limpiado el historial (sus imagenes se van) en pleno empeoramiento: la siguiente imagen vuelve a valer
+        e.forgetImages();
+        check(e.open(1) && e.sweep(1, Look::Bad, 10, true) == 1 && e.episodes(1) == 2,
+              "evidencia: sin las imagenes, la siguiente del mismo episodio se guarda aunque sea menos mala");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

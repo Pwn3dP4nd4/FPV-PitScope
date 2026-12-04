@@ -124,9 +124,11 @@ void add_ofdm(std::vector<cf> &x, double offset, const Signal &s) {
 }
 
 // FM con video analogico NTSC: linea de 63.5 us (sincronismo 4.7 us a -40 IRE, negro 0, imagen 52.6 us),
-// desviacion de ~8 MHz de punta de sincronismo a blanco (lo de un VTX analogico tipico).
+// desviacion de ~8 MHz de punta de sincronismo a blanco (lo de un VTX analogico tipico). Campos de 262.5 lineas, con
+// el sincronismo vertical en las lineas 3 a 5 de cada uno: pulsos anchos (cada media linea, sincronismo salvo los
+// ultimos 4.7 us), para que el decodificador vea los campos y saque imagenes (la prueba visual del analizador).
 void add_fm(std::vector<cf> &x, double offset, const Signal &s, bool noiseVideo) {
-    const double line = 63.5e-6 * kFs, sync = 4.7e-6 * kFs, active0 = 10.9e-6 * kFs;
+    const double line = 63.5e-6 * kFs, sync = 4.7e-6 * kFs, active0 = 10.9e-6 * kFs, field = 262.5 * line;
     const double devPerUnit = 8e6 / 1.4;  // -0.4 .. 1.0
     const double p = kNoiseSigma * kNoiseSigma * 2 * 0.5 * std::pow(10.0, s.snr_db / 10);  // 20 de 40 MHz
     const float a = static_cast<float>(std::sqrt(p));
@@ -134,8 +136,10 @@ void add_fm(std::vector<cf> &x, double offset, const Signal &s, bool noiseVideo)
     double ph = 0, pix = 0;
     for (size_t i = 0; i < x.size(); i++) {
         const double tl = std::fmod(static_cast<double>(i), line);
+        const double tf = std::fmod(static_cast<double>(i), field);
         double v;
-        if (tl < sync) v = -0.4;
+        if (tf >= 3 * line && tf < 6 * line) v = std::fmod(tf, line / 2) < line / 2 - sync ? -0.4 : 0;
+        else if (tl < sync) v = -0.4;
         else if (tl < active0) v = 0;
         else if (noiseVideo) {
             if (static_cast<int>(tl) % 8 == 0) pix = u(rng);  // un "pixel" cada 0.2 us: imagen muy cargada

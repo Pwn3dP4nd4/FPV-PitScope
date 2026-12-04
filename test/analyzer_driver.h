@@ -2,14 +2,18 @@
 // Manejar las ventanas de los analizadores (src/channel_analyzer.h, src/elrs_analyzer.h) como el usuario: por sus
 // controles (objectName), sin entrar en su estado. Para las pruebas y las capturas de test/.
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
+#include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QFrame>
 #include <QImage>
 #include <QMouseEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSpinBox>
@@ -174,12 +178,63 @@ inline void showHistory(ChannelAnalyzer &w, bool timeline = false) {
     find<QComboBox>(&w, "historyView")->setCurrentIndex(timeline ? 1 : 0);
 }
 
+// El Historial en su propia ventana (su boton "Open in window") o de vuelta en su pestana (el mismo boton)
+inline void toggleHistoryWindow(ChannelAnalyzer &w) { find<QAbstractButton>(&w, "historyDetach")->click(); }
+// Donde se ve el Historial: 1 = en una ventana suya (visible), 0 = en la pestana, -1 = en ningun sitio
+inline int historyWhere(const ChannelAnalyzer &w) {
+    const QWidget *h = find<QWidget>(&w, "history");
+    if (h->window() != &w) return h->window()->isVisible() ? 1 : -1;
+    return h->isVisibleTo(&w) ? 0 : -1;
+}
+
 // Lo que dice cada evento del Historial (vista cronologica, todas las carreras)
 inline QStringList history(const ChannelAnalyzer &w) {
     QStringList l;
     const auto *t = find<QTreeWidget>(&w, "historyTimeline");
     for (int i = 0; i < t->topLevelItemCount(); i++) l << t->topLevelItem(i)->text(3);
     return l;
+}
+
+// Las imagenes de video flojo del Historial (vista cronologica): de cada evento con imagen, "canal | que | detalle"
+inline QStringList pictures(const ChannelAnalyzer &w) {
+    QStringList l;
+    const auto *t = find<QTreeWidget>(&w, "historyTimeline");
+    for (int i = 0; i < t->topLevelItemCount(); i++) {
+        const QTreeWidgetItem *it = t->topLevelItem(i);
+        if (!it->icon(3).isNull()) l << QStringLiteral("%1 | %2 | %3").arg(it->text(2), it->text(3), it->text(4));
+    }
+    return l;
+}
+
+// Elegir arriba en el Historial que carrera se ve (su numero; 0 = todas), como el usuario
+inline void chooseRace(ChannelAnalyzer &w, int race) {
+    auto *c = find<QComboBox>(&w, "historyRace");
+    c->setCurrentIndex(c->findData(race));
+    emit c->activated(c->currentIndex());
+}
+// "Copiar como texto": lo que deja en el portapapeles
+inline QString copyHistory(ChannelAnalyzer &w) {
+    find<QPushButton>(&w, "historyCopy")->click();
+    return QApplication::clipboard()->text();
+}
+// "Limpiar historial" y, a la pregunta que hace, si (yes) o no; false si no ha preguntado
+inline bool clearHistory(ChannelAnalyzer &w, bool yes) {
+    find<QPushButton>(&w, "historyClear")->click();
+    QMessageBox *ask = nullptr;
+    for (QMessageBox *m : w.findChildren<QMessageBox *>())
+        if (m->isVisible()) ask = m;
+    if (!ask) return false;
+    ask->button(yes ? QMessageBox::Yes : QMessageBox::No)->click();
+    QApplication::processEvents();
+    return true;
+}
+
+// Autoguardado al acabar cada carrera (el desplegable de Generar informe): una de sus opciones, por objectName
+// ("autosaveReport", "autosaveCsv")
+inline QAction *autosaveOption(ChannelAnalyzer &w, const char *name) { return find<QAction>(&w, name); }
+// Los ficheros de una carpeta con esta extension ("html", "csv")
+inline QStringList filesIn(const QString &dir, const QString &ext) {
+    return QDir(dir).entryList({QStringLiteral("*.") + ext}, QDir::Files);
 }
 
 // La tabla por piloto del Historial, de mas a menos problemas: "R3>R2: 2 serious, 1 warnings, 1 changes (race 1)";
