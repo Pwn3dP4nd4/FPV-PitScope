@@ -13,7 +13,7 @@ struct Bss {             // un AP que ve la tarjeta del equipo
     int rssi_dbm = -100;
 };
 
-// ---- lo que dan las tarjetas se comprueba al entrar (src/wifi_scanner_system.cpp) ----
+// ---- lo que dan las tarjetas se comprueba al entrar (src/wifi_scanner_nm.cpp, src/wifi_scanner_win.cpp) ----
 // Una oculta puede anunciar su nombre con ceros (la longitud del de verdad, sin el texto): "", como las demas
 std::string clean_ssid(std::string ssid);
 // NetworkManager (Linux) da la senal en % (0-100), no en dBm: se pasa a dBm, aproximado (lineal de -100 a -40, el
