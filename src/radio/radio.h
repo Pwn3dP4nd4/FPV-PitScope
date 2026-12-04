@@ -64,8 +64,8 @@ struct SurveyShot {
 };
 
 
-// What watch() decodes. HDZero is always watched at 40 MS/s (its ~27 MHz do not fit in 20), with
-// soft_deadline (cmake/kepyur_patches.cmake, set "soft") and a fixed gain (HdzGain when it is automatic).
+// What watch() decodes. HDZero is always watched at 40 MS/s (its ~27 MHz do not fit in 20), with a fixed gain
+// (HdzGain when it is automatic). At 40 MS/s wifi-sdr hands on late banks and missing packets (StreamCfg::late_ok_us).
 enum class VideoKind { Analog, Hdzero };
 
 class HdzWatch;  // src/radio/hdz_watch.h

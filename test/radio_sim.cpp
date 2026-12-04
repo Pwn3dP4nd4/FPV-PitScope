@@ -8,7 +8,7 @@
 //             [--gain DB] [--shots MHZ] [-v]
 //   --shots MHZ: analizador, guardar una imagen del piloto analogico a menos de 5 MHz de MHZ al comprobar su video
 //            (Radio::set_survey_shots); al acabar, las que tiene
-//   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, soft_deadline, ganancia fija); con radio_sim,
+//   --hdzero: --watch decodifica HDZero (fpv::VideoKind::Hdzero: 40 MS/s, ganancia fija); con radio_sim,
 //             KP_SIM_CENTRE=<Hz> da el centro de la grabacion (p. ej. 5660e6 para una de R1 hecha con "Grabar IQ")
 //   --gain DB: ganancia fija para ver HDZero (sin ella, la automatica: src/radio/hdz_gain.h); -v escribe el nivel de
 //              cada ventana de ~100 ms
