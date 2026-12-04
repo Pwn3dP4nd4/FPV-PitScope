@@ -132,7 +132,24 @@ int main(int argc, char **argv) {
         drive::setCounts(w, 4, 0);
         drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3"), QStringLiteral("R6"), QStringLiteral("R8")});
         drive::start(w);
+        drive::chooseRaceStart(w, false);
+        check(drive::raceButton(w)->text() == QStringLiteral("Start race") &&
+                  !drive::find<QSpinBox>(&w, "armCount")->isVisibleTo(&w),
+              "empezar ya: el boton dice Start race, sin numero de pilotos");
+        drive::chooseRaceStart(w, true);
+        check(drive::raceButton(w)->text() == QStringLiteral("Start when the pilots are up") &&
+                  drive::find<QSpinBox>(&w, "armCount")->isVisibleTo(&w),
+              "al salir los pilotos: el mismo boton lo dice, con el numero de pilotos");
+        {
+            FakeBackend b2;
+            ChannelAnalyzer w2(&b2);
+            check(drive::raceButton(w2)->text() == QStringLiteral("Start when the pilots are up"),
+                  "la forma de empezar se recuerda");
+        }
         drive::setRace(w, true);
+        check(drive::raceButton(w)->text() == QStringLiteral("Stop race"), "en carrera, el boton dice Stop race");
+        check(drive::raceButton(w)->height() < drive::find<QPushButton>(&w, "start")->height(),
+              "los botones de la carrera, mas finos que el de empezar el analisis");
         const QVector<Pilot> four{pilot(kR1), pilot(kR3), pilot(kR6), pilot(kR8)};
         const int r0 = w.recomputesForTest();
         for (int k = 0; k < 9; k++) emit b.surveyUpdated(survey(k / 3, four));  // 3 barridos, 3 veces cada uno

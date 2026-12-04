@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -26,6 +27,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "action_button.h"
 #include "channel_analyzer.h"
 
 namespace drive {
@@ -144,20 +146,33 @@ inline void setMine(ChannelAnalyzer &w, const QStringList &keys) {
     }
 }
 
+// El boton de la carrera, uno solo: empezar (relleno) o parar (con borde), como el de empezar el analisis. Su
+// desplegable elige como empieza: ya, o al salir los pilotos
+inline ActionButton *raceButton(const ChannelAnalyzer &w) { return find<ActionButton>(&w, "race"); }
+inline bool raceOn(const ChannelAnalyzer &w) { return raceButton(w)->text() == QLatin1String("Stop race"); }
+inline bool armed(const ChannelAnalyzer &w) { return raceButton(w)->text() == QLatin1String("Stop waiting"); }
+// En el desplegable del boton: "ya" o "al salir los pilotos"
+inline void chooseRaceStart(ChannelAnalyzer &w, bool whenUp) {
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    const QString name = QLatin1String(whenUp ? "racePilots" : "raceNow");
+    for (QAction *a : find<QToolButton>(&w, "raceMode")->menu()->actions())
+        if (a->objectName() == name) a->trigger();
+}
 inline void setRace(ChannelAnalyzer &w, bool on) {
     find<QTabWidget>(&w, "tabs")->setCurrentIndex(on ? 1 : 0);
-    setChecked(find<QCheckBox>(&w, "race"), on);
+    if (raceOn(w) == on) return;
+    if (on) chooseRaceStart(w, false);
+    raceButton(w)->click();
 }
-inline bool raceOn(const ChannelAnalyzer &w) { return find<QCheckBox>(&w, "race")->isChecked(); }
 
 // "Empezar al salir los pilotos" con este numero de pilotos (<= 0: todos los fijados)
 inline void arm(ChannelAnalyzer &w, int pilots) {
     find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    chooseRaceStart(w, true);
     auto *n = find<QSpinBox>(&w, "armCount");
     n->setValue(pilots <= 0 ? n->maximum() : pilots);
-    setChecked(find<QPushButton>(&w, "arm"), true);
+    if (!armed(w) && !raceOn(w)) raceButton(w)->click();
 }
-inline bool armed(const ChannelAnalyzer &w) { return find<QPushButton>(&w, "arm")->isChecked(); }
 
 // Barridos del seguimiento de carrera, como los dice el estado de la carrera; -1 si no lo dice
 inline int raceSweeps(const ChannelAnalyzer &w) {

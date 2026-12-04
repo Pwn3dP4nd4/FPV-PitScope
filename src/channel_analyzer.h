@@ -22,6 +22,7 @@ class ActionButton;
 class Collapsible;
 class QCheckBox;
 class QFont;
+class QAction;
 class QComboBox;
 class QListWidget;
 class QLabel;
@@ -153,7 +154,7 @@ private:
     QWidget *buildLegend();
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
-    QHBoxLayout *buildArmRow();
+    QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();
     void toggle();
@@ -246,12 +247,14 @@ private:
     int armPresent_ = 0;          // pilotos en su canal en el ultimo barrido (mientras esta armado)
     double lastPresentT_ = 0;     // surveyT_ de la ultima vez que se vio a alguno en carrera
     bool raceSeenAny_ = false;    // en esta carrera se ha visto ya a alguno (si no, no se para sola)
-    QPushButton *armBtn_ = nullptr;
     QSpinBox *armCount_ = nullptr;  // 1..fijados; el maximo se muestra "todos"
     bool armAll_ = true;            // "todos": sigue en el maximo aunque cambie el numero de fijados
     int armWant() const;            // pilotos que hacen falta para empezar
     QLabel *armLbl_ = nullptr;
-    QCheckBox *autoStop_ = nullptr;
+    // el boton de la carrera y su desplegable: empezar ya o al salir los pilotos (guardado), y parar sola
+    void raceButtonClicked();
+    QToolButton *raceMenuBtn_ = nullptr;
+    QAction *startNow_ = nullptr, *startWhenUp_ = nullptr, *autoStop_ = nullptr;
 
     // ---- historial de la carrera (src/race_history.h): avisos, recomendaciones, cambios y el resumen final ----
     using Ev = RaceHistory::Ev;
@@ -288,7 +291,7 @@ private:
     QTabWidget *tabs_ = nullptr;
     QLabel *pinHint_ = nullptr;
     QPushButton *unpinBtn_ = nullptr;
-    QCheckBox *raceBox_ = nullptr;
+    ActionButton *raceBtn_ = nullptr;
     QLabel *raceState_ = nullptr, *raceAdvice_ = nullptr;
     QPushButton *applyBtn_ = nullptr;
     QTreeWidget *raceTable_ = nullptr;

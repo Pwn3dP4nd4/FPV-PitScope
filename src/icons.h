@@ -9,7 +9,7 @@ namespace icons {
 
 // PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera); Gear: ajustes
 enum class Kind {
-    Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear
+    Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down
 };
 
 QIcon make(Kind k, const QColor &colour);

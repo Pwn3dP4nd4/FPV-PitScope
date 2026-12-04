@@ -32,6 +32,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QActionGroup>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
@@ -986,23 +987,17 @@ QWidget *ChannelAnalyzer::buildAdvicePage() {
     return page;
 }
 
-// pestana Carrera: el seguimiento, el auto-inicio y las recomendaciones de mover
+// pestana Carrera: arriba los controles; debajo, a todo lo ancho, lo que pasa (o que hacer); luego la tabla y las
+// recomendaciones de mover
 QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
-    auto *top = new QHBoxLayout;
-    raceBox_ = new QCheckBox;
-    raceBox_->setObjectName(QStringLiteral("race"));
-    connect(raceBox_, &QCheckBox::toggled, this, [this](bool on) { setRace(on); });
-    top->addWidget(raceBox_);
+    v->addLayout(buildRaceRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
     raceState_->setWordWrap(true);
-    top->addWidget(raceState_, 1);
-    v->addLayout(top);
-    v->addLayout(buildArmRow());
-    v->addWidget(autoStop_);  // debajo: en la misma fila, en espanol no cabia en una ventana estrecha
+    v->addWidget(raceState_);
     raceTable_ = new QTreeWidget;
     raceTable_->setRootIsDecorated(false);
     raceTable_->setColumnCount(8);
@@ -1026,17 +1021,44 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     return page;
 }
 
-// auto-inicio: se arma y empieza solo cuando estan en el aire los pilotos elegidos (0 = todos los fijados); y parar
-// sola cuando todos han aterrizado
-QHBoxLayout *ChannelAnalyzer::buildArmRow() {
-    auto *arm = new QHBoxLayout;
-    armBtn_ = new QPushButton;
-    armBtn_->setObjectName(QStringLiteral("arm"));
-    armBtn_->setCheckable(true);
-    connect(armBtn_, &QPushButton::toggled, this, [this](bool on) { setArmed(on); });
-    arm->addWidget(armBtn_);
+// un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
+// aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
+// pilotos, solo si se espera a ellos
+QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
+    auto *row = new QHBoxLayout;
+    raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
+    raceBtn_->setObjectName(QStringLiteral("race"));
+    connect(raceBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::raceButtonClicked);
+    auto *menu = new QMenu(this);
+    menu->setToolTipsVisible(true);
+    auto *how = new QActionGroup(menu);
+    startNow_ = menu->addAction(QString());
+    startNow_->setObjectName(QStringLiteral("raceNow"));
+    startWhenUp_ = menu->addAction(QString());
+    startWhenUp_->setObjectName(QStringLiteral("racePilots"));
+    for (QAction *a : {startNow_, startWhenUp_}) {
+        a->setCheckable(true);
+        how->addAction(a);
+    }
+    (appSettings().value("analyzer/raceStartWhenUp", false).toBool() ? startWhenUp_ : startNow_)->setChecked(true);
+    connect(startWhenUp_, &QAction::toggled, this, [this](bool on) {
+        appSettings().setValue("analyzer/raceStartWhenUp", on);
+        updateRace();
+    });
+    menu->addSeparator();
+    autoStop_ = menu->addAction(QString());
+    autoStop_->setCheckable(true);
+    autoStop_->setChecked(appSettings().value("analyzer/raceAutoStop", true).toBool());
+    connect(autoStop_, &QAction::toggled, this, [](bool on) { appSettings().setValue("analyzer/raceAutoStop", on); });
+    raceMenuBtn_ = new ActionMenuButton(raceBtn_, menu);
+    raceMenuBtn_->setObjectName(QStringLiteral("raceMode"));
+    row->setSpacing(1);  // boton y desplegable, juntos: se ven como uno (1 px, la raya entre los dos)
+    row->addWidget(raceBtn_);
+    row->addWidget(raceMenuBtn_);
+    row->addSpacing(12);
     armLbl_ = new QLabel;
-    arm->addWidget(armLbl_);
+    row->addWidget(armLbl_);
+    row->addSpacing(4);
     armCount_ = new AllSpinBox;
     armCount_->setObjectName(QStringLiteral("armCount"));
     // guardado: 0 = todos. El rango (1..fijados) lo pone updateRaceControls
@@ -1049,13 +1071,17 @@ QHBoxLayout *ChannelAnalyzer::buildArmRow() {
         appSettings().setValue("analyzer/raceAutoPilots", armAll_ ? 0 : v);
         updateRace();
     });
-    arm->addWidget(armCount_);
-    autoStop_ = new QCheckBox;
-    autoStop_->setChecked(appSettings().value("analyzer/raceAutoStop", true).toBool());
-    connect(autoStop_, &QCheckBox::toggled, this,
-            [](bool on) { appSettings().setValue("analyzer/raceAutoStop", on); });
-    arm->addStretch(1);
-    return arm;
+    row->addWidget(armCount_);
+    row->addStretch(1);
+    return row;
+}
+
+// parar lo que este en marcha (la carrera, o la espera); si no, empezar como diga el desplegable
+void ChannelAnalyzer::raceButtonClicked() {
+    if (raceOn_) setRace(false);
+    else if (armed_) setArmed(false);
+    else if (startWhenUp_->isChecked()) setArmed(true);
+    else setRace(true);
 }
 
 // clic derecho en una fila de la tabla de carrera: aplicar solo la recomendacion de ese canal, o todas
@@ -1146,13 +1172,15 @@ void ChannelAnalyzer::retranslate() {
     pinHint_->setText(tr("Tick a row to pin its channel; right-click a channel mark on the graph to pin any other. "
                          "Pinned channels are kept between analyses."));
     unpinBtn_->setText(tr("Unpin all"));
-    raceBox_->setText(tr("Race tracking"));
-    raceBox_->setToolTip(tr("During the race, keeps sweeping and follows each pinned channel: its pilot's signal, "
-                            "dropouts, other signals on top of it and interference. Pilots on pinned channels count "
-                            "as yours. Suggests a move if a pilot would clearly do better on another free channel."));
-    armBtn_->setText(tr("Start when the pilots are up"));
-    armBtn_->setToolTip(tr("Starts the analysis if needed and waits: race tracking starts by itself as soon as the "
-                           "chosen number of pilots are on the air on their pinned channels. Press again to cancel."));
+    startNow_->setText(tr("Start race now"));
+    startNow_->setToolTip(tr("During the race, keeps sweeping and follows each pinned channel: its pilot's signal, "
+                             "dropouts, other signals on top of it and interference. Pilots on pinned channels count "
+                             "as yours. Suggests a move if a pilot would clearly do better on another free channel."));
+    startWhenUp_->setText(tr("Start when the pilots are up"));
+    startWhenUp_->setToolTip(tr("Starts the analysis if needed and waits: race tracking starts by itself as soon as "
+                                "the chosen number of pilots are on the air on their pinned channels. Press again to "
+                                "cancel."));
+    raceMenuBtn_->setToolTip(tr("How the race starts, and whether it stops by itself"));
     armLbl_->setText(tr("Pilots:"));
     static_cast<AllSpinBox *>(armCount_)->setAllText(tr("all"));
     armCount_->setToolTip(tr("How many pilots on their pinned channels start the race (all = every pinned channel)."));
@@ -1953,10 +1981,6 @@ bool ChannelAnalyzer::pinnedMine(const Pilot &p) const {
 
 void ChannelAnalyzer::setRace(bool on, const QString &why) {
     on = on && session_.running() && !pinned_.isEmpty();
-    if (raceBox_->isChecked() != on) {
-        const QSignalBlocker b(raceBox_);
-        raceBox_->setChecked(on);
-    }
     if (on != raceOn_) {
         raceOn_ = on;
         pendingShots_.clear();
@@ -2002,15 +2026,23 @@ void ChannelAnalyzer::updateShots() {
 }
 
 void ChannelAnalyzer::updateRaceControls() {
-    raceBox_->setEnabled(session_.running() && !pinned_.isEmpty());
     unpinBtn_->setEnabled(!pinned_.isEmpty());
-    // armar: con fijados y sin carrera en marcha; si el analisis no esta en marcha, lo arranca (hace falta adaptador)
-    const bool canStart = session_.running() || (session_.adapterOpen() && haveChannels());
-    armBtn_->setEnabled(armed_ || (!raceOn_ && !pinned_.isEmpty() && canStart));
-    if (armBtn_->isChecked() != armed_) {
-        const QSignalBlocker b(armBtn_);
-        armBtn_->setChecked(armed_);
-    }
+    // el boton: parar (la carrera o la espera) siempre se puede; empezar ya, con el analisis en marcha y fijados;
+    // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
+    const bool whenUp = startWhenUp_->isChecked();
+    const bool canStart = session_.running() || (whenUp && session_.adapterOpen() && haveChannels());
+    raceBtn_->setEnabled(raceOn_ || armed_ || (!pinned_.isEmpty() && canStart));
+    raceBtn_->setAction(raceOn_ || armed_ ? ActionButton::Action::Stop : ActionButton::Action::Start);
+    const QString now = tr("Start race"), up = tr("Start when the pilots are up"), wait = tr("Stop waiting"),
+                  stop = tr("Stop race");
+    raceBtn_->reserveWidthFor({now, up, wait, stop});
+    raceBtn_->setText(raceOn_ ? stop : armed_ ? wait : whenUp ? up : now);
+    raceBtn_->setToolTip((whenUp ? startWhenUp_ : startNow_)->toolTip());
+    // como empieza no cambia a media carrera ni esperando; parar sola, si
+    startNow_->setEnabled(!raceOn_ && !armed_);
+    startWhenUp_->setEnabled(!raceOn_ && !armed_);
+    armLbl_->setVisible(whenUp);
+    armCount_->setVisible(whenUp);
     {
         // "todos" sigue siendo todos con mas o menos fijados; un numero se queda (o baja al maximo)
         const QSignalBlocker b(armCount_);
@@ -2335,9 +2367,12 @@ QString ChannelAnalyzer::raceStateText() const {
         return tr("Waiting for the pilots: %1 of %2 on their pinned channels. Tracking starts by itself.")
             .arg(armPresent_).arg(armWant());
     if (!raceOn_ && sw > 0) return tr("Tracking stopped after %n sweep(s).", nullptr, sw);
+    if (!raceOn_ && startWhenUp_->isChecked())
+        return tr("Press the button before the start: tracking starts by itself when %n pilot(s) are on their "
+                  "pinned channels.", nullptr, armWant());
     if (!raceOn_)
-        return session_.running() ? tr("Tick it when the race starts.")
-                        : tr("Start the analysis, then tick it when the race starts.");
+        return session_.running() ? tr("Press Start race when the race starts.")
+                                  : tr("Start the analysis, then press Start race when the race starts.");
     if (sw < race::kMinSweeps) return tr("Learning the channels: sweep %1 of %2...").arg(sw).arg(race::kMinSweeps);
     return tr("Following %n pinned channel(s): %1 sweeps.", nullptr, n).arg(sw);
 }
@@ -2415,6 +2450,8 @@ void ChannelAnalyzer::updateRace() {
     for (int i = 0; i < n; i++) allOk = addRaceRow(i, i == worst && n > 1, bold) && allOk;
     for (int c = 0; c < 7; c++) raceTable_->resizeColumnToContents(c);
     raceState_->setText(raceStateText());
+    // lo que pasa, en el color del texto; lo que hay que hacer, como ayuda (secundario)
+    raceState_->setForegroundRole(raceOn_ || armed_ ? QPalette::WindowText : QPalette::PlaceholderText);
     raceAdvice_->setText(raceAdviceText(allOk));
     if (raceOn_) {
         history_->syncHealth(race_.health());

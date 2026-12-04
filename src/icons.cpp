@@ -64,6 +64,10 @@ void chevrons(QPainter &p, int dir) {  // dos flechas: -1 a la izquierda (plegar
         p.drawPolyline(QPolygonF{QPointF(x - 2.5 * dir, 6), QPointF(x + 2.5 * dir, 12), QPointF(x - 2.5 * dir, 18)});
 }
 
+void down(QPainter &p) {  // flecha abajo: abre un desplegable
+    p.drawPolyline(QPolygonF{QPointF(7, 10), QPointF(12, 15), QPointF(17, 10)});
+}
+
 void video(QPainter &p) {  // camara de video: cuerpo y visor
     p.drawRoundedRect(QRectF(2, 6, 13, 12), 2, 2);
     p.drawPolygon(QPolygonF{QPointF(15, 11), QPointF(22, 7), QPointF(22, 17), QPointF(15, 13)});
@@ -137,6 +141,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::PopOut: pop(p, true); break;
     case Kind::PopIn: pop(p, false); break;
     case Kind::Gear: gear(p); break;
+    case Kind::Down: down(p); break;
     }
     return px;
 }
