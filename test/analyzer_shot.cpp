@@ -1,5 +1,5 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
+//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--wifi-names]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
@@ -8,7 +8,8 @@
 // historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --history-window: el
 // Historial en su ventana aparte; su captura, SALIDA-history.png. --autosave-menu: el menu del engranaje del Historial
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve
-// los AP del backend de demo (132 a 40 MHz y 165).
+// los AP del backend de demo (132 a 40 MHz y 165). --race-menu: el desplegable del boton de la carrera, abierto; su
+// captura, SALIDA-race-menu.png.
 #include <QApplication>
 #include <QMenu>
 #include <QDir>
@@ -28,6 +29,7 @@ int main(int argc, char **argv) {
     QStringList pos, pins, mine, excl;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
     bool race = false, apply = false, history = false, historyWindow = false, autosaveMenu = false;
+    bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
     int autoN = -1;  // --auto N: armar el auto-inicio (0 = todos los fijados) en vez de --race
@@ -44,6 +46,7 @@ int main(int argc, char **argv) {
         } else if (a == QLatin1String("--history")) history = true;
         else if (a == QLatin1String("--history-window")) historyWindow = true;
         else if (a == QLatin1String("--autosave-menu")) autosaveMenu = true;
+        else if (a == QLatin1String("--race-menu")) raceMenu = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
@@ -116,6 +119,15 @@ int main(int argc, char **argv) {
             m->popup(gear->mapToGlobal(QPoint(0, gear->height())));
             QString a = out;
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-autosave.png")));
+            m->hide();
+        }
+        if (raceMenu) {
+            drive::find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+            auto *arrow = drive::find<QToolButton>(&w, "raceMode");
+            QMenu *m = arrow->menu();
+            m->popup(arrow->mapToGlobal(QPoint(0, arrow->height())));
+            QString a = out;
+            m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-race-menu.png")));
             m->hide();
         }
         if (historyWindow) {

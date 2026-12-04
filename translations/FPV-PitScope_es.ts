@@ -112,8 +112,8 @@
         <translation>Quitar todos los fijados</translation>
     </message>
     <message>
-        <source>Race tracking</source>
-        <translation>Seguimiento de carrera</translation>
+        <source>Start race now</source>
+        <translation>Empezar a mano</translation>
     </message>
     <message>
         <source>During the race, keeps sweeping and follows each pinned channel: its pilot&apos;s signal, dropouts, other signals on top of it and interference. Pilots on pinned channels count as yours. Suggests a move if a pilot would clearly do better on another free channel.</source>
@@ -126,6 +126,10 @@
     <message>
         <source>Starts the analysis if needed and waits: race tracking starts by itself as soon as the chosen number of pilots are on the air on their pinned channels. Press again to cancel.</source>
         <translation>Arranca el análisis si hace falta y espera: el seguimiento de carrera empieza solo en cuanto estén en el aire, en sus canales fijados, los pilotos elegidos. Vuelve a pulsarlo para cancelar.</translation>
+    </message>
+    <message>
+        <source>How the race starts, and whether it stops by itself</source>
+        <translation>Cómo empieza la carrera y si para sola</translation>
     </message>
     <message>
         <source>Pilots:</source>
@@ -323,6 +327,18 @@
         </translation>
     </message>
     <message>
+        <source>Start race</source>
+        <translation>Empezar la carrera</translation>
+    </message>
+    <message>
+        <source>Stop race</source>
+        <translation>Parar la carrera</translation>
+    </message>
+    <message>
+        <source>Stop waiting</source>
+        <translation>Dejar de esperar</translation>
+    </message>
+    <message>
         <source>Started by itself: %1 of %2 pilot(s) on their channels</source>
         <translation>Empezada sola: %1 de %2 piloto(s) en sus canales</translation>
     </message>
@@ -349,6 +365,21 @@
     <message>
         <source>History (%1)</source>
         <translation>Historial (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Press the button before the start: tracking starts by itself when %n pilot(s) are on their pinned channels.</source>
+        <translation>
+            <numerusform>Pulsa el botón antes de la salida: el seguimiento empieza solo cuando %n piloto esté en su canal fijado.</numerusform>
+            <numerusform>Pulsa el botón antes de la salida: el seguimiento empieza solo cuando %n pilotos estén en sus canales fijados.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Press Start race when the race starts.</source>
+        <translation>Pulsa Empezar la carrera en la salida.</translation>
+    </message>
+    <message>
+        <source>Start the analysis, then press Start race when the race starts.</source>
+        <translation>Empieza el análisis y pulsa Empezar la carrera en la salida.</translation>
     </message>
     <message>
         <source>not seen</source>
@@ -404,14 +435,6 @@
             <numerusform>Seguimiento parado tras %n barrido.</numerusform>
             <numerusform>Seguimiento parado tras %n barridos.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Tick it when the race starts.</source>
-        <translation>Márcalo cuando empiece la carrera.</translation>
-    </message>
-    <message>
-        <source>Start the analysis, then tick it when the race starts.</source>
-        <translation>Empieza el análisis y márcalo cuando empiece la carrera.</translation>
     </message>
     <message>
         <source>Learning the channels: sweep %1 of %2...</source>
