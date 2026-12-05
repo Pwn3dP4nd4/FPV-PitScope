@@ -38,6 +38,9 @@ public:
     void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels);
     // como le va a cada piloto de la carrera en marcha (race::Monitor::health(); tras moverlo, solo su canal nuevo)
     void syncHealth(const std::vector<race::ChannelHealth> &health);
+    // un barrido de la carrera en marcha (race::Monitor::health() tras update()): la SNR de cada piloto, para la
+    // grafica del informe
+    void addSweep(const std::vector<race::ChannelHealth> &health);
     // el piloto de la carrera en marcha ha pasado a este canal (Aplicar)
     void pilotMoved(int pilot, const QString &channel);
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()

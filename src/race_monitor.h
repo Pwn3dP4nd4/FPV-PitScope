@@ -81,6 +81,8 @@ struct ChannelHealth {
     // SNR, con kIntruderCost menos si una senal ajena lo pisaba
     Look now = Look::Unknown;
     float now_db = 0;
+    bool now_seen = false;  // en el ultimo barrido se ha visto a su piloto (si no: corte, o aun no ha salido)
+    float now_snr = 0;      // y su SNR (dB), sin descontar nada, si se ha medido en el (now != Unknown)
 };
 
 enum class Cause {

@@ -268,6 +268,23 @@ void RaceHistory::syncHealth(const std::vector<race::ChannelHealth> &hs) {
     for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) ps[i].health = hs[i];
 }
 
+void RaceHistory::addSweep(const std::vector<race::ChannelHealth> &hs) {
+    if (races_.isEmpty()) return;
+    auto &ps = races_.back().pilots;
+    const double t = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) {
+        const race::ChannelHealth &h = hs[i];
+        racerec::Sample x;
+        x.raceS = t;
+        x.seen = h.now_seen;
+        x.measured = h.now != race::Look::Unknown;
+        x.snr = h.now_snr;
+        // flojo con buena SNR: es que alguien mas emite encima (race::look)
+        x.intruder = h.now == race::Look::Bad && h.now_snr >= race::kLowSnrDb;
+        ps[i].samples << x;
+    }
+}
+
 void RaceHistory::pilotMoved(int pilot, const QString &channel) {
     if (!races_.isEmpty() && pilot >= 0 && pilot < races_.back().pilots.size())
         races_.back().pilots[pilot].channels << channel;

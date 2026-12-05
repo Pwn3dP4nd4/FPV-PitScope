@@ -24,6 +24,7 @@ struct Ctx {
     const racerec::Race &race;
     const QVector<Event> &events;
     const QVector<racerec::Episode> &episodes;
+    double spanS;  // lo que abarcan las graficas de SNR (s desde la salida): la misma para todos sus pilotos
 };
 
 const char *kStyle = R"(
@@ -52,6 +53,11 @@ details[open]>summary::before{content:"\25BE"}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:0 0 14px}
 td{padding:5px 8px;border-top:1px solid #eef0f2;vertical-align:top}td:first-child{width:76px;white-space:nowrap}
 .inner{background:#fafbfc}
+svg.snr{width:100%;height:auto;display:block;margin:0 0 12px;font:11px "Segoe UI",system-ui,sans-serif}
+svg.snr .grid{stroke:#eef0f2}svg.snr .axis{fill:#8c959f}svg.snr .thr{stroke:#d1242f;stroke-dasharray:4 3}
+svg.snr .weak{fill:#fdecea}svg.snr polyline{fill:none;stroke:#1a5fb4;stroke-width:1.6;stroke-linejoin:round}
+svg.snr .lost{stroke:#8c959f;stroke-width:2}svg.snr .intr{fill:#e8890c}
+svg.snr line.move{stroke:#1a5fb4;stroke-dasharray:2 3}svg.snr text.move{fill:#1a5fb4;font-weight:600}
 @media print{details{break-inside:avoid}}
 )";
 
@@ -123,6 +129,127 @@ QString episodeBlock(const Ctx &c, const Event &shot) {
              esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")));
 }
 
+// ---- grafica de SNR de un piloto (SVG dentro de la pagina), por capas ----
+struct Geometry {
+    static constexpr double kW = 900, kH = 150, kLeft = 30, kRight = 10, kTop = 14, kBottom = 20;
+    double spanS = 1, maxDb = 50;
+    double x(double s) const { return kLeft + (kW - kLeft - kRight) * std::clamp(s / spanS, 0.0, 1.0); }
+    double y(double db) const { return kTop + (kH - kTop - kBottom) * (1 - std::clamp(db / maxDb, 0.0, 1.0)); }
+    double bottom() const { return kH - kBottom; }
+};
+
+QString num(double v) { return QString::number(v, 'f', 1); }  // con punto: es SVG, no texto para leer
+
+// las rayas cada 10 dB, el tiempo desde la salida (unas 8 marcas) y el umbral de video flojo
+QString drawAxes(const Geometry &g) {
+    QString h;
+    for (int db = 0; db <= g.maxDb; db += 10)
+        h += QStringLiteral("<line class=\"grid\" x1=\"%1\" x2=\"%2\" y1=\"%3\" y2=\"%3\"/>"
+                            "<text class=\"axis\" x=\"%4\" y=\"%5\" text-anchor=\"end\">%6</text>")
+                 .arg(num(g.x(0)), num(g.x(g.spanS)), num(g.y(db)), num(g.x(0) - 4), num(g.y(db) + 4))
+                 .arg(db);
+    double step = 15;
+    for (double st : {15, 30, 60, 120, 300, 600, 900, 1800, 3600})
+        if (g.spanS / st <= 8) {
+            step = st;
+            break;
+        }
+    for (double t = 0; t <= g.spanS + 0.5; t += step)
+        h += QStringLiteral("<text class=\"axis\" x=\"%1\" y=\"%2\" text-anchor=\"middle\">%3</text>")
+                 .arg(num(g.x(t)), num(Geometry::kH - 5), racerec::raceTime(t));
+    return h + QStringLiteral("<line class=\"thr\" x1=\"%1\" x2=\"%2\" y1=\"%3\" y2=\"%3\"/>")
+                   .arg(num(g.x(0)), num(g.x(g.spanS)), num(g.y(race::kLowSnrDb)));
+}
+
+// sus empeoramientos (race::Evidence), sombreados de principio a fin
+QString drawEpisodes(const Ctx &c, int pilot, const Geometry &g) {
+    QString h;
+    for (const auto &e : c.episodes)
+        if (e.race == c.race.no && e.pilot == pilot) {
+            const double to = e.end.isValid() ? e.endS : g.spanS;
+            h += QStringLiteral("<rect class=\"weak\" x=\"%1\" y=\"%2\" width=\"%3\" height=\"%4\"/>")
+                     .arg(num(g.x(e.startS)), num(Geometry::kTop), num(std::max(1.0, g.x(to) - g.x(e.startS))),
+                          num(g.bottom() - Geometry::kTop));
+        }
+    return h;
+}
+
+// la SNR de cada barrido en que se midio, partida en cada corte; los cortes (entre la primera y la ultima vez que se
+// le vio, como ChannelHealth::lost), rayas abajo; los barridos con un intruso encima, puntos
+QString drawSamples(const QVector<racerec::Sample> &ss, const Geometry &g) {
+    int first = -1, last = -1;
+    for (int i = 0; i < ss.size(); i++)
+        if (ss[i].seen) {
+            if (first < 0) first = i;
+            last = i;
+        }
+    QString h, line;
+    const auto flush = [&] {
+        if (!line.isEmpty()) h += QStringLiteral("<polyline points=\"%1\"/>").arg(line.trimmed());
+        line.clear();
+    };
+    for (int i = 0; i < ss.size(); i++) {
+        const racerec::Sample &x = ss[i];
+        if (!x.seen) {
+            flush();
+            if (i > first && i < last)
+                h += QStringLiteral("<line class=\"lost\" x1=\"%1\" x2=\"%1\" y1=\"%2\" y2=\"%3\"/>")
+                         .arg(num(g.x(x.raceS)), num(g.bottom() - 6), num(g.bottom()));
+            continue;
+        }
+        if (!x.measured) continue;
+        line += num(g.x(x.raceS)) + QLatin1Char(',') + num(g.y(x.snr)) + QLatin1Char(' ');
+        if (x.intruder)
+            h += QStringLiteral("<circle class=\"intr\" cx=\"%1\" cy=\"%2\" r=\"3\"/>")
+                     .arg(num(g.x(x.raceS)), num(g.y(x.snr)));
+    }
+    flush();
+    return h;
+}
+
+// cada cambio de canal aplicado: una raya y su canal nuevo
+QString drawMoves(const Ctx &c, int pilot, const Geometry &g) {
+    QString h;
+    int k = 0;
+    for (const Event &e : c.events) {
+        if (e.race != c.race.no || e.pilot != pilot || e.kind != Ev::Applied) continue;
+        const QString to = c.race.pilots[pilot].channels.value(++k);
+        h += QStringLiteral("<line class=\"move\" x1=\"%1\" x2=\"%1\" y1=\"%2\" y2=\"%3\"/>"
+                            "<text class=\"move\" x=\"%4\" y=\"%5\">%6</text>")
+                 .arg(num(g.x(e.raceS)), num(Geometry::kTop), num(g.bottom()), num(g.x(e.raceS) + 3),
+                      num(Geometry::kTop - 3), esc(QStringLiteral("→ ") + to));
+    }
+    return h;
+}
+
+// nada si no se le ha medido la SNR nunca
+QString snrChart(const Ctx &c, int pilot) {
+    const QVector<racerec::Sample> &ss = c.race.pilots[pilot].samples;
+    Geometry g;
+    g.spanS = c.spanS;
+    bool any = false;
+    for (const auto &x : ss)
+        if (x.measured) {
+            any = true;
+            g.maxDb = std::max(g.maxDb, std::ceil(double(x.snr) / 10) * 10);
+        }
+    if (!any) return QString();
+    return QStringLiteral("<svg class=\"snr\" viewBox=\"0 0 %1 %2\" role=\"img\" aria-label=\"%3\">")
+               .arg(Geometry::kW)
+               .arg(Geometry::kH)
+               .arg(esc(T::tr("SNR at each sweep"))) +
+           drawEpisodes(c, pilot, g) + drawAxes(g) + drawSamples(ss, g) + drawMoves(c, pilot, g) +
+           QStringLiteral("</svg>");
+}
+
+// lo que abarcan las graficas: hasta el ultimo barrido o evento
+double chartSpan(const racerec::Race &r, const QVector<const Event *> &all) {
+    double s = all.isEmpty() ? 0 : all.back()->raceS;
+    for (const auto &p : r.pilots)
+        if (!p.samples.isEmpty()) s = std::max(s, p.samples.back().raceS);
+    return std::max(1.0, s);
+}
+
 QString statsLine(const race::ChannelHealth &h) {
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     const QLocale l;
@@ -152,6 +279,7 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
                          pilotTags(r, int(shots.size())));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
+    h += snrChart(c, r.pilot);
     for (const Event *s : shots) h += episodeBlock(c, *s);
     if (!others.isEmpty())
         h += QStringLiteral("<details class=\"inner\"><summary>%1</summary>%2</details>")
@@ -208,6 +336,14 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     QString h = QStringLiteral("<section><h1>%1</h1><p class=\"sub\">%2</p>")
                     .arg(esc(T::tr("Race %1 · %2").arg(c.race.no).arg(date)), esc(sub));
     h += cards(c, rows);
+    if (std::any_of(c.race.pilots.begin(), c.race.pilots.end(), [](const racerec::Pilot &p) {
+            return std::any_of(p.samples.begin(), p.samples.end(), [](const auto &x) { return x.measured; });
+        }))
+        h += QStringLiteral("<p class=\"note\">%1</p>")
+                 .arg(esc(T::tr("Charts: SNR at each sweep (dB) against the time from the start. The video is weak "
+                                "below the dashed line (%1 dB); red band: weak video; grey marks: its pilot not "
+                                "seen; orange dots: someone else on its channel; blue: channel change.")
+                              .arg(race::kLowSnrDb, 0, 'f', 0)));
     for (const auto &r : rows)
         if (r.pilot >= 0) h += pilotSection(c, r);
     h += QStringLiteral("<details><summary>%1</summary>%2</details>")
@@ -222,7 +358,9 @@ QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> 
     for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
         const racerec::Race &r = races[i];
         if (race != 0 && r.no != race) continue;
-        body += raceSection(Ctx{r, events, episodes}, racerec::rows(races, events, r.no));
+        Ctx c{r, events, episodes, 1};
+        c.spanS = chartSpan(r, raceEvents(c, -1, true));
+        body += raceSection(c, racerec::rows(races, events, r.no));
     }
     return QStringLiteral("<!DOCTYPE html>\n<html lang=\"%1\"><head><meta charset=\"utf-8\">"
                           "<meta name=\"viewport\" content=\"width=device-width\"><title>%2</title><style>%3</style>"

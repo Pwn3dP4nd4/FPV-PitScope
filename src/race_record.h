@@ -35,10 +35,20 @@ struct Event {
     QByteArray jpeg;
     QImage thumb;
 };
-// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
+// un barrido de un piloto durante la carrera (RaceHistory::addSweep), para la grafica de SNR del informe
+struct Sample {
+    double raceS = 0;       // s desde que empezo el seguimiento
+    bool seen = false;      // se ha visto a su piloto (si no: un corte, o aun no ha salido o ya ha aterrizado)
+    bool measured = false;  // y se ha medido su SNR en este barrido (si no, snr no vale)
+    float snr = 0;          // dB
+    bool intruder = false;  // una senal ajena encima de su canal (video flojo aunque la SNR sea buena)
+};
+// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar), como le ha ido y
+// su SNR barrido a barrido (24 B cada uno: ~8 KB en la carrera mas larga medida, 342 barridos)
 struct Pilot {
     QStringList channels;
     race::ChannelHealth health;
+    QVector<Sample> samples;
 };
 struct Race {
     int no = 0;

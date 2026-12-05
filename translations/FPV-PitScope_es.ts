@@ -2177,6 +2177,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
+        <source>SNR at each sweep</source>
+        <translation>SNR en cada barrido</translation>
+    </message>
+    <message>
         <source>SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB</source>
         <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
     </message>
@@ -2254,6 +2258,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Pilot %1 (%2) · %3 dB</source>
         <translation>Piloto %1 (%2) · %3 dB</translation>
+    </message>
+    <message>
+        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey marks: its pilot not seen; orange dots: someone else on its channel; blue: channel change.</source>
+        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; rayas grises: no se ve a su piloto; puntos naranjas: alguien más en su canal; azul: cambio de canal.</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>

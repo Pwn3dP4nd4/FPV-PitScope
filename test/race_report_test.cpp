@@ -84,6 +84,16 @@ int main(int argc, char **argv) {
     race.start = kStart;
     race.pilots = {pilot({QStringLiteral("R1")}, 21), pilot({QStringLiteral("R3"), QStringLiteral("R2")}, 4),
                    pilot({QStringLiteral("R6")}, 6), pilot({QStringLiteral("R8")}, 0, 0)};
+    // la SNR de R3 -> R2 en cada barrido (cada 4 s): 30 dB, un corte de 100 a 120 s, un intruso a los 200
+    for (int t = 0; t <= 372; t += 4) {
+        racerec::Sample x;
+        x.raceS = t;
+        x.seen = t < 100 || t > 120;
+        x.measured = x.seen;
+        x.snr = x.seen ? 30 : 0;
+        x.intruder = t == 200;
+        race.pilots[1].samples << x;
+    }
     QVector<racerec::Event> ev;
     ev << event(0, Ev::Start, -1, QString(), QStringLiteral("Race started"));
     ev << event(1, Ev::Move, 2, QStringLiteral("R6"), QStringLiteral("→ B6 (5828 MHz, +4 dB)"),
@@ -134,6 +144,15 @@ int main(int argc, char **argv) {
               !h.contains(QStringLiteral("<b>here</b>")),
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
+    check(h.count(QStringLiteral("<svg")) == 1, "grafica de SNR: solo de los pilotos con SNR medida");
+    check(h.count(QStringLiteral("<polyline")) == 2, "grafica de SNR: un corte parte la linea");
+    check(h.count(QStringLiteral("class=\"lost\"")) == 6, "grafica de SNR: cada barrido sin su piloto, marcado");
+    check(h.count(QStringLiteral("class=\"intr\"")) == 1, "grafica de SNR: el intruso, marcado");
+    check(h.count(QStringLiteral("class=\"weak\"")) == 1, "grafica de SNR: su empeoramiento, sombreado");
+    check(h.contains(QStringLiteral("<text class=\"move\" x=")) && h.contains(QStringLiteral(">→ R2</text>")),
+          "grafica de SNR: el cambio de canal, con el canal nuevo");
+    check(h.contains(QStringLiteral("below the dashed line (25 dB)")),
+          "grafica de SNR: la leyenda, con el umbral de video flojo");
     const QString none = racereport::html({race}, ev, eps, 2);
     check(!none.contains(QStringLiteral("Race 1")), "solo la carrera pedida (la 2 no existe)");
 

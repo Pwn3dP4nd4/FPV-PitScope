@@ -639,6 +639,8 @@ int main(int argc, char **argv) {
         check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
         check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),
               "informe: el que no se recupero antes de parar, hasta el final");
+        check(rep.count(QStringLiteral("<svg")) == 2 && rep.count(QStringLiteral("class=\"weak\"")) == 2,
+              "informe: la grafica de SNR de cada piloto, con sus empeoramientos");
     }
     {
         // el Historial en una ventana aparte (mas sitio para las imagenes), y de vuelta a su pestana

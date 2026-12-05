@@ -1531,6 +1531,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
             race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_));
+            history_->addSweep(race_.health());
             raceFedT_ = session_.now();
             feedEvidence();
         }
