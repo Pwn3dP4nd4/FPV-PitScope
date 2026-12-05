@@ -1984,6 +1984,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Aún sin datos: ningún barrido.</translation>
     </message>
     <message>
+        <source>From</source>
+        <translation>Desde</translation>
+    </message>
+    <message>
+        <source>Duration (s)</source>
+        <translation>Duración (s)</translation>
+    </message>
+    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>

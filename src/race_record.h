@@ -36,6 +36,7 @@ struct Event {
     int episode = -1;
     QByteArray jpeg;
     QImage thumb;
+    double fromS = -1;  // Lost: desde cuando no se le ve (racerec::Gap::fromS); su final es raceS
 };
 // un barrido de un piloto durante la carrera (RaceHistory::addSweep), para la grafica de SNR del informe
 struct Sample {

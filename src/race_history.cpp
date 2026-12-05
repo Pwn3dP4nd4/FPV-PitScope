@@ -300,10 +300,13 @@ void RaceHistory::addDropout(int sweep, int pilot) {
     if (gaps.isEmpty() || gaps.back().toS != p.samples.back().raceS) return;
     const racerec::Gap &g = gaps.back();
     const QDateTime from = r.start.addMSecs(qint64(g.fromS * 1000));
-    addEvent(Ev::Lost, sweep, p.channels.value(g.channel), tr("Not seen for %1").arg(raceTime(g.toS - g.fromS)),
-             tr("From %1 (+%2, its last SNR measured) until it was seen again.")
-                 .arg(from.toString(QStringLiteral("HH:mm:ss")), raceTime(g.fromS)),
-             pilot);
+    RaceEvent e = makeEvent(Ev::Lost, sweep, p.channels.value(g.channel),
+                            tr("Not seen for %1").arg(raceTime(g.toS - g.fromS)),
+                            tr("From %1 (+%2, its last SNR measured) until it was seen again.")
+                                .arg(from.toString(QStringLiteral("HH:mm:ss")), raceTime(g.fromS)),
+                            pilot);
+    e.fromS = g.fromS;  // desde cuando, para los datos exportados (historyText)
+    pushEvent(e);
 }
 
 void RaceHistory::pilotMoved(int pilot, const QString &channel) {
@@ -347,6 +350,11 @@ bool RaceHistory::histShows(const RaceEvent &e) const {
 
 void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
                            int pilot) {
+    pushEvent(makeEvent(kind, sweep, channel, what, detail, pilot));
+}
+
+RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString &channel, const QString &what,
+                                              const QString &detail, int pilot) const {
     RaceEvent e;
     e.when = QDateTime::currentDateTime();
     e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
@@ -357,7 +365,7 @@ void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QSt
     e.detail = detail;
     e.race = races_.isEmpty() ? 0 : races_.back().no;
     e.pilot = pilot;
-    pushEvent(e);
+    return e;
 }
 
 void RaceHistory::pushEvent(const RaceEvent &e) {
@@ -862,7 +870,7 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
     QStringList out;
     if (csv)
         out << QStringList{tr("Date"), tr("Time"), tr("Race"), tr("Sweep"), tr("Race no."), tr("Pilot"),
-                           tr("Category"), tr("Channel"), tr("Event"), tr("Details")}
+                           tr("Category"), tr("Channel"), tr("Event"), tr("Details"), tr("From"), tr("Duration (s)")}
                    .join(QLatin1Char(','));
     for (const RaceEvent &e : events_) {
         if (race != 0 && e.race != race) continue;
@@ -871,11 +879,17 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
         QString detail = e.detail;
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
+        // un corte (Ev::Lost): desde cuando no se le ve y cuantos segundos, en columnas (para una hoja de calculo)
+        QString from, secs;
+        if (const RaceRec *r = raceRec(e.race); r && e.fromS >= 0) {
+            from = r->start.addMSecs(qint64(e.fromS * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            secs = QString::number(qRound(e.raceS - e.fromS));
+        }
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),
                                e.when.toString(QStringLiteral("HH:mm:ss")), since, QString::number(e.sweep),
                                QString::number(e.race), e.pilot >= 0 ? QString::number(e.pilot + 1) : QString(),
-                               q(cat), q(e.channel), q(e.what), q(detail)}
+                               q(cat), q(e.channel), q(e.what), q(detail), from, secs}
                        .join(QLatin1Char(','));
         else
             out << QStringLiteral("%1  %2  [%3] %4%5%6")

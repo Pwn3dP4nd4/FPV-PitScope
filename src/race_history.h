@@ -91,6 +91,9 @@ private:
     bool histShows(const RaceEvent &e) const;
     void addHistRow(int index);           // events_[index], a la vista cronologica
     void pushEvent(const RaceEvent &e);   // a events_ y a las dos vistas
+    // un evento de la carrera en marcha, con su hora (addEvent sin apuntarlo)
+    RaceEvent makeEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
+                        int pilot) const;
     void addDropout(int sweep, int pilot);  // si el piloto pilot acaba de volver tras un corte, su evento Lost
     static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
     void showShot(int index);  // la imagen de events_[index], en grande

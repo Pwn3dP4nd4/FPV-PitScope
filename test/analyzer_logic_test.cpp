@@ -852,6 +852,9 @@ int main(int argc, char **argv) {
     }
     {
         // cortes en el Historial: R3 se pierde 3 barridos a media carrera y vuelve; antes de salir no cuenta
+        QTemporaryDir out;  // sus datos (CSV), que se guardan solos al parar
+        appSettings().setValue("history/autosaveDir", out.path());
+        appSettings().setValue("history/autosaveCsv", true);
         FakeBackend b;
         ChannelAnalyzer w(&b);
         open(b);
@@ -875,6 +878,20 @@ int main(int argc, char **argv) {
         check(e.indexOf(QStringLiteral("Warnings (2) [+]")) >= 0 &&
                   !e.filter(QStringLiteral("  Not seen for")).isEmpty(),
               "cortes: en los avisos de su piloto");
+        // en el CSV, desde cuando y cuanto, en columnas (para sumarlos u ordenarlos en una hoja de calculo)
+        QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("csv")).value(0)));
+        const QStringList csv = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'))
+                                                             : QStringList();
+        const QStringList row = csv.filter(QStringLiteral("Not seen for"));
+        std::printf("    %s\n    %s\n", qUtf8Printable(csv.value(0)), qUtf8Printable(row.value(0)));
+        check(csv.value(0).endsWith(QStringLiteral(",From,Duration (s)")) && row.size() == 1 &&
+                  row[0].contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
+              "cortes: en el CSV, desde cuando y cuantos segundos, en sus columnas");
+        check(!csv.filter(QStringLiteral("Race started")).value(0).isEmpty() &&
+                  csv.filter(QStringLiteral("Race started")).value(0).endsWith(QStringLiteral(",,")),
+              "cortes: las demas filas, con esas columnas vacias");
+        appSettings().remove("history");
+        appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
         // medido (5-12, 13:52:30): parada al empezar, 0 barridos; el Historial decia que nadie habia tenido problemas
