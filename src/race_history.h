@@ -5,6 +5,8 @@
 #include <QWidget>
 
 #include <array>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "race_monitor.h"
@@ -119,6 +121,9 @@ private:
     void setGroupStates(const std::array<int, kGroups> &count, const GroupsShown *was);
     void sizeEventColumns();
     void countChanged();     // los botones (sin eventos no hay nada que copiar) y eventsChanged
+    // de un corte (Lost) o de un video flojo (Shot, su empeoramiento): de cuando a cuando (s desde el seguimiento);
+    // nada en otro evento o si aun no ha acabado
+    std::optional<std::pair<double, double>> eventSpan(const RaceEvent &e) const;
     // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
     // (0: todas)
     QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;

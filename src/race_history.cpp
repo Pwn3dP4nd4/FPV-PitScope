@@ -34,6 +34,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 using racerec::raceTime;
@@ -863,6 +864,20 @@ void RaceHistory::askClear() {
     ask->open();
 }
 
+std::optional<std::pair<double, double>> RaceHistory::eventSpan(const RaceEvent &e) const {
+    const RaceRec *r = raceRec(e.race);
+    if (!r) return std::nullopt;
+    if (e.kind == Ev::Lost && e.fromS >= 0) return std::make_pair(e.fromS, e.raceS);
+    if (e.kind != Ev::Shot) return std::nullopt;
+    for (const racerec::Episode &ep : episodes_)
+        if (ep.race == e.race && ep.pilot == e.pilot && ep.episode == e.episode) {
+            if (ep.end.isValid()) return std::make_pair(ep.startS, ep.endS);
+            // no se recupero: hasta el final de la carrera (como el informe), si ya ha acabado
+            if (r->end.isValid()) return std::make_pair(ep.startS, r->start.msecsTo(r->end) / 1000.0);
+        }
+    return std::nullopt;
+}
+
 QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) const {
     const auto q = [](QString v) {  // CSV: entre comillas, las comillas dobladas
         return QLatin1Char('"') + v.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"');
@@ -879,11 +894,11 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
         QString detail = e.detail;
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
-        // un corte (Ev::Lost): desde cuando no se le ve y cuantos segundos, en columnas (para una hoja de calculo)
+        // de un corte o un video flojo: desde cuando y cuantos segundos, en columnas (para una hoja de calculo)
         QString from, secs;
-        if (const RaceRec *r = raceRec(e.race); r && e.fromS >= 0) {
-            from = r->start.addMSecs(qint64(e.fromS * 1000)).toString(QStringLiteral("HH:mm:ss"));
-            secs = QString::number(qRound(e.raceS - e.fromS));
+        if (const auto span = eventSpan(e)) {
+            from = raceRec(e.race)->start.addMSecs(qint64(span->first * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            secs = QString::number(qRound(span->second - span->first));
         }
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),

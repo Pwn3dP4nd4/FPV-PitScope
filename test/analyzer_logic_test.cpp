@@ -832,6 +832,17 @@ int main(int argc, char **argv) {
         const QStringList csv = drive::filesIn(out.path(), QStringLiteral("csv"));
         std::printf("    %s\n", qPrintable((html + csv).join(QStringLiteral(", "))));
         check(html.size() == 2 && csv.size() == 1, "autoguardado: marcados los datos, la carrera 2 con informe y CSV");
+        {
+            // su video flojo (R3 empeora en el segundo barrido y se recupera en el tercero): desde cuando y cuanto
+            QFile c(QDir(out.path()).filePath(csv.value(0)));
+            const QStringList rows = c.open(QIODevice::ReadOnly)
+                                         ? QString::fromUtf8(c.readAll()).split(QLatin1Char('\n'))
+                                         : QStringList();
+            const QString shotRow = rows.filter(QStringLiteral("Weak video: picture")).value(0);
+            std::printf("    %s\n", qUtf8Printable(shotRow));
+            check(shotRow.contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
+                  "autoguardado: en el CSV, el video flojo con desde cuando y cuantos segundos");
+        }
         check(!QDir(out.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty(),
               "autoguardado: las imagenes del CSV, en su carpeta");
         check(appSettings().value("history/autosaveCsv").toBool(), "autoguardado: lo marcado se recuerda");
