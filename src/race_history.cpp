@@ -40,6 +40,9 @@ using racerec::raceTime;
 
 // la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
 const QSize kThumb(64, 48);
+// la imagen de un video flojo que se guarda (para verla en grande, el informe y los datos): como mucho este ancho y
+// esta calidad JPEG (addShot)
+constexpr int kShotWidth = 640, kShotQuality = 60;
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     static const QColor cs[] = {kBadColour, kWarnColour, kInfoColour, kNeutralColour};
@@ -383,7 +386,12 @@ void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &chan
     e.episode = episode;
     QBuffer buf(&e.jpeg);
     buf.open(QIODevice::WriteOnly);
-    image.save(&buf, "JPG", 85);
+    // medido con las 41 imagenes de los informes del 5-12 (720 x 484, calidad 85): 126 KB de media; a 640 px y
+    // calidad 60, 59 KB, y el ruido del video (lo que hay que ver) se ve igual
+    const QImage small = image.width() > kShotWidth
+                             ? image.scaledToWidth(kShotWidth, Qt::SmoothTransformation)
+                             : image;
+    small.save(&buf, "JPG", kShotQuality);
     e.thumb = image.scaled(kThumb, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     // una peor del mismo empeoramiento sustituye a la de antes, y va al final: con su hora, en su sitio de la
     // cronologia (en el de la anterior quedaba delante de eventos de antes de ella)

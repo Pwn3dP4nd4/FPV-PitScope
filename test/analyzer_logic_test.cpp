@@ -635,6 +635,14 @@ int main(int argc, char **argv) {
         const QString rep = read ? QString::fromUtf8(f.readAll()) : QString();
         appSettings().setValue("history/autosaveDir", reports.path());
         check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
+        {
+            // medido con 41 imagenes reales (720 x 484, calidad 85): 126 KB de media; a 640 px y calidad 60, 59 KB
+            const int at = rep.indexOf(QStringLiteral("data:image/jpeg;base64,")) + 23;
+            const QImage img = QImage::fromData(
+                QByteArray::fromBase64(rep.mid(at, rep.indexOf(QLatin1Char('"'), at) - at).toLatin1()), "JPG");
+            std::printf("    imagen: %d x %d\n", img.width(), img.height());
+            check(img.width() == 640 && img.height() == 427, "informe: la imagen, a 640 px de ancho y su proporcion");
+        }
         const QRegularExpression span(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}"));
         check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
         check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),

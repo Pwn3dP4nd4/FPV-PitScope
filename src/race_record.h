@@ -31,7 +31,7 @@ struct Event {
     QString channel, what, detail;
     int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna
     int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
-    // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (~50 KB; la imagen tal cual, ~1,4 MB) y en
+    // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (640 px, ~60 KB; tal cual, ~1,4 MB) y en
     // pequeno para las listas
     int episode = -1;
     QByteArray jpeg;
