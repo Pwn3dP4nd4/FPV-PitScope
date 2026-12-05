@@ -835,7 +835,8 @@ int main(int argc, char **argv) {
         {
             // su video flojo (R3 empeora en el segundo barrido y se recupera en el tercero): desde cuando y cuanto
             QFile c(QDir(out.path()).filePath(csv.value(0)));
-            const QStringList rows = c.open(QIODevice::ReadOnly)
+            // como texto: en Windows el CSV lleva \r\n (se escribe con QIODevice::Text) y cada fila acabaria en \r
+            const QStringList rows = c.open(QIODevice::ReadOnly | QIODevice::Text)
                                          ? QString::fromUtf8(c.readAll()).split(QLatin1Char('\n'))
                                          : QStringList();
             const QString shotRow = rows.filter(QStringLiteral("Weak video: picture")).value(0);
@@ -942,8 +943,10 @@ int main(int argc, char **argv) {
               "cortes: en los avisos de su piloto");
         // en el CSV, desde cuando y cuanto, en columnas (para sumarlos u ordenarlos en una hoja de calculo)
         QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("csv")).value(0)));
-        const QStringList csv = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'))
-                                                             : QStringList();
+        // como texto: en Windows el CSV lleva \r\n (se escribe con QIODevice::Text) y cada fila acabaria en \r
+        const QStringList csv = f.open(QIODevice::ReadOnly | QIODevice::Text)
+                                    ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'))
+                                    : QStringList();
         const QStringList row = csv.filter(QStringLiteral("Not seen for"));
         std::printf("    %s\n    %s\n", qUtf8Printable(csv.value(0)), qUtf8Printable(row.value(0)));
         check(csv.value(0).endsWith(QStringLiteral(",From,Duration (s)")) && row.size() == 1 &&
