@@ -658,7 +658,7 @@ QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, cons
             it->setText(1, QStringLiteral("%1 dB (SNR %2)").arg(h.quality, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0));
             if (h.snr_low < kLowSnrDb) it->setForeground(1, catColour(1));
         } else {
-            it->setText(1, h.sweeps > 0 ? tr("not seen") : QStringLiteral("-"));
+            it->setText(1, h.sweeps > 0 ? tr("not seen") : tr("no data"));
         }
         it->setToolTip(1, healthText(h, true));
     }
@@ -829,6 +829,8 @@ void RaceHistory::sizeEventColumns() {
 }
 
 QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
+    // sin ningun barrido no se sabe nada (medido: parada al empezar, decia que no se habia visto a nadie)
+    if (h.sweeps == 0) return tr("No data yet: no sweep.");
     if (h.seen == 0) return summary ? tr("Its pilot was never seen.") : tr("Its pilot has not been seen.");
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     if (summary)

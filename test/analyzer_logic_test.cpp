@@ -889,6 +889,13 @@ int main(int argc, char **argv) {
         const QString v = drive::find<QLabel>(&w, "historyVerdict")->text();
         std::printf("    %s\n", qUtf8Printable(v));
         check(v == QStringLiteral("No data yet: no sweep in this race."), "sin barridos: el Historial dice sin datos");
+        const QStringList e = drive::pilotEvents(w);
+        check(!e.isEmpty() && e[0].endsWith(QStringLiteral(": No data yet: no sweep.")),
+              "sin barridos: la ficha del piloto dice sin datos, no que no se le vio");
+        const QTreeWidgetItem *row = drive::find<QTreeWidget>(&w, "historyPilots")->topLevelItem(0);
+        check(row && row->text(1) == QStringLiteral("no data") &&
+                  row->toolTip(1) == QStringLiteral("No data yet: no sweep."),
+              "sin barridos: en la tabla, su video sin datos");
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana
