@@ -903,10 +903,13 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
         QString detail = e.detail;
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
-        // de un corte o un video flojo: desde cuando y cuantos segundos, en columnas (para una hoja de calculo)
-        QString from, secs;
+        // de un corte o un video flojo: de cuando a cuando y cuantos segundos (CSV: en columnas, para una hoja de
+        // calculo; texto: al final, "[18:31:48 – 18:32:16, 28 s]")
+        QString from, until, secs;
         if (const auto span = eventSpan(e)) {
-            from = raceRec(e.race)->start.addMSecs(qint64(span->first * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            const QDateTime start = raceRec(e.race)->start;
+            from = start.addMSecs(qint64(span->first * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            until = start.addMSecs(qint64(span->second * 1000)).toString(QStringLiteral("HH:mm:ss"));
             secs = QString::number(qRound(span->second - span->first));
         }
         if (csv)
@@ -916,10 +919,12 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
                                q(cat), q(e.channel), q(e.what), q(detail), from, secs}
                        .join(QLatin1Char(','));
         else
-            out << QStringLiteral("%1  %2  [%3] %4%5%6")
+            out << QStringLiteral("%1  %2  [%3] %4%5%6%7")
                        .arg(e.when.toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
-                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail);
+                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail,
+                            secs.isEmpty() ? QString()
+                                           : QStringLiteral(" [%1 – %2, %3 s]").arg(from, until, secs));
     }
     return out.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }

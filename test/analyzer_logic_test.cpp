@@ -842,6 +842,14 @@ int main(int argc, char **argv) {
             std::printf("    %s\n", qUtf8Printable(shotRow));
             check(shotRow.contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
                   "autoguardado: en el CSV, el video flojo con desde cuando y cuantos segundos");
+            const QStringList text = drive::copyHistory(w).split(QLatin1Char('\n'));
+            const QString shotLine = text.filter(QStringLiteral("Weak video: picture")).value(0);
+            const QString other = text.filter(QStringLiteral("Race started")).value(0);
+            std::printf("    %s\n", qUtf8Printable(shotLine));
+            check(shotLine.contains(QRegularExpression(
+                      QStringLiteral(" \\[[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}, [0-9]+ s\\]$"))) &&
+                      !other.isEmpty() && !other.endsWith(QLatin1Char(']')),
+                  "autoguardado: en el texto, el video flojo de cuando a cuando (los demas eventos, sin eso)");
         }
         {
             // con informe y datos a la vez, el informe enlaza las imagenes de la carpeta de los datos (no las repite)
@@ -915,6 +923,15 @@ int main(int argc, char **argv) {
         check(csv.value(0).endsWith(QStringLiteral(",From,Duration (s)")) && row.size() == 1 &&
                   row[0].contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
               "cortes: en el CSV, desde cuando y cuantos segundos, en sus columnas");
+        {
+            // en el texto (copiar o exportar a .txt), de cuando a cuando y cuanto, igual que en el CSV
+            const QString line = drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("Not seen for"))
+                                     .value(0);
+            std::printf("    %s\n", qUtf8Printable(line));
+            check(line.contains(QRegularExpression(
+                      QStringLiteral(" \\[[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}, [0-9]+ s\\]$"))),
+                  "cortes: en el texto, de cuando a cuando y cuantos segundos");
+        }
         check(!csv.filter(QStringLiteral("Race started")).value(0).isEmpty() &&
                   csv.filter(QStringLiteral("Race started")).value(0).endsWith(QStringLiteral(",,")),
               "cortes: las demas filas, con esas columnas vacias");
