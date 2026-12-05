@@ -107,6 +107,14 @@ inline bool columnDiffers(const QImage &a, const QImage &b, int x) {
     return false;
 }
 
+// Las dos imagenes son distintas en alguna columna a menos de px de x (el medidor lleva sus puntos al MHz entero: a
+// 2,4 GHz un MHz son ~8 px, y donde cae depende del ancho del margen, es decir, de la fuente)
+inline bool differsNear(const QImage &a, const QImage &b, int x, int px) {
+    for (int c = x - px; c <= x + px; c++)
+        if (columnDiffers(a, b, c)) return true;
+    return false;
+}
+
 // Pasar el raton por una grafica en x (a media altura) y sacarlo: lo pintado antes, con el raton encima y despues
 struct Hover {
     QImage before, over, after;

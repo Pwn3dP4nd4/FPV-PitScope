@@ -300,9 +300,9 @@ int main(int argc, char **argv) {
         v->resize(760, 300);
         const drive::Span s = drive::measure(v, 200, 500);
         check(drive::columnDiffers(s.before, s.placing, 350), "medidor: tras un clic, hasta el raton");
-        check(drive::columnDiffers(s.before, s.done, 200) && drive::columnDiffers(s.before, s.done, 500) &&
+        check(drive::differsNear(s.before, s.done, 200, 5) && drive::differsNear(s.before, s.done, 500, 5) &&
                   drive::columnDiffers(s.before, s.done, 350),
-              "medidor: con dos clics queda marcado al sacar el raton");
+              "medidor: con dos clics queda marcado (al MHz mas cerca) al sacar el raton");
         check(s.cleared == s.before, "medidor: otro clic lo quita");
         check(s.dragged == s.done, "medidor: arrastrando, lo mismo que con dos clics");
         check(s.outside == s.before, "medidor: fuera del eje de frecuencias no mide");
