@@ -65,8 +65,9 @@ struct Row {
     bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
     int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
 };
-// Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera, de mas a menos problemas (graves, avisos,
-// peor video); lo de toda la carrera al final. Row::rec apunta a races: valido mientras no cambie
+// Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera: primero los que han tenido problemas (del
+// peor video al mejor, y los no vistos), despues los demas; lo de toda la carrera al final. Row::rec apunta a
+// races: valido mientras no cambie
 QVector<Row> rows(const QVector<Race> &races, const QVector<Event> &events, int race);
 
 }  // namespace racerec

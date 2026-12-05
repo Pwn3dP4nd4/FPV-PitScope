@@ -137,6 +137,22 @@ int main(int argc, char **argv) {
     const QString none = racereport::html({race}, ev, eps, 2);
     check(!none.contains(QStringLiteral("Race 1")), "solo la carrera pedida (la 2 no existe)");
 
+    {
+        // medido (carrera del 5-12, 11:44): R1 con 3 imagenes y 2 avisos (calidad 25 dB) salia antes que R6, con un
+        // solo grave pero calidad 4 dB y 60 cortes. Manda como se vio, no cuantos eventos hubo
+        racerec::Race r;
+        r.no = 1;
+        r.start = kStart;
+        r.pilots = {pilot({QStringLiteral("R1")}, 25), pilot({QStringLiteral("R6")}, 4)};
+        QVector<racerec::Event> e;
+        for (int k = 0; k < 3; k++) e << event(10 + k, Ev::Shot, 0, QStringLiteral("R1"), QStringLiteral("Weak"));
+        for (int k = 0; k < 2; k++) e << event(20 + k, Ev::Warn, 0, QStringLiteral("R1"), QStringLiteral("Weak"));
+        e << event(30, Ev::Move, 1, QStringLiteral("R6"), QStringLiteral("→ R7"));
+        const QString o = racereport::html({r}, e, {}, 0);
+        const int bad = o.indexOf(QStringLiteral("Pilot 2 · R6")), fair = o.indexOf(QStringLiteral("Pilot 1 · R1"));
+        check(bad >= 0 && fair > bad, "con problemas, primero el que peor se vio (calidad), no el de mas eventos");
+    }
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }
