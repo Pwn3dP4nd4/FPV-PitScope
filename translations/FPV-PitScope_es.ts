@@ -2221,10 +2221,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Eventos (%1)</translation>
     </message>
     <message>
-        <source>Pilot %1 (%2)</source>
-        <translation>Piloto %1 (%2)</translation>
-    </message>
-    <message>
         <source>Worst video</source>
         <translation>Peor vídeo</translation>
     </message>
@@ -2250,6 +2246,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
             <numerusform>%1 – %2 (%3) · %n piloto en %4 · %5 barridos</numerusform>
             <numerusform>%1 – %2 (%3) · %n pilotos en %4 · %5 barridos</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Pilot %1 (%2) · %3 dB</source>
+        <translation>Piloto %1 (%2) · %3 dB</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>

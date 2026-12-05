@@ -166,11 +166,12 @@ QString card(const QString &label, const QString &value) {
 
 // de un vistazo: peor video, empeoramientos, cambios y los que no han tenido problemas
 QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
-    int worst = -1, shots = 0, changes = 0;
-    for (int i = 0; i < c.race.pilots.size(); i++) {
-        const auto &h = c.race.pilots[i].health;
-        if (h.seen > 0 && (worst < 0 || h.quality < c.race.pilots[worst].health.quality)) worst = i;
-    }
+    // el peor video: el primero de los que han tenido problemas y se han visto (rows: del peor al mejor). Si nadie
+    // los ha tenido, nadie (medido: el de menos calidad salia a la vez de peor y entre los sin problemas)
+    const racerec::Row *worst = nullptr;
+    for (const auto &r : rows)
+        if (!worst && r.pilot >= 0 && r.score() > 0 && r.rec && r.rec->health.seen > 0) worst = &r;
+    int shots = 0, changes = 0;
     for (const Event *e : raceEvents(c, -1, true)) {
         shots += e->kind == Ev::Shot;
         changes += e->kind == Ev::Applied;
@@ -179,9 +180,11 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     for (const auto &r : rows)
         if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData())
             fine << r.rec->channels.join(QStringLiteral(" → "));
-    const QString worstTxt = worst < 0 ? QStringLiteral("–")
-                                       : T::tr("Pilot %1 (%2)").arg(worst + 1)
-                                             .arg(c.race.pilots[worst].channels.join(QStringLiteral(" → ")));
+    const QString worstTxt = !worst ? QStringLiteral("–")
+                                    : T::tr("Pilot %1 (%2) · %3 dB")
+                                          .arg(worst->pilot + 1)
+                                          .arg(worst->rec->channels.join(QStringLiteral(" → ")))
+                                          .arg(worst->rec->health.quality, 0, 'f', 0);
     return QStringLiteral("<div class=\"cards\">") + card(T::tr("Worst video"), worstTxt) +
            card(T::tr("Weak video episodes"), QString::number(shots)) +
            card(T::tr("Channel changes"), QString::number(changes)) +

@@ -151,6 +151,14 @@ int main(int argc, char **argv) {
         const QString o = racereport::html({r}, e, {}, 0);
         const int bad = o.indexOf(QStringLiteral("Pilot 2 · R6")), fair = o.indexOf(QStringLiteral("Pilot 1 · R1"));
         check(bad >= 0 && fair > bad, "con problemas, primero el que peor se vio (calidad), no el de mas eventos");
+        check(o.contains(QStringLiteral("<div class=\"l\">Worst video</div>"
+                                        "<div class=\"v\">Pilot 2 (R6) · 4 dB</div>")),
+              "peor video: el que peor se vio, con su calidad");
+        r.pilots = {pilot({QStringLiteral("R1")}, 33), pilot({QStringLiteral("R6")}, 22)};
+        const QString fine = racereport::html({r}, {}, {}, 0);
+        check(fine.contains(QStringLiteral("<div class=\"l\">Worst video</div><div class=\"v\">–</div>")) &&
+                  fine.contains(QStringLiteral("<div class=\"v\">R6, R1</div>")),
+              "peor video: si nadie ha tenido problemas, nadie (medido: R6 era a la vez el peor y sin problemas)");
     }
     {
         // medido (5-12, 13:52:30): parada al empezar, 0 barridos; salia "sin problemas" con los cuatro pilotos
