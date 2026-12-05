@@ -46,8 +46,12 @@ details[open]>summary::before{content:"\25BE"}
 .bad{background:#fdecea;color:#b42318}.warn{background:#fff4dc;color:#8a5a00}
 .chg{background:#e7f0fd;color:#1a5fb4}.ok{background:#e8f6ec;color:#1e7a3c}.none{background:#eef0f2;color:#636c76}
 .stats{color:#636c76;font-size:13.5px;margin:-4px 0 12px}
-.ep{display:grid;grid-template-columns:288px 1fr;gap:16px;margin:0 0 14px;align-items:start}
-.ep img{width:288px;border-radius:8px;display:block}
+.ep{display:grid;grid-template-columns:200px 1fr;gap:16px;margin:0 0 14px;align-items:start}
+.ep img{width:200px;border-radius:8px;display:block;cursor:zoom-in}
+#zoomed{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.88);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
+#zoomed[hidden]{display:none}#zoomed img{max-width:96vw;max-height:88vh;border-radius:6px}
+#zoomed p{color:#e6e8eb;margin:0;font-size:14px}
 .ep h3{margin:2px 0 4px;font-size:15px}.ep p{margin:2px 0;font-size:13.5px;color:#444c56}
 .dur{font-weight:400;color:#636c76}.rel{color:#8c959f;font-size:12.5px}.note{font-size:12.5px;color:#8c959f}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:0 0 14px}
@@ -66,7 +70,17 @@ svg.snr .grid{stroke:#eef0f2}svg.snr .axis{fill:#8c959f}svg.snr .thr{stroke:#d12
 svg.snr .weak{fill:#fdecea}svg.snr polyline{fill:none;stroke:#1a5fb4;stroke-width:1.6;stroke-linejoin:round}
 svg.snr .gap{fill:#e6e8eb}svg.snr .intr{fill:#e8890c}
 svg.snr line.move{stroke:#1a5fb4;stroke-dasharray:2 3}svg.snr text.move{fill:#1a5fb4;font-weight:600}
-@media print{details{break-inside:avoid}}
+@media print{details{break-inside:avoid}#zoomed{display:none}}
+)";
+
+// una imagen (img.zoom), en grande al hacer clic: la misma de la pagina, sin repetirla (cada una son ~60 KB); con un
+// clic o Esc se cierra
+const char *kScript = R"(
+const z=document.getElementById('zoomed'),zi=z.querySelector('img'),zp=z.querySelector('p');
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.classList.contains('zoom')){zi.src=t.src;zp.textContent=t.alt;z.hidden=false;}
+  else if(!z.hidden&&z.contains(t))z.hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')z.hidden=true;});
 )";
 
 QString esc(const QString &s) { return s.toHtmlEscaped(); }
@@ -140,11 +154,16 @@ QString episodeBlock(const Ctx &c, const Event &shot) {
     const QString worst = T::tr("Worst moment: %1 (+%2, sweep %3), on %4: %5.")
                               .arg(clock(shot.when), raceTime(shot.raceS)).arg(shot.sweep)
                               .arg(esc(shot.channel), esc(shot.detail));
-    return QStringLiteral("<div class=\"ep\"><img src=\"data:image/jpeg;base64,%1\" alt=\"\"><div>"
-                          "<h3>%2%3</h3><p class=\"rel\">%4</p><p>%5</p><p class=\"note\">%6</p></div></div>")
+    // su pie al verla en grande: de quien y de cuando
+    const QString caption = pilotName(c.race, shot.pilot) + QStringLiteral(" · ") + clock(shot.when) +
+                            QStringLiteral(" (+") + raceTime(shot.raceS) + QStringLiteral(") · ") + shot.detail;
+    return QStringLiteral("<div class=\"ep\"><img class=\"zoom\" src=\"data:image/jpeg;base64,%1\" alt=\"%7\" "
+                          "title=\"%8\"><div><h3>%2%3</h3><p class=\"rel\">%4</p><p>%5</p>"
+                          "<p class=\"note\">%6</p></div></div>")
         .arg(QString::fromLatin1(shot.jpeg.toBase64()), esc(T::tr("Weak video")), span.isEmpty() ? QString()
              : QStringLiteral(" · ") + span, esc(rel), worst,
-             esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")));
+             esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")),
+             esc(caption), esc(T::tr("Click to enlarge")));
 }
 
 // ---- grafica de SNR de un piloto (SVG dentro de la pagina), por capas ----
@@ -500,9 +519,10 @@ QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> 
     }
     return QStringLiteral("<!DOCTYPE html>\n<html lang=\"%1\"><head><meta charset=\"utf-8\">"
                           "<meta name=\"viewport\" content=\"width=device-width\"><title>%2</title><style>%3</style>"
-                          "</head><body><main>%4</main></body></html>\n")
+                          "</head><body><main>%4</main><div id=\"zoomed\" hidden><img alt=\"\"><p></p></div>"
+                          "<script>%5</script></body></html>\n")
         .arg(QLocale().bcp47Name(), esc(T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName)),
-             QLatin1String(kStyle), body);
+             QLatin1String(kStyle), body, QLatin1String(kScript));
 }
 
 }  // namespace racereport

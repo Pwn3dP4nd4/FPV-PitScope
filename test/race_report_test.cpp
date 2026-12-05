@@ -133,6 +133,9 @@ int main(int argc, char **argv) {
     check(h.contains(QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(jpeg().toBase64())),
           "la imagen, dentro de la pagina");
     check(h.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "una imagen por empeoramiento");
+    check(h.count(QStringLiteral("<img class=\"zoom\"")) == 2 && h.contains(QStringLiteral("id=\"zoomed\"")) &&
+              h.count(QStringLiteral("data:image/jpeg;base64,")) == 2,
+          "las imagenes se amplian con un clic (la misma, sin repetirla en la pagina)");
     check(h.contains(QStringLiteral("not what the pilot saw")), "la aclaracion: no es lo que vio el piloto");
     const int r6 = h.indexOf(QStringLiteral("Pilot 3 · R6")), r1 = h.indexOf(QStringLiteral("Pilot 1 · R1"));
     check(r6 >= 0 && r1 > r6, "primero los pilotos con problemas");

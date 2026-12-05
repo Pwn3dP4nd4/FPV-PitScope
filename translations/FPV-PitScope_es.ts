@@ -2185,6 +2185,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
+        <source>Click to enlarge</source>
+        <translation>Clic para ampliar</translation>
+    </message>
+    <message>
         <source>SNR at each sweep</source>
         <translation>SNR en cada barrido</translation>
     </message>
