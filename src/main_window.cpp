@@ -1311,12 +1311,13 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
                                     : QStringLiteral("%1  %2 MHz").arg(p.name).arg(p.freqMHz, 0, 'f', 0);
             text += QStringLiteral("  ") + statustext::digitalKind(p);
         }
-        auto *it = new QListWidgetItem(QStringLiteral("%1   %2 dB").arg(text).arg(p.snrDb, 0, 'f', 1));
+        auto *it = new QListWidgetItem;
         it->setData(Qt::UserRole, p.freqMHz);
+        it->setData(NameRole, text);
         const pilotcard::Lines card = pilotcard::lines(p, n);
         it->setData(PilotDelegate::TitleRole, card.title);
         it->setData(PilotDelegate::DetailRole, card.detail);
-        it->setData(PilotDelegate::SnrRole, p.snrDb);
+        setPilotSnr(it, p.snrDb);
         it->setData(PilotDelegate::DigitalRole, p.isDigital());
         if (ch.ambiguous())
             it->setToolTip(tr("%1 MHz is between several standard channels (%2): from the frequency alone it is not "
@@ -1342,6 +1343,25 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
         list_->addItem(it);
         if (qAbs(p.freqMHz - sel) < 1) list_->setCurrentItem(it);
     }
+}
+
+// La SNR de la tarjeta (y del texto de la fila): la del escaneo o, viendo ese piloto, la que mide la radio
+void MainWindow::setPilotSnr(QListWidgetItem *it, double snrDb) {
+    it->setText(QStringLiteral("%1   %2 dB").arg(it->data(NameRole).toString()).arg(snrDb, 0, 'f', 1));
+    it->setData(PilotDelegate::SnrRole, snrDb);
+}
+
+// Viendo un piloto de la lista, su tarjeta sigue la SNR de la radio; si no, se quedaria con la del escaneo.
+// La misma tolerancia que digitalPilotAt: HDZero se ve en la frecuencia de su canal, no en la medida (5658 / 5657,2).
+void MainWindow::showLiveSnr(const RadioStatus &s) {
+    if (watching_ <= 0 || s.snrDb < 0) return;
+    QListWidgetItem *best = nullptr;
+    double bestOff = 4;
+    for (int i = 0; i < list_->count(); i++) {
+        const double off = qAbs(list_->item(i)->data(Qt::UserRole).toDouble() - watching_);
+        if (off < bestOff) best = list_->item(i), bestOff = off;
+    }
+    if (best) setPilotSnr(best, s.snrDb);
 }
 
 void MainWindow::choosePilotChannel(double mhz, const QPoint &at) {
@@ -1388,6 +1408,7 @@ void MainWindow::onStatus(const RadioStatus &s) {
         lastSaved_ = watching_;
         appSettings().setValue("lastMHz", watching_);
     }
+    showLiveSnr(s);
     video_->setOsd(statustext::osd(s, digitalWatch_ ? &digitalPilot_ : nullptr));
     info_->setText(statustext::info(s, devMode_));
 }

@@ -22,6 +22,7 @@
 #include "app_settings.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
+#include "pilot_delegate.h"
 #include "stub_backend.h"
 #include "video_widget.h"
 
@@ -419,6 +420,33 @@ int main(int argc, char **argv) {
         gain->setCurrentIndex(1);
         emit gain->activated(1);
         check(b.watchedHdz == QVector<double>{5658.0} && b.watched.isEmpty(), "HDZero: otra ganancia, sigue en HDZero");
+    }
+    {
+        // Viendo un piloto, su tarjeta dice la SNR que mide la radio ahora, no la del escaneo; las demas, la suya
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        b.connectAdapter();
+        go(w, "nav:video");
+        Pilot fm, other;
+        fm.freqMHz = 5769.4;
+        fm.snrDb = 25;
+        other.freqMHz = 5880;
+        other.snrDb = 18;
+        emit b.pilotsChanged({fm, other});
+        auto *list = drive::find<QListWidget>(&w, "pilots");
+        const auto snr = [&](int row) { return list->item(row)->data(PilotDelegate::SnrRole).toDouble(); };
+        RadioStatus s;
+        s.open = true;
+        s.mode = QStringLiteral("watch");
+        s.watchMHz = 5769.4;
+        s.snrDb = 41;
+        emit b.statusChanged(s);
+        check(list->count() == 2 && snr(0) == 41 && snr(1) == 18, "viendo un piloto: su tarjeta, con la SNR de ahora");
+        check(list->item(0)->text().endsWith(QStringLiteral("41.0 dB")), "viendo un piloto: y su texto");
+        s.snrDb = 12;
+        emit b.statusChanged(s);
+        check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
