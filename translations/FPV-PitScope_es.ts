@@ -2177,6 +2177,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Piloto %1</translation>
     </message>
     <message>
+        <source>until %1, when it was seen again</source>
+        <translation>hasta las %1, cuando se le volvió a ver</translation>
+    </message>
+    <message>
         <source>+%1 to +%2 from the start</source>
         <translation>+%1 a +%2 desde la salida</translation>
     </message>

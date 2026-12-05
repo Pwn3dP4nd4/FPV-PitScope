@@ -109,7 +109,10 @@ int main(int argc, char **argv) {
     shot2.jpeg = jpeg();
     ev << shot2;
     ev << event(150, Ev::Applied, 1, QStringLiteral("R3"), QStringLiteral("Moved to R2 (5695 MHz)"));
-    ev << event(124, Ev::Lost, 1, QStringLiteral("R3"), QStringLiteral("Not seen for 0:28"));  // el de sus muestras
+    racerec::Event lost = event(124, Ev::Lost, 1, QStringLiteral("R3"), QStringLiteral("Not seen for 0:28"));
+    lost.fromS = 96;  // el de sus muestras: desde su ultima SNR medida hasta que se le vuelve a ver
+    ev << lost;
+    ev << event(110, Ev::Info, -1, QString(), QStringLiteral("Checkpoint"));  // en medio del corte
     for (int i = 0; i < 4; i++) ev << event(372, Ev::Summary, i, QString(), QStringLiteral("Summary"), {}, 39);
     const QVector<racerec::Episode> eps{episode(2, 0, 2, 340), episode(1, 0, 65, -1)};
 
@@ -180,6 +183,18 @@ int main(int argc, char **argv) {
     check(h.contains(QStringLiteral("1 dropout(s)")) && !h.contains(QStringLiteral("1 warning(s)")),
           "cortes: en las etiquetas del piloto, no ademas como aviso");
     check(h.count(QStringLiteral("Not seen for 0:28")) == 1, "cortes: su evento, solo en la cronologia (no repetido)");
+    {
+        // en la cronologia, a la hora en que se le dejo de ver (no a la que se le volvio a ver) y hasta cuando
+        const int tl = h.indexOf(QStringLiteral("Timeline"));
+        const int row = h.indexOf(QStringLiteral("Not seen for 0:28"), tl);
+        const int mid = h.indexOf(QStringLiteral("Checkpoint"), tl);
+        const int tr = h.lastIndexOf(QStringLiteral("<tr>"), row);
+        const QString cell = h.mid(tr, row - tr);
+        check(row > 0 && mid > row && cell.contains(QStringLiteral("18:31:48")) &&
+                  cell.contains(QStringLiteral("+1:36")),
+              "cortes: en la cronologia, a la hora en que se le dejo de ver");
+        check(h.mid(row, 200).contains(QStringLiteral("until 18:32:16")), "cortes: en la cronologia, hasta cuando");
+    }
     check(h.contains(QStringLiteral(" · 0 sweep(s) without it · ")) && !h.contains(QStringLiteral("0 dropout(s) · ")),
           "cortes: las estadisticas cuentan barridos sin verlo, no cortes (no se confunden con la etiqueta)");
     const QString none = racereport::html({race}, ev, eps, 2);

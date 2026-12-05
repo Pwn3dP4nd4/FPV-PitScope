@@ -106,11 +106,15 @@ QString pilotName(const racerec::Race &r, int pilot) {
     return T::tr("Pilot %1").arg(pilot + 1) + (ch.isEmpty() ? QString() : QStringLiteral(" · ") + via);
 }
 
+// cuando empieza: un corte, cuando se le dejo de ver (Event::fromS); lo demas, cuando paso
+double startS(const Event &e) { return e.kind == Ev::Lost && e.fromS >= 0 ? e.fromS : e.raceS; }
+
+// por orden de cuando empieza cada uno
 QVector<const Event *> raceEvents(const Ctx &c, int pilot, bool allPilots) {
     QVector<const Event *> out;
     for (const Event &e : c.events)
         if (e.race == c.race.no && (allPilots || e.pilot == pilot)) out << &e;
-    std::stable_sort(out.begin(), out.end(), [](const Event *a, const Event *b) { return a->when < b->when; });
+    std::stable_sort(out.begin(), out.end(), [](const Event *a, const Event *b) { return startS(*a) < startS(*b); });
     return out;
 }
 
@@ -132,12 +136,15 @@ QString tag(const char *cls, const QString &text) {
 QString eventTable(const Ctx &c, const QVector<const Event *> &es, bool withPilot) {
     QString h = QStringLiteral("<table>");
     for (const Event *e : es) {
+        // un corte, a la hora en que se le dejo de ver y hasta cuando (su evento se apunta al volver a verle)
+        const bool lost = e->kind == Ev::Lost && e->fromS >= 0;
+        const QString detail = lost ? T::tr("until %1, when it was seen again").arg(clock(e->when)) : e->detail;
         QString what = esc(e->what);
-        if (!e->detail.isEmpty()) what += QStringLiteral(" · ") + esc(e->detail);
+        if (!detail.isEmpty()) what += QStringLiteral(" · ") + esc(detail);
         if (withPilot && e->pilot >= 0)
             what = QStringLiteral("<b>%1</b> · ").arg(esc(pilotName(c.race, e->pilot))) + what;
         h += QStringLiteral("<tr><td>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
-                 .arg(clock(e->when), raceTime(e->raceS), what);
+                 .arg(clock(lost ? at(c, e->fromS) : e->when), raceTime(startS(*e)), what);
     }
     return h + QStringLiteral("</table>");
 }
@@ -290,7 +297,8 @@ QString snrChart(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
 
 // lo que abarcan las graficas: hasta el ultimo barrido o evento
 double chartSpan(const racerec::Race &r, const QVector<const Event *> &all) {
-    double s = all.isEmpty() ? 0 : all.back()->raceS;
+    double s = 0;
+    for (const Event *e : all) s = std::max(s, e->raceS);
     for (const auto &p : r.pilots)
         if (!p.samples.isEmpty()) s = std::max(s, p.samples.back().raceS);
     return std::max(1.0, s);
@@ -486,7 +494,8 @@ QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &even
 
 QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     const QVector<const Event *> all = raceEvents(c, -1, true);
-    const QDateTime end = all.isEmpty() ? c.race.start : all.back()->when;
+    QDateTime end = c.race.start;  // el ultimo evento (van por cuando empiezan: un corte, antes)
+    for (const Event *e : all) end = std::max(end, e->when);
     int sweeps = 0;
     for (const Event *e : all) sweeps = std::max(sweeps, e->sweep);
     QStringList first;
