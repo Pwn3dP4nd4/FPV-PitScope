@@ -10,6 +10,7 @@
 class QAction;
 class QActionGroup;
 class QListWidget;
+class QListWidgetItem;
 class QMenu;
 class QPushButton;
 class QToolButton;
@@ -89,6 +90,10 @@ private:
     void onLost(const QString &msg);
     void onPilots(const QVector<Pilot> &p);
     void onStatus(const RadioStatus &s);
+    // la fila de un piloto: su texto sin la SNR (NameRole) y la SNR, de su escaneo o, si se ve, la de ahora
+    static constexpr int NameRole = Qt::UserRole + 20;  // despues de los de PilotDelegate
+    static void setPilotSnr(QListWidgetItem *it, double snrDb);
+    void showLiveSnr(const RadioStatus &s);
     // Que pilotos se listan: los analogicos y HDZero siempre; las demas digitales (DJI, HDZero estrecho...), sin imagen
     // y sin probar con equipos reales, solo en el modo experimental
     bool listed(const Pilot &p) const;
