@@ -631,15 +631,18 @@ QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, cons
 
 QString RaceHistory::verdictText(const QVector<PilotRow> &rows, bool withRace) const {
     const PilotRow *worst = nullptr;  // el primero: rows va de mas a menos problemas
-    int pilots = 0;
+    int pilots = 0, noData = 0;
     QStringList clean;  // los que no han tenido ninguno
     for (const PilotRow &r : rows) {
         if (r.pilot < 0) continue;
         pilots++;
         if (!worst) worst = &r;
-        if (r.score() == 0) clean << pilotLabel(r.race, r.pilot, withRace).toHtmlEscaped();
+        if (r.noData()) noData++;
+        else if (r.score() == 0) clean << pilotLabel(r.race, r.pilot, withRace).toHtmlEscaped();
     }
-    if (!worst || worst->score() == 0) return pilots > 0 ? tr("No pilot had any trouble.") : QString();
+    // sin ningun barrido no se sabe como les ha ido (medido: parada al empezar, decia que a nadie le habia ido mal)
+    if (pilots > 0 && noData == pilots) return tr("No data yet: no sweep in this race.");
+    if (!worst || worst->score() == 0) return clean.isEmpty() ? QString() : tr("No pilot had any trouble.");
     const QString who = pilotLabel(worst->race, worst->pilot, withRace).toHtmlEscaped();
     QString v = worst->neverSeen() ? tr("Most trouble: <b>%1</b>: its pilot was never seen.").arg(who)
                                    : tr("Most trouble: <b>%1</b>: %2 serious, %3 warning(s).")

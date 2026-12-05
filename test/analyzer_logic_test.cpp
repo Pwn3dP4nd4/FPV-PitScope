@@ -841,6 +841,20 @@ int main(int argc, char **argv) {
         appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
+        // medido (5-12, 13:52:30): parada al empezar, 0 barridos; el Historial decia que nadie habia tenido problemas
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        drive::setRace(w, false);
+        drive::showHistory(w);
+        const QString v = drive::find<QLabel>(&w, "historyVerdict")->text();
+        std::printf("    %s\n", qUtf8Printable(v));
+        check(v == QStringLiteral("No data yet: no sweep in this race."), "sin barridos: el Historial dice sin datos");
+    }
+    {
         // leyenda plegable: se recuerda al volver a abrir la ventana
         FakeBackend b;
         ChannelAnalyzer w(&b);

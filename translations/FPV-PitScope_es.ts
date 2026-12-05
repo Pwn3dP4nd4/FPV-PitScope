@@ -1964,6 +1964,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
+        <source>No data yet: no sweep in this race.</source>
+        <translation>Aún sin datos: ningún barrido en esta carrera.</translation>
+    </message>
+    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>
