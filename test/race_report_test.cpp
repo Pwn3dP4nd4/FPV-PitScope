@@ -148,6 +148,11 @@ int main(int argc, char **argv) {
               !h.contains(QStringLiteral("<b>here</b>")),
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
+    // medido: el 5-12 hubo dos "Carrera 1" a "7" (el numero vuelve a 1 con cada ventana o al abrir la app)
+    check(h.contains(QStringLiteral("<h1>Race 1 · 18:30 · ")), "el titulo de la carrera, con su numero y su hora");
+    check(racereport::html({race}, ev, eps, 1).contains(QStringLiteral("<title>Race 1 · 18:30 · Race report")) &&
+              h.contains(QStringLiteral("<title>Race report")),
+          "el titulo de la pagina de una carrera, con su numero y su hora (varias abiertas en el navegador)");
     check(h.count(QStringLiteral("<svg")) == 1, "grafica de SNR: solo de los pilotos con SNR medida");
     check(h.count(QStringLiteral("<polyline")) == 2, "grafica de SNR: un corte parte la linea");
     check(h.count(QStringLiteral("class=\"gap\"")) == 1, "grafica de SNR: el corte, sombreado");

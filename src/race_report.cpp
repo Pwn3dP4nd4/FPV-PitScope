@@ -94,6 +94,10 @@ QString duration(double s) {
     return T::tr("%1 s").arg(t);
 }
 
+// "Race 1 · 18:30": el numero solo no basta (medido: el 5-12 hubo dos carreras 1 a 7; vuelve a 1 con cada ventana
+// o al abrir la app)
+QString raceName(const racerec::Race &r) { return T::tr("Race %1 · %2").arg(r.no).arg(clock(r.start).left(5)); }
+
 // "Pilot 2 · R3 → R2"
 QString pilotName(const racerec::Race &r, int pilot) {
     const QStringList ch = pilot >= 0 && pilot < r.pilots.size() ? r.pilots[pilot].channels : QStringList();
@@ -489,7 +493,7 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
                                  first.join(QStringLiteral(", ")))
                             .arg(sweeps);
     QString h = QStringLiteral("<section><h1>%1</h1><p class=\"sub\">%2</p>")
-                    .arg(esc(T::tr("Race %1 · %2").arg(c.race.no).arg(date)), esc(sub));
+                    .arg(esc(raceName(c.race) + QStringLiteral(" · ") + date), esc(sub));
     h += cards(c, rows);
     if (std::any_of(c.race.pilots.begin(), c.race.pilots.end(), [](const racerec::Pilot &p) {
             return std::any_of(p.samples.begin(), p.samples.end(), [](const auto &x) { return x.measured; });
@@ -510,9 +514,11 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
 QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
              const QVector<racerec::Episode> &episodes, int race) {
     QString body = race == 0 ? daySummary(races, events) : QString();
+    QString title = T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName);
     for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
         const racerec::Race &r = races[i];
         if (race != 0 && r.no != race) continue;
+        if (race != 0) title = raceName(r) + QStringLiteral(" · ") + title;  // varias abiertas en el navegador
         Ctx c{r, events, episodes, 1};
         c.spanS = chartSpan(r, raceEvents(c, -1, true));
         body += raceSection(c, racerec::rows(races, events, r.no));
@@ -521,8 +527,7 @@ QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> 
                           "<meta name=\"viewport\" content=\"width=device-width\"><title>%2</title><style>%3</style>"
                           "</head><body><main>%4</main><div id=\"zoomed\" hidden><img alt=\"\"><p></p></div>"
                           "<script>%5</script></body></html>\n")
-        .arg(QLocale().bcp47Name(), esc(T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName)),
-             QLatin1String(kStyle), body, QLatin1String(kScript));
+        .arg(QLocale().bcp47Name(), esc(title), QLatin1String(kStyle), body, QLatin1String(kScript));
 }
 
 }  // namespace racereport
