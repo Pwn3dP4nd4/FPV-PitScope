@@ -65,15 +65,53 @@ inline void moveMouse(QWidget *view, int x) {
     QApplication::sendEvent(view, &move);
 }
 
+// Pulsar o soltar el boton izquierdo sobre una grafica en x (a media altura)
+inline void mouseButton(QWidget *view, int x, bool press) {
+    const QPointF at(x, view->height() / 2);
+    QMouseEvent e(press ? QEvent::MouseButtonPress : QEvent::MouseButtonRelease, at, view->mapToGlobal(at),
+                  Qt::LeftButton, press ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(view, &e);
+}
+
+// Clic (pulsar y soltar sin moverse) en x
+inline void click(QWidget *view, int x) {
+    moveMouse(view, x);
+    mouseButton(view, x, true);
+    mouseButton(view, x, false);
+}
+
+// Arrastrar con el boton izquierdo de x0 a x1
+inline void drag(QWidget *view, int x0, int x1) {
+    moveMouse(view, x0);
+    mouseButton(view, x0, true);
+    moveMouse(view, x1);
+    mouseButton(view, x1, false);
+}
+
+// Sacar el raton de la grafica
+inline void leave(QWidget *view) {
+    QEvent e(QEvent::Leave);
+    QApplication::sendEvent(view, &e);
+}
+
+// Arrastrar en fracciones del ancho de la grafica (las capturas, --span) y sacar el raton
+inline void dragFraction(QWidget *view, double f0, double f1) {
+    drag(view, int(f0 * view->width()), int(f1 * view->width()));
+    leave(view);
+}
+
+// Las dos imagenes son distintas en la columna x
+inline bool columnDiffers(const QImage &a, const QImage &b, int x) {
+    for (int y = 0; y < a.height(); y++)
+        if (a.pixel(x, y) != b.pixel(x, y)) return true;
+    return false;
+}
+
 // Pasar el raton por una grafica en x (a media altura) y sacarlo: lo pintado antes, con el raton encima y despues
 struct Hover {
     QImage before, over, after;
     // con el raton encima ha cambiado algo en la columna x
-    bool marksColumn(int x) const {
-        for (int y = 0; y < before.height(); y++)
-            if (before.pixel(x, y) != over.pixel(x, y)) return true;
-        return false;
-    }
+    bool marksColumn(int x) const { return columnDiffers(before, over, x); }
 };
 inline Hover hover(QWidget *view, int x) {
     Hover h;
@@ -81,10 +119,39 @@ inline Hover hover(QWidget *view, int x) {
     h.before = view->grab().toImage();
     moveMouse(view, x);
     h.over = view->grab().toImage();
-    QEvent leave(QEvent::Leave);
-    QApplication::sendEvent(view, &leave);
+    leave(view);
     h.after = view->grab().toImage();
     return h;
+}
+
+// El medidor de ancho de una grafica, como lo usa el usuario (con el raton fuera al capturar, salvo placing): lo
+// pintado antes; tras un clic en x0 con el raton en x1; con el segundo clic en x1; tras otro clic; arrastrando de
+// x0 a x1; y tras quitarlo, con dos clics fuera del eje de frecuencias (en 2 y 4)
+struct Span {
+    QImage before, placing, done, cleared, dragged, outside;
+};
+inline Span measure(QWidget *view, int x0, int x1) {
+    Span s;
+    view->grab();  // la primera captura aun pule el widget (fuente, estilo): no vale para comparar
+    s.before = view->grab().toImage();
+    click(view, x0);
+    moveMouse(view, x1);
+    s.placing = view->grab().toImage();
+    click(view, x1);
+    leave(view);
+    s.done = view->grab().toImage();
+    click(view, (x0 + x1) / 2);
+    leave(view);
+    s.cleared = view->grab().toImage();
+    drag(view, x0, x1);
+    leave(view);
+    s.dragged = view->grab().toImage();
+    click(view, (x0 + x1) / 2);
+    click(view, 2);
+    click(view, 4);
+    leave(view);
+    s.outside = view->grab().toImage();
+    return s;
 }
 
 // ---- analizador de 5,8 GHz ----

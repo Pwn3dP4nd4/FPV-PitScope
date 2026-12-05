@@ -346,6 +346,7 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawSweepBar(p, g);
     drawAir(p, g);
     drawChannelRows(p, g);
+    drawSpan(p, g);
     drawCursor(p, g);
 }
 
@@ -358,10 +359,37 @@ QStringList SpectrumView::cursorText(double mhz, const QVector<SpectrumPoint> &c
     return freqCursorText(mhz, chnames::resolve(mhz).label(), cells);
 }
 
+void SpectrumView::drawSpan(QPainter &p, const Geometry &g) const {
+    // el raton fuera del eje (en los margenes): hasta el borde
+    const auto s = meter_.span(mouseX_ ? mhzAt(std::clamp(*mouseX_, left_, right_)) : std::nullopt);
+    if (!s) return;
+    ::drawSpan(p, palette(), g.x(std::max(lo_, s->first)), g.x(std::min(hi_, s->second)), g.top, g.plotBottom, g.left,
+               g.right, spanText(s->first, s->second));
+}
+
+std::optional<double> SpectrumView::mhzAt(double x) const {
+    if (right_ <= left_ || x < left_ || x > right_) return std::nullopt;
+    return lo_ + (x - left_) / (right_ - left_) * (hi_ - lo_);
+}
+
 void SpectrumView::mouseMoveEvent(QMouseEvent *e) {
     mouseX_ = e->position().x();
     update();
     QWidget::mouseMoveEvent(e);
+}
+
+void SpectrumView::mousePressEvent(QMouseEvent *e) {
+    const auto mhz = mhzAt(e->position().x());
+    if (e->button() != Qt::LeftButton || !mhz) return QWidget::mousePressEvent(e);
+    meter_.press(*mhz, e->position().x());
+    update();
+}
+
+void SpectrumView::mouseReleaseEvent(QMouseEvent *e) {
+    const auto mhz = mhzAt(std::clamp(e->position().x(), left_, right_));  // soltar fuera: hasta el borde
+    if (e->button() != Qt::LeftButton || !mhz) return QWidget::mouseReleaseEvent(e);
+    meter_.release(*mhz, e->position().x());
+    update();
 }
 
 void SpectrumView::leaveEvent(QEvent *e) {

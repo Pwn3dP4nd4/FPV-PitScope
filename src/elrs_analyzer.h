@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <optional>
 
+#include "analyzer_style.h"  // SpanMeter
 #include "backend.h"
 #include "elrs_advisor.h"
 #include "survey_session.h"
@@ -32,7 +33,7 @@ class QTreeWidget;
 // Grafica del analizador de 2,4 GHz: espectro medio y picos (dB sobre el suelo), los canales WiFi detectados (sus
 // 16.6 MHz) y, debajo, los 80 canales de ELRS coloreados por lo ocupados que estan. Arriba, la barra de barrido: cada MHz
 // se ilumina al volver a medirse (SpectrumPoint::seq) y se va apagando; donde va el barrido, una franja tenue. Con el
-// raton encima, su frecuencia.
+// raton encima, su frecuencia; con dos clics (o arrastrando), cuantos MHz hay entre los dos puntos (SpanMeter).
 class WifiScanner;
 
 class ElrsView : public QWidget {
@@ -53,9 +54,12 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override;
     void mouseMoveEvent(QMouseEvent *e) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
     void leaveEvent(QEvent *e) override;
 
 private:
+    std::optional<double> mhzAt(double x) const;  // los MHz en x, si cae en el eje de frecuencias
     // ---- paintEvent(), por capas ----
     struct Geometry {  // ejes del pintado: x por MHz (kLo..kHi), y por dB (0..dbMax); fila de WiFi arriba, ELRS abajo
         QFontMetrics fm;
@@ -73,6 +77,7 @@ private:
     void drawAxis(QPainter &p, const Geometry &g) const;
     void drawChannels(QPainter &p, const Geometry &g) const;     // los 80 canales de ELRS
     void drawCursor(QPainter &p, const Geometry &g) const;       // la frecuencia bajo el raton
+    void drawSpan(QPainter &p, const Geometry &g) const;         // el medidor de ancho
     QVector<SpectrumPoint> bins_;
     elrs::Report report_;
     const WifiScanner *wifiNames_ = nullptr;
@@ -82,6 +87,8 @@ private:
     QTimer *anim_ = nullptr;
     bool scanning_ = false;
     std::optional<double> mouseX_;  // el raton, si esta sobre la grafica
+    SpanMeter meter_;
+    double left_ = 0, right_ = 1;   // el eje x del ultimo pintado (raton -> MHz)
 };
 
 // Analizador de 2,4 GHz (seccion de la ventana principal): barre 2402-2482 MHz sin parar y dice que canales de ELRS estan ocupados, que

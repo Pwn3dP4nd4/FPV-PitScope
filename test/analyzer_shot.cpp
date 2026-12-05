@@ -1,11 +1,12 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
-//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--wifi-names]
+//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
 // propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
-// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --history-window: el
+// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
+// ancho, arrastrando de una fraccion del ancho de la grafica a la otra. --history-window: el
 // Historial en su ventana aparte; su captura, SALIDA-history.png. --autosave-menu: el menu del engranaje del Historial
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve
 // los AP del backend de demo (132 a 40 MHz y 165). --race-menu: el desplegable del boton de la carrera, abierto; su
@@ -34,6 +35,7 @@ int main(int argc, char **argv) {
     int tab = -1;  // --tab N
     int autoN = -1;  // --auto N: armar el auto-inicio (0 = todos los fijados) en vez de --race
     double cursor = -1;  // --cursor F
+    QStringList span;    // --span F0,F1
     bool wifiNames = false;
     theme::Theme look = theme::Theme::System;
     QTranslator tr;
@@ -51,6 +53,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
+        else if (a == QLatin1String("--span") && i + 1 < argc) span = QString::fromLocal8Bit(argv[++i]).split(',');
         else if (a == QLatin1String("--exclude") && i + 1 < argc)
             excl = QString::fromLocal8Bit(argv[++i]).split(QLatin1Char(','), Qt::SkipEmptyParts);
         else if (a == QLatin1String("--menu") && i + 1 < argc)
@@ -106,6 +109,7 @@ int main(int argc, char **argv) {
     QTimer::singleShot(secs * 1000, &w, [&] {
         if (history) drive::showHistory(w);
         if (tab >= 0) drive::find<QTabWidget>(&w, "tabs")->setCurrentIndex(tab);
+        if (span.size() == 2) drive::dragFraction(drive::view(w), span[0].toDouble(), span[1].toDouble());
         if (cursor >= 0) drive::moveMouse(drive::view(w), int(cursor * drive::view(w)->width()));
         // el desplegable de canales es otra ventana: su propia captura (SALIDA-menu.png)
         if (QWidget *pop = QApplication::activePopupWidget()) {

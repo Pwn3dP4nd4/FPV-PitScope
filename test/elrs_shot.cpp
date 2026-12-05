@@ -1,7 +1,10 @@
 // Captura del analizador de 2,4 GHz (ELRS) con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   elrs_shot SALIDA.png [SEGUNDOS] [--qm TRADUCCION.qm] [--use 0|1|2] [--eu] [--pilots N] [--cursor F] [--theme dark|light] [--wifi-names]
+//   elrs_shot SALIDA.png [SEGUNDOS] [--qm TRADUCCION.qm] [--use 0|1|2] [--eu] [--pilots N] [--cursor F] [--span F0,F1]
+//   [--theme dark|light] [--wifi-names]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --wifi-names: la tarjeta WiFi del equipo, simulada, ve los AP del
-// backend de demo (1, 6 y 11; el del 11 oculto). --cursor: el raton sobre la grafica, a esa fraccion de su ancho. Usa su propio .ini (en la carpeta temporal), no el del usuario.
+// backend de demo (1, 6 y 11; el del 11 oculto). --cursor: el raton sobre la grafica, a esa fraccion de su ancho.
+// --span: el medidor de ancho, arrastrando de una fraccion del ancho de la grafica a la otra. Usa su propio .ini (en
+// la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
 #include <QSettings>
@@ -26,6 +29,7 @@ int main(int argc, char **argv) {
     bool eu = false;
     int pilots = 0;
     double cursor = -1;
+    QStringList span;  // --span F0,F1
     bool wifiNames = false;
     theme::Theme look = theme::Theme::System;
     for (int i = 1; i < argc; i++) {
@@ -36,6 +40,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--eu")) eu = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
+        else if (a == QLatin1String("--span") && i + 1 < argc) span = QString::fromLocal8Bit(argv[++i]).split(',');
         else if (a == QLatin1String("--theme") && i + 1 < argc) look = theme::parse(QString::fromLocal8Bit(argv[++i]));
         else if (a == QLatin1String("--pilots") && i + 1 < argc) pilots = QString::fromLocal8Bit(argv[++i]).toInt();
         else pos << a;
@@ -68,10 +73,9 @@ int main(int argc, char **argv) {
     const int secs = pos.size() > 1 ? pos[1].toInt() : 5;
     QTimer::singleShot(200, &w, [&] { drive::start(w); });
     QTimer::singleShot(secs * 1000, &w, [&] {
-        if (cursor >= 0) {
-            auto *v = w.findChild<ElrsView *>();
-            drive::moveMouse(v, int(cursor * v->width()));
-        }
+        auto *v = w.findChild<ElrsView *>();
+        if (span.size() == 2) drive::dragFraction(v, span[0].toDouble(), span[1].toDouble());
+        if (cursor >= 0) drive::moveMouse(v, int(cursor * v->width()));
         w.grab().save(out);
         std::printf("%s\n\n%s\n", qPrintable(drive::lua(w)), qPrintable(drive::tips(w)));
         app.quit();

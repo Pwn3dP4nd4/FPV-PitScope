@@ -551,6 +551,47 @@ int main(int argc, char **argv) {
               "cursor: sin canal cerca ni medida, solo los MHz");
     }
     {
+        // medidor de ancho (src/analyzer_style.h): dos puntos, en MHz enteros, y lo que hay entre ellos
+        using Span = std::optional<std::pair<double, double>>;
+        SpanMeter m;  // en la grafica, 1 px ~ 0,4 MHz
+        check(m.span(5800) == Span{}, "medidor: sin clic no mide nada");
+        m.press(5795.3, 100);
+        m.release(5795.3, 100);
+        check(m.span(5812.6) == Span({5795, 5813}), "medidor: tras el primer clic, de ese punto al raton");
+        check(m.span(std::nullopt) == Span({5795, 5795}), "medidor: con el raton fuera, solo el primer punto");
+        m.press(5813.4, 145);
+        m.release(5813.4, 145);
+        check(m.span(5900) == Span({5795, 5813}), "medidor: con el segundo clic el raton ya no cuenta");
+        m.press(5850, 200);
+        m.release(5850, 200);
+        check(m.span(5900) == Span{}, "medidor: un clic mas lo quita");
+        m.press(5813, 145);
+        m.release(5812, 143);
+        check(m.span(5830) == Span({5813, 5830}), "medidor: un clic que se mueve un poco sigue siendo un clic");
+        m.press(5830, 190);
+        m.release(5830, 190);
+        m.press(5813, 145);
+        m.release(5795.2, 100);
+        check(m.span(std::nullopt) == Span({5795, 5813}),
+              "medidor: con una medida, arrastrar hace otra (aunque sea hacia la izquierda)");
+        check(spanText(5795, 5813) == QStringList({QStringLiteral("18 MHz"), QStringLiteral("5795–5813 MHz")}),
+              "medidor: el ancho y de donde a donde");
+
+        // en la grafica, con el raton
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        const drive::Span s = drive::measure(v, 200, 500);
+        check(drive::columnDiffers(s.before, s.placing, 350), "medidor en la grafica: tras un clic, hasta el raton");
+        check(drive::columnDiffers(s.before, s.done, 200) && drive::columnDiffers(s.before, s.done, 500) &&
+                  drive::columnDiffers(s.before, s.done, 350),
+              "medidor en la grafica: con dos clics queda marcado al sacar el raton");
+        check(s.cleared == s.before, "medidor en la grafica: otro clic lo quita");
+        check(s.dragged == s.done, "medidor en la grafica: arrastrando, lo mismo que con dos clics");
+        check(s.outside == s.before, "medidor en la grafica: fuera del eje de frecuencias no mide");
+    }
+    {
         // la SNR de un piloto medido a principio del barrido cuenta: el seguimiento va al acabar el barrido, cuando
         // su medida ya tiene unos segundos. Medido con el adaptador (2026-12-03): barridos de ~7,7 s, R1 en el
         // segundo paso, "SNR 0 / 0 dB" toda la carrera aunque la radio lo listaba a 53, 47, 21 y 39 dB
