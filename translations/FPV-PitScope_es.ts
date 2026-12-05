@@ -2177,6 +2177,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
     </message>
     <message>
+        <source>no data</source>
+        <translation>sin datos</translation>
+    </message>
+    <message>
         <source>never seen</source>
         <translation>nunca visto</translation>
     </message>

@@ -152,6 +152,20 @@ int main(int argc, char **argv) {
         const int bad = o.indexOf(QStringLiteral("Pilot 2 · R6")), fair = o.indexOf(QStringLiteral("Pilot 1 · R1"));
         check(bad >= 0 && fair > bad, "con problemas, primero el que peor se vio (calidad), no el de mas eventos");
     }
+    {
+        // medido (5-12, 13:52:30): parada al empezar, 0 barridos; salia "sin problemas" con los cuatro pilotos
+        racerec::Race r;
+        r.no = 1;
+        r.start = kStart;
+        r.pilots = {pilot({QStringLiteral("R1")}, 0, 0), pilot({QStringLiteral("R8")}, 0, 0)};
+        for (auto &p : r.pilots) p.health.sweeps = 0;
+        const QString o = racereport::html({r}, {event(0, Ev::Start, -1, QString(), QStringLiteral("Race started"))},
+                                           {}, 0);
+        check(!o.contains(QStringLiteral("no trouble")) && o.count(QStringLiteral(">no data<")) == 2,
+              "sin barridos: sin datos, no sin problemas");
+        check(o.contains(QStringLiteral("<div class=\"l\">No trouble</div><div class=\"v\">–</div>")),
+              "sin barridos: nadie en la tarjeta de sin problemas");
+    }
 
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

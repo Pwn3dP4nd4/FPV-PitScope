@@ -44,6 +44,13 @@ struct Race {
     int no = 0;
     QDateTime start, end;  // end invalido: sigue en marcha
     QVector<Pilot> pilots;
+    // se ha visto a alguno de sus pilotos; si no, no hay nada que contar (medido: carreras de 0 a 22 s paradas al
+    // empezar, sin nadie en el aire)
+    bool anySeen() const {
+        for (const Pilot &p : pilots)
+            if (p.health.seen > 0) return true;
+        return false;
+    }
 };
 // un empeoramiento del video de un piloto (race::Evidence): de cuando empeoro a cuando se recupero; su imagen va en
 // el evento Shot con el mismo race, pilot y episode
@@ -63,6 +70,8 @@ struct Row {
     const Pilot *rec = nullptr;
     // no se le ha visto nunca (VTX apagado o roto): no ha tenido video, cuenta como un grave
     bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
+    // aun no hay ningun barrido suyo (parada al empezar): ni bien ni mal, sin datos
+    bool noData() const { return rec && rec->health.sweeps == 0; }
     int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
 };
 // Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera: primero los que han tenido problemas (del

@@ -829,6 +829,14 @@ int main(int argc, char **argv) {
         drive::autosaveOption(w, "autosaveCsv")->trigger();
         race();
         check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2, "autoguardado: sin nada marcado, nada");
+        drive::autosaveOption(w, "autosaveReport")->trigger();
+        drive::setRace(w, true);  // medido: carreras de 0 a 22 s sin nadie en el aire, guardadas como "sin problemas"
+        drive::setRace(w, false);
+        drive::setRace(w, true);
+        for (int k = 0; k < 5; k++) emit b.surveyUpdated(survey(sw++, {}));
+        drive::setRace(w, false);
+        check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2,
+              "autoguardado: una carrera sin barridos o sin nadie visto no se guarda");
         appSettings().remove("history");
         appSettings().setValue("history/autosaveDir", reports.path());
     }

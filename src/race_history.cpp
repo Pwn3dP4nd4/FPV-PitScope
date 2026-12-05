@@ -462,7 +462,7 @@ void RaceHistory::raceEnded() {
     rebuild();  // en el desplegable de arriba, de cuando a cuando
     if (!autoReport_->isChecked() && !autoCsv_->isChecked()) return;
     const RaceRec &r = races_.back();
-    if (std::none_of(events_.begin(), events_.end(), [&](const RaceEvent &e) { return e.race == r.no; })) return;
+    if (!r.anySeen()) return;  // sin nadie en el aire no hay nada que guardar
     const QString dir = autosaveDir();
     if (!QDir().mkpath(dir)) {
         KP_LOGW("carrera: no se puede crear la carpeta %s", qUtf8Printable(dir));

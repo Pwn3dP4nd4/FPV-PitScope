@@ -43,7 +43,7 @@ summary::before{content:"\25B8";color:#8c959f;width:10px}
 details[open]>summary::before{content:"\25BE"}
 .tag{font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px}
 .bad{background:#fdecea;color:#b42318}.warn{background:#fff4dc;color:#8a5a00}
-.chg{background:#e7f0fd;color:#1a5fb4}.ok{background:#e8f6ec;color:#1e7a3c}
+.chg{background:#e7f0fd;color:#1a5fb4}.ok{background:#e8f6ec;color:#1e7a3c}.none{background:#eef0f2;color:#636c76}
 .stats{color:#636c76;font-size:13.5px;margin:-4px 0 12px}
 .ep{display:grid;grid-template-columns:288px 1fr;gap:16px;margin:0 0 14px;align-items:start}
 .ep img{width:288px;border-radius:8px;display:block}
@@ -132,6 +132,7 @@ QString statsLine(const race::ChannelHealth &h) {
 }
 
 QString pilotTags(const racerec::Row &r, int shots) {
+    if (r.noData()) return tag("none", T::tr("no data"));
     QString t;
     if (r.neverSeen()) t += tag("bad", T::tr("never seen"));
     if (r.n[0]) t += tag("bad", T::tr("%n serious", nullptr, r.n[0]));
@@ -176,7 +177,7 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     }
     QStringList fine;
     for (const auto &r : rows)
-        if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen())
+        if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData())
             fine << r.rec->channels.join(QStringLiteral(" → "));
     const QString worstTxt = worst < 0 ? QStringLiteral("–")
                                        : T::tr("Pilot %1 (%2)").arg(worst + 1)
