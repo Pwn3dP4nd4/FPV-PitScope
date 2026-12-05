@@ -126,7 +126,8 @@ private:
     std::optional<std::pair<double, double>> eventSpan(const RaceEvent &e) const;
     // el empeoramiento de la imagen de un video flojo (Shot); nada si no es una o no se apunto
     const racerec::Episode *episodeOf(const RaceEvent &e) const;
-    // cuando empezo: un video flojo, su empeoramiento (su evento es el de su peor momento); lo demas, cuando paso
+    // cuando empezo: un video flojo, su empeoramiento (su evento es el de su peor momento); un corte, cuando se le
+    // dejo de ver (su evento, cuando se le volvio a ver); lo demas, cuando paso
     QDateTime startedAt(const RaceEvent &e) const;
     // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
     // (0: todas)

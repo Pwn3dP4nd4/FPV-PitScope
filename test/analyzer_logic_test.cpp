@@ -914,6 +914,30 @@ int main(int argc, char **argv) {
               "texto: el video flojo, con su peor momento");
     }
     {
+        // en el texto, un corte va por cuando se dejo de ver al piloto (su evento se apunta al volver a verle). R3
+        // se ve en el barrido 0, se pierde del 1 al 12 (los avisos del seguimiento llegan desde el 10) y vuelve
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 15; k++) {
+            QVector<Pilot> ps{pilot(kR1, 45)};
+            if (k == 0 || k > 12) ps.push_back(pilot(kR3, 45));
+            emit b.surveyUpdated(survey(k, ps));
+        }
+        drive::setRace(w, false);
+        const QStringList lines = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &l : lines) std::printf("    %s\n", qUtf8Printable(l.left(150)));
+        check(lines.size() > 3 && lines[0].contains(QStringLiteral("Race started")) &&
+                  lines[1].contains(QStringLiteral("R3: Not seen for")),
+              "texto: el corte, por cuando se dejo de ver (antes de lo que paso durante el)");
+        check(lines.size() > 1 && lines[1].contains(QRegularExpression(
+                                      QStringLiteral(" - until [0-9]{2}:[0-9]{2}:[0-9]{2}, when it was seen again "))),
+              "texto: el corte, hasta cuando");
+    }
+    {
         // cortes en el Historial: R3 se pierde 3 barridos a media carrera y vuelve; antes de salir no cuenta
         QTemporaryDir out;  // sus datos (CSV), que se guardan solos al parar
         appSettings().setValue("history/autosaveDir", out.path());

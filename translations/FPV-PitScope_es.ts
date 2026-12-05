@@ -1996,6 +1996,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>peor momento %1: %2</translation>
     </message>
     <message>
+        <source>until %1, when it was seen again</source>
+        <translation>hasta las %1, cuando se le volvió a ver</translation>
+    </message>
+    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>

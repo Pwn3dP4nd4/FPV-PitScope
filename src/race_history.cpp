@@ -881,6 +881,8 @@ const racerec::Episode *RaceHistory::episodeOf(const RaceEvent &e) const {
 }
 
 QDateTime RaceHistory::startedAt(const RaceEvent &e) const {
+    const RaceRec *r = raceRec(e.race);
+    if (r && e.kind == Ev::Lost && e.fromS >= 0) return r->start.addMSecs(qint64(e.fromS * 1000));
     const racerec::Episode *ep = episodeOf(e);
     return ep ? ep->start : e.when;
 }
@@ -915,12 +917,16 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
                          [this](const RaceEvent *a, const RaceEvent *b) { return startedAt(*a) < startedAt(*b); });
     for (const RaceEvent *ev : order) {
         const RaceEvent &e = *ev;
+        // texto: un video flojo o un corte van a su principio; el evento de uno es el de su peor momento (el de la
+        // imagen) y el del otro, cuando se le volvio a ver
         const racerec::Episode *ep = csv ? nullptr : episodeOf(e);
-        const QString since = QStringLiteral("+") + raceTime(ep ? ep->startS : e.raceS);
+        const bool lost = !csv && e.kind == Ev::Lost && e.fromS >= 0;
+        const QString since = QStringLiteral("+") + raceTime(ep ? ep->startS : lost ? e.fromS : e.raceS);
         const QString cat = catName(category(e.kind));
+        const QString at = e.when.toString(QStringLiteral("HH:mm:ss"));
         QString detail = e.detail;
-        // texto: un video flojo va a su principio; su evento es el de su peor momento (el de la imagen)
-        if (ep) detail = tr("worst moment %1: %2").arg(e.when.toString(QStringLiteral("HH:mm:ss")), detail);
+        if (ep) detail = tr("worst moment %1: %2").arg(at, detail);
+        if (lost) detail = tr("until %1, when it was seen again").arg(at);
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
         // de un corte o un video flojo: de cuando a cuando y cuantos segundos (CSV: en columnas, para una hoja de
