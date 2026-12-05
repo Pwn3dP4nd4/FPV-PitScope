@@ -195,6 +195,22 @@ int main(int argc, char **argv) {
               "cortes: en la cronologia, a la hora en que se le dejo de ver");
         check(h.mid(row, 200).contains(QStringLiteral("until 18:32:16")), "cortes: en la cronologia, hasta cuando");
     }
+    {
+        // un video flojo, igual: a la hora en que empezo su empeoramiento (no la de su peor momento, la de la imagen),
+        // hasta cuando y su peor momento. R6: de 2 s a 340 s, peor a los 198 s; R3: desde los 65 s, sin acabar
+        const QString tl = h.mid(h.indexOf(QStringLiteral("Timeline")));
+        const int r6 = tl.indexOf(QStringLiteral("Pilot 3 · R6</b> · Weak video: picture"));
+        const int moved = tl.indexOf(QStringLiteral("Moved to R2"));
+        const int tr = tl.lastIndexOf(QStringLiteral("<tr>"), r6);
+        check(r6 > 0 && moved > r6 && tl.mid(tr, r6 - tr).contains(QStringLiteral("18:30:14")) &&
+                  tl.mid(tr, r6 - tr).contains(QStringLiteral("+0:02")),
+              "video flojo: en la cronologia, a la hora en que empezo");
+        check(tl.mid(r6, 300).contains(QStringLiteral("until 18:35:52 (5 min 38 s) · worst moment 18:33:30")),
+              "video flojo: en la cronologia, hasta cuando y su peor momento");
+        const int r3 = tl.indexOf(QStringLiteral("Pilot 2 · R3 → R2</b> · Weak video: picture"));
+        check(r3 > 0 && tl.mid(r3, 300).contains(QStringLiteral("until the end · worst moment 18:31:32")),
+              "video flojo: en la cronologia, el que no se recupero, hasta el final");
+    }
     check(h.contains(QStringLiteral(" · 0 sweep(s) without it · ")) && !h.contains(QStringLiteral("0 dropout(s) · ")),
           "cortes: las estadisticas cuentan barridos sin verlo, no cortes (no se confunden con la etiqueta)");
     const QString none = racereport::html({race}, ev, eps, 2);

@@ -106,15 +106,29 @@ QString pilotName(const racerec::Race &r, int pilot) {
     return T::tr("Pilot %1").arg(pilot + 1) + (ch.isEmpty() ? QString() : QStringLiteral(" · ") + via);
 }
 
-// cuando empieza: un corte, cuando se le dejo de ver (Event::fromS); lo demas, cuando paso
-double startS(const Event &e) { return e.kind == Ev::Lost && e.fromS >= 0 ? e.fromS : e.raceS; }
+// el empeoramiento de la imagen de un video flojo (Ev::Shot); nada si no es una o no se apunto
+const racerec::Episode *episodeOf(const Ctx &c, const Event &shot) {
+    if (shot.kind != Ev::Shot) return nullptr;
+    for (const auto &x : c.episodes)
+        if (x.race == shot.race && x.pilot == shot.pilot && x.episode == shot.episode) return &x;
+    return nullptr;
+}
+
+// cuando empieza: un corte, cuando se le dejo de ver (Event::fromS); un video flojo, cuando empeoro (su
+// empeoramiento; el evento es el de su peor momento); lo demas, cuando paso
+double startS(const Ctx &c, const Event &e) {
+    if (e.kind == Ev::Lost && e.fromS >= 0) return e.fromS;
+    if (const racerec::Episode *ep = episodeOf(c, e)) return ep->startS;
+    return e.raceS;
+}
 
 // por orden de cuando empieza cada uno
 QVector<const Event *> raceEvents(const Ctx &c, int pilot, bool allPilots) {
     QVector<const Event *> out;
     for (const Event &e : c.events)
         if (e.race == c.race.no && (allPilots || e.pilot == pilot)) out << &e;
-    std::stable_sort(out.begin(), out.end(), [](const Event *a, const Event *b) { return startS(*a) < startS(*b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [&](const Event *a, const Event *b) { return startS(c, *a) < startS(c, *b); });
     return out;
 }
 
@@ -132,28 +146,37 @@ QString tag(const char *cls, const QString &text) {
     return QStringLiteral("<span class=\"tag %1\">%2</span>").arg(QLatin1String(cls), esc(text));
 }
 
+// lo que dice un evento en una lista: un corte o un video flojo van a la hora en que empezaron (startS), asi que
+// dicen hasta cuando (y el video flojo, su peor momento, que es cuando se apunto); lo demas, su detalle
+QString spanDetail(const Ctx &c, const Event &e) {
+    if (e.kind == Ev::Lost && e.fromS >= 0) return T::tr("until %1, when it was seen again").arg(clock(e.when));
+    const racerec::Episode *ep = episodeOf(c, e);
+    if (!ep) return e.detail;
+    if (!ep->end.isValid()) return T::tr("until the end · worst moment %1: %2").arg(clock(e.when), e.detail);
+    return T::tr("until %1 (%2) · worst moment %3: %4")
+        .arg(clock(ep->end), duration(ep->endS - ep->startS), clock(e.when), e.detail);
+}
+
 // hora (y debajo, desde la salida) y que paso, por filas
 QString eventTable(const Ctx &c, const QVector<const Event *> &es, bool withPilot) {
     QString h = QStringLiteral("<table>");
     for (const Event *e : es) {
-        // un corte, a la hora en que se le dejo de ver y hasta cuando (su evento se apunta al volver a verle)
-        const bool lost = e->kind == Ev::Lost && e->fromS >= 0;
-        const QString detail = lost ? T::tr("until %1, when it was seen again").arg(clock(e->when)) : e->detail;
         QString what = esc(e->what);
+        const QString detail = spanDetail(c, *e);
         if (!detail.isEmpty()) what += QStringLiteral(" · ") + esc(detail);
         if (withPilot && e->pilot >= 0)
             what = QStringLiteral("<b>%1</b> · ").arg(esc(pilotName(c.race, e->pilot))) + what;
+        // los que empiezan antes de apuntarse (corte, video flojo), a esa hora; los demas, a la suya tal cual
+        const double from = startS(c, *e);
         h += QStringLiteral("<tr><td>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
-                 .arg(clock(lost ? at(c, e->fromS) : e->when), raceTime(startS(*e)), what);
+                 .arg(clock(from != e->raceS ? at(c, from) : e->when), raceTime(from), what);
     }
     return h + QStringLiteral("</table>");
 }
 
 // un empeoramiento: su imagen, de que hora a que hora y su peor momento
 QString episodeBlock(const Ctx &c, const Event &shot) {
-    const racerec::Episode *ep = nullptr;
-    for (const auto &x : c.episodes)
-        if (x.race == shot.race && x.pilot == shot.pilot && x.episode == shot.episode) ep = &x;
+    const racerec::Episode *ep = episodeOf(c, shot);
     QString span, rel;
     if (ep && ep->end.isValid()) {
         span = QStringLiteral("%1 – %2 <span class=\"dur\">(%3)</span>")

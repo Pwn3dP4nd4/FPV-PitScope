@@ -2181,6 +2181,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>hasta las %1, cuando se le volvió a ver</translation>
     </message>
     <message>
+        <source>until the end · worst moment %1: %2</source>
+        <translation>hasta el final · peor momento %1: %2</translation>
+    </message>
+    <message>
+        <source>until %1 (%2) · worst moment %3: %4</source>
+        <translation>hasta las %1 (%2) · peor momento %3: %4</translation>
+    </message>
+    <message>
         <source>+%1 to +%2 from the start</source>
         <translation>+%1 a +%2 desde la salida</translation>
     </message>
