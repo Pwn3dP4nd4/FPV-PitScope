@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QLabel>
+#include <QLocale>
 #include <QTimer>
 #include <QTreeWidget>
 
@@ -912,6 +913,25 @@ int main(int argc, char **argv) {
         check(lines.size() > 1 && lines[1].contains(QRegularExpression(
                                       QStringLiteral(" - worst moment [0-9]{2}:[0-9]{2}:[0-9]{2}: SNR 5 dB "))),
               "texto: el video flojo, con su peor momento");
+    }
+    {
+        // los decimales, como los del idioma (medido: en espanol el informe decia "interferencia 1,1 dB" arriba y
+        // "1.1 dB" en cada evento)
+        QLocale::setDefault(QLocale(QLocale::Spanish, QLocale::Spain));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(k, {pilot(kR1, 45)}));
+        drive::setRace(w, false);
+        const QString summary =
+            drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("Summary")).value(0);
+        std::printf("    %s\n", qUtf8Printable(summary));
+        check(summary.contains(QRegularExpression(QStringLiteral("interference [0-9]+,[0-9] dB"))),
+              "decimales: en el Historial, los del idioma (coma en espanol)");
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
     }
     {
         // en el texto, un corte va por cuando se dejo de ver al piloto (su evento se apunta al volver a verle). R3

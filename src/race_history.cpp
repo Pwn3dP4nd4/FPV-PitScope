@@ -15,6 +15,7 @@
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QLocale>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -851,13 +852,16 @@ QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
     if (h.sweeps == 0) return tr("No data yet: no sweep.");
     if (h.seen == 0) return summary ? tr("Its pilot was never seen.") : tr("Its pilot has not been seen.");
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
+    // con los decimales del idioma (QString::arg con 'f' siempre pone punto: en espanol salia "1.1 dB" aqui y
+    // "1,1 dB" en el informe)
+    const QString cost = QLocale().toString(h.channel_cost, 'f', 1);
     if (summary)
         return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).")
             .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
-            .arg(h.channel_cost, 0, 'f', 1).arg(h.sweeps);
+            .arg(cost).arg(h.sweeps);
     return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB.")
         .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
-        .arg(h.channel_cost, 0, 'f', 1);
+        .arg(cost);
 }
 
 void RaceHistory::askClear() {
