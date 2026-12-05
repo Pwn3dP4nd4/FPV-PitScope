@@ -10,13 +10,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include "backend.h"  // SpectrumPoint
 #include "race_monitor.h"  // kLowSnrDb
 
 // Lo que comparten la ventana del analizador de 5,8 GHz (src/channel_analyzer.cpp) y su historial de carrera
 // (src/race_history.cpp): colores por sistema, la chincheta de un canal fijado y cuando un video es flojo. El cursor
-// de frecuencia, tambien en la grafica de 2,4 GHz (src/elrs_analyzer.cpp).
+// de frecuencia y el medidor de ancho, tambien en la grafica de 2,4 GHz (src/elrs_analyzer.cpp).
 
 // Colores con significado, iguales con cualquier tema (src/theme.h solo cambia fondos y textos). Cada uno, aqui:
 // las graficas, las leyendas, las tablas y los avisos que hablan de lo mismo usan el mismo.
@@ -101,5 +103,81 @@ inline void drawFreqCursor(QPainter &p, const QPalette &pal, double x, double to
     p.drawRoundedRect(box, 3, 3);
     p.setPen(pal.color(QPalette::Text));
     p.drawText(box.adjusted(4, 1, -4, -1), Qt::AlignLeft | Qt::AlignVCenter, text.join(QLatin1Char('\n')));
+    p.restore();
+}
+
+// Medidor de ancho (5,8 y 2,4 GHz): cuantos MHz ocupa una senal. Dos puntos sobre la grafica, con dos clics o
+// arrastrando; mientras falta el segundo, del primero al raton. Con una medida, un clic la quita y arrastrar hace
+// otra. En MHz enteros: la grafica va de 1 en 1 MHz y asi el ancho cuadra con los extremos que se ven
+class SpanMeter {
+public:
+    using Span = std::pair<double, double>;  // de menor a mayor
+    // pulsar en mhz (px: su x en la grafica): el primer punto, o el segundo si ya estaba el primero
+    void press(double mhz, double px) {
+        if (a_ && !b_) {
+            b_ = std::round(mhz);
+            return;
+        }
+        const bool replacing = b_.has_value();
+        *this = SpanMeter{};
+        a_ = std::round(mhz);
+        pressPx_ = px;
+        replacing_ = replacing;
+    }
+    // soltar: arrastrando (mas de kDragPx) desde el primer punto, el segundo es donde se suelta; sin arrastrar
+    // sobre una medida ya hecha, quitarla
+    void release(double mhz, double px) {
+        if (pressPx_ && std::abs(px - *pressPx_) > kDragPx) b_ = std::round(mhz);
+        else if (replacing_) *this = SpanMeter{};
+        pressPx_.reset();
+        replacing_ = false;
+    }
+    // lo medido, hasta el raton (mouseMhz, si esta sobre la grafica) mientras falta el segundo punto
+    std::optional<Span> span(std::optional<double> mouseMhz) const {
+        if (!a_) return std::nullopt;
+        const double b = b_ ? *b_ : mouseMhz ? std::round(*mouseMhz) : *a_;
+        return Span{std::min(*a_, b), std::max(*a_, b)};
+    }
+
+private:
+    static constexpr double kDragPx = 4;  // menos es un clic con la mano temblando
+    std::optional<double> a_, b_;         // b_ solo con a_
+    std::optional<double> pressPx_;       // donde se puso el primer punto, hasta soltar
+    bool replacing_ = false;              // y habia una medida hecha: si no se arrastra, se quita
+};
+
+// texto del medidor: "18 MHz" y "5795–5813 MHz"
+inline QStringList spanText(double lo, double hi) {
+    return {QStringLiteral("%1 MHz").arg(hi - lo, 0, 'f', 0),
+            QStringLiteral("%1–%2 MHz").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0)};
+}
+
+// medidor de ancho: franja entre x0 y x1 (de top a bottom) con sus bordes y su texto (spanText) abajo, centrado
+// y sin salirse de left..right; abajo, para no tapar la etiqueta del cursor (arriba)
+inline void drawSpan(QPainter &p, const QPalette &pal, double x0, double x1, double top, double bottom, double left,
+                     double right, const QStringList &text) {
+    p.save();
+    // del color del texto: el azul (barrido, recomendados, WiFi a 2,4 GHz) ya dice otras cosas en la grafica
+    const QColor c = pal.color(QPalette::Text);
+    p.fillRect(QRectF(QPointF(x0, top), QPointF(x1, bottom)), withAlpha(c, 22));
+    p.setPen(QPen(withAlpha(c, 200), 1.5));
+    p.drawLine(QPointF(x0, top), QPointF(x0, bottom));
+    p.drawLine(QPointF(x1, top), QPointF(x1, bottom));
+    const QFont f = p.font();
+    QFont bf = f;
+    bf.setBold(true);
+    const QFontMetrics fm(f), bfm(bf);
+    const double w = std::max(bfm.horizontalAdvance(text.value(0)), fm.horizontalAdvance(text.value(1))) + 10.0;
+    const double h = bfm.height() + fm.height() + 4.0;
+    const double cx = std::clamp((x0 + x1) / 2, left + w / 2, right - w / 2);
+    const QRectF box(cx - w / 2, bottom - h - 4, w, h);
+    p.setPen(QPen(withAlpha(c, 160), 1));
+    p.setBrush(withAlpha(pal.color(QPalette::Base), 235));
+    p.drawRoundedRect(box, 3, 3);
+    p.setPen(pal.color(QPalette::Text));
+    p.setFont(bf);
+    p.drawText(QRectF(box.left(), box.top() + 2, w, bfm.height()), Qt::AlignHCenter, text.value(0));
+    p.setFont(f);
+    p.drawText(QRectF(box.left(), box.top() + 2 + bfm.height(), w, fm.height()), Qt::AlignHCenter, text.value(1));
     p.restore();
 }

@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "air_ids.h"
+#include "analyzer_style.h"  // SpanMeter
 #include "backend.h"
 #include "card.h"
 #include "channel_advisor.h"
@@ -41,7 +42,8 @@ class WifiScanner;
 // coloreados por interferencia, lo que ya hay en el aire y los canales recomendados (los fijados, distintos).
 // Arriba, la barra de barrido: que parte del espectro se acaba de medir (SpectrumPoint::seq), brillante al refrescarse
 // y apagandose hasta la siguiente pasada; donde va ahora el barrido, una franja tenue sobre la grafica.
-// Clic derecho sobre una marca de canal: fijarlo o desfijarlo (pinToggled). Con el raton encima, su frecuencia.
+// Clic derecho sobre una marca de canal: fijarlo o desfijarlo (pinToggled). Con el raton encima, su frecuencia; con
+// dos clics (o arrastrando), cuantos MHz hay entre los dos puntos (SpanMeter).
 class SpectrumView : public QWidget {
     Q_OBJECT
 public:
@@ -68,9 +70,12 @@ protected:
     void paintEvent(QPaintEvent *) override;
     void contextMenuEvent(QContextMenuEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
     void leaveEvent(QEvent *e) override;
 
 private:
+    std::optional<double> mhzAt(double x) const;  // los MHz en x, si cae en el eje de frecuencias
     bool isPinned(const advisor::Candidate &c) const;
     // ---- paintEvent(), por capas ----
     struct Geometry {  // ejes del pintado: x por MHz (lo..hi), y por dB (0..dbMax); filas de canales debajo
@@ -90,6 +95,7 @@ private:
     void drawAir(QPainter &p, const Geometry &g) const;        // lo que hay en el aire
     void drawChannelRows(QPainter &p, const Geometry &g) const;
     void drawCursor(QPainter &p, const Geometry &g) const;     // la frecuencia bajo el raton
+    void drawSpan(QPainter &p, const Geometry &g) const;       // el medidor de ancho
     SurveyData data_;              // los bins juntados de 1 en 1 MHz (se dibujan mas limpios)
     advisor::Advice advice_;
     QStringList mine_;
@@ -97,6 +103,7 @@ private:
     // geometria del ultimo pintado (menu contextual): eje x y filas de canales
     double left_ = 0, right_ = 1, rowsTop_ = 0, rowH_ = 0, plotBottom_ = 0;
     std::optional<double> mouseX_;  // el raton, si esta sobre la grafica
+    SpanMeter meter_;
 
     // ---- barra de barrido: por MHz (floor), el ultimo seq visto y cuando cambio (ms de sweepClock_) ----
     void trackSweep();  // tras juntar data_.bins: que celdas se han medido desde la ultima vez

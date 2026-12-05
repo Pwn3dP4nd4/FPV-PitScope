@@ -122,6 +122,8 @@ void ElrsView::paintEvent(QPaintEvent *) {
     g.barH = 6;
     g.top = g.barTop + g.barH + 6 + g.wifiRowH + 4;
     g.plotBottom = height() - g.elrsRowH - fm.height() - 12;
+    left_ = g.left;
+    right_ = g.right;
     drawGrid(p, g);
     drawSweepBar(p, g);
     drawUnreachable(p, g);
@@ -129,6 +131,7 @@ void ElrsView::paintEvent(QPaintEvent *) {
     drawSpectrum(p, g);
     drawAxis(p, g);
     drawChannels(p, g);
+    drawSpan(p, g);
     drawCursor(p, g);
 }
 
@@ -143,10 +146,37 @@ QStringList ElrsView::cursorText(double mhz, const QVector<SpectrumPoint> &bins)
     return freqCursorText(mhz, onChannel ? QStringLiteral("ELRS %1").arg(i + 1) : QString(), bins);
 }
 
+void ElrsView::drawSpan(QPainter &p, const Geometry &g) const {
+    // el raton fuera del eje (en los margenes): hasta el borde
+    const auto s = meter_.span(mouseX_ ? mhzAt(std::clamp(*mouseX_, left_, right_)) : std::nullopt);
+    if (!s) return;
+    ::drawSpan(p, palette(), g.x(s->first), g.x(s->second), g.top, g.plotBottom, g.left, g.right,
+               spanText(s->first, s->second));
+}
+
+std::optional<double> ElrsView::mhzAt(double x) const {
+    if (right_ <= left_ || x < left_ || x > right_) return std::nullopt;
+    return kLo + (x - left_) / (right_ - left_) * (kHi - kLo);
+}
+
 void ElrsView::mouseMoveEvent(QMouseEvent *e) {
     mouseX_ = e->position().x();
     update();
     QWidget::mouseMoveEvent(e);
+}
+
+void ElrsView::mousePressEvent(QMouseEvent *e) {
+    const auto mhz = mhzAt(e->position().x());
+    if (e->button() != Qt::LeftButton || !mhz) return QWidget::mousePressEvent(e);
+    meter_.press(*mhz, e->position().x());
+    update();
+}
+
+void ElrsView::mouseReleaseEvent(QMouseEvent *e) {
+    const auto mhz = mhzAt(std::clamp(e->position().x(), left_, right_));  // soltar fuera: hasta el borde
+    if (e->button() != Qt::LeftButton || !mhz) return QWidget::mouseReleaseEvent(e);
+    meter_.release(*mhz, e->position().x());
+    update();
 }
 
 void ElrsView::leaveEvent(QEvent *e) {

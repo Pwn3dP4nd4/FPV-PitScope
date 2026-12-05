@@ -293,6 +293,21 @@ int main(int argc, char **argv) {
               "cursor: fuera de los canales y sin medida, solo los MHz");
     }
     {
+        // medidor de ancho (src/analyzer_style.h, probado en analyzer_logic_test): el mismo que a 5,8 GHz
+        NullBackend backend_m;
+        ElrsAnalyzer m(&backend_m);
+        auto *v = m.findChild<ElrsView *>();
+        v->resize(760, 300);
+        const drive::Span s = drive::measure(v, 200, 500);
+        check(drive::columnDiffers(s.before, s.placing, 350), "medidor: tras un clic, hasta el raton");
+        check(drive::differsNear(s.before, s.done, 200, 5) && drive::differsNear(s.before, s.done, 500, 5) &&
+                  drive::columnDiffers(s.before, s.done, 350),
+              "medidor: con dos clics queda marcado (al MHz mas cerca) al sacar el raton");
+        check(s.cleared == s.before, "medidor: otro clic lo quita");
+        check(s.dragged == s.done, "medidor: arrastrando, lo mismo que con dos clics");
+        check(s.outside == s.before, "medidor: fuera del eje de frecuencias no mide");
+    }
+    {
         // leyenda plegable: se recuerda al volver a abrir la ventana
         check(drive::legendShown(w), "leyenda: se ve la primera vez");
         drive::toggleLegend(w);
