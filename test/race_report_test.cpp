@@ -137,6 +137,16 @@ int main(int argc, char **argv) {
               h.count(QStringLiteral("data:image/jpeg;base64,")) == 2,
           "las imagenes se amplian con un clic (la misma, sin repetirla en la pagina)");
     check(h.contains(QStringLiteral("not what the pilot saw")), "la aclaracion: no es lo que vio el piloto");
+    {
+        // con las imagenes ya guardadas aparte (los datos, con su carpeta): enlazadas, no dentro otra vez
+        const QString linked = racereport::html({race}, ev, eps, 0, [](const racerec::Event &e) {
+            return QStringLiteral("fotos/p%1-%2.jpg").arg(e.pilot + 1).arg(e.episode + 1);
+        });
+        check(!linked.contains(QStringLiteral("data:image/jpeg")) &&
+                  linked.contains(QStringLiteral("<img class=\"zoom\" src=\"fotos/p2-1.jpg\"")) &&
+                  linked.contains(QStringLiteral("src=\"fotos/p3-1.jpg\"")),
+              "imagenes ya guardadas aparte: el informe las enlaza, sin llevarlas dentro");
+    }
     const int r6 = h.indexOf(QStringLiteral("Pilot 3 · R6")), r1 = h.indexOf(QStringLiteral("Pilot 1 · R1"));
     check(r6 >= 0 && r1 > r6, "primero los pilotos con problemas");
     check(h.lastIndexOf(QStringLiteral("<details"), r6) == h.lastIndexOf(QStringLiteral("<details open"), r6) &&

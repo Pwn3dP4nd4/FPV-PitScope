@@ -154,8 +154,10 @@ private:
     void chooseAutosaveDir();
     // escribir el informe / los datos (CSV o texto, con las imagenes en una carpeta al lado) de la carrera race (0:
     // todas) en fn; false si no se pudo
-    bool writeReport(const QString &fn, int race);
+    // exported: los datos que se acaban de guardar al lado (writeExport), cuyas imagenes enlaza; vacio, dentro
+    bool writeReport(const QString &fn, int race, const QString &exported = QString());
     bool writeExport(const QString &fn, int race);
+    static QString imagesDir(const QString &exported);  // la carpeta de las imagenes de unos datos exportados
     QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
     bool inWindow_ = false;
 };

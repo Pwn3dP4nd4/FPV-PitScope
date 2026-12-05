@@ -843,6 +843,23 @@ int main(int argc, char **argv) {
             check(shotRow.contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
                   "autoguardado: en el CSV, el video flojo con desde cuando y cuantos segundos");
         }
+        {
+            // con informe y datos a la vez, el informe enlaza las imagenes de la carpeta de los datos (no las repite)
+            QString second;
+            for (const QString &n : html)
+                if (n.endsWith(QStringLiteral("-2.html"))) second = n;
+            QFile h(QDir(out.path()).filePath(second));
+            const QString rep = h.open(QIODevice::ReadOnly) ? QString::fromUtf8(h.readAll()) : QString();
+            const QRegularExpressionMatch m =
+                QRegularExpression(QStringLiteral("<img class=\"zoom\" src=\"([^\"]+)\"")).match(rep);
+            std::printf("    %s -> %s\n", qUtf8Printable(second), qUtf8Printable(m.captured(1)));
+            check(!rep.contains(QStringLiteral("data:image/jpeg")) && m.hasMatch() &&
+                      QFile::exists(QDir(out.path()).filePath(m.captured(1))),
+                  "autoguardado: con los datos, el informe enlaza su imagen de la carpeta, que existe");
+            QFile h1(QDir(out.path()).filePath(html.value(0) == second ? html.value(1) : html.value(0)));
+            check(h1.open(QIODevice::ReadOnly) && h1.readAll().contains("data:image/jpeg;base64,"),
+                  "autoguardado: solo el informe (la carrera 1), con la imagen dentro");
+        }
         check(!QDir(out.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty(),
               "autoguardado: las imagenes del CSV, en su carpeta");
         check(appSettings().value("history/autosaveCsv").toBool(), "autoguardado: lo marcado se recuerda");

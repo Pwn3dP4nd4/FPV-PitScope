@@ -25,6 +25,7 @@ struct Ctx {
     const QVector<Event> &events;
     const QVector<racerec::Episode> &episodes;
     double spanS;  // lo que abarcan las graficas de SNR (s desde la salida): la misma para todos sus pilotos
+    const ImageSrc &imageSrc;  // vacio: las imagenes, dentro
 };
 
 const char *kStyle = R"(
@@ -161,10 +162,14 @@ QString episodeBlock(const Ctx &c, const Event &shot) {
     // su pie al verla en grande: de quien y de cuando
     const QString caption = pilotName(c.race, shot.pilot) + QStringLiteral(" · ") + clock(shot.when) +
                             QStringLiteral(" (+") + raceTime(shot.raceS) + QStringLiteral(") · ") + shot.detail;
-    return QStringLiteral("<div class=\"ep\"><img class=\"zoom\" src=\"data:image/jpeg;base64,%1\" alt=\"%7\" "
+    // ya guardada al lado (los datos exportados): enlazada; si no, dentro
+    const QString src = c.imageSrc
+                            ? esc(c.imageSrc(shot))
+                            : QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(shot.jpeg.toBase64());
+    return QStringLiteral("<div class=\"ep\"><img class=\"zoom\" src=\"%1\" alt=\"%7\" "
                           "title=\"%8\"><div><h3>%2%3</h3><p class=\"rel\">%4</p><p>%5</p>"
                           "<p class=\"note\">%6</p></div></div>")
-        .arg(QString::fromLatin1(shot.jpeg.toBase64()), esc(T::tr("Weak video")), span.isEmpty() ? QString()
+        .arg(src, esc(T::tr("Weak video")), span.isEmpty() ? QString()
              : QStringLiteral(" · ") + span, esc(rel), worst,
              esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")),
              esc(caption), esc(T::tr("Click to enlarge")));
@@ -512,14 +517,14 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
 }  // namespace
 
 QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
-             const QVector<racerec::Episode> &episodes, int race) {
+             const QVector<racerec::Episode> &episodes, int race, const ImageSrc &imageSrc) {
     QString body = race == 0 ? daySummary(races, events) : QString();
     QString title = T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName);
     for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
         const racerec::Race &r = races[i];
         if (race != 0 && r.no != race) continue;
         if (race != 0) title = raceName(r) + QStringLiteral(" · ") + title;  // varias abiertas en el navegador
-        Ctx c{r, events, episodes, 1};
+        Ctx c{r, events, episodes, 1, imageSrc};
         c.spanS = chartSpan(r, raceEvents(c, -1, true));
         body += raceSection(c, racerec::rows(races, events, r.no));
     }
