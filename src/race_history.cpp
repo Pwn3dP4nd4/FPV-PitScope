@@ -268,7 +268,7 @@ void RaceHistory::syncHealth(const std::vector<race::ChannelHealth> &hs) {
     for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) ps[i].health = hs[i];
 }
 
-void RaceHistory::addSweep(const std::vector<race::ChannelHealth> &hs) {
+void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs) {
     if (races_.isEmpty()) return;
     auto &ps = races_.back().pilots;
     const double t = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
@@ -282,7 +282,25 @@ void RaceHistory::addSweep(const std::vector<race::ChannelHealth> &hs) {
         // flojo con buena SNR: es que alguien mas emite encima (race::look)
         x.intruder = h.now == race::Look::Bad && h.now_snr >= race::kLowSnrDb;
         ps[i].samples << x;
+        if (x.seen) addDropout(sweep, i);
     }
+}
+
+void RaceHistory::addDropout(int sweep, int pilot) {
+    // los cortes se deciden en un solo sitio (racerec::dropouts): si el ultimo acaba en este barrido, es nuevo
+    const RaceRec &r = races_.back();
+    QVector<double> moves;
+    for (const RaceEvent &e : events_)
+        if (e.race == r.no && e.pilot == pilot && e.kind == Ev::Applied) moves << e.raceS;
+    const racerec::Pilot &p = r.pilots[pilot];
+    const QVector<racerec::Gap> gaps = racerec::dropouts(p, moves);
+    if (gaps.isEmpty() || gaps.back().toS != p.samples.back().raceS) return;
+    const racerec::Gap &g = gaps.back();
+    const QDateTime from = r.start.addMSecs(qint64(g.fromS * 1000));
+    addEvent(Ev::Lost, sweep, p.channels.value(g.channel), tr("Not seen for %1").arg(raceTime(g.toS - g.fromS)),
+             tr("From %1 (+%2, its last SNR measured) until it was seen again.")
+                 .arg(from.toString(QStringLiteral("HH:mm:ss")), raceTime(g.fromS)),
+             pilot);
 }
 
 void RaceHistory::pilotMoved(int pilot, const QString &channel) {
@@ -565,7 +583,8 @@ void RaceHistory::addHistRow(int index) {
     switch (kind) {
     case Ev::Ok: col = green; break;
     case Ev::Warn:
-    case Ev::Shot: col = orange; break;
+    case Ev::Shot:
+    case Ev::Lost: col = orange; break;
     case Ev::Problem:
     case Ev::Move: col = red; break;
     case Ev::Applied: col = blue; break;

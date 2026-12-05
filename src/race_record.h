@@ -14,10 +14,12 @@ namespace racerec {
 
 // Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
 // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
-// Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot)
-enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot };
+// Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot). Lost: un corte
+// (racerec::dropouts), apuntado al volver a ver a su piloto (RaceHistory::addSweep)
+enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot, Lost };
 // de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
-// es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
+// es del canal, una senal que no se va, un corte), cambios de canal aplicados e informacion (OK, empezar, parar,
+// resumen)
 enum class Cat { Serious, Warning, Change, Info };
 Cat category(Ev k);
 

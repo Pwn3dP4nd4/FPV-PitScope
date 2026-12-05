@@ -109,6 +109,7 @@ int main(int argc, char **argv) {
     shot2.jpeg = jpeg();
     ev << shot2;
     ev << event(150, Ev::Applied, 1, QStringLiteral("R3"), QStringLiteral("Moved to R2 (5695 MHz)"));
+    ev << event(124, Ev::Lost, 1, QStringLiteral("R3"), QStringLiteral("Not seen for 0:28"));  // el de sus muestras
     for (int i = 0; i < 4; i++) ev << event(372, Ev::Summary, i, QString(), QStringLiteral("Summary"), {}, 39);
     const QVector<racerec::Episode> eps{episode(2, 0, 2, 340), episode(1, 0, 65, -1)};
 
@@ -158,7 +159,9 @@ int main(int argc, char **argv) {
           "cortes: cuantos y cuanto en total, en su piloto");
     check(h.contains(QStringLiteral("18:31:48 – 18:32:16")) && h.contains(QStringLiteral("+1:36 to +2:04")),
           "cortes: de que hora a que hora y desde la salida");
-    check(h.contains(QStringLiteral("1 dropout(s)")), "cortes: en las etiquetas del piloto");
+    check(h.contains(QStringLiteral("1 dropout(s)")) && !h.contains(QStringLiteral("1 warning(s)")),
+          "cortes: en las etiquetas del piloto, no ademas como aviso");
+    check(h.count(QStringLiteral("Not seen for 0:28")) == 1, "cortes: su evento, solo en la cronologia (no repetido)");
     check(h.contains(QStringLiteral(" · 0 sweep(s) without it · ")) && !h.contains(QStringLiteral("0 dropout(s) · ")),
           "cortes: las estadisticas cuentan barridos sin verlo, no cortes (no se confunden con la etiqueta)");
     const QString none = racereport::html({race}, ev, eps, 2);

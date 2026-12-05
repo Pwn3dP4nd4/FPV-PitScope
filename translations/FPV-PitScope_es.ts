@@ -1928,6 +1928,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Quita los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
     </message>
     <message>
+        <source>Not seen for %1</source>
+        <translation>Sin verlo durante %1</translation>
+    </message>
+    <message>
+        <source>From %1 (+%2, its last SNR measured) until it was seen again.</source>
+        <translation>Desde las %1 (+%2, su última SNR medida) hasta que se le volvió a ver.</translation>
+    </message>
+    <message>
         <source>Weak video: picture</source>
         <translation>Vídeo degradado: imagen</translation>
     </message>

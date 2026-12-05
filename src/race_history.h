@@ -38,9 +38,9 @@ public:
     void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels);
     // como le va a cada piloto de la carrera en marcha (race::Monitor::health(); tras moverlo, solo su canal nuevo)
     void syncHealth(const std::vector<race::ChannelHealth> &health);
-    // un barrido de la carrera en marcha (race::Monitor::health() tras update()): la SNR de cada piloto, para la
-    // grafica del informe
-    void addSweep(const std::vector<race::ChannelHealth> &health);
+    // un barrido de la carrera en marcha (race::Monitor::health() tras update(); sweep: race::Monitor::sweeps()): la
+    // SNR de cada piloto, para la grafica del informe; si vuelve a verse a uno tras un corte, el evento Lost
+    void addSweep(int sweep, const std::vector<race::ChannelHealth> &health);
     // el piloto de la carrera en marcha ha pasado a este canal (Aplicar)
     void pilotMoved(int pilot, const QString &channel);
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
@@ -91,6 +91,7 @@ private:
     bool histShows(const RaceEvent &e) const;
     void addHistRow(int index);           // events_[index], a la vista cronologica
     void pushEvent(const RaceEvent &e);   // a events_ y a las dos vistas
+    void addDropout(int sweep, int pilot);  // si el piloto pilot acaba de volver tras un corte, su evento Lost
     static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
     void showShot(int index);  // la imagen de events_[index], en grande
     QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar

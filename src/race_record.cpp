@@ -38,7 +38,8 @@ Cat category(Ev k) {
     case Ev::Problem:
     case Ev::Move: return Cat::Serious;
     case Ev::Warn:
-    case Ev::Shot: return Cat::Warning;
+    case Ev::Shot:
+    case Ev::Lost: return Cat::Warning;
     case Ev::Applied: return Cat::Change;
     case Ev::Info:
     case Ev::Start:

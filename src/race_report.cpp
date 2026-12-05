@@ -291,14 +291,15 @@ QString statsLine(const race::ChannelHealth &h) {
         .arg(l.toString(h.channel_cost, 'f', 1));
 }
 
-QString pilotTags(const racerec::Row &r, int shots, int gaps) {
+// shots, lost: sus eventos Shot y Lost (avisos con su propia etiqueta); gaps: sus cortes
+QString pilotTags(const racerec::Row &r, int shots, int gaps, int lost) {
     if (r.noData()) return tag("none", T::tr("no data"));
     QString t;
     if (r.neverSeen()) t += tag("bad", T::tr("never seen"));
     if (r.n[0]) t += tag("bad", T::tr("%n serious", nullptr, r.n[0]));
     if (shots) t += tag("warn", T::tr("%n weak video(s)", nullptr, shots));
     if (gaps) t += tag("warn", T::tr("%n dropout(s)", nullptr, gaps));
-    if (r.n[1] > shots) t += tag("warn", T::tr("%n warning(s)", nullptr, r.n[1] - shots));
+    if (r.n[1] > shots + lost) t += tag("warn", T::tr("%n warning(s)", nullptr, r.n[1] - shots - lost));
     if (r.n[2]) t += tag("chg", T::tr("%n change(s)", nullptr, r.n[2]));
     return t.isEmpty() ? tag("ok", T::tr("no trouble")) : t;
 }
@@ -306,12 +307,16 @@ QString pilotTags(const racerec::Row &r, int shots, int gaps) {
 QString pilotSection(const Ctx &c, const racerec::Row &r) {
     const QVector<const Event *> es = raceEvents(c, r.pilot, false);
     QVector<const Event *> shots, others;
-    for (const Event *e : es) (e->kind == Ev::Shot ? shots : others) << e;
+    int lost = 0;  // sus cortes (Ev::Lost): ya van en su lista (dropoutBlock), no otra vez en sus eventos
+    for (const Event *e : es) {
+        if (e->kind == Ev::Lost) lost++;
+        else (e->kind == Ev::Shot ? shots : others) << e;
+    }
     std::sort(shots.begin(), shots.end(), [](const Event *a, const Event *b) { return a->episode < b->episode; });
     const QVector<racerec::Gap> gaps = gapsOf(c, r.pilot);
     QString h = QStringLiteral("<details%1><summary>%2 %3</summary>")
                     .arg(r.score() > 0 || !gaps.isEmpty() ? QStringLiteral(" open") : QString(),
-                         esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size())));
+                         esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size()), lost));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
     h += snrChart(c, r.pilot, gaps);

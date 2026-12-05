@@ -843,6 +843,32 @@ int main(int argc, char **argv) {
         appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
+        // cortes en el Historial: R3 se pierde 3 barridos a media carrera y vuelve; antes de salir no cuenta
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 10; k++) {
+            QVector<Pilot> ps{pilot(kR1, 40)};
+            if (k >= 2 && (k < 5 || k > 7)) ps.push_back(pilot(kR3, 40));
+            emit b.surveyUpdated(survey(k, ps));
+        }
+        drive::setRace(w, false);
+        drive::showHistory(w);
+        const QStringList lost = drive::history(w).filter(QStringLiteral("Not seen for"));
+        std::printf("    %s\n", qUtf8Printable(lost.join(QStringLiteral(" / "))));
+        check(lost.size() == 1, "cortes: uno en la cronologia del Historial (antes de salir no cuenta)");
+        const QStringList s = drive::pilotSummary(w);
+        check(!s.isEmpty() && s[0].startsWith(QStringLiteral("R3: 0 serious, 2 warnings")),
+              "cortes: cuentan como aviso (R3: el corte y su video flojo)");
+        const QStringList e = drive::pilotEvents(w);
+        check(e.indexOf(QStringLiteral("Warnings (2) [+]")) >= 0 &&
+                  !e.filter(QStringLiteral("  Not seen for")).isEmpty(),
+              "cortes: en los avisos de su piloto");
+    }
+    {
         // medido (5-12, 13:52:30): parada al empezar, 0 barridos; el Historial decia que nadie habia tenido problemas
         FakeBackend b;
         ChannelAnalyzer w(&b);
