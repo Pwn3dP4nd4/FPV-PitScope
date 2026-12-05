@@ -873,17 +873,27 @@ void RaceHistory::askClear() {
     ask->open();
 }
 
+const racerec::Episode *RaceHistory::episodeOf(const RaceEvent &e) const {
+    if (e.kind != Ev::Shot) return nullptr;
+    for (const racerec::Episode &ep : episodes_)
+        if (ep.race == e.race && ep.pilot == e.pilot && ep.episode == e.episode) return &ep;
+    return nullptr;
+}
+
+QDateTime RaceHistory::startedAt(const RaceEvent &e) const {
+    const racerec::Episode *ep = episodeOf(e);
+    return ep ? ep->start : e.when;
+}
+
 std::optional<std::pair<double, double>> RaceHistory::eventSpan(const RaceEvent &e) const {
     const RaceRec *r = raceRec(e.race);
     if (!r) return std::nullopt;
     if (e.kind == Ev::Lost && e.fromS >= 0) return std::make_pair(e.fromS, e.raceS);
-    if (e.kind != Ev::Shot) return std::nullopt;
-    for (const racerec::Episode &ep : episodes_)
-        if (ep.race == e.race && ep.pilot == e.pilot && ep.episode == e.episode) {
-            if (ep.end.isValid()) return std::make_pair(ep.startS, ep.endS);
-            // no se recupero: hasta el final de la carrera (como el informe), si ya ha acabado
-            if (r->end.isValid()) return std::make_pair(ep.startS, r->start.msecsTo(r->end) / 1000.0);
-        }
+    const racerec::Episode *ep = episodeOf(e);
+    if (!ep) return std::nullopt;
+    if (ep->end.isValid()) return std::make_pair(ep->startS, ep->endS);
+    // no se recupero: hasta el final de la carrera (como el informe), si ya ha acabado
+    if (r->end.isValid()) return std::make_pair(ep->startS, r->start.msecsTo(r->end) / 1000.0);
     return std::nullopt;
 }
 
@@ -896,11 +906,21 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
         out << QStringList{tr("Date"), tr("Time"), tr("Race"), tr("Sweep"), tr("Race no."), tr("Pilot"),
                            tr("Category"), tr("Channel"), tr("Event"), tr("Details"), tr("From"), tr("Duration (s)")}
                    .join(QLatin1Char(','));
-    for (const RaceEvent &e : events_) {
-        if (race != 0 && e.race != race) continue;
-        const QString since = QStringLiteral("+") + raceTime(e.raceS);
+    // CSV: como se apuntaron (cada video flojo tiene su principio en From); texto: por cuando empieza cada uno
+    QVector<const RaceEvent *> order;
+    for (const RaceEvent &e : events_)
+        if (race == 0 || e.race == race) order << &e;
+    if (!csv)
+        std::stable_sort(order.begin(), order.end(),
+                         [this](const RaceEvent *a, const RaceEvent *b) { return startedAt(*a) < startedAt(*b); });
+    for (const RaceEvent *ev : order) {
+        const RaceEvent &e = *ev;
+        const racerec::Episode *ep = csv ? nullptr : episodeOf(e);
+        const QString since = QStringLiteral("+") + raceTime(ep ? ep->startS : e.raceS);
         const QString cat = catName(category(e.kind));
         QString detail = e.detail;
+        // texto: un video flojo va a su principio; su evento es el de su peor momento (el de la imagen)
+        if (ep) detail = tr("worst moment %1: %2").arg(e.when.toString(QStringLiteral("HH:mm:ss")), detail);
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
         // de un corte o un video flojo: de cuando a cuando y cuantos segundos (CSV: en columnas, para una hoja de
@@ -920,7 +940,7 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
                        .join(QLatin1Char(','));
         else
             out << QStringLiteral("%1  %2  [%3] %4%5%6%7")
-                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
+                       .arg(startedAt(e).toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
                             detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail,
                             secs.isEmpty() ? QString()

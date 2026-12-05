@@ -1992,6 +1992,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Duración (s)</translation>
     </message>
     <message>
+        <source>worst moment %1: %2</source>
+        <translation>peor momento %1: %2</translation>
+    </message>
+    <message>
         <source>Could not save all of %1 (or its pictures).</source>
         <translation>No se pudo guardar entero %1 (o sus imágenes).</translation>
     </message>

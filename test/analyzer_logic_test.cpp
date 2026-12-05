@@ -887,6 +887,32 @@ int main(int argc, char **argv) {
         appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
+        // en el texto, un video flojo va por cuando empezo (no por su peor momento: su imagen se cambia por una peor
+        // y su evento pasa al final). R3 empeora en el barrido 1 y sigue mal; los avisos del seguimiento llegan desde
+        // el 10; en el 13, una imagen peor
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 15; k++) {
+            const double snr3 = k == 0 || k == 14 ? 45 : k == 13 ? 5 : 9;
+            SurveyData d = survey(k, {pilot(kR1, 45), pilot(kR3, snr3)});
+            if (k == 1 || k == 13) d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        }
+        drive::setRace(w, false);
+        const QStringList lines = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &l : lines) std::printf("    %s\n", qUtf8Printable(l.left(150)));
+        check(lines.size() > 3 && lines[0].contains(QStringLiteral("Race started")) &&
+                  lines[1].contains(QStringLiteral("R3: Weak video: picture")),
+              "texto: el video flojo, por cuando empezo (antes de lo que paso durante el)");
+        check(lines.size() > 1 && lines[1].contains(QRegularExpression(
+                                      QStringLiteral(" - worst moment [0-9]{2}:[0-9]{2}:[0-9]{2}: SNR 5 dB "))),
+              "texto: el video flojo, con su peor momento");
+    }
+    {
         // cortes en el Historial: R3 se pierde 3 barridos a media carrera y vuelve; antes de salir no cuenta
         QTemporaryDir out;  // sus datos (CSV), que se guardan solos al parar
         appSettings().setValue("history/autosaveDir", out.path());

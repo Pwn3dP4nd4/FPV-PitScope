@@ -124,6 +124,10 @@ private:
     // de un corte (Lost) o de un video flojo (Shot, su empeoramiento): de cuando a cuando (s desde el seguimiento);
     // nada en otro evento o si aun no ha acabado
     std::optional<std::pair<double, double>> eventSpan(const RaceEvent &e) const;
+    // el empeoramiento de la imagen de un video flojo (Shot); nada si no es una o no se apunto
+    const racerec::Episode *episodeOf(const RaceEvent &e) const;
+    // cuando empezo: un video flojo, su empeoramiento (su evento es el de su peor momento); lo demas, cuando paso
+    QDateTime startedAt(const RaceEvent &e) const;
     // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
     // (0: todas)
     QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
