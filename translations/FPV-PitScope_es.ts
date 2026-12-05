@@ -2267,6 +2267,26 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Sin problemas</translation>
     </message>
     <message>
+        <source>Summary by channel</source>
+        <translation>Resumen por canal</translation>
+    </message>
+    <message>
+        <source>Race %1</source>
+        <translation>Carrera %1</translation>
+    </message>
+    <message>
+        <source>Trouble</source>
+        <translation>Con problemas</translation>
+    </message>
+    <message>
+        <source>Median quality</source>
+        <translation>Calidad mediana</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+    <message>
         <source>Race %1 · %2</source>
         <translation>Carrera %1 · %2</translation>
     </message>

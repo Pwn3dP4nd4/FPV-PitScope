@@ -225,6 +225,52 @@ int main(int argc, char **argv) {
               "sin barridos: nadie en la tarjeta de sin problemas");
     }
 
+    {
+        // resumen del dia por canal (informe de todas las carreras). Medido el 5-12: R6 con problemas en casi todas,
+        // R8 sin ver en varias; eso no se veia sin abrir carrera por carrera
+        const auto ch = [](const char *name, double mhz, float q, int seen = 39) {
+            racerec::Pilot p = pilot({QString::fromLatin1(name)}, q, seen);
+            p.health.ch.name = name;
+            p.health.ch.mhz = mhz;
+            return p;
+        };
+        QVector<racerec::Race> day(4);
+        for (int i = 0; i < 4; i++) {
+            day[i].no = i + 1;
+            day[i].start = kStart.addSecs(600 * i);
+        }
+        day[0].pilots = {ch("R8", 5917, 30), ch("R6", 5843, 12), ch("R1", 5658, 33)};
+        day[1].pilots = {ch("R8", 5917, 0, 0), ch("R6", 5843, 31), ch("R1", 5658, 32)};
+        day[2].pilots = {ch("R8", 5917, 0, 0), ch("R6", 5843, 0, 0)};  // nadie en el aire: no cuenta
+        day[3].pilots = {ch("R8", 5917, 29), ch("R6", 5843, 9), ch("R2", 5695, 30)};
+        day[3].pilots[2].channels = {QStringLiteral("R1"), QStringLiteral("R2")};  // R1 movido a R2
+        QVector<racerec::Event> e;
+        // los problemas, del canal en que estaba (Event::channel)
+        const auto at = [&](int race, Ev kind, int pilot, const char *channel) {
+            racerec::Event x = event(60, kind, pilot, QString::fromLatin1(channel), QStringLiteral("x"));
+            x.race = race;
+            e << x;
+        };
+        at(1, Ev::Move, 1, "R6");
+        at(4, Ev::Problem, 1, "R6");
+        at(4, Ev::Applied, 2, "R1");
+        const QString all = racereport::html(day, e, {}, 0);
+        const int sum = all.indexOf(QStringLiteral("Summary by channel")), first = all.indexOf(QStringLiteral("<h1>"));
+        check(sum >= 0 && sum < first, "dia: el resumen por canal, arriba del todo");
+        check(!racereport::html(day, e, {}, 4).contains(QStringLiteral("Summary by channel")),
+              "dia: no en el informe de una sola carrera");
+        const int r1 = all.indexOf(QStringLiteral("<th>R1</th>")), r2 = all.indexOf(QStringLiteral("<th>R2</th>")),
+                  r6 = all.indexOf(QStringLiteral("<th>R6</th>")), r8 = all.indexOf(QStringLiteral("<th>R8</th>"));
+        check(r1 > sum && r2 > r1 && r6 > r2 && r8 > r6, "dia: un canal por fila, por frecuencia");
+        check(all.count(QStringLiteral("<th class=\"race\">")) == 3, "dia: una columna por carrera con alguien visto");
+        const QString row6 = all.mid(r6, r8 - r6);
+        check(row6.contains(QStringLiteral(">12 dB<")) && row6.contains(QStringLiteral(">31 dB<")) &&
+                  row6.contains(QStringLiteral(">9 dB<")) && row6.contains(QStringLiteral("2 of 3")),
+              "dia: R6, su calidad en cada carrera y en cuantas tuvo problemas");
+        check(all.mid(r8, 2000).contains(QStringLiteral("never seen")), "dia: R8 sin ver en una");
+        check(all.mid(r1, r2 - r1).contains(QStringLiteral("→ R2")), "dia: R1 movido a R2 en la ultima");
+    }
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

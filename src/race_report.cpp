@@ -53,6 +53,12 @@ details[open]>summary::before{content:"\25BE"}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:0 0 14px}
 td{padding:5px 8px;border-top:1px solid #eef0f2;vertical-align:top}td:first-child{width:76px;white-space:nowrap}
 .inner{background:#fafbfc}
+h2{font-size:20px;font-weight:600;margin:0 0 12px}
+table.day{background:#fff;border:1px solid #e1e4e8;border-radius:10px;border-collapse:separate;border-spacing:0;
+  width:auto;margin-bottom:8px}
+table.day th,table.day td{padding:6px 10px;text-align:center;white-space:nowrap;border-top:1px solid #eef0f2}
+table.day tr:first-child th{border-top:0;font-weight:500;font-size:12.5px;color:#636c76}
+table.day td:first-child,table.day th:first-child{text-align:left;width:auto}
 .lost h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
 .lost td:first-child{width:auto}
 svg.snr{width:100%;height:auto;display:block;margin:0 0 12px;font:11px "Segoe UI",system-ui,sans-serif}
@@ -361,6 +367,95 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
            QStringLiteral("</div>");
 }
 
+// ---- resumen del dia por canal (informe de todas las carreras) ----
+// una celda: como le fue a un canal en una carrera
+struct DayCell {
+    enum Kind { None, Seen, NeverSeen, MovedAway } kind = None;
+    float quality = 0;
+    QString to;            // MovedAway: a donde
+    bool trouble = false;  // algun grave o aviso en este canal (Event::channel), o su piloto no se vio
+};
+struct DayRow {
+    QString channel;
+    double mhz = 1e9;  // para ordenar; sin saberlo, al final
+    QVector<DayCell> cells;  // una por carrera de la tabla
+};
+
+// la salud de cada piloto es de su ultimo canal (tras moverlo vuelve a empezar): ese lleva la calidad y los
+// anteriores dicen a donde se movio
+QVector<DayRow> dayRows(const QVector<const racerec::Race *> &races, const QVector<Event> &events) {
+    QVector<DayRow> rows;
+    const auto rowOf = [&](const QString &name) -> DayRow & {
+        for (DayRow &r : rows)
+            if (r.channel == name) return r;
+        rows.push_back(DayRow{name, 1e9, QVector<DayCell>(races.size())});
+        return rows.back();
+    };
+    for (int k = 0; k < races.size(); k++)
+        for (const racerec::Pilot &p : races[k]->pilots)
+            for (int j = 0; j < p.channels.size(); j++) {
+                DayRow &row = rowOf(p.channels[j]);
+                DayCell &cell = row.cells[k];
+                const bool last = j == p.channels.size() - 1;
+                if (!last) cell = DayCell{DayCell::MovedAway, 0, p.channels[j + 1], false};
+                else if (p.health.seen > 0) cell = DayCell{DayCell::Seen, p.health.quality, {}, false};
+                else cell = DayCell{DayCell::NeverSeen, 0, {}, true};
+                if (last && p.health.ch.mhz > 0) row.mhz = p.health.ch.mhz;
+                for (const Event &e : events)
+                    if (e.race == races[k]->no && e.channel == row.channel &&
+                        (racerec::category(e.kind) == Cat::Serious || racerec::category(e.kind) == Cat::Warning))
+                        cell.trouble = true;
+            }
+    std::stable_sort(rows.begin(), rows.end(), [](const DayRow &a, const DayRow &b) { return a.mhz < b.mhz; });
+    return rows;
+}
+
+QString dayCell(const DayCell &c) {
+    switch (c.kind) {
+    case DayCell::Seen:
+        return QStringLiteral("<td class=\"%1\">%2 dB</td>")
+            .arg(QLatin1String(c.trouble ? "warn" : "ok"))
+            .arg(c.quality, 0, 'f', 0);
+    case DayCell::NeverSeen: return QStringLiteral("<td class=\"bad\">%1</td>").arg(esc(T::tr("never seen")));
+    case DayCell::MovedAway:
+        return QStringLiteral("<td class=\"%1\">%2</td>")
+            .arg(QLatin1String(c.trouble ? "warn" : "chg"), esc(QStringLiteral("→ ") + c.to));
+    case DayCell::None: break;
+    }
+    return QStringLiteral("<td></td>");
+}
+
+// por canal, como le fue en cada carrera (las que tienen a alguien visto, de la primera a la ultima), en cuantas
+// tuvo problemas y su calidad mediana. Vacio con menos de dos carreras
+QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &events) {
+    QVector<const racerec::Race *> races;
+    for (const racerec::Race &r : all)
+        if (r.anySeen()) races << &r;
+    if (races.size() < 2) return QString();
+    QString h = QStringLiteral("<section><h2>%1</h2><table class=\"day\"><tr><th></th>")
+                    .arg(esc(T::tr("Summary by channel")));
+    for (const racerec::Race *r : races)
+        h += QStringLiteral("<th class=\"race\">%1<br><span class=\"rel\">%2</span></th>")
+                 .arg(esc(T::tr("Race %1").arg(r->no)), clock(r->start).left(5));
+    h += QStringLiteral("<th>%1</th><th>%2</th></tr>").arg(esc(T::tr("Trouble")), esc(T::tr("Median quality")));
+    for (const DayRow &row : dayRows(races, events)) {
+        int used = 0, trouble = 0;
+        QVector<float> q;
+        h += QStringLiteral("<tr><th>%1</th>").arg(esc(row.channel));
+        for (const DayCell &c : row.cells) {
+            h += dayCell(c);
+            used += c.kind != DayCell::None;
+            trouble += c.trouble;
+            if (c.kind == DayCell::Seen) q << c.quality;
+        }
+        std::sort(q.begin(), q.end());
+        const QString med = q.isEmpty() ? QStringLiteral("–") : QStringLiteral("%1 dB").arg(q[q.size() / 2], 0, 'f', 0);
+        h += QStringLiteral("<td>%1</td><td>%2</td></tr>")
+                 .arg(esc(T::tr("%1 of %2").arg(trouble).arg(used)), med);
+    }
+    return h + QStringLiteral("</table></section>");
+}
+
 QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     const QVector<const Event *> all = raceEvents(c, -1, true);
     const QDateTime end = all.isEmpty() ? c.race.start : all.back()->when;
@@ -395,7 +490,7 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
 
 QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
              const QVector<racerec::Episode> &episodes, int race) {
-    QString body;
+    QString body = race == 0 ? daySummary(races, events) : QString();
     for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
         const racerec::Race &r = races[i];
         if (race != 0 && r.no != race) continue;
