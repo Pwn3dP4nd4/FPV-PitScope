@@ -53,10 +53,12 @@ details[open]>summary::before{content:"\25BE"}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:0 0 14px}
 td{padding:5px 8px;border-top:1px solid #eef0f2;vertical-align:top}td:first-child{width:76px;white-space:nowrap}
 .inner{background:#fafbfc}
+.lost h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
+.lost td:first-child{width:auto}
 svg.snr{width:100%;height:auto;display:block;margin:0 0 12px;font:11px "Segoe UI",system-ui,sans-serif}
 svg.snr .grid{stroke:#eef0f2}svg.snr .axis{fill:#8c959f}svg.snr .thr{stroke:#d1242f;stroke-dasharray:4 3}
 svg.snr .weak{fill:#fdecea}svg.snr polyline{fill:none;stroke:#1a5fb4;stroke-width:1.6;stroke-linejoin:round}
-svg.snr .lost{stroke:#8c959f;stroke-width:2}svg.snr .intr{fill:#e8890c}
+svg.snr .gap{fill:#e6e8eb}svg.snr .intr{fill:#e8890c}
 svg.snr line.move{stroke:#1a5fb4;stroke-dasharray:2 3}svg.snr text.move{fill:#1a5fb4;font-weight:600}
 @media print{details{break-inside:avoid}}
 )";
@@ -86,6 +88,16 @@ QVector<const Event *> raceEvents(const Ctx &c, int pilot, bool allPilots) {
     std::stable_sort(out.begin(), out.end(), [](const Event *a, const Event *b) { return a->when < b->when; });
     return out;
 }
+
+// sus cortes (racerec::dropouts), con los cambios de canal que se le han aplicado
+QVector<racerec::Gap> gapsOf(const Ctx &c, int pilot) {
+    QVector<double> moves;
+    for (const Event *e : raceEvents(c, pilot, false))
+        if (e->kind == Ev::Applied) moves << e->raceS;
+    return racerec::dropouts(c.race.pilots[pilot], moves);
+}
+
+QDateTime at(const Ctx &c, double s) { return c.race.start.addMSecs(qint64(s * 1000)); }
 
 QString tag(const char *cls, const QString &text) {
     return QStringLiteral("<span class=\"tag %1\">%2</span>").arg(QLatin1String(cls), esc(text));
@@ -174,27 +186,26 @@ QString drawEpisodes(const Ctx &c, int pilot, const Geometry &g) {
     return h;
 }
 
-// la SNR de cada barrido en que se midio, partida en cada corte; los cortes (entre la primera y la ultima vez que se
-// le vio, como ChannelHealth::lost), rayas abajo; los barridos con un intruso encima, puntos
+// sus cortes (racerec::dropouts), sombreados en gris de principio a fin
+QString drawGaps(const QVector<racerec::Gap> &gaps, const Geometry &g) {
+    QString h;
+    for (const racerec::Gap &x : gaps)
+        h += QStringLiteral("<rect class=\"gap\" x=\"%1\" y=\"%2\" width=\"%3\" height=\"%4\"/>")
+                 .arg(num(g.x(x.fromS)), num(Geometry::kTop), num(std::max(1.0, g.x(x.toS) - g.x(x.fromS))),
+                      num(g.bottom() - Geometry::kTop));
+    return h;
+}
+
+// la SNR de cada barrido en que se midio, partida donde no se le ve; los barridos con un intruso encima, puntos
 QString drawSamples(const QVector<racerec::Sample> &ss, const Geometry &g) {
-    int first = -1, last = -1;
-    for (int i = 0; i < ss.size(); i++)
-        if (ss[i].seen) {
-            if (first < 0) first = i;
-            last = i;
-        }
     QString h, line;
     const auto flush = [&] {
         if (!line.isEmpty()) h += QStringLiteral("<polyline points=\"%1\"/>").arg(line.trimmed());
         line.clear();
     };
-    for (int i = 0; i < ss.size(); i++) {
-        const racerec::Sample &x = ss[i];
+    for (const racerec::Sample &x : ss) {
         if (!x.seen) {
             flush();
-            if (i > first && i < last)
-                h += QStringLiteral("<line class=\"lost\" x1=\"%1\" x2=\"%1\" y1=\"%2\" y2=\"%3\"/>")
-                         .arg(num(g.x(x.raceS)), num(g.bottom() - 6), num(g.bottom()));
             continue;
         }
         if (!x.measured) continue;
@@ -223,7 +234,7 @@ QString drawMoves(const Ctx &c, int pilot, const Geometry &g) {
 }
 
 // nada si no se le ha medido la SNR nunca
-QString snrChart(const Ctx &c, int pilot) {
+QString snrChart(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
     const QVector<racerec::Sample> &ss = c.race.pilots[pilot].samples;
     Geometry g;
     g.spanS = c.spanS;
@@ -238,7 +249,8 @@ QString snrChart(const Ctx &c, int pilot) {
                .arg(Geometry::kW)
                .arg(Geometry::kH)
                .arg(esc(T::tr("SNR at each sweep"))) +
-           drawEpisodes(c, pilot, g) + drawAxes(g) + drawSamples(ss, g) + drawMoves(c, pilot, g) +
+           drawEpisodes(c, pilot, g) + drawGaps(gaps, g) + drawAxes(g) + drawSamples(ss, g) +
+           drawMoves(c, pilot, g) +
            QStringLiteral("</svg>");
 }
 
@@ -250,20 +262,42 @@ double chartSpan(const racerec::Race &r, const QVector<const Event *> &all) {
     return std::max(1.0, s);
 }
 
+// sus cortes, como los empeoramientos pero sin imagen (no la hay: no se le ve): de que hora a que hora y en que canal
+QString dropoutBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
+    if (gaps.isEmpty()) return QString();
+    double total = 0;
+    QString rows;
+    for (const racerec::Gap &x : gaps) {
+        total += x.toS - x.fromS;
+        rows += QStringLiteral("<tr><td><b>%1 – %2</b> <span class=\"dur\">(%3)</span></td>"
+                               "<td class=\"rel\">%4</td><td>%5</td></tr>")
+                    .arg(clock(at(c, x.fromS)), clock(at(c, x.toS)), duration(x.toS - x.fromS),
+                         esc(T::tr("+%1 to +%2 from the start").arg(raceTime(x.fromS), raceTime(x.toS))),
+                         esc(c.race.pilots[pilot].channels.value(x.channel)));
+    }
+    const int n = int(gaps.size());
+    return QStringLiteral("<div class=\"lost\"><h3>%1</h3><table>%2</table><p class=\"note\">%3</p></div>")
+        .arg(esc(T::tr("Pilot not seen: %n time(s), %1 in total", nullptr, n).arg(duration(total))), rows,
+             esc(T::tr("From its last SNR measured before (pilots are measured every ~14 s) to the sweep that sees "
+                       "it again. Under 30 s without it is not counted.")));
+}
+
 QString statsLine(const race::ChannelHealth &h) {
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     const QLocale l;
-    return T::tr("SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB")
+    // barridos, no cortes: un corte (racerec::dropouts) dura varios y su etiqueta los cuenta aparte
+    return T::tr("SNR %1 / %2 dB · quality %3 dB · %4 sweep(s) without it · intruders %5 % · interference %6 dB")
         .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
         .arg(l.toString(h.channel_cost, 'f', 1));
 }
 
-QString pilotTags(const racerec::Row &r, int shots) {
+QString pilotTags(const racerec::Row &r, int shots, int gaps) {
     if (r.noData()) return tag("none", T::tr("no data"));
     QString t;
     if (r.neverSeen()) t += tag("bad", T::tr("never seen"));
     if (r.n[0]) t += tag("bad", T::tr("%n serious", nullptr, r.n[0]));
     if (shots) t += tag("warn", T::tr("%n weak video(s)", nullptr, shots));
+    if (gaps) t += tag("warn", T::tr("%n dropout(s)", nullptr, gaps));
     if (r.n[1] > shots) t += tag("warn", T::tr("%n warning(s)", nullptr, r.n[1] - shots));
     if (r.n[2]) t += tag("chg", T::tr("%n change(s)", nullptr, r.n[2]));
     return t.isEmpty() ? tag("ok", T::tr("no trouble")) : t;
@@ -274,13 +308,15 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
     QVector<const Event *> shots, others;
     for (const Event *e : es) (e->kind == Ev::Shot ? shots : others) << e;
     std::sort(shots.begin(), shots.end(), [](const Event *a, const Event *b) { return a->episode < b->episode; });
+    const QVector<racerec::Gap> gaps = gapsOf(c, r.pilot);
     QString h = QStringLiteral("<details%1><summary>%2 %3</summary>")
-                    .arg(r.score() > 0 ? QStringLiteral(" open") : QString(), esc(pilotName(c.race, r.pilot)),
-                         pilotTags(r, int(shots.size())));
+                    .arg(r.score() > 0 || !gaps.isEmpty() ? QStringLiteral(" open") : QString(),
+                         esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size())));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
-    h += snrChart(c, r.pilot);
+    h += snrChart(c, r.pilot, gaps);
     for (const Event *s : shots) h += episodeBlock(c, *s);
+    h += dropoutBlock(c, r.pilot, gaps);
     if (!others.isEmpty())
         h += QStringLiteral("<details class=\"inner\"><summary>%1</summary>%2</details>")
                  .arg(esc(T::tr("Events (%1)").arg(others.size())), eventTable(c, others, false));
@@ -306,7 +342,7 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     }
     QStringList fine;
     for (const auto &r : rows)
-        if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData())
+        if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData() && gapsOf(c, r.pilot).isEmpty())
             fine << r.rec->channels.join(QStringLiteral(" → "));
     const QString worstTxt = !worst ? QStringLiteral("–")
                                     : T::tr("Pilot %1 (%2) · %3 dB")
@@ -341,7 +377,7 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
         }))
         h += QStringLiteral("<p class=\"note\">%1</p>")
                  .arg(esc(T::tr("Charts: SNR at each sweep (dB) against the time from the start. The video is weak "
-                                "below the dashed line (%1 dB); red band: weak video; grey marks: its pilot not "
+                                "below the dashed line (%1 dB); red band: weak video; grey band: its pilot not "
                                 "seen; orange dots: someone else on its channel; blue: channel change.")
                               .arg(race::kLowSnrDb, 0, 'f', 0)));
     for (const auto &r : rows)

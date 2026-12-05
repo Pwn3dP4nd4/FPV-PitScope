@@ -2180,9 +2180,16 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <source>SNR at each sweep</source>
         <translation>SNR en cada barrido</translation>
     </message>
+    <message numerus="yes">
+        <source>Pilot not seen: %n time(s), %1 in total</source>
+        <translation>
+            <numerusform>Piloto sin ver: %n vez, %1 en total</numerusform>
+            <numerusform>Piloto sin ver: %n veces, %1 en total</numerusform>
+        </translation>
+    </message>
     <message>
-        <source>SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB</source>
-        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
+        <source>From its last SNR measured before (pilots are measured every ~14 s) to the sweep that sees it again. Under 30 s without it is not counted.</source>
+        <translation>Desde su última SNR medida antes (los pilotos se miden cada ~14 s) hasta el barrido que lo vuelve a ver. Menos de 30 s sin verlo no cuenta.</translation>
     </message>
     <message>
         <source>no data</source>
@@ -2204,6 +2211,13 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>
             <numerusform>%n vídeo degradado</numerusform>
             <numerusform>%n vídeos degradados</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n dropout(s)</source>
+        <translation>
+            <numerusform>%n corte</numerusform>
+            <numerusform>%n cortes</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -2248,6 +2262,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <source>Race %1 · %2</source>
         <translation>Carrera %1 · %2</translation>
     </message>
+    <message>
+        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey band: its pilot not seen; orange dots: someone else on its channel; blue: channel change.</source>
+        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; franja gris: no se ve a su piloto; puntos naranjas: alguien más en su canal; azul: cambio de canal.</translation>
+    </message>
     <message numerus="yes">
         <source>%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps</source>
         <translation>
@@ -2256,12 +2274,12 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         </translation>
     </message>
     <message>
-        <source>Pilot %1 (%2) · %3 dB</source>
-        <translation>Piloto %1 (%2) · %3 dB</translation>
+        <source>SNR %1 / %2 dB · quality %3 dB · %4 sweep(s) without it · intruders %5 % · interference %6 dB</source>
+        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 barrido(s) sin verlo · intrusos %5 % · interferencia %6 dB</translation>
     </message>
     <message>
-        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey marks: its pilot not seen; orange dots: someone else on its channel; blue: channel change.</source>
-        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; rayas grises: no se ve a su piloto; puntos naranjas: alguien más en su canal; azul: cambio de canal.</translation>
+        <source>Pilot %1 (%2) · %3 dB</source>
+        <translation>Piloto %1 (%2) · %3 dB</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>

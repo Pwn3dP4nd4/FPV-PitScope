@@ -146,13 +146,21 @@ int main(int argc, char **argv) {
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
     check(h.count(QStringLiteral("<svg")) == 1, "grafica de SNR: solo de los pilotos con SNR medida");
     check(h.count(QStringLiteral("<polyline")) == 2, "grafica de SNR: un corte parte la linea");
-    check(h.count(QStringLiteral("class=\"lost\"")) == 6, "grafica de SNR: cada barrido sin su piloto, marcado");
+    check(h.count(QStringLiteral("class=\"gap\"")) == 1, "grafica de SNR: el corte, sombreado");
     check(h.count(QStringLiteral("class=\"intr\"")) == 1, "grafica de SNR: el intruso, marcado");
     check(h.count(QStringLiteral("class=\"weak\"")) == 1, "grafica de SNR: su empeoramiento, sombreado");
     check(h.contains(QStringLiteral("<text class=\"move\" x=")) && h.contains(QStringLiteral(">→ R2</text>")),
           "grafica de SNR: el cambio de canal, con el canal nuevo");
     check(h.contains(QStringLiteral("below the dashed line (25 dB)")),
           "grafica de SNR: la leyenda, con el umbral de video flojo");
+    // el corte de 100 a 120 s: desde la ultima SNR medida (96 s) hasta que se le vuelve a ver (124 s)
+    check(h.contains(QStringLiteral("Pilot not seen: 1 time(s), 28 s in total")),
+          "cortes: cuantos y cuanto en total, en su piloto");
+    check(h.contains(QStringLiteral("18:31:48 – 18:32:16")) && h.contains(QStringLiteral("+1:36 to +2:04")),
+          "cortes: de que hora a que hora y desde la salida");
+    check(h.contains(QStringLiteral("1 dropout(s)")), "cortes: en las etiquetas del piloto");
+    check(h.contains(QStringLiteral(" · 0 sweep(s) without it · ")) && !h.contains(QStringLiteral("0 dropout(s) · ")),
+          "cortes: las estadisticas cuentan barridos sin verlo, no cortes (no se confunden con la etiqueta)");
     const QString none = racereport::html({race}, ev, eps, 2);
     check(!none.contains(QStringLiteral("Race 1")), "solo la carrera pedida (la 2 no existe)");
 
@@ -178,6 +186,26 @@ int main(int argc, char **argv) {
         check(fine.contains(QStringLiteral("<div class=\"l\">Worst video</div><div class=\"v\">–</div>")) &&
                   fine.contains(QStringLiteral("<div class=\"v\">R6, R1</div>")),
               "peor video: si nadie ha tenido problemas, nadie (medido: R6 era a la vez el peor y sin problemas)");
+    }
+    {
+        // no son cortes: antes de salir, despues de aterrizar ni mientras cambia de canal (Aplicar: el monitor
+        // vuelve a empezar con el canal nuevo)
+        racerec::Race r;
+        r.no = 1;
+        r.start = kStart;
+        r.pilots = {pilot({QStringLiteral("R1"), QStringLiteral("R2")}, 30)};
+        for (int t = 0; t <= 200; t += 4) {
+            racerec::Sample x;
+            x.raceS = t;
+            x.seen = (t >= 20 && t <= 40) || (t >= 84 && t <= 160);
+            x.measured = x.seen;
+            x.snr = 30;
+            r.pilots[0].samples << x;
+        }
+        const QString o = racereport::html(
+            {r}, {event(60, Ev::Applied, 0, QStringLiteral("R1"), QStringLiteral("Moved to R2"))}, {}, 0);
+        check(!o.contains(QStringLiteral("Pilot not seen")) && !o.contains(QStringLiteral("class=\"gap\"")),
+              "cortes: ni antes de salir, ni tras aterrizar, ni al cambiar de canal");
     }
     {
         // medido (5-12, 13:52:30): parada al empezar, 0 barridos; salia "sin problemas" con los cuatro pilotos

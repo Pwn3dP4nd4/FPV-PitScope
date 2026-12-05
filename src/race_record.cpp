@@ -11,6 +11,28 @@ QString raceTime(double s) {
                      : QStringLiteral("%1:%2").arg(t / 60).arg(t % 60, 2, 10, zero);
 }
 
+QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS) {
+    QVector<Gap> out;
+    bool seen = false, inGap = false;
+    double lastS = 0;  // la ultima vez que se le midio (o, sin medida, que se le vio)
+    for (const Sample &x : p.samples) {
+        if (!x.seen) {
+            inGap = seen;
+            continue;
+        }
+        if (inGap) {
+            const auto between = [&](double m) { return m > lastS && m <= x.raceS; };
+            const auto movedBefore = [&](double m) { return m <= lastS; };
+            if (std::none_of(movesS.begin(), movesS.end(), between))
+                out.push_back({lastS, x.raceS, int(std::count_if(movesS.begin(), movesS.end(), movedBefore))});
+            inGap = false;
+        }
+        if (x.measured || !seen) lastS = x.raceS;
+        seen = true;
+    }
+    return out;
+}
+
 Cat category(Ev k) {
     switch (k) {
     case Ev::Problem:

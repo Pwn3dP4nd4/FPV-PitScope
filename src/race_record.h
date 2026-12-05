@@ -70,6 +70,17 @@ struct Episode {
     double startS = 0, endS = 0;  // s desde que empezo el seguimiento
 };
 
+// Un corte de un piloto: no se le ha visto entre dos barridos en que si. Desde su ultima SNR medida antes (los pilotos
+// se miden cada ~14 s y el analizador los da por presentes kRaceHoldS despues: se perdio entre esa medida y el primer
+// barrido sin el) hasta el barrido en que se le vuelve a ver
+struct Gap {
+    double fromS = 0, toS = 0;  // s desde que empezo el seguimiento
+    int channel = 0;            // en cual de Pilot::channels estaba
+};
+// Los cortes de p, como ChannelHealth::lost: ni antes de salir ni tras aterrizar; tampoco el hueco en que se aplica
+// un cambio de canal (movesS: cuando, s desde el seguimiento), mientras el piloto pasa al nuevo
+QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS);
+
 // s desde la salida: "4:05", "1:02:03"
 QString raceTime(double s);
 
