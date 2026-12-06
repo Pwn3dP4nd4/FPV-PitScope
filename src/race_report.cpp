@@ -122,11 +122,22 @@ double startS(const Ctx &c, const Event &e) {
     return e.raceS;
 }
 
-// por orden de cuando empieza cada uno
+// un "OK" sin ningun problema antes de su piloto en esa carrera: no dice nada (medido: el 5-12, uno por piloto a los
+// +0:38, en cuanto lleva race::kMinSweeps barridos); el que llega tras un problema si, se ha recuperado
+bool saysNothing(const Ctx &c, const Event &ok) {
+    if (ok.kind != Ev::Ok) return false;
+    return std::none_of(c.events.begin(), c.events.end(), [&](const Event &e) {
+        const Cat cat = racerec::category(e.kind);
+        return e.race == ok.race && e.pilot == ok.pilot && e.raceS < ok.raceS &&
+               (cat == Cat::Serious || cat == Cat::Warning);
+    });
+}
+
+// por orden de cuando empieza cada uno; sin los que no dicen nada (saysNothing)
 QVector<const Event *> raceEvents(const Ctx &c, int pilot, bool allPilots) {
     QVector<const Event *> out;
     for (const Event &e : c.events)
-        if (e.race == c.race.no && (allPilots || e.pilot == pilot)) out << &e;
+        if (e.race == c.race.no && (allPilots || e.pilot == pilot) && !saysNothing(c, e)) out << &e;
     std::stable_sort(out.begin(), out.end(),
                      [&](const Event *a, const Event *b) { return startS(c, *a) < startS(c, *b); });
     return out;
@@ -374,10 +385,12 @@ QString pilotTags(const racerec::Row &r, int shots, int gaps, int lost) {
 QString pilotSection(const Ctx &c, const racerec::Row &r) {
     const QVector<const Event *> es = raceEvents(c, r.pilot, false);
     QVector<const Event *> shots, others;
-    int lost = 0;  // sus cortes (Ev::Lost): ya van en su lista (dropoutBlock), no otra vez en sus eventos
+    // sus cortes (Ev::Lost) ya van en su lista (dropoutBlock) y su resumen final es la linea de arriba (statsLine):
+    // no otra vez en sus eventos (en la cronologia, si)
+    int lost = 0;
     for (const Event *e : es) {
         if (e->kind == Ev::Lost) lost++;
-        else (e->kind == Ev::Shot ? shots : others) << e;
+        else if (e->kind != Ev::Summary) (e->kind == Ev::Shot ? shots : others) << e;
     }
     std::sort(shots.begin(), shots.end(), [](const Event *a, const Event *b) { return a->episode < b->episode; });
     const QVector<racerec::Gap> gaps = gapsOf(c, r.pilot);

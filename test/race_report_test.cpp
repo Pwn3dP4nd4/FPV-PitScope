@@ -162,6 +162,22 @@ int main(int argc, char **argv) {
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
     {
+        // un "OK" sin problema antes no dice nada (medido: el 5-12, uno por piloto a los +0:38); el que llega tras un
+        // problema si (se ha recuperado). El resumen final de un piloto es la linea de arriba: en su lista, no
+        QVector<racerec::Event> e3 = ev;
+        e3 << event(38, Ev::Ok, 0, QStringLiteral("R1"), QStringLiteral("First OK"));
+        e3 << event(300, Ev::Ok, 2, QStringLiteral("R6"), QStringLiteral("Back to OK"));
+        const QString o = racereport::html({race}, e3, eps, 0);
+        check(!o.contains(QStringLiteral("First OK")) && o.count(QStringLiteral("Back to OK")) == 2,
+              "OK: sin problema antes, fuera; tras uno, en su piloto y en la cronologia");
+        const int r6 = o.indexOf(QStringLiteral("<summary>Pilot 3 · R6"));
+        const QString sec = o.mid(r6, o.indexOf(QStringLiteral("<summary>Pilot"), r6 + 10) - r6);
+        check(r6 > 0 && !sec.contains(QStringLiteral(">Summary<")) && !sec.contains(QStringLiteral("> · Summary")) &&
+                  !sec.contains(QStringLiteral("Summary</td>")) &&
+                  o.mid(o.indexOf(QStringLiteral("Timeline"))).contains(QStringLiteral("Pilot 3 · R6</b> · Summary")),
+              "resumen: no en la lista de su piloto (es la linea de arriba), si en la cronologia");
+    }
+    {
         // las estadisticas del momento de cada evento: no en la fila (las de su piloto ya van arriba; medido: cada
         // evento del informe repetia la linea entera), sino en su ayuda
         QVector<racerec::Event> e2 = ev;
