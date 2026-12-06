@@ -1,0 +1,61 @@
+name: Hardware report
+description: Tell us whether your adapter and PC worked, even if everything went fine.
+title: "[Hardware] "
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying FPV-PitScope! Reports that "it just worked" are as useful as failures: they tell others
+        which adapters and ports are safe. English or Spanish, both welcome.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options:
+        - "Yes, first time"
+        - "Yes, after some fiddling (tell us below)"
+        - "Partly (scan works, video doesn't, or the other way round)"
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FPV-PitScope version
+      description: Help → About.
+      placeholder: "0.17.0"
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter
+      description: Brand and model, and its USB ID if you know it (Windows Device Manager → Details → Hardware Ids; Linux `lsusb`).
+      placeholder: "BrosTrend AC1200 AC3L, 0bda:b812"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 24H2 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: input
+    id: port
+    attributes:
+      label: USB port
+      description: USB 2 or 3, rear motherboard port or front panel / hub / extension, and the CPU or chipset maker (Intel, AMD).
+      placeholder: "USB 3, rear motherboard port, AMD"
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: What you tried, what you saw, any dropouts in the picture or status messages.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: File → Open log folder, then attach `FPV-PitScope.log` (or paste the last lines).
+      render: text

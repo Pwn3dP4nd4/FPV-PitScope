@@ -1,0 +1,61 @@
+name: Race day feedback
+description: You used it at a race or a session with friends. How did the channels, race tracking and report go?
+title: "[Race day] "
+labels: ["race-day"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the feedback we want most: how the app behaves with real pilots, real WiFi and real heats.
+        English or Spanish, both welcome.
+  - type: input
+    id: version
+    attributes:
+      label: FPV-PitScope version
+      description: Help → About.
+      placeholder: "0.17.0"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: The session
+      description: Pilots per heat, analog and/or HDZero, bands you used, indoor or outdoor, how much WiFi around.
+      placeholder: "4-pilot heats, analog, Raceband only, indoor hall with lots of WiFi"
+    validations:
+      required: true
+  - type: dropdown
+    id: channels
+    attributes:
+      label: Did the recommended channels work?
+      options:
+        - "Yes, we used them as suggested"
+        - "Mostly, we changed one or two"
+        - "No, we picked our own"
+        - "We didn't use the recommendation"
+  - type: dropdown
+    id: changes
+    attributes:
+      label: Channel changes for the next heat
+      description: After a heat, it may suggest moving a pilot (R3 → F3).
+      options:
+        - "Useful, we applied them"
+        - "Shown, but we didn't trust them"
+        - "Too many / too few suggestions"
+        - "None were suggested"
+        - "Didn't use race tracking"
+  - type: textarea
+    id: report
+    attributes:
+      label: The race report
+      description: What helped, what was missing (lap data? printable? other?), what was confusing.
+  - type: textarea
+    id: anything
+    attributes:
+      label: Anything else
+      description: What would make you bring a laptop to the field for this? Screenshots welcome.
+  - type: markdown
+    attributes:
+      value: |
+        If you attach a race report, rename the pilots first if they don't want their names public, and check that
+        the video pictures don't show names in the OSD.

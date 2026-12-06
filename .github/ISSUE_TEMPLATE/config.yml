@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ideas and questions
+    url: https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions
+    about: Feature ideas, "how do I...?" and general chat. English or Spanish.
+  - name: Phone, Meta Quest or dual-antenna HDZero
+    url: https://github.com/gilankpam/kepyur
+    about: That's kepyur, the project this app is based on.
