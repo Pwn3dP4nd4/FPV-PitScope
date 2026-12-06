@@ -361,82 +361,6 @@ int main() {
               "intruso intermitente (no esta en el ultimo barrido): tampoco pegado a el");
     }
     {
-        // tras mover a R3: su piloto sigue unos barridos en 5732 hasta que aterriza y cambia. Esa senal es la suya
-        // (el canal que deja, leaving()), no una ajena: ni intruso de nadie ni su piloto en el canal nuevo
-        race::Monitor m;
-        m.start(kRace);
-        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
-        bool landed = false;
-        double to_mhz = 0;
-        const Scene scene = [&](int, auto &b, auto &now, auto &) {
-            fly(b, now, 5658, 25);
-            fly(b, now, landed ? to_mhz : 5732, 25);
-            fly(b, now, 5843, 25);
-            fly(b, now, 5917, 25);
-            add_block(b, 5748 - 8, 5748 + 8, 22, 22, 1);
-            now.push_back(intruder);
-        };
-        run(m, 12, scene);
-        const auto mv = m.suggest(raceband(), {});
-        check(mv && mv->from == 1, "tras mover: hay recomendacion para R3");
-        if (mv) {
-            m.moved(mv->from, mv->to);
-            to_mhz = mv->to.mhz;
-            run(m, 5, scene);  // aun en 5732
-            const auto &h = m.health()[1];
-            bool none = true;
-            for (size_t i = 0; i < m.health().size(); i++)
-                if (i != 1) none = none && m.health()[i].intruders == 0;
-            std::printf("  tras mover R3 a %s: dejando %zu canal(es), visto %d en el nuevo\n", mv->to.name.c_str(),
-                        m.leaving().size(), h.seen);
-            check(m.leaving().size() == 1 && m.leaving()[0].name == "R3" && h.seen == 0 && none,
-                  "el canal que deja: su senal es suya (no intruso), no la de su canal nuevo");
-            landed = true;
-            run(m, 4, scene);  // ya en el nuevo
-            check(m.leaving().empty() && m.health()[1].seen == 4,
-                  "cuando ya no se le ve en el canal viejo, se olvida; en el nuevo se le ve");
-        } else {
-            check(false, "el canal que deja: su senal es suya (no intruso), no la de su canal nuevo");
-            check(false, "cuando ya no se le ve en el canal viejo, se olvida; en el nuevo se le ve");
-        }
-    }
-    {
-        // la sugerencia no cambia de un barrido a otro por poco: R2 y R5 casi empatan (ruido de 3 dB que va de uno
-        // a otro cada barrido). Sin la anterior cambia; pasandole la anterior (prev), se queda
-        race::Monitor m;
-        m.start(kRace);
-        const Signal intruder{5748, 0, VideoSystem::Analog, "", 15};
-        int sweep = 0;
-        const Scene scene = [&](int, auto &b, auto &now, auto &) {
-            four(b, now);
-            add_block(b, 5748 - 8, 5748 + 8, 22, 22, 1);
-            now.push_back(intruder);
-            add_block(b, 5880 - 10, 5880 + 10, 8, 9, 1);  // R7 sucio: fuera
-            if (sweep++ % 2) add_block(b, 5695 - 10, 5695 + 10, 3, 4, 1);
-            else add_block(b, 5806 - 10, 5806 + 10, 3, 4, 1);
-        };
-        run(m, 12, scene);
-        std::vector<std::string> bare, kept;
-        std::optional<race::Move> prev;
-        for (int k = 0; k < 6; k++) {
-            run(m, 1, scene);
-            const auto a = m.suggest(raceband(), {});
-            const auto b = m.suggest(raceband(), {}, prev ? &*prev : nullptr);
-            bare.push_back(a ? a->to.name : "-");
-            kept.push_back(b ? b->to.name : "-");
-            if (b) prev = b;
-        }
-        std::string sa, sb;
-        for (const auto &x : bare) sa += x + " ";
-        for (const auto &x : kept) sb += x + " ";
-        std::printf("  casi empate R2/R5: sin prev %s| con prev %s\n", sa.c_str(), sb.c_str());
-        bool flips = false, same = kept[0] != "-";
-        for (size_t k = 1; k < bare.size(); k++) flips = flips || bare[k] != bare[k - 1];
-        for (const auto &x : kept) same = same && x == kept[0];
-        check(flips, "(sin prev, la sugerencia cambia entre R2 y R5)");
-        check(same, "con la anterior, la sugerencia se mantiene");
-    }
-    {
         // dos con problemas a la vez: intruso en R3 (5748) y otro en R8 (5900). Una recomendacion por canal, y los
         // canales nuevos compatibles entre si (no los dos al mismo sitio), con los demas fijados y con los intrusos
         race::Monitor m;
@@ -677,67 +601,17 @@ int main() {
         check(race::present(kRace, two) == 2, "present: otro sistema o lejos de los fijados no cuenta");
     }
     {
-        // el canal que deja un piloto movido no se le da a otro mientras su piloto sigue ahi (aun no ha aterrizado):
-        // su senal cuenta como suya y esta quitada del espectro, asi que el canal se veria libre y limpio
+        // una mejora por debajo de kMoveMinGainDb no da cambio de canal. Un intruso encima de R1 en 2 de 16
+        // barridos: penalizacion ~ 20 * 2/16 = 2.5 dB
         race::Monitor m;
         m.start({R1, R8});
-        // encima de R8
-        const auto intruder = [](auto &now) { now.push_back(Signal{5920, 0, VideoSystem::Analog, "", 15}); };
-        run(m, 12, [&](int, auto &b, auto &now, auto &) {
+        run(m, 16, [](int sw, auto &b, auto &now, auto &) {
             fly(b, now, R1.mhz, 25);
             fly(b, now, R8.mhz, 25);
-            intruder(now);
+            if (sw < 2) now.push_back(Signal{5661, 0, VideoSystem::Analog, "", 15});  // encima de R1 (no el suyo)
         });
-        m.moved(0, R3);  // A: R1 -> R3, pero sigue en R1 hasta que aterrice
-        run(m, 5, [&](int, auto &b, auto &now, auto &) {
-            fly(b, now, R1.mhz, 25);
-            fly(b, now, R8.mhz, 25);
-            intruder(now);
-        });
-        const std::vector<Candidate> cands{R1, R3, R8};
-        bool onOld = false;
-        for (const auto &mv : m.suggest_all(cands, {})) onOld = onOld || std::fabs(mv.to.mhz - R1.mhz) < 25;
-        check(m.leaving().size() == 1 && !onOld, "canal que deja un movido: no se le da a otro mientras sigue ahi");
-        run(m, 5, [&](int, auto &b, auto &now, auto &) {  // ya ha cambiado: R1 libre de verdad
-            fly(b, now, R3.mhz, 25);
-            fly(b, now, R8.mhz, 25);
-            intruder(now);
-        });
-        const auto all = m.suggest_all(cands, {});
-        check(m.leaving().empty() && all.size() == 1 && all[0].to.name == "R1",
-              "cuando ya ha cambiado, su canal viejo vuelve a estar libre");
-    }
-    {
-        // margen: con la mejora rondando kMoveMinGainDb, una recomendacion no aparece y desaparece de un barrido a
-        // otro. Un intruso encima de R1 en 2 de 16 barridos: penalizacion ~ 20 * 2/16 = 2.5 dB, entre kMoveKeepGainDb
-        // y kMoveMinGainDb
-        const auto scene = [](int k) {
-            return [k](int sw, auto &b, auto &now, auto &) {
-                fly(b, now, R1.mhz, 25);
-                fly(b, now, R8.mhz, 25);
-                // encima de R1 (no el suyo: mas lejos)
-                if (sw < k) now.push_back(Signal{5661, 0, VideoSystem::Analog, "", 15});
-            };
-        };
-        const std::vector<Candidate> cands{R1, R3, R8};
-        race::Monitor m;
-        m.start({R1, R8});
-        run(m, 16, scene(2));
-        const auto fresh = m.suggest_all(cands, {});
-        race::Move shown;
-        shown.from = 0;
-        shown.to = R3;
-        const auto kept = m.suggest_all(cands, {}, {shown});
-        std::printf("    R1: penalizacion %.2f dB; nueva %zu, mantenida %zu (%.2f dB)\n", m.health()[0].penalty,
-                    fresh.size(), kept.size(), kept.empty() ? 0.f : kept[0].gain_db);
-        check(fresh.empty(), "mejora entre kMoveKeepGainDb y kMoveMinGainDb: no sale una recomendacion nueva");
-        check(kept.size() == 1 && kept[0].to.name == "R3" && kept[0].gain_db >= race::kMoveKeepGainDb &&
-                  kept[0].gain_db < race::kMoveMinGainDb,
-              "la misma mejora con la recomendacion ya mostrada: se mantiene");
-        race::Monitor low;
-        low.start({R1, R8});
-        run(low, 20, scene(1));  // ~1 dB: por debajo de kMoveKeepGainDb
-        check(low.suggest_all(cands, {}, {shown}).empty(), "por debajo de kMoveKeepGainDb se quita");
+        std::printf("    R1: penalizacion %.2f dB\n", m.health()[0].penalty);
+        check(m.suggest_all({R1, R3, R8}, {}).empty(), "mejora por debajo de kMoveMinGainDb: no hay cambio de canal");
     }
     {
         // mis pilotos (marcados, sin canal fijado) que ya estan en un canal recomendado: mismo sistema y cerca

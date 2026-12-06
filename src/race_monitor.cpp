@@ -66,8 +66,6 @@ void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     last_bins_.clear();
     foreign_.clear();
     recent_.clear();
-    leaving_.clear();
-    leaving_ch_.clear();
     wifi_.clear();
     sweeps_ = 0;
 }
@@ -79,7 +77,7 @@ void Monitor::reset(size_t i) {
     snr_[i].clear();
     first_[i] = last_[i] = -1;
     cost_sum_[i] = 0;
-    held_[i].reset();  // lo que deja en el canal viejo lo lleva leaving_
+    held_[i].reset();
 }
 
 std::vector<int> Monitor::match_pilots(const std::vector<advisor::Signal> &now) const {
@@ -110,20 +108,6 @@ std::vector<bool> Monitor::own_signals(const std::vector<advisor::Signal> &now, 
     std::vector<bool> own(now.size(), false);
     for (int p : pilot)
         if (p >= 0) own[p] = true;
-    // un piloto movido que aun esta en su canal viejo: tambien es propio (ni intruso ni ajeno)
-    for (auto &l : leaving_)
-        for (size_t s = 0; s < now.size(); s++)
-            if (!own[s] && matches(now[s], l.ch)) {
-                own[s] = true;
-                l.seen = sweeps_;
-            }
-    leaving_.erase(std::remove_if(leaving_.begin(), leaving_.end(),
-                                  [&](const Leaving &l) {
-                                      return sweeps_ - l.seen >= kLeaveSweeps || sweeps_ - l.since >= kLeaveMaxSweeps;
-                                  }),
-                   leaving_.end());
-    leaving_ch_.clear();
-    for (const auto &l : leaving_) leaving_ch_.push_back(l.ch);
     return own;
 }
 
@@ -234,12 +218,8 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const 
 
 void Monitor::moved(int i, const advisor::Candidate &c) {
     if (i < 0 || i >= static_cast<int>(health_.size())) return;
-    const advisor::Candidate old = health_[i].ch;
     reset(static_cast<size_t>(i));
     health_[i].ch = c;
-    if (old.hdzero == c.hdzero && std::fabs(old.mhz - c.mhz) < kMatchMhz) return;  // el mismo canal (otro ancho)
-    leaving_.push_back({old, sweeps_, sweeps_});
-    leaving_ch_.push_back(old);
 }
 
 int present(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now) {
@@ -279,7 +259,7 @@ int Monitor::worst() const {
     return w;
 }
 
-std::vector<int> Monitor::move_order(const std::vector<Move> &prev) const {
+std::vector<int> Monitor::move_order() const {
     // De peor a mejor video: mover a un piloto en plena carrera tiene un coste (aterrizar, cambiar el VTX), asi que
     // no se busca el reparto optimo sino arreglar a los que lo estan pasando peor, uno a uno
     std::vector<int> order;
@@ -287,15 +267,7 @@ std::vector<int> Monitor::move_order(const std::vector<Move> &prev) const {
         if (health_[i].seen > 0) order.push_back(static_cast<int>(i));
     std::stable_sort(order.begin(), order.end(),
                      [&](int a, int b) { return health_[a].quality < health_[b].quality; });
-    // los de las recomendaciones anteriores, primero (en su orden): que no salten por poco
-    std::vector<int> first;
-    for (const auto &pv : prev)
-        if (std::find(order.begin(), order.end(), pv.from) != order.end() &&
-            std::find(first.begin(), first.end(), pv.from) == first.end())
-            first.push_back(pv.from);
-    for (int i : order)
-        if (std::find(first.begin(), first.end(), i) == first.end()) first.push_back(i);
-    return first;
+    return order;
 }
 
 std::vector<advisor::Candidate> Monitor::free_channels(const ChannelHealth &h,
@@ -311,9 +283,6 @@ std::vector<advisor::Candidate> Monitor::free_channels(const ChannelHealth &h,
             const advisor::Candidate fc{f.name, f.mhz, f.digital(), f.digital() ? f.bw_mhz : 0};
             ok = ok && std::fabs(f.mhz - c.mhz) >= advisor::min_spacing(fc, c);
         }
-        // ni los que acaba de dejar un piloto movido: hasta que aterrice y cambie sigue emitiendo ahi (su senal
-        // cuenta como suya y esta quitada del espectro: el canal se veria libre y limpio)
-        for (const auto &l : leaving_ch_) ok = ok && std::fabs(l.mhz - c.mhz) >= advisor::min_spacing(l, c);
         if (ok) cand.push_back(c);
     }
     return cand;
@@ -321,22 +290,19 @@ std::vector<advisor::Candidate> Monitor::free_channels(const ChannelHealth &h,
 
 std::optional<Move> Monitor::suggest_for(int i, const std::vector<advisor::Candidate> &chans,
                                          const std::vector<advisor::Candidate> &cand,
-                                         const std::vector<advisor::Signal> &foreign,
-                                         const std::vector<Move> &prev) const {
+                                         const std::vector<advisor::Signal> &foreign) const {
     const ChannelHealth &h = health_[i];
     std::vector<advisor::Candidate> others;
     for (size_t j = 0; j < chans.size(); j++)
         if (static_cast<int>(j) != i) others.push_back(chans[j]);
     // lo que se gana: lo atribuible a su canal actual (interferencia e intrusos) contra el coste del nuevo. La
     // SNR baja y los cortes no entran: con el canal limpio no se arreglan cambiando de canal
-    Choice c;
-    if (const auto best = best_channel(h.ch, others, cand, foreign)) c = Choice{best->ch, h.penalty - best->cost};
-    keep_previous(i, others, cand, foreign, prev, c);
-    if (c.gain < (c.kept ? kMoveKeepGainDb : kMoveMinGainDb)) return std::nullopt;
+    const auto best = best_channel(h.ch, others, cand, foreign);
+    if (!best || h.penalty - best->cost < kMoveMinGainDb) return std::nullopt;
     Move mv;
     mv.from = i;
-    mv.to = c.to;
-    mv.gain_db = c.gain;
+    mv.to = best->ch;
+    mv.gain_db = h.penalty - best->cost;
     mv.cause = static_cast<float>(h.intruders) / static_cast<float>(h.sweeps) > 0.2f ? Cause::Intruder
                                                                                        : Cause::Interference;
     return mv;
@@ -371,26 +337,8 @@ std::optional<advisor::Rating> Monitor::best_channel(const advisor::Candidate &f
     return best->r;
 }
 
-// la recomendacion anterior para el fijado i se mantiene si sigue valiendo (con menos mejora que para salir:
-// kMoveKeepGainDb) y la nueva (c) no es claramente mejor
-void Monitor::keep_previous(int i, const std::vector<advisor::Candidate> &others,
-                            const std::vector<advisor::Candidate> &cand,
-                            const std::vector<advisor::Signal> &foreign, const std::vector<Move> &prev,
-                            Choice &c) const {
-    const ChannelHealth &h = health_[i];
-    const auto pv = std::find_if(prev.begin(), prev.end(), [&](const Move &m) { return m.from == i; });
-    if (pv == prev.end()) return;
-    const advisor::Candidate *pc = nullptr;
-    for (const auto &ch : cand)
-        if (ch.name == pv->to.name && ch.hdzero == pv->to.hdzero) pc = &ch;
-    if (!pc || !fits(*pc, h.ch, others)) return;
-    const float pg = h.penalty - advisor::rate(*pc, last_bins_, foreign, wifi_).cost;
-    if (pg >= kMoveKeepGainDb && c.gain < pg + kMoveMinGainDb) c = Choice{*pc, pg, true};
-}
-
 std::vector<Move> Monitor::suggest_all(const std::vector<advisor::Candidate> &analog,
-                                       const std::vector<advisor::Candidate> &hdzero,
-                                       const std::vector<Move> &prev) const {
+                                       const std::vector<advisor::Candidate> &hdzero) const {
     // cada recomendacion cuenta con las anteriores ya aplicadas (sus canales nuevos), para que se puedan aplicar
     // todas a la vez
     std::vector<advisor::Candidate> chans;  // el reparto con las recomendaciones de este bucle aplicadas
@@ -398,12 +346,12 @@ std::vector<Move> Monitor::suggest_all(const std::vector<advisor::Candidate> &an
     std::vector<advisor::Signal> foreign;   // las ajenas recordadas: ocupadas y a guardar separacion con ellas
     for (const auto &r : recent_) foreign.push_back(r.s);
     std::vector<Move> out;
-    for (int i : move_order(prev)) {
+    for (int i : move_order()) {
         const ChannelHealth &h = health_[i];
         if (h.sweeps < kMinSweeps) continue;
         const auto cand = free_channels(h, h.ch.hdzero ? hdzero : analog, foreign);
         if (cand.empty()) continue;
-        const auto mv = suggest_for(i, chans, cand, foreign, prev);
+        const auto mv = suggest_for(i, chans, cand, foreign);
         if (!mv) continue;
         out.push_back(*mv);
         chans[i] = mv->to;
@@ -412,8 +360,8 @@ std::vector<Move> Monitor::suggest_all(const std::vector<advisor::Candidate> &an
 }
 
 std::optional<Move> Monitor::suggest(const std::vector<advisor::Candidate> &analog,
-                                     const std::vector<advisor::Candidate> &hdzero, const Move *prev) const {
-    const auto all = suggest_all(analog, hdzero, prev ? std::vector<Move>{*prev} : std::vector<Move>{});
+                                     const std::vector<advisor::Candidate> &hdzero) const {
+    const auto all = suggest_all(analog, hdzero);
     if (all.empty()) return std::nullopt;
     return all.front();
 }
