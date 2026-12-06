@@ -311,11 +311,6 @@ void RaceHistory::addDropout(int sweep, int pilot) {
     pushEvent(e);
 }
 
-void RaceHistory::pilotMoved(int pilot, const QString &channel) {
-    if (!races_.isEmpty() && pilot >= 0 && pilot < races_.back().pilots.size())
-        races_.back().pilots[pilot].channels << channel;
-}
-
 void RaceHistory::clear(bool keepCurrent) {
     events_.clear();
     // la carrera en marcha sigue (sus eventos nuevos van a la misma); las ya terminadas se olvidan

@@ -176,6 +176,18 @@
         <translation>Historial</translation>
     </message>
     <message>
+        <source>For the next race: %1. Tell the pilots, then Apply.</source>
+        <translation>Para la próxima carrera: %1. Díselo a los pilotos y pulsa Aplicar.</translation>
+    </message>
+    <message>
+        <source>No change needed for the next race: no pilot would clearly do better on another free channel.</source>
+        <translation>No hace falta ningún cambio para la próxima carrera: ningún piloto estaría claramente mejor en otro canal libre.</translation>
+    </message>
+    <message>
+        <source>Pinned for the next race.</source>
+        <translation>Fijado para la próxima carrera.</translation>
+    </message>
+    <message>
         <source>Apply</source>
         <translation>Aplicar</translation>
     </message>
@@ -366,6 +378,10 @@
         <source>History (%1)</source>
         <translation>Historial (%1)</translation>
     </message>
+    <message>
+        <source>Channel problem</source>
+        <translation>Problema del canal</translation>
+    </message>
     <message numerus="yes">
         <source>Press the button before the start: tracking starts by itself when %n pilot(s) are on their pinned channels.</source>
         <translation>
@@ -380,6 +396,10 @@
     <message>
         <source>Start the analysis, then press Start race when the race starts.</source>
         <translation>Empieza el análisis y pulsa Empezar la carrera en la salida.</translation>
+    </message>
+    <message>
+        <source>For the next race: %1</source>
+        <translation>Para la próxima carrera: %1</translation>
     </message>
     <message>
         <source>not seen</source>
@@ -418,6 +438,10 @@
         <translation>Bien</translation>
     </message>
     <message>
+        <source>Which channel to change it to comes when the race stops, for the next one.</source>
+        <translation>A qué canal cambiarlo se dice al parar la carrera, para la siguiente.</translation>
+    </message>
+    <message>
         <source>The worst video so far</source>
         <translation>El peor vídeo hasta ahora</translation>
     </message>
@@ -448,20 +472,8 @@
         </translation>
     </message>
     <message>
-        <source>Change: %1. Tell the pilots, then Apply.</source>
-        <translation>Cambiar: %1. Díselo a los pilotos y pulsa Aplicar.</translation>
-    </message>
-    <message>
-        <source>No change needed: no pilot would clearly do better on another free channel.</source>
-        <translation>No hace falta cambiar nada: a ningún piloto le iría claramente mejor en otro canal libre.</translation>
-    </message>
-    <message>
         <source>Moved to %1 (%2 MHz)</source>
         <translation>Movido a %1 (%2 MHz)</translation>
-    </message>
-    <message>
-        <source>Applied: its tracking starts again on the new channel.</source>
-        <translation>Aplicado: su seguimiento vuelve a empezar en el canal nuevo.</translation>
     </message>
     <message>
         <source>%1 is on the air here: taken as yours (if it is not, unpin this channel)</source>
@@ -2244,21 +2256,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Desde su última SNR medida antes (los pilotos se miden cada ~14 s) hasta el barrido que lo vuelve a ver. Menos de 30 s sin verlo no cuenta.</translation>
     </message>
     <message>
-        <source>Moved to %1.</source>
-        <translation>Se movió a %1.</translation>
-    </message>
-    <message>
-        <source>Not applied.</source>
-        <translation>No se aplicó.</translation>
-    </message>
-    <message numerus="yes">
-        <source>Recommended to move %n time(s) (to %1).</source>
-        <translation>
-            <numerusform>Se recomendó moverlo %n vez (a %1).</numerusform>
-            <numerusform>Se recomendó moverlo %n veces (a %1).</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>SNR %1 / %2 dB · quality %3 dB · %4 of %5 sweeps without it (%6 %) · intruders %7 % · interference %8 dB</source>
         <translation>SNR %1 / %2 dB · calidad %3 dB · %4 de %5 barridos sin verlo (%6 %) · intrusos %7 % · interferencia %8 dB</translation>
     </message>
@@ -2317,13 +2314,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <source>Events (%1)</source>
         <translation>Eventos (%1)</translation>
     </message>
-    <message numerus="yes">
-        <source>%1 of %n recommended</source>
-        <translation>
-            <numerusform>%1 de %n recomendado</numerusform>
-            <numerusform>%1 de %n recomendados</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Worst video</source>
         <translation>Peor vídeo</translation>
@@ -2331,10 +2321,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Weak video episodes</source>
         <translation>Empeoramientos del vídeo</translation>
-    </message>
-    <message>
-        <source>Channel changes</source>
-        <translation>Cambios de canal</translation>
     </message>
     <message>
         <source>No trouble</source>
@@ -2364,10 +2350,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <source>Race %1 · %2</source>
         <translation>Carrera %1 · %2</translation>
     </message>
-    <message>
-        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey band: its pilot not seen; orange dots: someone else on its channel; blue: channel change.</source>
-        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; franja gris: no se ve a su piloto; puntos naranjas: alguien más en su canal; azul: cambio de canal.</translation>
-    </message>
     <message numerus="yes">
         <source>%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps</source>
         <translation>
@@ -2376,12 +2358,28 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         </translation>
     </message>
     <message>
+        <source>For the next race: move to %1.</source>
+        <translation>Para la próxima carrera: cambiarlo a %1.</translation>
+    </message>
+    <message>
+        <source>Applied.</source>
+        <translation>Aplicado.</translation>
+    </message>
+    <message>
         <source>Pilot %1 (%2) · %3 dB</source>
         <translation>Piloto %1 (%2) · %3 dB</translation>
     </message>
     <message>
+        <source>For the next race</source>
+        <translation>Para la próxima carrera</translation>
+    </message>
+    <message>
         <source> · no pilot seen after %1 (+%2)</source>
         <translation> · ningún piloto visto después de las %1 (+%2)</translation>
+    </message>
+    <message>
+        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey band: its pilot not seen; orange dots: someone else on its channel.</source>
+        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; franja gris: no se ve a su piloto; puntos naranjas: alguien más en su canal.</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>

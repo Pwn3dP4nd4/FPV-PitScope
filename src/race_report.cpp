@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QLocale>
+#include <QMap>
 
 #include <algorithm>
 #include <cmath>
@@ -70,7 +71,7 @@ svg.snr{width:100%;height:auto;display:block;margin:0 0 12px;font:11px "Segoe UI
 svg.snr .grid{stroke:#eef0f2}svg.snr .axis{fill:#8c959f}svg.snr .thr{stroke:#d1242f;stroke-dasharray:4 3}
 svg.snr .weak{fill:#fdecea}svg.snr polyline{fill:none;stroke:#1a5fb4;stroke-width:1.6;stroke-linejoin:round}
 svg.snr .gap{fill:#e6e8eb}svg.snr .intr{fill:#e8890c}
-svg.snr line.move{stroke:#1a5fb4;stroke-dasharray:2 3}svg.snr text.move{fill:#1a5fb4;font-weight:600}
+
 @media print{details{break-inside:avoid}#zoomed{display:none}}
 )";
 
@@ -295,21 +296,6 @@ QString drawSamples(const QVector<racerec::Sample> &ss, const Geometry &g) {
     return h;
 }
 
-// cada cambio de canal aplicado: una raya y su canal nuevo
-QString drawMoves(const Ctx &c, int pilot, const Geometry &g) {
-    QString h;
-    int k = 0;
-    for (const Event &e : c.events) {
-        if (e.race != c.race.no || e.pilot != pilot || e.kind != Ev::Applied) continue;
-        const QString to = c.race.pilots[pilot].channels.value(++k);
-        h += QStringLiteral("<line class=\"move\" x1=\"%1\" x2=\"%1\" y1=\"%2\" y2=\"%3\"/>"
-                            "<text class=\"move\" x=\"%4\" y=\"%5\">%6</text>")
-                 .arg(num(g.x(e.raceS)), num(Geometry::kTop), num(g.bottom()), num(g.x(e.raceS) + 3),
-                      num(Geometry::kTop - 3), esc(QStringLiteral("→ ") + to));
-    }
-    return h;
-}
-
 // nada si no se le ha medido la SNR nunca
 QString snrChart(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
     const QVector<racerec::Sample> &ss = c.race.pilots[pilot].samples;
@@ -327,12 +313,13 @@ QString snrChart(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
                .arg(Geometry::kH)
                .arg(esc(T::tr("SNR at each sweep"))) +
            drawEpisodes(c, pilot, g) + drawGaps(gaps, g) + drawAxes(g) + drawSamples(ss, g) +
-           drawMoves(c, pilot, g) +
            QStringLiteral("</svg>");
 }
 
 // lo que abarcan las graficas: hasta el ultimo barrido o evento
 double chartSpan(const racerec::Race &r, const QVector<const Event *> &all) {
+    // acabada, hasta su final: lo que se apunta despues (Aplicar, para la siguiente) no la alarga
+    if (r.end.isValid()) return std::max(1.0, r.start.msecsTo(r.end) / 1000.0);
     double s = 0;
     for (const Event *e : all) s = std::max(s, e->raceS);
     for (const auto &p : r.pilots)
@@ -360,22 +347,21 @@ QString dropoutBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps)
                        "it again. Under 30 s without it is not counted.")));
 }
 
-// las recomendaciones de moverlo (cada vez que se volvio a recomendar, aunque alternara entre canales) y si se
-// aplicaron: "Recommended to move 4 time(s) (to R3, R1). Not applied."; nada si no hubo ninguna
+// el cambio de canal para la carrera siguiente (Ev::Move, al parar) y si se aplico (Ev::Applied, al mismo canal):
+// "For the next race: move to R5. Applied."; nada si no hay ninguno
 QString movesLine(const Ctx &c, int pilot) {
-    int n = 0;
-    QStringList to;
-    for (const Event *e : raceEvents(c, pilot, false))
-        if (e->kind == Ev::Move) {
-            n++;
-            if (!e->to.isEmpty() && !to.contains(e->to)) to << e->to;
+    QString to;
+    bool applied = false;
+    for (const Event *e : raceEvents(c, pilot, false)) {
+        if (e->kind == Ev::Move && !e->to.isEmpty()) {
+            to = e->to;
+            applied = false;
         }
-    if (n == 0) return QString();
-    const QStringList chs = c.race.pilots[pilot].channels;
-    const QString done = chs.size() > 1 ? T::tr("Moved to %1.").arg(chs.mid(1).join(QStringLiteral(" → ")))
-                                        : T::tr("Not applied.");
-    return T::tr("Recommended to move %n time(s) (to %1).", nullptr, n).arg(to.join(QStringLiteral(", "))) +
-           QLatin1Char(' ') + done;
+        if (e->kind == Ev::Applied && !to.isEmpty() && e->to == to) applied = true;
+    }
+    if (to.isEmpty()) return QString();
+    return T::tr("For the next race: move to %1.").arg(to) +
+           (applied ? QLatin1Char(' ') + T::tr("Applied.") : QString());
 }
 
 // la ultima vez que se vio a su piloto (s desde el seguimiento, de sus muestras); -1 si nunca
@@ -457,15 +443,13 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     const racerec::Row *worst = nullptr;
     for (const auto &r : rows)
         if (!worst && r.pilot >= 0 && r.score() > 0 && r.rec && r.rec->health.seen > 0) worst = &r;
-    int shots = 0, changes = 0, moves = 0;
+    int shots = 0;
+    QMap<int, QString> moves;  // los cambios de canal para la carrera siguiente, por piloto: "R2 → R5"
     for (const Event *e : raceEvents(c, -1, true)) {
         shots += e->kind == Ev::Shot;
-        changes += e->kind == Ev::Applied;
-        moves += e->kind == Ev::Move;
+        if (e->kind == Ev::Move && !e->to.isEmpty()) moves[e->pilot] = e->channel + QStringLiteral(" → ") + e->to;
     }
-    // los cambios, de cuantos recomendados (medido: "0" en las 20 carreras del 5-12, con muchos recomendados)
-    const QString changesTxt = moves > 0 ? T::tr("%1 of %n recommended", nullptr, moves).arg(changes)
-                                         : QString::number(changes);
+    const QStringList next = moves.values();
     QStringList fine;
     for (const auto &r : rows)
         if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData() && gapsOf(c, r.pilot).isEmpty())
@@ -477,7 +461,7 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
                                           .arg(worst->rec->health.quality, 0, 'f', 0);
     return QStringLiteral("<div class=\"cards\">") + card(T::tr("Worst video"), worstTxt) +
            card(T::tr("Weak video episodes"), QString::number(shots)) +
-           card(T::tr("Channel changes"), changesTxt) +
+           card(T::tr("For the next race"), next.isEmpty() ? QStringLiteral("–") : next.join(QStringLiteral(", "))) +
            card(T::tr("No trouble"), fine.isEmpty() ? QStringLiteral("–") : fine.join(QStringLiteral(", "))) +
            QStringLiteral("</div>");
 }
@@ -573,8 +557,13 @@ QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &even
 
 QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     const QVector<const Event *> all = raceEvents(c, -1, true);
-    QDateTime end = c.race.start;  // el ultimo evento (van por cuando empiezan: un corte, antes)
-    for (const Event *e : all) end = std::max(end, e->when);
+    // acabada, su final (Aplicar, despues de parar, no la alarga); si no, el ultimo evento (van por cuando
+    // empiezan: un corte, antes)
+    QDateTime end = c.race.end;
+    if (!end.isValid()) {
+        end = c.race.start;
+        for (const Event *e : all) end = std::max(end, e->when);
+    }
     int sweeps = 0;
     for (const Event *e : all) sweeps = std::max(sweeps, e->sweep);
     QStringList first;
@@ -599,7 +588,7 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
         h += QStringLiteral("<p class=\"note\">%1</p>")
                  .arg(esc(T::tr("Charts: SNR at each sweep (dB) against the time from the start. The video is weak "
                                 "below the dashed line (%1 dB); red band: weak video; grey band: its pilot not "
-                                "seen; orange dots: someone else on its channel; blue: channel change.")
+                                "seen; orange dots: someone else on its channel.")
                               .arg(race::kLowSnrDb, 0, 'f', 0)));
     for (const auto &r : rows)
         if (r.pilot >= 0) h += pilotSection(c, r);

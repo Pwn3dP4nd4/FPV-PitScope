@@ -271,11 +271,12 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
    leaves shows quickly.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
-   follows each pinned channel (SNR, dropouts, intruders, interference) and, per channel, says whether to move its
-   pilot and where (*R3 → F3*) when another free channel would clearly be better. It can start by itself when the
+   follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when
+   the race stops, it says which channel to give each pilot for the next race (*R3 → F3*) when another free channel
+   would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
    pilot's weak video and its dropouts. After the race, the *Report...* button makes a web page with an SNR chart per
-   pilot, its weak-video episodes and dropouts, the moves recommended and applied, and a day summary by channel; the
+   pilot, its weak-video episodes and dropouts, the channel changes for the next race, and a day summary by channel; the
    report and the data (CSV and pictures) can also be saved by themselves after each race
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 

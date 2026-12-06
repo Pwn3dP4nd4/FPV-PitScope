@@ -337,15 +337,19 @@ int main(int argc, char **argv) {
               "por piloto: el que mas problemas ha tenido (R3) y los que ninguno (R1)");
         check(s.filter(QStringLiteral("(race 1)")).size() == s.size(), "primera carrera: todo en la carrera 1");
         {
-            // los eventos del elegido (R3, el primero): los graves abiertos, la informacion cerrada, sin eventos atenuado
+            // los eventos del elegido (R3, el primero): el problema de su canal en graves (abierto), a donde cambiarlo
+            // para la carrera siguiente en cambios de canal, la informacion cerrada, sin eventos atenuado
             const QStringList e = drive::pilotEvents(w);
-            check(e.size() == 7 && e[0].startsWith(QStringLiteral("Race 1 · Pilot 2 (R3): SNR ")) &&
-                      e[1] == QStringLiteral("Serious (1) [+]") && e[2].startsWith(QStringLiteral("  → E8 ")) &&
+            for (const QString &l : e) std::printf("    %s\n", qUtf8Printable(l.left(120)));
+            check(e.size() == 8 && e[0].startsWith(QStringLiteral("Race 1 · Pilot 2 (R3): SNR ")) &&
+                      e[1] == QStringLiteral("Serious (1) [+]") &&
+                      e[2].startsWith(QStringLiteral("  Channel problem ")) &&
                       e[2].contains(QStringLiteral("| +0:00 | Someone else is transmitting on top of it.")) &&
-                      e[3] == QStringLiteral("Warnings (0) [-]") && e[4] == QStringLiteral("Channel changes (0) [-]") &&
-                      e[5] == QStringLiteral("Information (1) [-]") &&
-                      e[6].startsWith(QStringLiteral("  Summary (worst video) | +0:00 | SNR ")),
-                  "eventos de R3: el intruso en graves (abierto), el resumen en informacion (cerrado)");
+                      e[3] == QStringLiteral("Warnings (0) [-]") && e[4] == QStringLiteral("Channel changes (1) [+]") &&
+                      e[5].startsWith(QStringLiteral("  For the next race: → E8 ")) &&
+                      e[6] == QStringLiteral("Information (1) [-]") &&
+                      e[7].startsWith(QStringLiteral("  Summary (worst video) | +0:00 | SNR ")),
+                  "eventos de R3: el problema en graves (abierto), el cambio para la siguiente, el resumen (cerrado)");
         }
         drive::setEventGroupOpen(w, 0, false);  // a mano: graves cerrado, informacion abierta
         drive::setEventGroupOpen(w, 3, true);
@@ -362,8 +366,8 @@ int main(int argc, char **argv) {
         {
             // rehecho en cada barrido de la segunda carrera: el mismo piloto conserva lo abierto y cerrado a mano
             const QStringList e = drive::pilotEvents(w);
-            check(e.size() == 7 && e[1] == QStringLiteral("Serious (1) [-]") &&
-                      e[5] == QStringLiteral("Information (1) [+]"),
+            check(e.size() == 8 && e[1] == QStringLiteral("Serious (1) [-]") &&
+                      e[6] == QStringLiteral("Information (1) [+]"),
                   "eventos de R3 rehechos: los grupos se quedan como los dejo el usuario");
             auto *pilots = drive::find<QTreeWidget>(&w, "historyPilots");
             pilots->setCurrentItem(pilots->topLevelItem(1));  // otro piloto: R3 en la segunda carrera
@@ -374,8 +378,8 @@ int main(int argc, char **argv) {
                   "otro piloto (R3, carrera 2, nunca visto): grupos vacios y cerrados");
             pilots->setCurrentItem(pilots->topLevelItem(0));  // y de vuelta a R3: como al principio
             const QStringList back = drive::pilotEvents(w);
-            check(back.size() == 7 && back[1] == QStringLiteral("Serious (1) [+]") &&
-                      back[5] == QStringLiteral("Information (1) [-]"),
+            check(back.size() == 8 && back[1] == QStringLiteral("Serious (1) [+]") &&
+                      back[6] == QStringLiteral("Information (1) [-]"),
                   "de vuelta a R3: sus grupos como al principio (graves abiertos)");
         }
     }
@@ -956,8 +960,9 @@ int main(int argc, char **argv) {
               "texto: el video flojo, con su peor momento");
     }
     {
-        // lo que hay que hacer ("pulsa Aplicar") va en la ayuda de la tabla de carrera, en vivo; el Historial (y el
-        // informe, despues de la carrera) se queda con el por que (medido: cada recomendacion del informe lo repetia)
+        // los cambios de canal son para la carrera siguiente, no en plena carrera: mover a un piloto en el aire no
+        // tiene sentido, y recalcularlo en cada barrido alternaba "-> R6 +3 dB" y "sin canal mejor" (medido: el 5-12,
+        // R8 cuatro veces en 3 min). En carrera se dice que el canal tiene un problema; al parar, a donde cambiarlo
         QTemporaryDir out;  // su informe, al parar
         appSettings().setValue("history/autosaveDir", out.path());
         FakeBackend b;
@@ -969,27 +974,43 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 12; k++)
             emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(kR3), pilot(5748, 18)}));  // ajeno, encima de R3
         const auto *table = drive::find<QTreeWidget>(&w, "raceTable");
-        QString tip;
-        for (int i = 0; i < table->topLevelItemCount(); i++) {
-            const QTreeWidgetItem *row = table->topLevelItem(i);
-            if (row->text(7).startsWith(QStringLiteral("→"))) tip = row->toolTip(7);
-        }
-        const QString moved = drive::history(w).filter(QStringLiteral("→")).value(0);
-        const QString line = drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral(": →")).value(0);
-        std::printf("    ayuda: %s\n    historial: %s\n", qUtf8Printable(tip), qUtf8Printable(line.left(160)));
-        check(tip.contains(QStringLiteral("Tell the pilot, then Apply")), "mover: la ayuda de la tabla dice que hacer");
-        check(!moved.isEmpty() && line.contains(QStringLiteral("Someone else is transmitting on top of it.")) &&
-                  !line.contains(QStringLiteral("Apply")),
-              "mover: en el Historial, el por que, sin la instruccion de la tabla");
+        const auto *apply = drive::find<QPushButton>(&w, "apply");
+        const auto rowOf = [&](const char *ch) -> const QTreeWidgetItem * {
+            for (int i = 0; i < table->topLevelItemCount(); i++)
+                if (table->topLevelItem(i)->text(0) == QLatin1String(ch)) return table->topLevelItem(i);
+            return nullptr;
+        };
+        const QTreeWidgetItem *r3 = rowOf("R3");
+        std::printf("    en carrera: %s | %s\n", r3 ? qUtf8Printable(r3->text(7)) : "-",
+                    r3 ? qUtf8Printable(r3->toolTip(7)) : "-");
+        check(r3 && r3->text(7) == QStringLiteral("Channel problem") &&
+                  r3->toolTip(7).startsWith(QStringLiteral("Someone else is transmitting on top of it.")),
+              "en carrera: el canal tiene un problema (y por que), sin a donde moverlo");
+        check(apply->isHidden() && drive::history(w).filter(QStringLiteral("→")).isEmpty(),
+              "en carrera: ni Aplicar ni recomendaciones de mover en el Historial");
         drive::setRace(w, false);
-        // el informe: a que canal se recomendo moverlo y que no se hizo
+        r3 = rowOf("R3");
+        const QString next = r3 ? r3->text(7) : QString();
+        const QString to = next.section(QLatin1Char(' '), 1, 1);  // "→ R8  (5917 MHz, +16 dB)" -> "R8"
+        const QString advice = drive::find<QLabel>(&w, "raceAdvice")->text();
+        std::printf("    al parar: %s | %s\n", qUtf8Printable(next), qUtf8Printable(advice));
+        check(next.startsWith(QStringLiteral("→ ")) && !to.isEmpty() && !apply->isHidden() &&
+                  advice.startsWith(QStringLiteral("For the next race: ")),
+              "al parar: a donde cambiarlo para la carrera siguiente, con Aplicar");
+        const QString ev = drive::history(w).filter(QStringLiteral("For the next race")).value(0);
+        check(ev.contains(QStringLiteral("→ ") + to) &&
+                  drive::pilotSummary(w).filter(QStringLiteral("R3:")).value(0).contains(QStringLiteral("1 changes")),
+              "al parar: en el Historial, como cambio de canal para la siguiente");
         QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("html")).value(0)));
         const QString rep = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
-        const QString to = moved.section(QLatin1Char(' '), 1, 1);  // "→ R8  (5917 MHz...)" -> "R8"
-        std::printf("    destino: %s\n", qUtf8Printable(to));
-        check(!to.isEmpty() &&
-                  rep.contains(QStringLiteral("Recommended to move 1 time(s) (to %1). Not applied.").arg(to)),
-              "mover: el informe dice a donde se recomendo moverlo y que no se hizo");
+        check(rep.contains(QStringLiteral("For the next race: move to %1.").arg(to)),
+              "al parar: el informe autoguardado dice a donde cambiarlo para la siguiente");
+        drive::apply(w);
+        const QString pins =
+            drive::answer(w).remove(QRegularExpression(QStringLiteral("<[^>]*>"))).remove(QStringLiteral("&nbsp;"));
+        std::printf("    tras aplicar: %s\n", qUtf8Printable(pins.left(120)));
+        check(pins.contains(QStringLiteral("Pinned: R1, %1.").arg(to)) && apply->isHidden(),
+              "Aplicar, con la carrera parada: fija el canal nuevo para la siguiente");
         appSettings().setValue("history/autosaveDir", reports.path());
     }
     {

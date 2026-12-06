@@ -40,11 +40,11 @@ QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS) {
 
 Cat category(Ev k) {
     switch (k) {
-    case Ev::Problem:
-    case Ev::Move: return Cat::Serious;
+    case Ev::Problem: return Cat::Serious;
     case Ev::Warn:
     case Ev::Shot:
     case Ev::Lost: return Cat::Warning;
+    case Ev::Move:  // para la carrera siguiente: un cambio de canal a hacer, no un problema (ese es Problem)
     case Ev::Applied: return Cat::Change;
     case Ev::Info:
     case Ev::Start:
