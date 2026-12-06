@@ -1038,6 +1038,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     v->addWidget(raceTable_, 1);
     auto *r = new QHBoxLayout;
     raceAdvice_ = new QLabel;
+    raceAdvice_->setObjectName(QStringLiteral("raceAdvice"));
     raceAdvice_->setWordWrap(true);
     raceAdvice_->setTextFormat(Qt::RichText);
     r->addWidget(raceAdvice_, 1);
@@ -2034,6 +2035,7 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
         } else {
             KP_LOGI("carrera: seguimiento parado tras %d barrido(s) (%s)", race_.sweeps(), qUtf8Printable(how));
             addSummary();
+            nextRaceMoves();
             addEvent(Ev::Info, QString(), tr("Race stopped"),
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
             history_->raceEnded();  // se guarda automaticamente, si se ha pedido
@@ -2316,7 +2318,7 @@ void ChannelAnalyzer::updateHistoryTab(int events) {
 }
 
 void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, bool &noBetter) const {
-    // recomendacion de este canal, de un vistazo: "-> F3", o por que no se mueve
+    // como va este canal, de un vistazo; parada la carrera, para la siguiente: "-> F3", o por que no se cambia
     const race::ChannelHealth &h = race_.health()[i];
     const QColor &red = kBadColour, &orange = kWarnColour, &green = kGoodColour;
     rec.clear();
@@ -2325,31 +2327,33 @@ void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, 
     noBetter = false;
     for (const auto &m : moves_) {
         if (m.from != i) continue;
-        rec = QStringLiteral("→ %1  (%2 MHz, +%3 dB)")
-                  .arg(QString::fromStdString(m.to.name))
-                  .arg(m.to.mhz, 0, 'f', 0)
-                  .arg(m.gain_db, 0, 'f', 0);
+        rec = moveText(m);
         // solo el por que: lo que hay que hacer (Aplicar) lo pone la tabla en su ayuda (addRaceRow); al Historial y
-        // al informe, despues de la carrera, no les sirve
+        // al informe no les sirve
         tip = m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
                                                : tr("Interference or WiFi on its channel.");
         col = red;
         return;
     }
-    if (!raceOn_ || h.seen == 0 || h.sweeps < race::kMinSweeps) return;
+    if (h.seen == 0 || h.sweeps < race::kMinSweeps) return;
     // con el mismo margen que las recomendaciones (race::kMoveKeepGainDb): si ya lo decia, sigue mientras no baje de
     // ahi; si no, no alterna con OK por unas decimas
     const bool was = i < noBetter_.size() && noBetter_[i];
     if (h.penalty >= (was ? race::kMoveKeepGainDb : race::kMoveMinGainDb)) {
-        // su canal es el problema, pero no hay otro libre compatible claramente mejor
+        // su canal es el problema. En carrera, solo eso: a donde cambiarlo se decide al parar, para la siguiente
+        // (moves_); parada, no hay otro libre compatible claramente mejor
         noBetter = true;
-        rec = tr("No better free channel");
-        tip = (5.0 * h.intruders > h.sweeps ? tr("Someone else is transmitting on top of it.")
-                                            : tr("Interference or WiFi on its channel.")) +
-              QLatin1Char(' ') +
-              tr("No free channel compatible with the other pinned ones would be clearly better: unpin one "
-                 "or add bands.");
-        col = orange;
+        tip = 5.0 * h.intruders > h.sweeps ? tr("Someone else is transmitting on top of it.")
+                                           : tr("Interference or WiFi on its channel.");
+        if (raceOn_) {
+            rec = tr("Channel problem");
+            col = red;
+        } else {
+            rec = tr("No better free channel");
+            tip += QLatin1Char(' ') + tr("No free channel compatible with the other pinned ones would be clearly "
+                                         "better: unpin one or add bands.");
+            col = orange;
+        }
     } else if (h.snr_low < kLowSnrDb || h.lost > 0) {
         rec = tr("Weak video: not the channel");
         tip = tr("Weak video on a clean channel: changing channel would not fix it. Check its antennas, VTX "
@@ -2362,15 +2366,10 @@ void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, 
 }
 
 void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, const QColor &col) {
-    // al log y al Historial: el canal y su recomendacion, solo cuando cambia de tipo (OK, mover, sin canal mejor,
-    // video flojo) y su causa; el destino de un movimiento va en la linea, pero no cuenta: puede ir cambiando entre
-    // canales casi iguales sin que cambie lo que hay que hacer
+    // al log y al Historial, en carrera: el canal y como va, solo cuando cambia (OK, problema del canal, video
+    // flojo). A donde cambiarlo no: eso es para la carrera siguiente, al parar (nextRaceMoves)
     const race::ChannelHealth &h = race_.health()[i];
-    const race::Move *mv = nullptr;
-    for (const auto &m : moves_)
-        if (m.from == i) mv = &m;
-    const QString key = chName(h.ch) + QLatin1Char('|') +
-                        (mv ? QStringLiteral("move%1").arg(static_cast<int>(mv->cause)) : rec);
+    const QString key = chName(h.ch) + QLatin1Char('|') + rec;
     while (raceLogKeys_.size() <= i) raceLogKeys_ << QString();
     if (!raceOn_ || race_.sweeps() < race::kMinSweeps) return;
     const bool changed = !rec.isEmpty() && raceLogKeys_[i] != key;
@@ -2387,8 +2386,7 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
             h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0, h.channel_cost, h.sweeps);
     const QString stats = RaceHistory::healthText(h, false);
     const bool noBetter = i < noBetter_.size() && noBetter_[i];
-    addEvent(mv ? Ev::Move : col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip,
-             i, stats, mv ? chName(mv->to) : QString());  // el destino, como lo apunta pilotMoved si se aplica
+    addEvent(col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip, i, stats);
 }
 
 QString ChannelAnalyzer::raceStateText() const {
@@ -2408,15 +2406,26 @@ QString ChannelAnalyzer::raceStateText() const {
     return tr("Following %n pinned channel(s): %1 sweeps.", nullptr, n).arg(sw);
 }
 
-void ChannelAnalyzer::refreshMoves() {
-    // las recomendaciones (una por canal): las que se estan mostrando se mantienen mientras sigan valiendo (no
-    // cambian de canal por poco entre barridos)
-    const std::vector<race::Move> prev = moves_;
+QString ChannelAnalyzer::moveText(const race::Move &m) {
+    return QStringLiteral("→ %1  (%2 MHz, +%3 dB)")
+        .arg(QString::fromStdString(m.to.name))
+        .arg(m.to.mhz, 0, 'f', 0)
+        .arg(m.gain_db, 0, 'f', 0);
+}
+
+void ChannelAnalyzer::nextRaceMoves() {
+    // Los cambios de canal, para la carrera siguiente: una vez, al parar, con todo lo de la carrera. En plena
+    // carrera no se mueve a nadie (habria que aterrizar), y calcularlo en cada barrido alternaba "-> R6 +3 dB" y "sin
+    // canal mejor" con mejoras rondando el umbral (medido: el 5-12, R8 cuatro veces en 3 min)
     moves_.clear();
-    if (!raceOn_) return;
     const int n = static_cast<int>(race_.health().size());
-    for (const auto &m : race_.suggest_all(analogCands(), hdzCands(), prev))
+    for (const auto &m : race_.suggest_all(analogCands(), hdzCands()))
         if (m.from >= 0 && m.from < n && m.from < pinned_.size()) moves_.push_back(m);
+    for (const auto &m : moves_)
+        addEvent(Ev::Move, chName(race_.health()[m.from].ch), tr("For the next race: %1").arg(moveText(m)),
+                 m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
+                                                  : tr("Interference or WiFi on its channel."),
+                 m.from, RaceHistory::healthText(race_.health()[m.from], false), chName(m.to));
 }
 
 bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
@@ -2443,8 +2452,11 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     noBetter_[i] = noBetter;
     logRaceRow(i, rec, tip, col);
     it->setText(7, rec);
+    // lo que hay que hacer, solo en la ayuda de la tabla (en vivo); al Historial y al informe no les sirve
     const bool move = std::any_of(moves_.begin(), moves_.end(), [i](const race::Move &m) { return m.from == i; });
     if (move) tip += QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
+    if (raceOn_ && noBetter)
+        tip += QLatin1Char(' ') + tr("Which channel to change it to comes when the race stops, for the next one.");
     if (!tip.isEmpty()) it->setToolTip(7, tip);
     if (col.isValid()) it->setForeground(7, col);
     it->setFont(7, bold);
@@ -2459,22 +2471,21 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
 }
 
 QString ChannelAnalyzer::raceAdviceText(bool allOk) const {
-    // los cambios a hacer (todos a la vez son compatibles) o que no hace falta ninguno
+    // parada la carrera: los cambios para la siguiente (todos a la vez son compatibles) o que no hace falta ninguno
     if (!moves_.empty()) {
         QStringList l;
         for (const auto &m : moves_)
             l << QStringLiteral("<b>%1</b> → <b>%2</b>").arg(chName(race_.health()[m.from].ch), chName(m.to));
-        return tr("Change: %1. Tell the pilots, then Apply.").arg(l.join(QStringLiteral(", ")));
+        return tr("For the next race: %1. Tell the pilots, then Apply.").arg(l.join(QStringLiteral(", ")));
     }
-    if (raceOn_ && race_.sweeps() >= race::kMinSweeps && race_.worst() >= 0 && allOk)
-        return tr("No change needed: no pilot would clearly do better on another free channel.");
+    if (!raceOn_ && race_.sweeps() >= race::kMinSweeps && race_.worst() >= 0 && allOk)
+        return tr("No change needed for the next race: no pilot would clearly do better on another free channel.");
     return QString();
 }
 
 void ChannelAnalyzer::updateRace() {
     if (!raceTable_) return;
     updateRaceControls();
-    refreshMoves();
     raceTable_->clear();
     QFont bold = raceTable_->font();
     bold.setBold(true);
@@ -2497,7 +2508,7 @@ void ChannelAnalyzer::updateRace() {
 
 std::vector<race::Move> ChannelAnalyzer::stillValid(const std::vector<race::Move> &moves) const {
     std::vector<race::Move> out;
-    if (!raceOn_) return out;
+    if (raceOn_) return out;  // solo parada la carrera: son para la siguiente
     for (const auto &m : moves)
         for (const auto &cur : moves_)
             if (cur.from == m.from && cur.to.name == m.to.name && cur.to.hdzero == m.to.hdzero) {
@@ -2522,10 +2533,9 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
         if (m.from < 0 || m.from >= pinned_.size() || m.from >= static_cast<int>(race_.health().size())) continue;
         // solo cambia ese fijado: lo de los demas sigue (moved, no start)
         const advisor::Candidate &old = race_.health()[m.from].ch;
-        if (raceOn_) history_->pilotMoved(m.from, chName(m.to));
         addEvent(Ev::Applied, chName(old),
                  tr("Moved to %1 (%2 MHz)").arg(QString::fromStdString(m.to.name)).arg(m.to.mhz, 0, 'f', 0),
-                 tr("Applied: its tracking starts again on the new channel."), m.from);
+                 tr("Pinned for the next race."), m.from, QString(), chName(m.to));
         pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero};
         race_.moved(m.from, m.to);
         if (evidence_.open(m.from)) history_->episodeEnded(m.from, evidence_.episodes(m.from) - 1);  // canal nuevo
@@ -2534,7 +2544,14 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
     }
     if (!any) return;
     updateShots();  // los canales nuevos
-    moves_.clear();
+    // las aplicadas se quitan; las demas siguen a la vista (cada una cuenta con las anteriores: canApplyAlone)
+    moves_.erase(std::remove_if(moves_.begin(), moves_.end(),
+                                [&](const race::Move &cur) {
+                                    return std::any_of(moves.begin(), moves.end(), [&](const race::Move &m) {
+                                        return m.from == cur.from && m.to.name == cur.to.name;
+                                    });
+                                }),
+                 moves_.end());
     savePins();
     updateAir();
     recompute();

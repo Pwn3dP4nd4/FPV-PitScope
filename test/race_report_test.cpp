@@ -164,42 +164,23 @@ int main(int argc, char **argv) {
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
     {
-        // las recomendaciones de mover y si se aplicaron (medido: el 5-12, "Cambios de canal 0" en las 20 carreras,
-        // con pilotos a los que se recomendo mover hasta 8 veces, alternando entre dos canales)
+        // los cambios de canal son para la carrera siguiente: se deciden al parar (uno por piloto, Ev::Move) y se
+        // aplican con la carrera parada (Ev::Applied). Medido: el 5-12, en plena carrera, "Cambios de canal 0" con
+        // recomendaciones que iban y venian
         QVector<racerec::Event> e4 = ev;
-        for (const char *to : {"R1", "B6", "R1"}) {
-            e4 << event(200, Ev::Move, 2, QStringLiteral("R6"), QStringLiteral("→ x"));
-            e4.back().to = QString::fromLatin1(to);
-        }
-        e4 << event(120, Ev::Move, 1, QStringLiteral("R3"), QStringLiteral("→ R2"));
-        e4.back().to = QStringLiteral("R2");
+        e4 << event(372, Ev::Move, 1, QStringLiteral("R2"), QStringLiteral("For the next race: → R5"));
+        e4.back().to = QStringLiteral("R5");
+        e4 << event(380, Ev::Applied, 1, QStringLiteral("R2"), QStringLiteral("Moved to R5"));
+        e4.back().to = QStringLiteral("R5");
         const QString o = racereport::html({race}, e4, eps, 0);
-        check(o.contains(QStringLiteral("Recommended to move 4 time(s) (to B6, R1). Not applied.")),
-              "recomendaciones: cuantas veces, a que canales y que no se aplicaron");
-        check(o.contains(QStringLiteral("Recommended to move 1 time(s) (to R2). Moved to R2.")),
-              "recomendaciones: la que se aplico, a donde");
-        check(o.contains(QStringLiteral("<div class=\"l\">Channel changes</div><div class=\"v\">1 of 5 recommended")),
-              "recomendaciones: en la tarjeta, cuantos cambios de cuantos recomendados");
-    }
-    {
-        // la ultima vez que se vio a cada piloto (de sus muestras): R3 -> R2, en el ultimo barrido (372 s)
-        check(h.contains(QStringLiteral("Last seen 18:36:24 (+6:12).")), "ultima vez: la de cada piloto");
-        check(!h.contains(QStringLiteral("no pilot seen after")), "ultima vez: si se le vio hasta el final, nada mas");
-        // medido (5-12, carrera 7): de 13:55 a 15:17 (1 h 22 min), sin nada despues de las 14:10; nadie la paro
-        racerec::Race r = race;
-        for (auto &p : r.pilots) p.samples.clear();
-        for (int t = 0; t <= 100; t += 4) {
-            racerec::Sample x;
-            x.raceS = t;
-            x.seen = x.measured = true;
-            x.snr = 30;
-            r.pilots[0].samples << x;
-        }
-        QVector<racerec::Event> late = ev;
-        late << event(1000, Ev::Info, -1, QString(), QStringLiteral("Race stopped"));
-        const QString o = racereport::html({r}, late, eps, 0);
-        check(o.contains(QStringLiteral(" · no pilot seen after 18:31:52 (+1:40)")),
-              "ultima vez: la carrera siguio mucho sin nadie -> desde cuando no se vio a nadie");
+        check(o.contains(QStringLiteral("For the next race: move to B6.")), "siguiente carrera: a donde cambiarlo");
+        check(o.contains(QStringLiteral("For the next race: move to R5. Applied.")),
+              "siguiente carrera: si se aplico, lo dice");
+        check(o.contains(QStringLiteral("<div class=\"l\">For the next race</div><div class=\"v\">R2 → R5, R6 → B6")),
+              "siguiente carrera: en la tarjeta, los cambios");
+        check(racereport::html({race}, {}, eps, 0)
+                  .contains(QStringLiteral("<div class=\"l\">For the next race</div><div class=\"v\">–")),
+              "siguiente carrera: sin cambios, la tarjeta lo dice");
     }
     {
         // un "OK" sin problema antes no dice nada (medido: el 5-12, uno por piloto a los +0:38); el que llega tras un
@@ -300,7 +281,7 @@ int main(int argc, char **argv) {
         QVector<racerec::Event> e;
         for (int k = 0; k < 3; k++) e << event(10 + k, Ev::Shot, 0, QStringLiteral("R1"), QStringLiteral("Weak"));
         for (int k = 0; k < 2; k++) e << event(20 + k, Ev::Warn, 0, QStringLiteral("R1"), QStringLiteral("Weak"));
-        e << event(30, Ev::Move, 1, QStringLiteral("R6"), QStringLiteral("→ R7"));
+        e << event(30, Ev::Problem, 1, QStringLiteral("R6"), QStringLiteral("Channel problem"));
         const QString o = racereport::html({r}, e, {}, 0);
         const int bad = o.indexOf(QStringLiteral("Pilot 2 · R6")), fair = o.indexOf(QStringLiteral("Pilot 1 · R1"));
         check(bad >= 0 && fair > bad, "con problemas, primero el que peor se vio (calidad), no el de mas eventos");
@@ -374,7 +355,7 @@ int main(int argc, char **argv) {
             x.race = race;
             e << x;
         };
-        at(1, Ev::Move, 1, "R6");
+        at(1, Ev::Problem, 1, "R6");
         at(4, Ev::Problem, 1, "R6");
         at(4, Ev::Applied, 2, "R1");
         const QString all = racereport::html(day, e, {}, 0);

@@ -12,14 +12,15 @@
 // carreras. Lo muestra el Historial (src/race_history.h) y lo escribe el informe (src/race_report.h).
 namespace racerec {
 
-// Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
+// Problem: su canal tiene un problema (en carrera). Move: al parar, a que canal cambiarlo para la carrera siguiente;
+// Applied: se ha aplicado (con la carrera parada).
 // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
 // Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot). Lost: un corte
 // (racerec::dropouts), apuntado al volver a ver a su piloto (RaceHistory::addSweep)
 enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot, Lost };
-// de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
-// es del canal, una senal que no se va, un corte), cambios de canal aplicados e informacion (OK, empezar, parar,
-// resumen)
+// de un vistazo, por piloto: graves (su canal le da problemas), avisos (video flojo que no
+// es del canal, una senal que no se va, un corte), cambios de canal (para la carrera siguiente, y si se aplican) e
+// informacion (OK, empezar, parar, resumen)
 enum class Cat { Serious, Warning, Change, Info };
 Cat category(Ev k);
 
@@ -29,7 +30,7 @@ struct Event {
     int sweep = 0;
     Ev kind = Ev::Info;
     QString channel, what, detail;
-    QString to;      // Move: el canal al que se recomienda moverlo (el que diria Pilot::channels si se aplica)
+    QString to;      // Move: el canal al que cambiarlo para la carrera siguiente; Applied: el que se ha fijado
     QString stats;   // como iba su piloto en ese momento (RaceHistory::healthText): aparte, para que el informe no
                      // repita en cada fila lo que ya dice arriba de cada piloto
     int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna
@@ -49,7 +50,7 @@ struct Sample {
     float snr = 0;          // dB
     bool intruder = false;  // una senal ajena encima de su canal (video flojo aunque la SNR sea buena)
 };
-// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar), como le ha ido y
+// un piloto por canal fijado al empezar (por orden), su canal (channels), como le ha ido y
 // su SNR barrido a barrido (24 B cada uno: ~8 KB en la carrera mas larga medida, 342 barridos)
 struct Pilot {
     QStringList channels;

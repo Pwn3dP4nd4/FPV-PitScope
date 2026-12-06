@@ -43,8 +43,6 @@ public:
     // un barrido de la carrera en marcha (race::Monitor::health() tras update(); sweep: race::Monitor::sweeps()): la
     // SNR de cada piloto, para la grafica del informe; si vuelve a verse a uno tras un corte, el evento Lost
     void addSweep(int sweep, const std::vector<race::ChannelHealth> &health);
-    // el piloto de la carrera en marcha ha pasado a este canal (Aplicar)
-    void pilotMoved(int pilot, const QString &channel);
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
     // stats: como iba ese piloto en ese momento (healthText), aparte del detalle; to: Move, a que canal
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),

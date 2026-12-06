@@ -226,7 +226,9 @@ private:
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();
     void updateRace();  // panel de carrera
-    void refreshMoves();  // moves_: las recomendaciones de mover de ahora (las mostradas se mantienen si siguen valiendo)
+    // moves_: los cambios de canal para la carrera siguiente, al parar (y al Historial); en carrera, ninguno
+    void nextRaceMoves();
+    static QString moveText(const race::Move &m);  // "-> R5  (5806 MHz, +3 dB)"
     // fila i de la tabla de la carrera; worst: resaltada (el peor video). false: su recomendacion no es OK
     bool addRaceRow(int i, bool worst, const QFont &bold);
     QString raceAdviceText(bool allOk) const;  // bajo la tabla: los cambios a hacer, o que no hace falta ninguno
@@ -292,7 +294,7 @@ private:
     QVector<Pin> pinned_;
     race::Monitor race_;
     bool raceOn_ = false;
-    std::vector<race::Move> moves_;  // las recomendaciones mostradas (columna Recomendacion, boton Apply)
+    std::vector<race::Move> moves_;  // los cambios para la carrera siguiente (columna Recomendacion, boton Apply)
     // lo ultimo escrito en el log (recomendacion y estado de cada canal en carrera): solo se escribe al cambiar
     QString adviceLogKey_;
     QStringList raceLogKeys_;
