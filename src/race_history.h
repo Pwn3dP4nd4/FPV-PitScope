@@ -5,6 +5,8 @@
 #include <QWidget>
 
 #include <array>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "race_monitor.h"
@@ -38,11 +40,15 @@ public:
     void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels);
     // como le va a cada piloto de la carrera en marcha (race::Monitor::health(); tras moverlo, solo su canal nuevo)
     void syncHealth(const std::vector<race::ChannelHealth> &health);
+    // un barrido de la carrera en marcha (race::Monitor::health() tras update(); sweep: race::Monitor::sweeps()): la
+    // SNR de cada piloto, para la grafica del informe; si vuelve a verse a uno tras un corte, el evento Lost
+    void addSweep(int sweep, const std::vector<race::ChannelHealth> &health);
     // el piloto de la carrera en marcha ha pasado a este canal (Aplicar)
     void pilotMoved(int pilot, const QString &channel);
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
+    // stats: como iba ese piloto en ese momento (healthText), aparte del detalle; to: Move, a que canal
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),
-                  int pilot = -1);
+                  int pilot = -1, const QString &stats = QString(), const QString &to = QString());
     // La imagen del empeoramiento episode (race::Evidence) del piloto pilot de la carrera en marcha: la primera, un
     // evento Shot nuevo; las siguientes del mismo episodio lo sustituyen, al final de la cronologia (su hora)
     void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,
@@ -88,6 +94,10 @@ private:
     bool histShows(const RaceEvent &e) const;
     void addHistRow(int index);           // events_[index], a la vista cronologica
     void pushEvent(const RaceEvent &e);   // a events_ y a las dos vistas
+    // un evento de la carrera en marcha, con su hora (addEvent sin apuntarlo)
+    RaceEvent makeEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
+                        int pilot, const QString &stats = QString()) const;
+    void addDropout(int sweep, int pilot);  // si el piloto pilot acaba de volver tras un corte, su evento Lost
     static void setShotCell(QTreeWidgetItem *it, int col, const RaceEvent &e, int index);  // la miniatura
     void showShot(int index);  // la imagen de events_[index], en grande
     QString shotFile(const RaceEvent &e) const;  // su nombre de fichero al guardar
@@ -112,6 +122,14 @@ private:
     void setGroupStates(const std::array<int, kGroups> &count, const GroupsShown *was);
     void sizeEventColumns();
     void countChanged();     // los botones (sin eventos no hay nada que copiar) y eventsChanged
+    // de un corte (Lost) o de un video flojo (Shot, su empeoramiento): de cuando a cuando (s desde el seguimiento);
+    // nada en otro evento o si aun no ha acabado
+    std::optional<std::pair<double, double>> eventSpan(const RaceEvent &e) const;
+    // el empeoramiento de la imagen de un video flojo (Shot); nada si no es una o no se apunto
+    const racerec::Episode *episodeOf(const RaceEvent &e) const;
+    // cuando empezo: un video flojo, su empeoramiento (su evento es el de su peor momento); un corte, cuando se le
+    // dejo de ver (su evento, cuando se le volvio a ver); lo demas, cuando paso
+    QDateTime startedAt(const RaceEvent &e) const;
     // imagesDir: con el nombre del fichero de cada imagen (guardadas ahi); vacio, sin ellos. race: solo esa carrera
     // (0: todas)
     QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
@@ -142,8 +160,10 @@ private:
     void chooseAutosaveDir();
     // escribir el informe / los datos (CSV o texto, con las imagenes en una carpeta al lado) de la carrera race (0:
     // todas) en fn; false si no se pudo
-    bool writeReport(const QString &fn, int race);
+    // exported: los datos que se acaban de guardar al lado (writeExport), cuyas imagenes enlaza; vacio, dentro
+    bool writeReport(const QString &fn, int race, const QString &exported = QString());
     bool writeExport(const QString &fn, int race);
+    static QString imagesDir(const QString &exported);  // la carpeta de las imagenes de unos datos exportados
     QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
     bool inWindow_ = false;
 };

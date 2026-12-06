@@ -8,6 +8,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QLabel>
+#include <QLocale>
 #include <QTimer>
 #include <QTreeWidget>
 
@@ -676,10 +677,20 @@ int main(int argc, char **argv) {
         const QString rep = read ? QString::fromUtf8(f.readAll()) : QString();
         appSettings().setValue("history/autosaveDir", reports.path());
         check(rep.count(QStringLiteral("data:image/jpeg;base64,")) == 2, "informe: las dos imagenes, dentro");
+        {
+            // medido con 41 imagenes reales (720 x 484, calidad 85): 126 KB de media; a 640 px y calidad 60, 59 KB
+            const int at = rep.indexOf(QStringLiteral("data:image/jpeg;base64,")) + 23;
+            const QImage img = QImage::fromData(
+                QByteArray::fromBase64(rep.mid(at, rep.indexOf(QLatin1Char('"'), at) - at).toLatin1()), "JPG");
+            std::printf("    imagen: %d x %d\n", img.width(), img.height());
+            check(img.width() == 640 && img.height() == 427, "informe: la imagen, a 640 px de ancho y su proporcion");
+        }
         const QRegularExpression span(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}"));
         check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
         check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),
               "informe: el que no se recupero antes de parar, hasta el final");
+        check(rep.count(QStringLiteral("<svg")) == 2 && rep.count(QStringLiteral("class=\"weak\"")) == 2,
+              "informe: la grafica de SNR de cada piloto, con sus empeoramientos");
     }
     {
         // el Historial en una ventana aparte (mas sitio para las imagenes), y de vuelta a su pestana
@@ -863,6 +874,43 @@ int main(int argc, char **argv) {
         const QStringList csv = drive::filesIn(out.path(), QStringLiteral("csv"));
         std::printf("    %s\n", qPrintable((html + csv).join(QStringLiteral(", "))));
         check(html.size() == 2 && csv.size() == 1, "autoguardado: marcados los datos, la carrera 2 con informe y CSV");
+        {
+            // su video flojo (R3 empeora en el segundo barrido y se recupera en el tercero): desde cuando y cuanto
+            QFile c(QDir(out.path()).filePath(csv.value(0)));
+            // como texto: en Windows el CSV lleva \r\n (se escribe con QIODevice::Text) y cada fila acabaria en \r
+            const QStringList rows = c.open(QIODevice::ReadOnly | QIODevice::Text)
+                                         ? QString::fromUtf8(c.readAll()).split(QLatin1Char('\n'))
+                                         : QStringList();
+            const QString shotRow = rows.filter(QStringLiteral("Weak video: picture")).value(0);
+            std::printf("    %s\n", qUtf8Printable(shotRow));
+            check(shotRow.contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
+                  "autoguardado: en el CSV, el video flojo con desde cuando y cuantos segundos");
+            const QStringList text = drive::copyHistory(w).split(QLatin1Char('\n'));
+            const QString shotLine = text.filter(QStringLiteral("Weak video: picture")).value(0);
+            const QString other = text.filter(QStringLiteral("Race started")).value(0);
+            std::printf("    %s\n", qUtf8Printable(shotLine));
+            check(shotLine.contains(QRegularExpression(
+                      QStringLiteral(" \\[[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}, [0-9]+ s\\]$"))) &&
+                      !other.isEmpty() && !other.endsWith(QLatin1Char(']')),
+                  "autoguardado: en el texto, el video flojo de cuando a cuando (los demas eventos, sin eso)");
+        }
+        {
+            // con informe y datos a la vez, el informe enlaza las imagenes de la carpeta de los datos (no las repite)
+            QString second;
+            for (const QString &n : html)
+                if (n.endsWith(QStringLiteral("-2.html"))) second = n;
+            QFile h(QDir(out.path()).filePath(second));
+            const QString rep = h.open(QIODevice::ReadOnly) ? QString::fromUtf8(h.readAll()) : QString();
+            const QRegularExpressionMatch m =
+                QRegularExpression(QStringLiteral("<img class=\"zoom\" src=\"([^\"]+)\"")).match(rep);
+            std::printf("    %s -> %s\n", qUtf8Printable(second), qUtf8Printable(m.captured(1)));
+            check(!rep.contains(QStringLiteral("data:image/jpeg")) && m.hasMatch() &&
+                      QFile::exists(QDir(out.path()).filePath(m.captured(1))),
+                  "autoguardado: con los datos, el informe enlaza su imagen de la carpeta, que existe");
+            QFile h1(QDir(out.path()).filePath(html.value(0) == second ? html.value(1) : html.value(0)));
+            check(h1.open(QIODevice::ReadOnly) && h1.readAll().contains("data:image/jpeg;base64,"),
+                  "autoguardado: solo el informe (la carrera 1), con la imagen dentro");
+        }
         check(!QDir(out.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty(),
               "autoguardado: las imagenes del CSV, en su carpeta");
         check(appSettings().value("history/autosaveCsv").toBool(), "autoguardado: lo marcado se recuerda");
@@ -870,8 +918,203 @@ int main(int argc, char **argv) {
         drive::autosaveOption(w, "autosaveCsv")->trigger();
         race();
         check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2, "autoguardado: sin nada marcado, nada");
+        drive::autosaveOption(w, "autosaveReport")->trigger();
+        drive::setRace(w, true);  // medido: carreras de 0 a 22 s sin nadie en el aire, guardadas como "sin problemas"
+        drive::setRace(w, false);
+        drive::setRace(w, true);
+        for (int k = 0; k < 5; k++) emit b.surveyUpdated(survey(sw++, {}));
+        drive::setRace(w, false);
+        check(drive::filesIn(out.path(), QStringLiteral("html")).size() == 2,
+              "autoguardado: una carrera sin barridos o sin nadie visto no se guarda");
         appSettings().remove("history");
         appSettings().setValue("history/autosaveDir", reports.path());
+    }
+    {
+        // en el texto, un video flojo va por cuando empezo (no por su peor momento: su imagen se cambia por una peor
+        // y su evento pasa al final). R3 empeora en el barrido 1 y sigue mal; los avisos del seguimiento llegan desde
+        // el 10; en el 13, una imagen peor
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 15; k++) {
+            const double snr3 = k == 0 || k == 14 ? 45 : k == 13 ? 5 : 9;
+            SurveyData d = survey(k, {pilot(kR1, 45), pilot(kR3, snr3)});
+            if (k == 1 || k == 13) d.shots = {shot(kR3, snr3)};
+            emit b.surveyUpdated(d);
+        }
+        drive::setRace(w, false);
+        const QStringList lines = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &l : lines) std::printf("    %s\n", qUtf8Printable(l.left(150)));
+        check(lines.size() > 3 && lines[0].contains(QStringLiteral("Race started")) &&
+                  lines[1].contains(QStringLiteral("R3: Weak video: picture")),
+              "texto: el video flojo, por cuando empezo (antes de lo que paso durante el)");
+        check(lines.size() > 1 && lines[1].contains(QRegularExpression(
+                                      QStringLiteral(" - worst moment [0-9]{2}:[0-9]{2}:[0-9]{2}: SNR 5 dB "))),
+              "texto: el video flojo, con su peor momento");
+    }
+    {
+        // lo que hay que hacer ("pulsa Aplicar") va en la ayuda de la tabla de carrera, en vivo; el Historial (y el
+        // informe, despues de la carrera) se queda con el por que (medido: cada recomendacion del informe lo repetia)
+        QTemporaryDir out;  // su informe, al parar
+        appSettings().setValue("history/autosaveDir", out.path());
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 12; k++)
+            emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(kR3), pilot(5748, 18)}));  // ajeno, encima de R3
+        const auto *table = drive::find<QTreeWidget>(&w, "raceTable");
+        QString tip;
+        for (int i = 0; i < table->topLevelItemCount(); i++) {
+            const QTreeWidgetItem *row = table->topLevelItem(i);
+            if (row->text(7).startsWith(QStringLiteral("→"))) tip = row->toolTip(7);
+        }
+        const QString moved = drive::history(w).filter(QStringLiteral("→")).value(0);
+        const QString line = drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral(": →")).value(0);
+        std::printf("    ayuda: %s\n    historial: %s\n", qUtf8Printable(tip), qUtf8Printable(line.left(160)));
+        check(tip.contains(QStringLiteral("Tell the pilot, then Apply")), "mover: la ayuda de la tabla dice que hacer");
+        check(!moved.isEmpty() && line.contains(QStringLiteral("Someone else is transmitting on top of it.")) &&
+                  !line.contains(QStringLiteral("Apply")),
+              "mover: en el Historial, el por que, sin la instruccion de la tabla");
+        drive::setRace(w, false);
+        // el informe: a que canal se recomendo moverlo y que no se hizo
+        QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("html")).value(0)));
+        const QString rep = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        const QString to = moved.section(QLatin1Char(' '), 1, 1);  // "→ R8  (5917 MHz...)" -> "R8"
+        std::printf("    destino: %s\n", qUtf8Printable(to));
+        check(!to.isEmpty() &&
+                  rep.contains(QStringLiteral("Recommended to move 1 time(s) (to %1). Not applied.").arg(to)),
+              "mover: el informe dice a donde se recomendo moverlo y que no se hizo");
+        appSettings().setValue("history/autosaveDir", reports.path());
+    }
+    {
+        // los decimales, como los del idioma (medido: en espanol el informe decia "interferencia 1,1 dB" arriba y
+        // "1.1 dB" en cada evento)
+        QLocale::setDefault(QLocale(QLocale::Spanish, QLocale::Spain));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(k, {pilot(kR1, 45)}));
+        drive::setRace(w, false);
+        const QString summary =
+            drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("Summary")).value(0);
+        std::printf("    %s\n", qUtf8Printable(summary));
+        check(summary.contains(QRegularExpression(QStringLiteral("interference [0-9]+,[0-9] dB"))),
+              "decimales: en el Historial, los del idioma (coma en espanol)");
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+    }
+    {
+        // en el texto, un corte va por cuando se dejo de ver al piloto (su evento se apunta al volver a verle). R3
+        // se ve en el barrido 0, se pierde del 1 al 12 (los avisos del seguimiento llegan desde el 10) y vuelve
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 15; k++) {
+            QVector<Pilot> ps{pilot(kR1, 45)};
+            if (k == 0 || k > 12) ps.push_back(pilot(kR3, 45));
+            emit b.surveyUpdated(survey(k, ps));
+        }
+        drive::setRace(w, false);
+        const QStringList lines = drive::copyHistory(w).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &l : lines) std::printf("    %s\n", qUtf8Printable(l.left(150)));
+        check(lines.size() > 3 && lines[0].contains(QStringLiteral("Race started")) &&
+                  lines[1].contains(QStringLiteral("R3: Not seen for")),
+              "texto: el corte, por cuando se dejo de ver (antes de lo que paso durante el)");
+        check(lines.size() > 1 && lines[1].contains(QRegularExpression(
+                                      QStringLiteral(" - until [0-9]{2}:[0-9]{2}:[0-9]{2}, when it was seen again "))),
+              "texto: el corte, hasta cuando");
+    }
+    {
+        // cortes en el Historial: R3 se pierde 3 barridos a media carrera y vuelve; antes de salir no cuenta
+        QTemporaryDir out;  // sus datos (CSV), que se guardan solos al parar
+        appSettings().setValue("history/autosaveDir", out.path());
+        appSettings().setValue("history/autosaveCsv", true);
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 10; k++) {
+            QVector<Pilot> ps{pilot(kR1, 40)};
+            if (k >= 2 && (k < 5 || k > 7)) ps.push_back(pilot(kR3, 40));
+            emit b.surveyUpdated(survey(k, ps));
+        }
+        drive::setRace(w, false);
+        drive::showHistory(w);
+        const QStringList lost = drive::history(w).filter(QStringLiteral("Not seen for"));
+        std::printf("    %s\n", qUtf8Printable(lost.join(QStringLiteral(" / "))));
+        check(lost.size() == 1, "cortes: uno en la cronologia del Historial (antes de salir no cuenta)");
+        const QStringList s = drive::pilotSummary(w);
+        check(!s.isEmpty() && s[0].startsWith(QStringLiteral("R3: 0 serious, 2 warnings")),
+              "cortes: cuentan como aviso (R3: el corte y su video flojo)");
+        // en sus estadisticas, de cuantos y en porcentaje: se ve del barrido 2 al 9 (8) y falta en 3
+        const QString sum3 =
+            drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("R3: Summary")).value(0);
+        std::printf("    %s\n", qUtf8Printable(sum3));
+        check(sum3.contains(QStringLiteral(", 3 of 8 sweeps without it (38 %), ")),
+              "cortes: en el Historial, barridos sin verlo de cuantos y en porcentaje");
+        const QStringList e = drive::pilotEvents(w);
+        check(e.indexOf(QStringLiteral("Warnings (2) [+]")) >= 0 &&
+                  !e.filter(QStringLiteral("  Not seen for")).isEmpty(),
+              "cortes: en los avisos de su piloto");
+        // en el CSV, desde cuando y cuanto, en columnas (para sumarlos u ordenarlos en una hoja de calculo)
+        QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("csv")).value(0)));
+        // como texto: en Windows el CSV lleva \r\n (se escribe con QIODevice::Text) y cada fila acabaria en \r
+        const QStringList csv = f.open(QIODevice::ReadOnly | QIODevice::Text)
+                                    ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'))
+                                    : QStringList();
+        const QStringList row = csv.filter(QStringLiteral("Not seen for"));
+        std::printf("    %s\n    %s\n", qUtf8Printable(csv.value(0)), qUtf8Printable(row.value(0)));
+        check(csv.value(0).endsWith(QStringLiteral(",From,Duration (s)")) && row.size() == 1 &&
+                  row[0].contains(QRegularExpression(QStringLiteral(",[0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+$"))),
+              "cortes: en el CSV, desde cuando y cuantos segundos, en sus columnas");
+        {
+            // en el texto (copiar o exportar a .txt), de cuando a cuando y cuanto, igual que en el CSV
+            const QString line = drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("Not seen for"))
+                                     .value(0);
+            std::printf("    %s\n", qUtf8Printable(line));
+            check(line.contains(QRegularExpression(
+                      QStringLiteral(" \\[[0-9]{2}:[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}:[0-9]{2}, [0-9]+ s\\]$"))),
+                  "cortes: en el texto, de cuando a cuando y cuantos segundos");
+        }
+        check(!csv.filter(QStringLiteral("Race started")).value(0).isEmpty() &&
+                  csv.filter(QStringLiteral("Race started")).value(0).endsWith(QStringLiteral(",,")),
+              "cortes: las demas filas, con esas columnas vacias");
+        appSettings().remove("history");
+        appSettings().setValue("history/autosaveDir", reports.path());
+    }
+    {
+        // medido (5-12, 13:52:30): parada al empezar, 0 barridos; el Historial decia que nadie habia tenido problemas
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        drive::setRace(w, false);
+        drive::showHistory(w);
+        const QString v = drive::find<QLabel>(&w, "historyVerdict")->text();
+        std::printf("    %s\n", qUtf8Printable(v));
+        check(v == QStringLiteral("No data yet: no sweep in this race."), "sin barridos: el Historial dice sin datos");
+        const QStringList e = drive::pilotEvents(w);
+        check(!e.isEmpty() && e[0].endsWith(QStringLiteral(": No data yet: no sweep.")),
+              "sin barridos: la ficha del piloto dice sin datos, no que no se le vio");
+        const QTreeWidgetItem *row = drive::find<QTreeWidget>(&w, "historyPilots")->topLevelItem(0);
+        check(row && row->text(1) == QStringLiteral("no data") &&
+                  row->toolTip(1) == QStringLiteral("No data yet: no sweep."),
+              "sin barridos: en la tabla, su video sin datos");
     }
     {
         // leyenda plegable: se recuerda al volver a abrir la ventana

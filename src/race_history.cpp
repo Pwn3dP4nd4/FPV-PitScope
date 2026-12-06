@@ -15,6 +15,7 @@
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
+#include <QLocale>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -34,12 +35,16 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 using racerec::raceTime;
 
 // la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
 const QSize kThumb(64, 48);
+// la imagen de un video flojo que se guarda (para verla en grande, el informe y los datos): como mucho este ancho y
+// esta calidad JPEG (addShot)
+constexpr int kShotWidth = 640, kShotQuality = 60;
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     static const QColor cs[] = {kBadColour, kWarnColour, kInfoColour, kNeutralColour};
@@ -268,6 +273,44 @@ void RaceHistory::syncHealth(const std::vector<race::ChannelHealth> &hs) {
     for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) ps[i].health = hs[i];
 }
 
+void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs) {
+    if (races_.isEmpty()) return;
+    auto &ps = races_.back().pilots;
+    const double t = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) {
+        const race::ChannelHealth &h = hs[i];
+        racerec::Sample x;
+        x.raceS = t;
+        x.seen = h.now_seen;
+        x.measured = h.now != race::Look::Unknown;
+        x.snr = h.now_snr;
+        // flojo con buena SNR: es que alguien mas emite encima (race::look)
+        x.intruder = h.now == race::Look::Bad && h.now_snr >= race::kLowSnrDb;
+        ps[i].samples << x;
+        if (x.seen) addDropout(sweep, i);
+    }
+}
+
+void RaceHistory::addDropout(int sweep, int pilot) {
+    // los cortes se deciden en un solo sitio (racerec::dropouts): si el ultimo acaba en este barrido, es nuevo
+    const RaceRec &r = races_.back();
+    QVector<double> moves;
+    for (const RaceEvent &e : events_)
+        if (e.race == r.no && e.pilot == pilot && e.kind == Ev::Applied) moves << e.raceS;
+    const racerec::Pilot &p = r.pilots[pilot];
+    const QVector<racerec::Gap> gaps = racerec::dropouts(p, moves);
+    if (gaps.isEmpty() || gaps.back().toS != p.samples.back().raceS) return;
+    const racerec::Gap &g = gaps.back();
+    const QDateTime from = r.start.addMSecs(qint64(g.fromS * 1000));
+    RaceEvent e = makeEvent(Ev::Lost, sweep, p.channels.value(g.channel),
+                            tr("Not seen for %1").arg(raceTime(g.toS - g.fromS)),
+                            tr("From %1 (+%2, its last SNR measured) until it was seen again.")
+                                .arg(from.toString(QStringLiteral("HH:mm:ss")), raceTime(g.fromS)),
+                            pilot);
+    e.fromS = g.fromS;  // desde cuando, para los datos exportados (historyText)
+    pushEvent(e);
+}
+
 void RaceHistory::pilotMoved(int pilot, const QString &channel) {
     if (!races_.isEmpty() && pilot >= 0 && pilot < races_.back().pilots.size())
         races_.back().pilots[pilot].channels << channel;
@@ -308,7 +351,14 @@ bool RaceHistory::histShows(const RaceEvent &e) const {
 }
 
 void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
-                           int pilot) {
+                           int pilot, const QString &stats, const QString &to) {
+    RaceEvent e = makeEvent(kind, sweep, channel, what, detail, pilot, stats);
+    e.to = to;
+    pushEvent(e);
+}
+
+RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString &channel, const QString &what,
+                                              const QString &detail, int pilot, const QString &stats) const {
     RaceEvent e;
     e.when = QDateTime::currentDateTime();
     e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
@@ -317,9 +367,10 @@ void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QSt
     e.channel = channel;
     e.what = what;
     e.detail = detail;
+    e.stats = stats;
     e.race = races_.isEmpty() ? 0 : races_.back().no;
     e.pilot = pilot;
-    pushEvent(e);
+    return e;
 }
 
 void RaceHistory::pushEvent(const RaceEvent &e) {
@@ -348,7 +399,12 @@ void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &chan
     e.episode = episode;
     QBuffer buf(&e.jpeg);
     buf.open(QIODevice::WriteOnly);
-    image.save(&buf, "JPG", 85);
+    // medido con las 41 imagenes de los informes del 5-12 (720 x 484, calidad 85): 126 KB de media; a 640 px y
+    // calidad 60, 59 KB, y el ruido del video (lo que hay que ver) se ve igual
+    const QImage small = image.width() > kShotWidth
+                             ? image.scaledToWidth(kShotWidth, Qt::SmoothTransformation)
+                             : image;
+    small.save(&buf, "JPG", kShotQuality);
     e.thumb = image.scaled(kThumb, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     // una peor del mismo empeoramiento sustituye a la de antes, y va al final: con su hora, en su sitio de la
     // cronologia (en el de la anterior quedaba delante de eventos de antes de ella)
@@ -396,9 +452,15 @@ void RaceHistory::setInWindow(bool on) {
 }
 
 
-bool RaceHistory::writeReport(const QString &fn, int race) {
+bool RaceHistory::writeReport(const QString &fn, int race, const QString &exported) {
     QFile f(fn);
-    const QByteArray html = racereport::html(races_, events_, episodes_, race).toUtf8();
+    // con los datos al lado, sus imagenes ya estan en su carpeta: se enlazan (relativas al informe), no van dentro
+    racereport::ImageSrc src;
+    if (!exported.isEmpty())
+        src = [this, rel = QFileInfo(imagesDir(exported)).fileName()](const RaceEvent &e) {
+            return rel + QLatin1Char('/') + shotFile(e);
+        };
+    const QByteArray html = racereport::html(races_, events_, episodes_, race, src).toUtf8();
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(html) != html.size() || !f.flush()) {
         KP_LOGW("carrera: no se puede guardar el informe en %s", qUtf8Printable(fn));
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
@@ -462,7 +524,7 @@ void RaceHistory::raceEnded() {
     rebuild();  // en el desplegable de arriba, de cuando a cuando
     if (!autoReport_->isChecked() && !autoCsv_->isChecked()) return;
     const RaceRec &r = races_.back();
-    if (std::none_of(events_.begin(), events_.end(), [&](const RaceEvent &e) { return e.race == r.no; })) return;
+    if (!r.anySeen()) return;  // sin nadie en el aire no hay nada que guardar
     const QString dir = autosaveDir();
     if (!QDir().mkpath(dir)) {
         KP_LOGW("carrera: no se puede crear la carpeta %s", qUtf8Printable(dir));
@@ -476,14 +538,17 @@ void RaceHistory::raceEnded() {
     QStringList saved;
     const QString name = QFileInfo(base).fileName();
     bool ok = true;  // si algo falla, se queda el aviso de que fallo (writeReport / writeExport)
-    if (autoReport_->isChecked()) {
-        if (writeReport(base + QStringLiteral(".html"), r.no)) saved << name + ".html";
-        else ok = false;
-    }
+    // primero los datos: si se guardan, el informe enlaza sus imagenes en lugar de llevarlas dentro otra vez
+    QString exported;
     if (autoCsv_->isChecked()) {
-        if (writeExport(base + QStringLiteral(".csv"), r.no)) saved << name + ".csv";
+        if (writeExport(base + QStringLiteral(".csv"), r.no)) exported = base + QStringLiteral(".csv");
         else ok = false;
     }
+    if (autoReport_->isChecked()) {
+        if (writeReport(base + QStringLiteral(".html"), r.no, exported)) saved << name + ".html";
+        else ok = false;
+    }
+    if (!exported.isEmpty()) saved << name + ".csv";
     if (ok)
         histHint_->setText(tr("Race %1 saved automatically in %2: %3.")
                                .arg(r.no)
@@ -540,15 +605,16 @@ void RaceHistory::addHistRow(int index) {
     it->setToolTip(1, tr("Sweep %1").arg(e.sweep));
     it->setText(2, e.channel);
     it->setText(3, e.what);
-    it->setText(4, e.detail);
-    it->setToolTip(4, e.detail);
+    it->setText(4, racerec::detailWithStats(e));
+    it->setToolTip(4, racerec::detailWithStats(e));
     it->setToolTip(2, pilotLabel(e.race, e.pilot, true));
     const QColor &red = kBadColour, &orange = kWarnColour, &green = kGoodColour, &blue = kInfoColour;
     QColor col;
     switch (kind) {
     case Ev::Ok: col = green; break;
     case Ev::Warn:
-    case Ev::Shot: col = orange; break;
+    case Ev::Shot:
+    case Ev::Lost: col = orange; break;
     case Ev::Problem:
     case Ev::Move: col = red; break;
     case Ev::Applied: col = blue; break;
@@ -614,7 +680,7 @@ QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, cons
             it->setText(1, QStringLiteral("%1 dB (SNR %2)").arg(h.quality, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0));
             if (h.snr_low < kLowSnrDb) it->setForeground(1, catColour(1));
         } else {
-            it->setText(1, h.sweeps > 0 ? tr("not seen") : QStringLiteral("-"));
+            it->setText(1, h.sweeps > 0 ? tr("not seen") : tr("no data"));
         }
         it->setToolTip(1, healthText(h, true));
     }
@@ -631,15 +697,18 @@ QTreeWidgetItem *RaceHistory::addPilotRow(const PilotRow &r, bool withRace, cons
 
 QString RaceHistory::verdictText(const QVector<PilotRow> &rows, bool withRace) const {
     const PilotRow *worst = nullptr;  // el primero: rows va de mas a menos problemas
-    int pilots = 0;
+    int pilots = 0, noData = 0;
     QStringList clean;  // los que no han tenido ninguno
     for (const PilotRow &r : rows) {
         if (r.pilot < 0) continue;
         pilots++;
         if (!worst) worst = &r;
-        if (r.score() == 0) clean << pilotLabel(r.race, r.pilot, withRace).toHtmlEscaped();
+        if (r.noData()) noData++;
+        else if (r.score() == 0) clean << pilotLabel(r.race, r.pilot, withRace).toHtmlEscaped();
     }
-    if (!worst || worst->score() == 0) return pilots > 0 ? tr("No pilot had any trouble.") : QString();
+    // sin ningun barrido no se sabe como les ha ido (medido: parada al empezar, decia que a nadie le habia ido mal)
+    if (pilots > 0 && noData == pilots) return tr("No data yet: no sweep in this race.");
+    if (!worst || worst->score() == 0) return clean.isEmpty() ? QString() : tr("No pilot had any trouble.");
     const QString who = pilotLabel(worst->race, worst->pilot, withRace).toHtmlEscaped();
     QString v = worst->neverSeen() ? tr("Most trouble: <b>%1</b>: its pilot was never seen.").arg(who)
                                    : tr("Most trouble: <b>%1</b>: %2 serious, %3 warning(s).")
@@ -744,8 +813,8 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         it->setText(1, QStringLiteral("+") + raceTime(e.raceS));
         it->setToolTip(1, e.when.toString(QStringLiteral("HH:mm:ss")) + QStringLiteral(" · ") +
                               tr("Sweep %1").arg(e.sweep));
-        it->setText(2, e.detail);
-        it->setToolTip(2, e.detail);
+        it->setText(2, racerec::detailWithStats(e));
+        it->setToolTip(2, racerec::detailWithStats(e));
         if (e.kind == Ev::Ok) it->setForeground(0, kGoodColour);
         setShotCell(it, 0, e, i);
     }
@@ -782,15 +851,25 @@ void RaceHistory::sizeEventColumns() {
 }
 
 QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
+    // sin ningun barrido no se sabe nada (medido: parada al empezar, decia que no se habia visto a nadie)
+    if (h.sweeps == 0) return tr("No data yet: no sweep.");
     if (h.seen == 0) return summary ? tr("Its pilot was never seen.") : tr("Its pilot has not been seen.");
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
+    // con los decimales del idioma (QString::arg con 'f' siempre pone punto: en espanol salia "1.1 dB" aqui y
+    // "1,1 dB" en el informe)
+    const QString cost = QLocale().toString(h.channel_cost, 'f', 1);
+    // barridos sin verlo, de cuantos (no "cortes": un corte, Ev::Lost, dura varios)
+    const QString lost = tr("%1 of %2 sweeps without it (%3 %)")
+                             .arg(h.lost)
+                             .arg(racerec::lostOf(h))
+                             .arg(racerec::lostPercent(h));
     if (summary)
-        return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).")
-            .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
-            .arg(h.channel_cost, 0, 'f', 1).arg(h.sweeps);
-    return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB.")
-        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
-        .arg(h.channel_cost, 0, 'f', 1);
+        return tr("SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB (%7 sweeps).")
+            .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(lost).arg(intr)
+            .arg(cost).arg(h.sweeps);
+    return tr("SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB.")
+        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(lost).arg(intr)
+        .arg(cost);
 }
 
 void RaceHistory::askClear() {
@@ -806,6 +885,32 @@ void RaceHistory::askClear() {
     ask->open();
 }
 
+const racerec::Episode *RaceHistory::episodeOf(const RaceEvent &e) const {
+    if (e.kind != Ev::Shot) return nullptr;
+    for (const racerec::Episode &ep : episodes_)
+        if (ep.race == e.race && ep.pilot == e.pilot && ep.episode == e.episode) return &ep;
+    return nullptr;
+}
+
+QDateTime RaceHistory::startedAt(const RaceEvent &e) const {
+    const RaceRec *r = raceRec(e.race);
+    if (r && e.kind == Ev::Lost && e.fromS >= 0) return r->start.addMSecs(qint64(e.fromS * 1000));
+    const racerec::Episode *ep = episodeOf(e);
+    return ep ? ep->start : e.when;
+}
+
+std::optional<std::pair<double, double>> RaceHistory::eventSpan(const RaceEvent &e) const {
+    const RaceRec *r = raceRec(e.race);
+    if (!r) return std::nullopt;
+    if (e.kind == Ev::Lost && e.fromS >= 0) return std::make_pair(e.fromS, e.raceS);
+    const racerec::Episode *ep = episodeOf(e);
+    if (!ep) return std::nullopt;
+    if (ep->end.isValid()) return std::make_pair(ep->startS, ep->endS);
+    // no se recupero: hasta el final de la carrera (como el informe), si ya ha acabado
+    if (r->end.isValid()) return std::make_pair(ep->startS, r->start.msecsTo(r->end) / 1000.0);
+    return std::nullopt;
+}
+
 QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) const {
     const auto q = [](QString v) {  // CSV: entre comillas, las comillas dobladas
         return QLatin1Char('"') + v.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"');
@@ -813,26 +918,51 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
     QStringList out;
     if (csv)
         out << QStringList{tr("Date"), tr("Time"), tr("Race"), tr("Sweep"), tr("Race no."), tr("Pilot"),
-                           tr("Category"), tr("Channel"), tr("Event"), tr("Details")}
+                           tr("Category"), tr("Channel"), tr("Event"), tr("Details"), tr("From"), tr("Duration (s)")}
                    .join(QLatin1Char(','));
-    for (const RaceEvent &e : events_) {
-        if (race != 0 && e.race != race) continue;
-        const QString since = QStringLiteral("+") + raceTime(e.raceS);
+    // CSV: como se apuntaron (cada video flojo tiene su principio en From); texto: por cuando empieza cada uno
+    QVector<const RaceEvent *> order;
+    for (const RaceEvent &e : events_)
+        if (race == 0 || e.race == race) order << &e;
+    if (!csv)
+        std::stable_sort(order.begin(), order.end(),
+                         [this](const RaceEvent *a, const RaceEvent *b) { return startedAt(*a) < startedAt(*b); });
+    for (const RaceEvent *ev : order) {
+        const RaceEvent &e = *ev;
+        // texto: un video flojo o un corte van a su principio; el evento de uno es el de su peor momento (el de la
+        // imagen) y el del otro, cuando se le volvio a ver
+        const racerec::Episode *ep = csv ? nullptr : episodeOf(e);
+        const bool lost = !csv && e.kind == Ev::Lost && e.fromS >= 0;
+        const QString since = QStringLiteral("+") + raceTime(ep ? ep->startS : lost ? e.fromS : e.raceS);
         const QString cat = catName(category(e.kind));
-        QString detail = e.detail;
+        const QString at = e.when.toString(QStringLiteral("HH:mm:ss"));
+        QString detail = racerec::detailWithStats(e);
+        if (ep) detail = tr("worst moment %1: %2").arg(at, detail);
+        if (lost) detail = tr("until %1, when it was seen again").arg(at);
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())
             detail += QStringLiteral(" (%1)").arg(QDir(imagesDir).dirName() + QLatin1Char('/') + shotFile(e));
+        // de un corte o un video flojo: de cuando a cuando y cuantos segundos (CSV: en columnas, para una hoja de
+        // calculo; texto: al final, "[18:31:48 – 18:32:16, 28 s]")
+        QString from, until, secs;
+        if (const auto span = eventSpan(e)) {
+            const QDateTime start = raceRec(e.race)->start;
+            from = start.addMSecs(qint64(span->first * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            until = start.addMSecs(qint64(span->second * 1000)).toString(QStringLiteral("HH:mm:ss"));
+            secs = QString::number(qRound(span->second - span->first));
+        }
         if (csv)
             out << QStringList{e.when.toString(QStringLiteral("yyyy-MM-dd")),
                                e.when.toString(QStringLiteral("HH:mm:ss")), since, QString::number(e.sweep),
                                QString::number(e.race), e.pilot >= 0 ? QString::number(e.pilot + 1) : QString(),
-                               q(cat), q(e.channel), q(e.what), q(detail)}
+                               q(cat), q(e.channel), q(e.what), q(detail), from, secs}
                        .join(QLatin1Char(','));
         else
-            out << QStringLiteral("%1  %2  [%3] %4%5%6")
-                       .arg(e.when.toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
+            out << QStringLiteral("%1  %2  [%3] %4%5%6%7")
+                       .arg(startedAt(e).toString(QStringLiteral("HH:mm:ss")), since.leftJustified(7), cat,
                             e.channel.isEmpty() ? QString() : e.channel + QStringLiteral(": "), e.what,
-                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail);
+                            detail.isEmpty() ? QString() : QStringLiteral(" - ") + detail,
+                            secs.isEmpty() ? QString()
+                                           : QStringLiteral(" [%1 – %2, %3 s]").arg(from, until, secs));
     }
     return out.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }
@@ -846,6 +976,12 @@ void RaceHistory::save() {
     histHint_->setText(tr("Exported to %1.").arg(QDir::toNativeSeparators(fn)));
 }
 
+QString RaceHistory::imagesDir(const QString &fn) {
+    // "carrera-20261203-183012-1.csv" -> "carrera-20261203-183012-1-imagenes", al lado
+    const QFileInfo fi(fn);
+    return fi.dir().filePath(fi.completeBaseName() + QStringLiteral("-imagenes"));
+}
+
 bool RaceHistory::writeExport(const QString &fn, int race) {
     QFile f(fn);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
@@ -853,13 +989,12 @@ bool RaceHistory::writeExport(const QString &fn, int race) {
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
         return false;
     }
-    // las imagenes, en una carpeta al lado ("carrera-20261203-1830-imagenes"); el historial dice cual es la de cada una
-    const QFileInfo fi(fn);
+    // las imagenes, en una carpeta al lado (imagesDir); el historial dice cual es la de cada una
     QString dir;
     bool ok = true;  // lo que no se ha podido escribir: lo dice (no "exportado") y va al log
     const auto mine = [race](const RaceEvent &e) { return e.kind == Ev::Shot && (race == 0 || e.race == race); };
     if (std::any_of(events_.begin(), events_.end(), mine)) {
-        dir = fi.dir().filePath(fi.completeBaseName() + QStringLiteral("-imagenes"));
+        dir = imagesDir(fn);
         ok = QDir().mkpath(dir);
         for (const RaceEvent &e : events_) {
             if (!ok || !mine(e)) continue;
