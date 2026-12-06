@@ -181,6 +181,17 @@ int main(int argc, char **argv) {
         check(racereport::html({race}, {}, eps, 0)
                   .contains(QStringLiteral("<div class=\"l\">For the next race</div><div class=\"v\">–")),
               "siguiente carrera: sin cambios, la tarjeta lo dice");
+        // se aplica con la carrera ya parada (Race::end): no la alarga, ni dice que siguio sin nadie
+        racerec::Race ended = race;
+        ended.end = kStart.addSecs(372);
+        QVector<racerec::Event> late = e4;
+        late << event(372 + 600, Ev::Applied, 2, QStringLiteral("R6"), QStringLiteral("Moved to B6"));
+        late.back().to = QStringLiteral("B6");
+        const QString o2 = racereport::html({ended}, late, eps, 0);
+        check(o2.contains(QStringLiteral("18:30:12 – 18:36:24 (6 min 12 s)")) &&
+                  !o2.contains(QStringLiteral("no pilot seen after")) &&
+                  o2.contains(QStringLiteral("For the next race: move to B6. Applied.")),
+              "siguiente carrera: aplicar despues de parar no alarga la carrera");
     }
     {
         // un "OK" sin problema antes no dice nada (medido: el 5-12, uno por piloto a los +0:38); el que llega tras un
@@ -222,8 +233,6 @@ int main(int argc, char **argv) {
     check(h.count(QStringLiteral("class=\"gap\"")) == 1, "grafica de SNR: el corte, sombreado");
     check(h.count(QStringLiteral("class=\"intr\"")) == 1, "grafica de SNR: el intruso, marcado");
     check(h.count(QStringLiteral("class=\"weak\"")) == 1, "grafica de SNR: su empeoramiento, sombreado");
-    check(h.contains(QStringLiteral("<text class=\"move\" x=")) && h.contains(QStringLiteral(">→ R2</text>")),
-          "grafica de SNR: el cambio de canal, con el canal nuevo");
     check(h.contains(QStringLiteral("below the dashed line (25 dB)")),
           "grafica de SNR: la leyenda, con el umbral de video flojo");
     // el corte de 100 a 120 s: desde la ultima SNR medida (96 s) hasta que se le vuelve a ver (124 s)
