@@ -98,6 +98,7 @@ int main(int argc, char **argv) {
     ev << event(0, Ev::Start, -1, QString(), QStringLiteral("Race started"));
     ev << event(1, Ev::Move, 2, QStringLiteral("R6"), QStringLiteral("→ B6 (5828 MHz, +4 dB)"),
                 QStringLiteral("Interference <b>here</b>"), 1);
+    ev.back().to = QStringLiteral("B6");
     racerec::Event shot = event(198, Ev::Shot, 2, QStringLiteral("R6"), QStringLiteral("Weak video: picture"),
                                 QStringLiteral("SNR 23 dB · someone else on its channel"), 21);
     shot.episode = 0;
@@ -161,6 +162,24 @@ int main(int argc, char **argv) {
               !h.contains(QStringLiteral("<b>here</b>")),
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
+    {
+        // las recomendaciones de mover y si se aplicaron (medido: el 5-12, "Cambios de canal 0" en las 20 carreras,
+        // con pilotos a los que se recomendo mover hasta 8 veces, alternando entre dos canales)
+        QVector<racerec::Event> e4 = ev;
+        for (const char *to : {"R1", "B6", "R1"}) {
+            e4 << event(200, Ev::Move, 2, QStringLiteral("R6"), QStringLiteral("→ x"));
+            e4.back().to = QString::fromLatin1(to);
+        }
+        e4 << event(120, Ev::Move, 1, QStringLiteral("R3"), QStringLiteral("→ R2"));
+        e4.back().to = QStringLiteral("R2");
+        const QString o = racereport::html({race}, e4, eps, 0);
+        check(o.contains(QStringLiteral("Recommended to move 4 time(s) (to B6, R1). Not applied.")),
+              "recomendaciones: cuantas veces, a que canales y que no se aplicaron");
+        check(o.contains(QStringLiteral("Recommended to move 1 time(s) (to R2). Moved to R2.")),
+              "recomendaciones: la que se aplico, a donde");
+        check(o.contains(QStringLiteral("<div class=\"l\">Channel changes</div><div class=\"v\">1 of 5 recommended")),
+              "recomendaciones: en la tarjeta, cuantos cambios de cuantos recomendados");
+    }
     {
         // un "OK" sin problema antes no dice nada (medido: el 5-12, uno por piloto a los +0:38); el que llega tras un
         // problema si (se ha recuperado). El resumen final de un piloto es la linea de arriba: en su lista, no

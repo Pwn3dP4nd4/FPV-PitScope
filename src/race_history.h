@@ -46,9 +46,9 @@ public:
     // el piloto de la carrera en marcha ha pasado a este canal (Aplicar)
     void pilotMoved(int pilot, const QString &channel);
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
-    // stats: como iba ese piloto en ese momento (healthText), aparte del detalle
+    // stats: como iba ese piloto en ese momento (healthText), aparte del detalle; to: Move, a que canal
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),
-                  int pilot = -1, const QString &stats = QString());
+                  int pilot = -1, const QString &stats = QString(), const QString &to = QString());
     // La imagen del empeoramiento episode (race::Evidence) del piloto pilot de la carrera en marcha: la primera, un
     // evento Shot nuevo; las siguientes del mismo episodio lo sustituyen, al final de la cronologia (su hora)
     void addShot(int pilot, int episode, int sweep, const QString &channel, const QImage &image,

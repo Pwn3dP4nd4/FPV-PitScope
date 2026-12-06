@@ -351,8 +351,10 @@ bool RaceHistory::histShows(const RaceEvent &e) const {
 }
 
 void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
-                           int pilot, const QString &stats) {
-    pushEvent(makeEvent(kind, sweep, channel, what, detail, pilot, stats));
+                           int pilot, const QString &stats, const QString &to) {
+    RaceEvent e = makeEvent(kind, sweep, channel, what, detail, pilot, stats);
+    e.to = to;
+    pushEvent(e);
 }
 
 RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString &channel, const QString &what,

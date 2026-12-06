@@ -29,6 +29,7 @@ struct Event {
     int sweep = 0;
     Ev kind = Ev::Info;
     QString channel, what, detail;
+    QString to;      // Move: el canal al que se recomienda moverlo (el que diria Pilot::channels si se aplica)
     QString stats;   // como iba su piloto en ese momento (RaceHistory::healthText): aparte, para que el informe no
                      // repita en cada fila lo que ya dice arriba de cada piloto
     int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna

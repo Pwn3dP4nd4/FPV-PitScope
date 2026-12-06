@@ -2240,6 +2240,21 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Desde su última SNR medida antes (los pilotos se miden cada ~14 s) hasta el barrido que lo vuelve a ver. Menos de 30 s sin verlo no cuenta.</translation>
     </message>
     <message>
+        <source>Moved to %1.</source>
+        <translation>Se movió a %1.</translation>
+    </message>
+    <message>
+        <source>Not applied.</source>
+        <translation>No se aplicó.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Recommended to move %n time(s) (to %1).</source>
+        <translation>
+            <numerusform>Se recomendó moverlo %n vez (a %1).</numerusform>
+            <numerusform>Se recomendó moverlo %n veces (a %1).</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>no data</source>
         <translation>sin datos</translation>
     </message>
@@ -2289,6 +2304,13 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Events (%1)</source>
         <translation>Eventos (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n recommended</source>
+        <translation>
+            <numerusform>%1 de %n recomendado</numerusform>
+            <numerusform>%1 de %n recomendados</numerusform>
+        </translation>
     </message>
     <message>
         <source>Worst video</source>

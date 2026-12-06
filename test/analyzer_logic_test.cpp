@@ -917,6 +917,8 @@ int main(int argc, char **argv) {
     {
         // lo que hay que hacer ("pulsa Aplicar") va en la ayuda de la tabla de carrera, en vivo; el Historial (y el
         // informe, despues de la carrera) se queda con el por que (medido: cada recomendacion del informe lo repetia)
+        QTemporaryDir out;  // su informe, al parar
+        appSettings().setValue("history/autosaveDir", out.path());
         FakeBackend b;
         ChannelAnalyzer w(&b);
         open(b);
@@ -939,6 +941,15 @@ int main(int argc, char **argv) {
                   !line.contains(QStringLiteral("Apply")),
               "mover: en el Historial, el por que, sin la instruccion de la tabla");
         drive::setRace(w, false);
+        // el informe: a que canal se recomendo moverlo y que no se hizo
+        QFile f(QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("html")).value(0)));
+        const QString rep = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        const QString to = moved.section(QLatin1Char(' '), 1, 1);  // "→ R8  (5917 MHz...)" -> "R8"
+        std::printf("    destino: %s\n", qUtf8Printable(to));
+        check(!to.isEmpty() &&
+                  rep.contains(QStringLiteral("Recommended to move 1 time(s) (to %1). Not applied.").arg(to)),
+              "mover: el informe dice a donde se recomendo moverlo y que no se hizo");
+        appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
         // los decimales, como los del idioma (medido: en espanol el informe decia "interferencia 1,1 dB" arriba y

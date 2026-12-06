@@ -360,6 +360,24 @@ QString dropoutBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps)
                        "it again. Under 30 s without it is not counted.")));
 }
 
+// las recomendaciones de moverlo (cada vez que se volvio a recomendar, aunque alternara entre canales) y si se
+// aplicaron: "Recommended to move 4 time(s) (to R3, R1). Not applied."; nada si no hubo ninguna
+QString movesLine(const Ctx &c, int pilot) {
+    int n = 0;
+    QStringList to;
+    for (const Event *e : raceEvents(c, pilot, false))
+        if (e->kind == Ev::Move) {
+            n++;
+            if (!e->to.isEmpty() && !to.contains(e->to)) to << e->to;
+        }
+    if (n == 0) return QString();
+    const QStringList chs = c.race.pilots[pilot].channels;
+    const QString done = chs.size() > 1 ? T::tr("Moved to %1.").arg(chs.mid(1).join(QStringLiteral(" → ")))
+                                        : T::tr("Not applied.");
+    return T::tr("Recommended to move %n time(s) (to %1).", nullptr, n).arg(to.join(QStringLiteral(", "))) +
+           QLatin1Char(' ') + done;
+}
+
 QString statsLine(const race::ChannelHealth &h) {
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     const QLocale l;
@@ -399,6 +417,8 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
                          esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size()), lost));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
+    if (const QString m = movesLine(c, r.pilot); !m.isEmpty())
+        h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(m));
     h += snrChart(c, r.pilot, gaps);
     for (const Event *s : shots) h += episodeBlock(c, *s);
     h += dropoutBlock(c, r.pilot, gaps);
@@ -420,11 +440,15 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     const racerec::Row *worst = nullptr;
     for (const auto &r : rows)
         if (!worst && r.pilot >= 0 && r.score() > 0 && r.rec && r.rec->health.seen > 0) worst = &r;
-    int shots = 0, changes = 0;
+    int shots = 0, changes = 0, moves = 0;
     for (const Event *e : raceEvents(c, -1, true)) {
         shots += e->kind == Ev::Shot;
         changes += e->kind == Ev::Applied;
+        moves += e->kind == Ev::Move;
     }
+    // los cambios, de cuantos recomendados (medido: "0" en las 20 carreras del 5-12, con muchos recomendados)
+    const QString changesTxt = moves > 0 ? T::tr("%1 of %n recommended", nullptr, moves).arg(changes)
+                                         : QString::number(changes);
     QStringList fine;
     for (const auto &r : rows)
         if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData() && gapsOf(c, r.pilot).isEmpty())
@@ -436,7 +460,7 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
                                           .arg(worst->rec->health.quality, 0, 'f', 0);
     return QStringLiteral("<div class=\"cards\">") + card(T::tr("Worst video"), worstTxt) +
            card(T::tr("Weak video episodes"), QString::number(shots)) +
-           card(T::tr("Channel changes"), QString::number(changes)) +
+           card(T::tr("Channel changes"), changesTxt) +
            card(T::tr("No trouble"), fine.isEmpty() ? QStringLiteral("–") : fine.join(QStringLiteral(", "))) +
            QStringLiteral("</div>");
 }
