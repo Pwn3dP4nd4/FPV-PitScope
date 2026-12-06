@@ -381,10 +381,12 @@ QString movesLine(const Ctx &c, int pilot) {
 QString statsLine(const race::ChannelHealth &h) {
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     const QLocale l;
-    // barridos, no cortes: un corte (racerec::dropouts) dura varios y su etiqueta los cuenta aparte
-    return T::tr("SNR %1 / %2 dB · quality %3 dB · %4 sweep(s) without it · intruders %5 % · interference %6 dB")
-        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
-        .arg(l.toString(h.channel_cost, 'f', 1));
+    // barridos, no cortes (un corte, racerec::dropouts, dura varios y su etiqueta los cuenta aparte), y de cuantos
+    // (medido: el 5-12, "185 corte(s)" sin saber de cuantos)
+    return T::tr("SNR %1 / %2 dB · quality %3 dB · %4 of %5 sweeps without it (%6 %) · intruders %7 % · "
+                 "interference %8 dB")
+        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost)
+        .arg(racerec::lostOf(h)).arg(racerec::lostPercent(h)).arg(intr).arg(l.toString(h.channel_cost, 'f', 1));
 }
 
 // shots, lost: sus eventos Shot y Lost (avisos con su propia etiqueta); gaps: sus cortes

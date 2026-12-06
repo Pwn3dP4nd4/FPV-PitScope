@@ -1018,6 +1018,12 @@ int main(int argc, char **argv) {
         const QStringList s = drive::pilotSummary(w);
         check(!s.isEmpty() && s[0].startsWith(QStringLiteral("R3: 0 serious, 2 warnings")),
               "cortes: cuentan como aviso (R3: el corte y su video flojo)");
+        // en sus estadisticas, de cuantos y en porcentaje: se ve del barrido 2 al 9 (8) y falta en 3
+        const QString sum3 =
+            drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral("R3: Summary")).value(0);
+        std::printf("    %s\n", qUtf8Printable(sum3));
+        check(sum3.contains(QStringLiteral(", 3 of 8 sweeps without it (38 %), ")),
+              "cortes: en el Historial, barridos sin verlo de cuantos y en porcentaje");
         const QStringList e = drive::pilotEvents(w);
         check(e.indexOf(QStringLiteral("Warnings (2) [+]")) >= 0 &&
                   !e.filter(QStringLiteral("  Not seen for")).isEmpty(),

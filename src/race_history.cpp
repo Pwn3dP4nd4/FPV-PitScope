@@ -858,12 +858,17 @@ QString RaceHistory::healthText(const race::ChannelHealth &h, bool summary) {
     // con los decimales del idioma (QString::arg con 'f' siempre pone punto: en espanol salia "1.1 dB" aqui y
     // "1,1 dB" en el informe)
     const QString cost = QLocale().toString(h.channel_cost, 'f', 1);
+    // barridos sin verlo, de cuantos (no "cortes": un corte, Ev::Lost, dura varios)
+    const QString lost = tr("%1 of %2 sweeps without it (%3 %)")
+                             .arg(h.lost)
+                             .arg(racerec::lostOf(h))
+                             .arg(racerec::lostPercent(h));
     if (summary)
-        return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).")
-            .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
+        return tr("SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB (%7 sweeps).")
+            .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(lost).arg(intr)
             .arg(cost).arg(h.sweeps);
-    return tr("SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB.")
-        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(h.lost).arg(intr)
+    return tr("SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB.")
+        .arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0).arg(h.quality, 0, 'f', 0).arg(lost).arg(intr)
         .arg(cost);
 }
 

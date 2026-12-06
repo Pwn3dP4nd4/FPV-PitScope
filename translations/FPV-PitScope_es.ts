@@ -1984,6 +1984,18 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Aún sin datos: ningún barrido.</translation>
     </message>
     <message>
+        <source>%1 of %2 sweeps without it (%3 %)</source>
+        <translation>%1 de %2 barridos sin verlo (%3 %)</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB (%7 sweeps).</source>
+        <translation>SNR %1 / %2 dB, calidad %3 dB, %4, intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB.</source>
+        <translation>SNR %1 / %2 dB, calidad %3 dB, %4, intrusos %5 %, interferencia %6 dB.</translation>
+    </message>
+    <message>
         <source>From</source>
         <translation>Desde</translation>
     </message>
@@ -2110,10 +2122,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>No se ha visto nunca a su piloto.</translation>
     </message>
     <message>
-        <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).</source>
-        <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
-    </message>
-    <message>
         <source>Clear the race history?</source>
         <translation>¿Limpiar el historial de carrera?</translation>
     </message>
@@ -2156,10 +2164,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>not seen</source>
         <translation>no se ve</translation>
-    </message>
-    <message>
-        <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB.</source>
-        <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB.</translation>
     </message>
     <message>
         <source>Its pilot has not been seen.</source>
@@ -2253,6 +2257,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
             <numerusform>Se recomendó moverlo %n vez (a %1).</numerusform>
             <numerusform>Se recomendó moverlo %n veces (a %1).</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB · quality %3 dB · %4 of %5 sweeps without it (%6 %) · intruders %7 % · interference %8 dB</source>
+        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 de %5 barridos sin verlo (%6 %) · intrusos %7 % · interferencia %8 dB</translation>
     </message>
     <message>
         <source>no data</source>
@@ -2362,10 +2370,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
             <numerusform>%1 – %2 (%3) · %n piloto en %4 · %5 barridos</numerusform>
             <numerusform>%1 – %2 (%3) · %n pilotos en %4 · %5 barridos</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>SNR %1 / %2 dB · quality %3 dB · %4 sweep(s) without it · intruders %5 % · interference %6 dB</source>
-        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 barrido(s) sin verlo · intrusos %5 % · interferencia %6 dB</translation>
     </message>
     <message>
         <source>Pilot %1 (%2) · %3 dB</source>

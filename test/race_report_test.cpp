@@ -84,6 +84,7 @@ int main(int argc, char **argv) {
     race.start = kStart;
     race.pilots = {pilot({QStringLiteral("R1")}, 21), pilot({QStringLiteral("R3"), QStringLiteral("R2")}, 4),
                    pilot({QStringLiteral("R6")}, 6), pilot({QStringLiteral("R8")}, 0, 0)};
+    race.pilots[1].health.lost = 7;  // 7 barridos sin verlo entre la primera y la ultima vez (39 + 7 = 46)
     // la SNR de R3 -> R2 en cada barrido (cada 4 s): 30 dB, un corte de 100 a 120 s, un intruso a los 200
     for (int t = 0; t <= 372; t += 4) {
         racerec::Sample x;
@@ -260,8 +261,12 @@ int main(int argc, char **argv) {
         check(r3 > 0 && tl.mid(r3, 300).contains(QStringLiteral("until the end · worst moment 18:31:32")),
               "video flojo: en la cronologia, el que no se recupero, hasta el final");
     }
-    check(h.contains(QStringLiteral(" · 0 sweep(s) without it · ")) && !h.contains(QStringLiteral("0 dropout(s) · ")),
-          "cortes: las estadisticas cuentan barridos sin verlo, no cortes (no se confunden con la etiqueta)");
+    // de cuantos: los barridos entre la primera y la ultima vez que se le vio (como ChannelHealth::lost); medido: el
+    // 5-12, "185 corte(s)" sin saber de cuantos (eran 185 de 342)
+    check(h.contains(QStringLiteral(" · 7 of 46 sweeps without it (15 %) · ")) &&
+              h.contains(QStringLiteral(" · 0 of 39 sweeps without it (0 %) · ")) &&
+              !h.contains(QStringLiteral("dropout(s) · ")),
+          "cortes: las estadisticas, cuantos barridos sin verlo de cuantos y en porcentaje");
     const QString none = racereport::html({race}, ev, eps, 2);
     check(!none.contains(QStringLiteral("Race 1")), "solo la carrera pedida (la 2 no existe)");
 

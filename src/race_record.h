@@ -87,6 +87,13 @@ struct Gap {
 // un cambio de canal (movesS: cuando, s desde el seguimiento), mientras el piloto pasa al nuevo
 QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS);
 
+// Los barridos sin ver a su piloto (ChannelHealth::lost) son de los que hay entre la primera y la ultima vez que se le
+// vio (antes no habia salido, despues ya habia aterrizado): de cuantos y que porcentaje (0 si no se le ha visto)
+inline int lostOf(const race::ChannelHealth &h) { return h.seen + h.lost; }
+inline int lostPercent(const race::ChannelHealth &h) {
+    return lostOf(h) > 0 ? qRound(100.0 * h.lost / lostOf(h)) : 0;
+}
+
 // su detalle con sus estadisticas detras, como se muestra en el Historial y en los datos exportados
 QString detailWithStats(const Event &e);
 
