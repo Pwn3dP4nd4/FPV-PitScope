@@ -44,6 +44,18 @@ Windows 10/11 x64: download the `.zip` of the latest version from
 [Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6,
 libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
 
+## Feedback
+
+Tried it? Please tell us, even if everything went fine. English or Spanish:
+
+- [**Hardware report**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=hardware_report.yml):
+  your adapter, OS and USB port, and whether it worked.
+- [**Race day feedback**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml):
+  how the channels, race tracking and race report went with real pilots.
+- [**Bug report**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml), with the log
+  (*File → Open log folder*).
+- Ideas and questions: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
+
 ## How this app uses kepyur
 
 ```
