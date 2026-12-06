@@ -161,6 +161,20 @@ int main(int argc, char **argv) {
               !h.contains(QStringLiteral("<b>here</b>")),
           "los textos del historial, escapados");
     check(h.contains(QStringLiteral("Timeline")), "la cronologia completa, al final");
+    {
+        // las estadisticas del momento de cada evento: no en la fila (las de su piloto ya van arriba; medido: cada
+        // evento del informe repetia la linea entera), sino en su ayuda
+        QVector<racerec::Event> e2 = ev;
+        racerec::Event warn = event(90, Ev::Warn, 0, QStringLiteral("R1"),
+                                    QStringLiteral("Weak video: not the channel"), QStringLiteral("Check its antennas."));
+        warn.stats = QStringLiteral("SNR 32 / 24 dB, quality 24 dB.");
+        e2 << warn;
+        const QString o = racereport::html({race}, e2, eps, 0);
+        check(o.contains(QStringLiteral("Weak video: not the channel · Check its antennas.</td>")) &&
+                  o.contains(QStringLiteral("title=\"SNR 32 / 24 dB, quality 24 dB.\"")) &&
+                  !o.contains(QStringLiteral("· SNR 32 / 24 dB")),
+              "eventos: las estadisticas del momento, en su ayuda y no en la fila");
+    }
     // medido: el 5-12 hubo dos "Carrera 1" a "7" (el numero vuelve a 1 con cada ventana o al abrir la app)
     check(h.contains(QStringLiteral("<h1>Race 1 · 18:30 · ")), "el titulo de la carrera, con su numero y su hora");
     check(racereport::html({race}, ev, eps, 1).contains(QStringLiteral("<title>Race 1 · 18:30 · Race report")) &&

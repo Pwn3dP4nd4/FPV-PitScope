@@ -168,8 +168,10 @@ QString eventTable(const Ctx &c, const QVector<const Event *> &es, bool withPilo
             what = QStringLiteral("<b>%1</b> · ").arg(esc(pilotName(c.race, e->pilot))) + what;
         // los que empiezan antes de apuntarse (corte, video flojo), a esa hora; los demas, a la suya tal cual
         const double from = startS(c, *e);
-        h += QStringLiteral("<tr><td>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
-                 .arg(clock(from != e->raceS ? at(c, from) : e->when), raceTime(from), what);
+        // las estadisticas del momento, en su ayuda: las de su piloto ya van arriba
+        const QString title = e->stats.isEmpty() ? QString() : QStringLiteral(" title=\"%1\"").arg(esc(e->stats));
+        h += QStringLiteral("<tr%4><td>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
+                 .arg(clock(from != e->raceS ? at(c, from) : e->when), raceTime(from), what, title);
     }
     return h + QStringLiteral("</table>");
 }

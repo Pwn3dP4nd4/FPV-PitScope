@@ -259,7 +259,7 @@ private:
     // ---- historial de la carrera (src/race_history.h): avisos, recomendaciones, cambios y el resumen final ----
     using Ev = RaceHistory::Ev;
     void addEvent(Ev kind, const QString &channel, const QString &what, const QString &detail = QString(),
-                  int pilot = -1);  // con el barrido de race_
+                  int pilot = -1, const QString &stats = QString());  // con el barrido de race_
     void addSummary();      // al parar: como ha ido cada canal
     void beginRaceRec();    // empieza el seguimiento (o vuelve a empezar con otros fijados)
     void updateHistoryTab(int events);  // el titulo de la pestana

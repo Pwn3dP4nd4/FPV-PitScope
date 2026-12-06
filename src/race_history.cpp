@@ -351,12 +351,12 @@ bool RaceHistory::histShows(const RaceEvent &e) const {
 }
 
 void RaceHistory::addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail,
-                           int pilot) {
-    pushEvent(makeEvent(kind, sweep, channel, what, detail, pilot));
+                           int pilot, const QString &stats) {
+    pushEvent(makeEvent(kind, sweep, channel, what, detail, pilot, stats));
 }
 
 RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString &channel, const QString &what,
-                                              const QString &detail, int pilot) const {
+                                              const QString &detail, int pilot, const QString &stats) const {
     RaceEvent e;
     e.when = QDateTime::currentDateTime();
     e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
@@ -365,6 +365,7 @@ RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString 
     e.channel = channel;
     e.what = what;
     e.detail = detail;
+    e.stats = stats;
     e.race = races_.isEmpty() ? 0 : races_.back().no;
     e.pilot = pilot;
     return e;
@@ -602,8 +603,8 @@ void RaceHistory::addHistRow(int index) {
     it->setToolTip(1, tr("Sweep %1").arg(e.sweep));
     it->setText(2, e.channel);
     it->setText(3, e.what);
-    it->setText(4, e.detail);
-    it->setToolTip(4, e.detail);
+    it->setText(4, racerec::detailWithStats(e));
+    it->setToolTip(4, racerec::detailWithStats(e));
     it->setToolTip(2, pilotLabel(e.race, e.pilot, true));
     const QColor &red = kBadColour, &orange = kWarnColour, &green = kGoodColour, &blue = kInfoColour;
     QColor col;
@@ -810,8 +811,8 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         it->setText(1, QStringLiteral("+") + raceTime(e.raceS));
         it->setToolTip(1, e.when.toString(QStringLiteral("HH:mm:ss")) + QStringLiteral(" · ") +
                               tr("Sweep %1").arg(e.sweep));
-        it->setText(2, e.detail);
-        it->setToolTip(2, e.detail);
+        it->setText(2, racerec::detailWithStats(e));
+        it->setToolTip(2, racerec::detailWithStats(e));
         if (e.kind == Ev::Ok) it->setForeground(0, kGoodColour);
         setShotCell(it, 0, e, i);
     }
@@ -928,7 +929,7 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
         const QString since = QStringLiteral("+") + raceTime(ep ? ep->startS : lost ? e.fromS : e.raceS);
         const QString cat = catName(category(e.kind));
         const QString at = e.when.toString(QStringLiteral("HH:mm:ss"));
-        QString detail = e.detail;
+        QString detail = racerec::detailWithStats(e);
         if (ep) detail = tr("worst moment %1: %2").arg(at, detail);
         if (lost) detail = tr("until %1, when it was seen again").arg(at);
         if (e.kind == Ev::Shot && !imagesDir.isEmpty())

@@ -2155,8 +2155,8 @@ void ChannelAnalyzer::checkLanded(const std::vector<advisor::Signal> &now) {
 // ---- historial (src/race_history.h) --------------------------------------------------------------------------
 
 void ChannelAnalyzer::addEvent(Ev kind, const QString &channel, const QString &what, const QString &detail,
-                               int pilot) {
-    history_->addEvent(kind, race_.sweeps(), channel, what, detail, pilot);
+                               int pilot, const QString &stats) {
+    history_->addEvent(kind, race_.sweeps(), channel, what, detail, pilot, stats);
 }
 
 void ChannelAnalyzer::beginRaceRec() {
@@ -2359,8 +2359,8 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
             h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0, h.channel_cost, h.sweeps);
     const QString stats = RaceHistory::healthText(h, false);
     const bool noBetter = i < noBetter_.size() && noBetter_[i];
-    addEvent(mv ? Ev::Move : col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn,
-             chName(h.ch), rec, tip.isEmpty() ? stats : tip + QLatin1Char(' ') + stats, i);
+    addEvent(mv ? Ev::Move : col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip,
+             i, stats);
 }
 
 QString ChannelAnalyzer::raceStateText() const {

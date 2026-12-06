@@ -11,6 +11,11 @@ QString raceTime(double s) {
                      : QStringLiteral("%1:%2").arg(t / 60).arg(t % 60, 2, 10, zero);
 }
 
+QString detailWithStats(const Event &e) {
+    if (e.stats.isEmpty()) return e.detail;
+    return e.detail.isEmpty() ? e.stats : e.detail + QLatin1Char(' ') + e.stats;
+}
+
 QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS) {
     QVector<Gap> out;
     bool seen = false, inGap = false;

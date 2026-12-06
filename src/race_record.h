@@ -29,6 +29,8 @@ struct Event {
     int sweep = 0;
     Ev kind = Ev::Info;
     QString channel, what, detail;
+    QString stats;   // como iba su piloto en ese momento (RaceHistory::healthText): aparte, para que el informe no
+                     // repita en cada fila lo que ya dice arriba de cada piloto
     int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna
     int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
     // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (640 px, ~60 KB; tal cual, ~1,4 MB) y en
@@ -83,6 +85,9 @@ struct Gap {
 // Los cortes de p, como ChannelHealth::lost: ni antes de salir ni tras aterrizar; tampoco el hueco en que se aplica
 // un cambio de canal (movesS: cuando, s desde el seguimiento), mientras el piloto pasa al nuevo
 QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS);
+
+// su detalle con sus estadisticas detras, como se muestra en el Historial y en los datos exportados
+QString detailWithStats(const Event &e);
 
 // s desde la salida: "4:05", "1:02:03"
 QString raceTime(double s);
