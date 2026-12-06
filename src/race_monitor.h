@@ -36,15 +36,11 @@ constexpr float kLostCost = 20;      // su piloto no se ve (corte), entre la pri
 // Para recomendar mover: barridos minimos observados y mejora minima (dB) del canal nuevo sobre el actual
 constexpr int kMinSweeps = 10;
 constexpr float kMoveMinGainDb = 3;
-// Una recomendacion que ya se esta mostrando (prev de suggest_all) se mantiene mientras su mejora no baje de esto:
-// con la mejora rondando kMoveMinGainDb, la medida de cada barrido la hacia aparecer y desaparecer (medido con un VTX
-// en R1: "-> R2 +3 dB" y "sin canal mejor" alternando)
+// "Problema del canal" (src/channel_analyzer.cpp) sale con kMoveMinGainDb atribuibles al canal y no se quita mientras
+// no baje de esto: con la penalizacion rondando kMoveMinGainDb, aparecia y desaparecia (medido con un VTX en R1)
 constexpr float kMoveKeepGainDb = 2;
 // suggest tiene en cuenta las senales ajenas vistas en estos ultimos barridos (una que sale a ratos tambien)
 constexpr int kForeignMemory = 10;
-// El canal que deja un piloto movido (moved): su senal ahi sigue siendo suya (no ajena) hasta que no se la ve en
-// kLeaveSweeps barridos seguidos (ya ha cambiado) o, como mucho, kLeaveMaxSweeps barridos
-constexpr int kLeaveSweeps = 3, kLeaveMaxSweeps = 120;
 // Por debajo de esta SNR (dB) el video de un piloto se tiene por flojo (la tabla de carrera, las fichas de piloto y
 // la prueba visual, src/race_evidence.h). Medido con el adaptador (2026-12-03, NTSC en R1): ~50 con el VTX cerca;
 // con video, 21,6 / 20 / 15,6; a 17,4 ya sin sincronismo. Con 12 no salia nunca un video flojo con su imagen
@@ -120,32 +116,26 @@ class Monitor {
     // cuenta (WifiMemory::known)
     void update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
                 const std::vector<advisor::Wifi> &wifi);
-    // El piloto de health()[i] se ha cambiado al canal c: lo suyo vuelve a empezar, lo de los demas sigue. Hasta
-    // que aterrice y cambie, su senal en el canal viejo es suya (leaving()), no la de un intruso
+    // El piloto de health()[i] tiene ahora el canal c (Aplicar con la carrera parada, o el modo estrecho de HDZero):
+    // lo suyo vuelve a empezar, lo de los demas sigue
     void moved(int i, const advisor::Candidate &c);
-    // Canales que acaba de dejar un piloto movido y en los que aun se le ve (o se le vio hace menos de kLeaveSweeps)
-    const std::vector<advisor::Candidate> &leaving() const { return leaving_ch_; }
 
     const std::vector<ChannelHealth> &health() const { return health_; }
     int sweeps() const { return sweeps_; }
     // Indice del de peor quality entre los que se han visto alguna vez (seen > 0); -1 si ninguno
     int worst() const;
-    // Recomendaciones de mover, una por canal fijado que la necesite: entre los vistos alguna vez, de peor a mejor
-    // quality (los de prev primero), los que lleven al menos kMinSweeps barridos; para cada uno, su mejor canal nuevo
-    // es el que elige advisor::advise con los demas fijados (con las recomendaciones anteriores de esta lista ya
-    // aplicadas: se pueden aplicar todas a la vez) y candidatos de su sistema, sin el suyo actual ni los que esten a
-    // menos de kMatchMhz de el ni a menos de advisor::min_spacing de una senal ajena o de un canal de leaving() (su
-    // piloto aun esta ahi); con el ultimo espectro (todos
-    // los fijados quitados) y las senales ajenas de los ultimos kForeignMemory barridos como ocupadas. Sale si la
-    // mejora es al menos kMoveMinGainDb. prev: las recomendaciones que se estan mostrando; la de un piloto se
-    // mantiene si sigue valiendo (su canal nuevo sigue libre y compatible, mejora de al menos kMoveKeepGainDb), salvo
-    // que otro canal mejore al menos kMoveMinGainDb mas: no cambia de un barrido a otro por poco.
+    // Los cambios de canal para la carrera siguiente (el analizador lo pide una vez, al parar), uno por canal fijado
+    // que lo necesite: entre los vistos alguna vez, de peor a mejor quality, los que lleven al menos kMinSweeps
+    // barridos; para cada uno, su mejor canal nuevo es el que elige advisor::advise con los demas fijados (con los
+    // cambios anteriores de esta lista ya aplicados: se pueden aplicar todos a la vez) y candidatos de su sistema,
+    // sin el suyo actual ni los que esten a menos de kMatchMhz de el ni a menos de advisor::min_spacing de una senal
+    // ajena; con el ultimo espectro (todos los fijados quitados) y las senales ajenas de los ultimos kForeignMemory
+    // barridos como ocupadas. Sale si la mejora es al menos kMoveMinGainDb.
     std::vector<Move> suggest_all(const std::vector<advisor::Candidate> &analog,
-                                  const std::vector<advisor::Candidate> &hdzero,
-                                  const std::vector<Move> &prev = {}) const;
-    // La primera de suggest_all (la del peor video, o la de prev si sigue valiendo)
+                                  const std::vector<advisor::Candidate> &hdzero) const;
+    // La primera de suggest_all (la del peor video)
     std::optional<Move> suggest(const std::vector<advisor::Candidate> &analog,
-                                const std::vector<advisor::Candidate> &hdzero, const Move *prev = nullptr) const;
+                                const std::vector<advisor::Candidate> &hdzero) const;
 
    private:  // (se puede cambiar libremente: la interfaz es lo de arriba)
     std::vector<ChannelHealth> health_;
@@ -167,45 +157,32 @@ class Monitor {
     };
     std::vector<Recent> recent_;             // ajenas de los ultimos kForeignMemory barridos
     std::vector<advisor::Wifi> wifi_;        // redes del ultimo barrido
-    struct Leaving {
-        advisor::Candidate ch;
-        int since, seen;  // barrido (sweeps_) en que se dejo y ultimo en que se vio su senal ahi
-    };
-    std::vector<Leaving> leaving_;
-    std::vector<advisor::Candidate> leaving_ch_;  // los canales de leaving_ (leaving())
     int sweeps_ = 0;
 
     void reset(size_t i);  // borra lo apuntado del fijado i (conserva su canal)
     // ---- update(), por pasos ----
     // por fijado, el indice en now de la senal de su piloto (-1: no esta)
     std::vector<int> match_pilots(const std::vector<advisor::Signal> &now) const;
-    // por senal de now, si es de un piloto propio (de un fijado o de uno movido que aun esta en su canal viejo)
-    std::vector<bool> own_signals(const std::vector<advisor::Signal> &now, const std::vector<int> &pilot);
+    // por senal de now, si es de un piloto propio (la de su fijado)
+    static std::vector<bool> own_signals(const std::vector<advisor::Signal> &now, const std::vector<int> &pilot);
     void remember_foreign();  // foreign_ -> recent_
     void update_health(size_t i, int pilot, const std::vector<advisor::Signal> &now,
                        const std::vector<advisor::Wifi> &wifi);
     // ---- suggest_all(), por pasos ----
-    std::vector<int> move_order(const std::vector<Move> &prev) const;  // a quien se busca canal, por orden
+    std::vector<int> move_order() const;  // a quien se busca canal, por orden
     // los canales de pool a los que se puede mover el piloto de h
     std::vector<advisor::Candidate> free_channels(const ChannelHealth &h, const std::vector<advisor::Candidate> &pool,
                                                   const std::vector<advisor::Signal> &foreign) const;
-    // la recomendacion para el fijado i con el reparto chans (las anteriores aplicadas); nada si no compensa
+    // el cambio para el fijado i con el reparto chans (los anteriores aplicados); nada si no compensa
     std::optional<Move> suggest_for(int i, const std::vector<advisor::Candidate> &chans,
                                     const std::vector<advisor::Candidate> &cand,
-                                    const std::vector<advisor::Signal> &foreign, const std::vector<Move> &prev) const;
-    struct Choice {  // el canal al que mover a un piloto y lo que gana (gain < 0: ninguno)
-        advisor::Candidate to;
-        float gain = -1;
-        bool kept = false;  // es la recomendacion anterior, que se mantiene
-    };
+                                    const std::vector<advisor::Signal> &foreign) const;
     static bool fits(const advisor::Candidate &c, const advisor::Candidate &from,
                      const std::vector<advisor::Candidate> &others);
     std::optional<advisor::Rating> best_channel(const advisor::Candidate &from,
                                                 const std::vector<advisor::Candidate> &others,
                                                 const std::vector<advisor::Candidate> &cand,
                                                 const std::vector<advisor::Signal> &foreign) const;
-    void keep_previous(int i, const std::vector<advisor::Candidate> &others, const std::vector<advisor::Candidate> &cand,
-                       const std::vector<advisor::Signal> &foreign, const std::vector<Move> &prev, Choice &c) const;
 };
 
 }  // namespace race

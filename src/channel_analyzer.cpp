@@ -1490,13 +1490,10 @@ void ChannelAnalyzer::updateAir() {
         if (keys.contains(key)) continue;
         keys << key;
         onPin << pinnedMine(p);
-        const bool leaving = onPin.back() && !onPinned(pinnedCandidates(), p);  // movido, aun en el canal viejo
         texts << QStringLiteral("%1%2 MHz%3%4")
                      .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
                           p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString(),
-                          onPin.back() ? QStringLiteral("  (") + (leaving ? tr("changing channel") : tr("pinned")) +
-                                             QLatin1Char(')')
-                                       : QString());
+                          onPin.back() ? QStringLiteral("  (") + tr("pinned") + QLatin1Char(')') : QString());
     }
     const QSignalBlocker b(air_);
     // fuera los que ya no estan (y el "(ninguno)")
@@ -1637,10 +1634,7 @@ void ChannelAnalyzer::prepare(std::vector<advisor::Bin> &bins, std::vector<advis
     // pilotos vistos en el ultimo minuto que no son mios; seenIdx_ lleva el indice de busy a last_.pilots. Los que
     // estan en un canal fijado tambien son mios (son los del reparto): si no, su propio canal saldria ocupado
     seenIdx_.clear();
-    // y el que se ha movido (Aplicar) mientras sigue en su canal viejo: hasta que cambie, es suyo
-    std::vector<advisor::Candidate> pins = pinnedCandidates();
-    if (raceOn_)
-        for (const auto &c : race_.leaving()) pins.push_back(c);
+    const std::vector<advisor::Candidate> pins = pinnedCandidates();
     std::vector<advisor::Signal> recent;  // todos: el nivel con que se tapa a uno mio no sale de un vecino
     for (const Pilot &p : last_.pilots)
         if (onAir(p)) recent.push_back(toSignal(p));
@@ -2003,10 +1997,7 @@ void ChannelAnalyzer::togglePin(const QString &name, bool hdzero) {
     setPins(pins);
 }
 
-bool ChannelAnalyzer::pinnedMine(const Pilot &p) const {
-    // el canal que deja uno movido solo mientras se sigue la carrera (si no, nadie lo olvida: update no corre)
-    return onPinned(pinnedCandidates(), p) || (raceOn_ && onPinned(race_.leaving(), p));
-}
+bool ChannelAnalyzer::pinnedMine(const Pilot &p) const { return onPinned(pinnedCandidates(), p); }
 
 // ---- seguimiento de carrera ---------------------------------------------------------------------------------
 
@@ -2139,8 +2130,6 @@ void ChannelAnalyzer::checkArmed(const std::vector<advisor::Signal> &now) {
 
 void ChannelAnalyzer::checkLanded(const std::vector<advisor::Signal> &now) {
     const std::vector<advisor::Candidate> pinned = pinnedCandidates();
-    std::vector<advisor::Candidate> pins = pinned;
-    for (const auto &c : race_.leaving()) pins.push_back(c);
     // por fijado, cuando se le vio por ultima vez (para avisar si uno solo impide el fin automatico)
     const int n = static_cast<int>(pinned.size());
     if (pinLastT_.size() != n) pinLastT_ = QVector<double>(n, -1);
@@ -2150,7 +2139,7 @@ void ChannelAnalyzer::checkLanded(const std::vector<advisor::Signal> &now) {
             here[i] = true;
             pinLastT_[i] = surveyT_;
         }
-    if (race::present(pins, now) > 0) {
+    if (race::present(pinned, now) > 0) {
         lastPresentT_ = surveyT_;
         raceSeenAny_ = true;
         // Cualquier senal del mismo sistema a menos de race::kMatchMhz de un fijado cuenta como su piloto: un VTX
