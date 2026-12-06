@@ -279,9 +279,11 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    canal): se conservan entre análisis y la recomendación solo elige los demás. En carrera, el **Seguimiento de
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y, canal a canal,
    dice si mover a su piloto y a dónde (*R3 → F3*) cuando otro canal libre sería claramente mejor. Puede empezar
-   solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos para
-   repasarlo o guardarlo en CSV al acabar
-   ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Analizador-de-canales#canales-fijados-y-seguimiento-de-carrera)).
+   solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos, con una
+   imagen del vídeo degradado de cada piloto y sus cortes. Al acabar, el botón *Informe...* crea una página web con
+   una gráfica de SNR por piloto, sus vídeos degradados y cortes, los cambios de canal recomendados y aplicados, y un
+   resumen del día por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
+   carrera ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su

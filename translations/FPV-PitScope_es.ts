@@ -1928,6 +1928,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Quita los eventos e imágenes de las carreras ya terminadas, y los eventos hasta ahora de la que está en marcha (sigue).</translation>
     </message>
     <message>
+        <source>Not seen for %1</source>
+        <translation>Sin verlo durante %1</translation>
+    </message>
+    <message>
+        <source>From %1 (+%2, its last SNR measured) until it was seen again.</source>
+        <translation>Desde las %1 (+%2, su última SNR medida) hasta que se le volvió a ver.</translation>
+    </message>
+    <message>
         <source>Weak video: picture</source>
         <translation>Vídeo degradado: imagen</translation>
     </message>
@@ -1962,6 +1970,46 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>What the adapter received in the pits, not what the pilot saw in the goggles.</source>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
+    </message>
+    <message>
+        <source>no data</source>
+        <translation>sin datos</translation>
+    </message>
+    <message>
+        <source>No data yet: no sweep in this race.</source>
+        <translation>Aún sin datos: ningún barrido en esta carrera.</translation>
+    </message>
+    <message>
+        <source>No data yet: no sweep.</source>
+        <translation>Aún sin datos: ningún barrido.</translation>
+    </message>
+    <message>
+        <source>%1 of %2 sweeps without it (%3 %)</source>
+        <translation>%1 de %2 barridos sin verlo (%3 %)</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB (%7 sweeps).</source>
+        <translation>SNR %1 / %2 dB, calidad %3 dB, %4, intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB, quality %3 dB, %4, intruders %5 %, interference %6 dB.</source>
+        <translation>SNR %1 / %2 dB, calidad %3 dB, %4, intrusos %5 %, interferencia %6 dB.</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Desde</translation>
+    </message>
+    <message>
+        <source>Duration (s)</source>
+        <translation>Duración (s)</translation>
+    </message>
+    <message>
+        <source>worst moment %1: %2</source>
+        <translation>peor momento %1: %2</translation>
+    </message>
+    <message>
+        <source>until %1, when it was seen again</source>
+        <translation>hasta las %1, cuando se le volvió a ver</translation>
     </message>
     <message>
         <source>Could not save all of %1 (or its pictures).</source>
@@ -2074,10 +2122,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>No se ha visto nunca a su piloto.</translation>
     </message>
     <message>
-        <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB (%7 sweeps).</source>
-        <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB (%7 barridos).</translation>
-    </message>
-    <message>
         <source>Clear the race history?</source>
         <translation>¿Limpiar el historial de carrera?</translation>
     </message>
@@ -2122,10 +2166,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>no se ve</translation>
     </message>
     <message>
-        <source>SNR %1 / %2 dB, quality %3 dB, %4 dropout(s), intruders %5 %, interference %6 dB.</source>
-        <translation>SNR %1 / %2 dB, calidad %3 dB, %4 corte(s), intrusos %5 %, interferencia %6 dB.</translation>
-    </message>
-    <message>
         <source>Its pilot has not been seen.</source>
         <translation>Aún no se ha visto a su piloto.</translation>
     </message>
@@ -2147,6 +2187,18 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Pilot %1</source>
         <translation>Piloto %1</translation>
+    </message>
+    <message>
+        <source>until %1, when it was seen again</source>
+        <translation>hasta las %1, cuando se le volvió a ver</translation>
+    </message>
+    <message>
+        <source>until the end · worst moment %1: %2</source>
+        <translation>hasta el final · peor momento %1: %2</translation>
+    </message>
+    <message>
+        <source>until %1 (%2) · worst moment %3: %4</source>
+        <translation>hasta las %1 (%2) · peor momento %3: %4</translation>
     </message>
     <message>
         <source>+%1 to +%2 from the start</source>
@@ -2173,8 +2225,46 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Lo que recibió el adaptador en boxes, no lo que vio el piloto en las gafas.</translation>
     </message>
     <message>
-        <source>SNR %1 / %2 dB · quality %3 dB · %4 dropout(s) · intruders %5 % · interference %6 dB</source>
-        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 corte(s) · intrusos %5 % · interferencia %6 dB</translation>
+        <source>Click to enlarge</source>
+        <translation>Clic para ampliar</translation>
+    </message>
+    <message>
+        <source>SNR at each sweep</source>
+        <translation>SNR en cada barrido</translation>
+    </message>
+    <message numerus="yes">
+        <source>Pilot not seen: %n time(s), %1 in total</source>
+        <translation>
+            <numerusform>Piloto sin ver: %n vez, %1 en total</numerusform>
+            <numerusform>Piloto sin ver: %n veces, %1 en total</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>From its last SNR measured before (pilots are measured every ~14 s) to the sweep that sees it again. Under 30 s without it is not counted.</source>
+        <translation>Desde su última SNR medida antes (los pilotos se miden cada ~14 s) hasta el barrido que lo vuelve a ver. Menos de 30 s sin verlo no cuenta.</translation>
+    </message>
+    <message>
+        <source>Moved to %1.</source>
+        <translation>Se movió a %1.</translation>
+    </message>
+    <message>
+        <source>Not applied.</source>
+        <translation>No se aplicó.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Recommended to move %n time(s) (to %1).</source>
+        <translation>
+            <numerusform>Se recomendó moverlo %n vez (a %1).</numerusform>
+            <numerusform>Se recomendó moverlo %n veces (a %1).</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>SNR %1 / %2 dB · quality %3 dB · %4 of %5 sweeps without it (%6 %) · intruders %7 % · interference %8 dB</source>
+        <translation>SNR %1 / %2 dB · calidad %3 dB · %4 de %5 barridos sin verlo (%6 %) · intrusos %7 % · interferencia %8 dB</translation>
+    </message>
+    <message>
+        <source>no data</source>
+        <translation>sin datos</translation>
     </message>
     <message>
         <source>never seen</source>
@@ -2192,6 +2282,13 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>
             <numerusform>%n vídeo degradado</numerusform>
             <numerusform>%n vídeos degradados</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n dropout(s)</source>
+        <translation>
+            <numerusform>%n corte</numerusform>
+            <numerusform>%n cortes</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -2213,12 +2310,19 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>sin problemas</translation>
     </message>
     <message>
+        <source>Last seen %1 (+%2).</source>
+        <translation>Visto por última vez a las %1 (+%2).</translation>
+    </message>
+    <message>
         <source>Events (%1)</source>
         <translation>Eventos (%1)</translation>
     </message>
-    <message>
-        <source>Pilot %1 (%2)</source>
-        <translation>Piloto %1 (%2)</translation>
+    <message numerus="yes">
+        <source>%1 of %n recommended</source>
+        <translation>
+            <numerusform>%1 de %n recomendado</numerusform>
+            <numerusform>%1 de %n recomendados</numerusform>
+        </translation>
     </message>
     <message>
         <source>Worst video</source>
@@ -2237,8 +2341,32 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Sin problemas</translation>
     </message>
     <message>
+        <source>Summary by channel</source>
+        <translation>Resumen por canal</translation>
+    </message>
+    <message>
+        <source>Race %1</source>
+        <translation>Carrera %1</translation>
+    </message>
+    <message>
+        <source>Trouble</source>
+        <translation>Con problemas</translation>
+    </message>
+    <message>
+        <source>Median quality</source>
+        <translation>Calidad mediana</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+    <message>
         <source>Race %1 · %2</source>
         <translation>Carrera %1 · %2</translation>
+    </message>
+    <message>
+        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey band: its pilot not seen; orange dots: someone else on its channel; blue: channel change.</source>
+        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; franja gris: no se ve a su piloto; puntos naranjas: alguien más en su canal; azul: cambio de canal.</translation>
     </message>
     <message numerus="yes">
         <source>%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps</source>
@@ -2246,6 +2374,14 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
             <numerusform>%1 – %2 (%3) · %n piloto en %4 · %5 barridos</numerusform>
             <numerusform>%1 – %2 (%3) · %n pilotos en %4 · %5 barridos</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Pilot %1 (%2) · %3 dB</source>
+        <translation>Piloto %1 (%2) · %3 dB</translation>
+    </message>
+    <message>
+        <source> · no pilot seen after %1 (+%2)</source>
+        <translation> · ningún piloto visto después de las %1 (+%2)</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>

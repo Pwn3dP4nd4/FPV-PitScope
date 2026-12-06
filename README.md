@@ -273,8 +273,11 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and, per channel, says whether to move its
    pilot and where (*R3 → F3*) when another free channel would clearly be better. It can start by itself when the
-   pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings to review or save as CSV
-   afterwards ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Channel-analyzer#pinned-channels-and-race-tracking)).
+   pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
+   pilot's weak video and its dropouts. After the race, the *Report...* button makes a web page with an SNR chart per
+   pilot, its weak-video episodes and dropouts, the moves recommended and applied, and a day summary by channel; the
+   report and the data (CSV and pictures) can also be saved by themselves after each race
+   ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
 step, that step is measured with 10 dB less and corrected). Each step is measured over its

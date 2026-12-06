@@ -14,10 +14,12 @@ namespace racerec {
 
 // Problem: su canal tiene un problema y no hay otro libre mejor (sin canal mejor); Move: recomendado moverlo.
 // Start: empieza una carrera (o vuelve a empezar con otros fijados): se marca en la vista cronologica.
-// Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot)
-enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot };
+// Shot: su video ha empeorado; lleva la imagen de su peor momento (RaceHistory::addShot). Lost: un corte
+// (racerec::dropouts), apuntado al volver a ver a su piloto (RaceHistory::addSweep)
+enum class Ev { Info, Start, Ok, Warn, Problem, Move, Applied, Summary, Shot, Lost };
 // de un vistazo, por piloto: graves (su canal le da problemas: mover o sin canal mejor), avisos (video flojo que no
-// es del canal, una senal que no se va), cambios de canal aplicados e informacion (OK, empezar, parar, resumen)
+// es del canal, una senal que no se va, un corte), cambios de canal aplicados e informacion (OK, empezar, parar,
+// resumen)
 enum class Cat { Serious, Warning, Change, Info };
 Cat category(Ev k);
 
@@ -27,23 +29,44 @@ struct Event {
     int sweep = 0;
     Ev kind = Ev::Info;
     QString channel, what, detail;
+    QString to;      // Move: el canal al que se recomienda moverlo (el que diria Pilot::channels si se aplica)
+    QString stats;   // como iba su piloto en ese momento (RaceHistory::healthText): aparte, para que el informe no
+                     // repita en cada fila lo que ya dice arriba de cada piloto
     int race = 0;    // numero de carrera (Race::no), 0 = fuera de ninguna
     int pilot = -1;  // indice del piloto en esa carrera; -1 = de toda la carrera
-    // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (~50 KB; la imagen tal cual, ~1,4 MB) y en
+    // Shot: el empeoramiento (race::Evidence), su imagen en JPEG (640 px, ~60 KB; tal cual, ~1,4 MB) y en
     // pequeno para las listas
     int episode = -1;
     QByteArray jpeg;
     QImage thumb;
+    double fromS = -1;  // Lost: desde cuando no se le ve (racerec::Gap::fromS); su final es raceS
 };
-// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar) y como le ha ido
+// un barrido de un piloto durante la carrera (RaceHistory::addSweep), para la grafica de SNR del informe
+struct Sample {
+    double raceS = 0;       // s desde que empezo el seguimiento
+    bool seen = false;      // se ha visto a su piloto (si no: un corte, o aun no ha salido o ya ha aterrizado)
+    bool measured = false;  // y se ha medido su SNR en este barrido (si no, snr no vale)
+    float snr = 0;          // dB
+    bool intruder = false;  // una senal ajena encima de su canal (video flojo aunque la SNR sea buena)
+};
+// un piloto por canal fijado al empezar (por orden), los canales por los que ha pasado (Aplicar), como le ha ido y
+// su SNR barrido a barrido (24 B cada uno: ~8 KB en la carrera mas larga medida, 342 barridos)
 struct Pilot {
     QStringList channels;
     race::ChannelHealth health;
+    QVector<Sample> samples;
 };
 struct Race {
     int no = 0;
     QDateTime start, end;  // end invalido: sigue en marcha
     QVector<Pilot> pilots;
+    // se ha visto a alguno de sus pilotos; si no, no hay nada que contar (medido: carreras de 0 a 22 s paradas al
+    // empezar, sin nadie en el aire)
+    bool anySeen() const {
+        for (const Pilot &p : pilots)
+            if (p.health.seen > 0) return true;
+        return false;
+    }
 };
 // un empeoramiento del video de un piloto (race::Evidence): de cuando empeoro a cuando se recupero; su imagen va en
 // el evento Shot con el mismo race, pilot y episode
@@ -52,6 +75,27 @@ struct Episode {
     QDateTime start, end;  // end invalido: no se recupero antes de acabar la carrera (o de moverlo de canal)
     double startS = 0, endS = 0;  // s desde que empezo el seguimiento
 };
+
+// Un corte de un piloto: no se le ha visto entre dos barridos en que si. Desde su ultima SNR medida antes (los pilotos
+// se miden cada ~14 s y el analizador los da por presentes kRaceHoldS despues: se perdio entre esa medida y el primer
+// barrido sin el) hasta el barrido en que se le vuelve a ver
+struct Gap {
+    double fromS = 0, toS = 0;  // s desde que empezo el seguimiento
+    int channel = 0;            // en cual de Pilot::channels estaba
+};
+// Los cortes de p, como ChannelHealth::lost: ni antes de salir ni tras aterrizar; tampoco el hueco en que se aplica
+// un cambio de canal (movesS: cuando, s desde el seguimiento), mientras el piloto pasa al nuevo
+QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS);
+
+// Los barridos sin ver a su piloto (ChannelHealth::lost) son de los que hay entre la primera y la ultima vez que se le
+// vio (antes no habia salido, despues ya habia aterrizado): de cuantos y que porcentaje (0 si no se le ha visto)
+inline int lostOf(const race::ChannelHealth &h) { return h.seen + h.lost; }
+inline int lostPercent(const race::ChannelHealth &h) {
+    return lostOf(h) > 0 ? qRound(100.0 * h.lost / lostOf(h)) : 0;
+}
+
+// su detalle con sus estadisticas detras, como se muestra en el Historial y en los datos exportados
+QString detailWithStats(const Event &e);
 
 // s desde la salida: "4:05", "1:02:03"
 QString raceTime(double s);
@@ -63,10 +107,13 @@ struct Row {
     const Pilot *rec = nullptr;
     // no se le ha visto nunca (VTX apagado o roto): no ha tenido video, cuenta como un grave
     bool neverSeen() const { return rec && rec->health.sweeps > 0 && rec->health.seen == 0; }
+    // aun no hay ningun barrido suyo (parada al empezar): ni bien ni mal, sin datos
+    bool noData() const { return rec && rec->health.sweeps == 0; }
     int score() const { return n[0] * 3 + n[1] + (neverSeen() ? 3 : 0); }  // cuantos problemas
 };
-// Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera, de mas a menos problemas (graves, avisos,
-// peor video); lo de toda la carrera al final. Row::rec apunta a races: valido mientras no cambie
+// Los pilotos de la carrera race (0: de todas) y lo de toda cada carrera: primero los que han tenido problemas (del
+// peor video al mejor, y los no vistos), despues los demas; lo de toda la carrera al final. Row::rec apunta a
+// races: valido mientras no cambie
 QVector<Row> rows(const QVector<Race> &races, const QVector<Event> &events, int race);
 
 }  // namespace racerec

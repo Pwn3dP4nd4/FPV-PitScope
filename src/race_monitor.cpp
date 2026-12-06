@@ -177,6 +177,8 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     const bool measured = pilot >= 0 && now[pilot].fresh;
     h.now = measured ? look(now[pilot].snr_db, intruder) : Look::Unknown;
     h.now_db = measured ? now[pilot].snr_db - (intruder ? kIntruderCost : 0) : 0;
+    h.now_seen = pilot >= 0;
+    h.now_snr = measured ? now[pilot].snr_db : 0;
 
     auto v = snr_[i];
     std::sort(v.begin(), v.end());

@@ -1027,6 +1027,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     raceState_->setWordWrap(true);
     v->addWidget(raceState_);
     raceTable_ = new QTreeWidget;
+    raceTable_->setObjectName(QStringLiteral("raceTable"));
     raceTable_->setRootIsDecorated(false);
     raceTable_->setColumnCount(8);
     raceTable_->header()->setStretchLastSection(true);
@@ -1559,6 +1560,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
             race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_));
+            history_->addSweep(race_.sweeps(), race_.health());
             raceFedT_ = session_.now();
             feedEvidence();
         }
@@ -2181,8 +2183,8 @@ void ChannelAnalyzer::checkLanded(const std::vector<advisor::Signal> &now) {
 // ---- historial (src/race_history.h) --------------------------------------------------------------------------
 
 void ChannelAnalyzer::addEvent(Ev kind, const QString &channel, const QString &what, const QString &detail,
-                               int pilot) {
-    history_->addEvent(kind, race_.sweeps(), channel, what, detail, pilot);
+                               int pilot, const QString &stats, const QString &to) {
+    history_->addEvent(kind, race_.sweeps(), channel, what, detail, pilot, stats, to);
 }
 
 void ChannelAnalyzer::beginRaceRec() {
@@ -2327,9 +2329,10 @@ void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, 
                   .arg(QString::fromStdString(m.to.name))
                   .arg(m.to.mhz, 0, 'f', 0)
                   .arg(m.gain_db, 0, 'f', 0);
-        tip = (m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
-                                                : tr("Interference or WiFi on its channel.")) +
-              QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
+        // solo el por que: lo que hay que hacer (Aplicar) lo pone la tabla en su ayuda (addRaceRow); al Historial y
+        // al informe, despues de la carrera, no les sirve
+        tip = m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
+                                               : tr("Interference or WiFi on its channel.");
         col = red;
         return;
     }
@@ -2384,8 +2387,8 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
             h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0, h.channel_cost, h.sweeps);
     const QString stats = RaceHistory::healthText(h, false);
     const bool noBetter = i < noBetter_.size() && noBetter_[i];
-    addEvent(mv ? Ev::Move : col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn,
-             chName(h.ch), rec, tip.isEmpty() ? stats : tip + QLatin1Char(' ') + stats, i);
+    addEvent(mv ? Ev::Move : col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip,
+             i, stats, mv ? chName(mv->to) : QString());  // el destino, como lo apunta pilotMoved si se aplica
 }
 
 QString ChannelAnalyzer::raceStateText() const {
@@ -2440,6 +2443,8 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     noBetter_[i] = noBetter;
     logRaceRow(i, rec, tip, col);
     it->setText(7, rec);
+    const bool move = std::any_of(moves_.begin(), moves_.end(), [i](const race::Move &m) { return m.from == i; });
+    if (move) tip += QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
     if (!tip.isEmpty()) it->setToolTip(7, tip);
     if (col.isValid()) it->setForeground(7, col);
     it->setFont(7, bold);
