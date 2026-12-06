@@ -182,6 +182,26 @@ int main(int argc, char **argv) {
               "recomendaciones: en la tarjeta, cuantos cambios de cuantos recomendados");
     }
     {
+        // la ultima vez que se vio a cada piloto (de sus muestras): R3 -> R2, en el ultimo barrido (372 s)
+        check(h.contains(QStringLiteral("Last seen 18:36:24 (+6:12).")), "ultima vez: la de cada piloto");
+        check(!h.contains(QStringLiteral("no pilot seen after")), "ultima vez: si se le vio hasta el final, nada mas");
+        // medido (5-12, carrera 7): de 13:55 a 15:17 (1 h 22 min), sin nada despues de las 14:10; nadie la paro
+        racerec::Race r = race;
+        for (auto &p : r.pilots) p.samples.clear();
+        for (int t = 0; t <= 100; t += 4) {
+            racerec::Sample x;
+            x.raceS = t;
+            x.seen = x.measured = true;
+            x.snr = 30;
+            r.pilots[0].samples << x;
+        }
+        QVector<racerec::Event> late = ev;
+        late << event(1000, Ev::Info, -1, QString(), QStringLiteral("Race stopped"));
+        const QString o = racereport::html({r}, late, eps, 0);
+        check(o.contains(QStringLiteral(" · no pilot seen after 18:31:52 (+1:40)")),
+              "ultima vez: la carrera siguio mucho sin nadie -> desde cuando no se vio a nadie");
+    }
+    {
         // un "OK" sin problema antes no dice nada (medido: el 5-12, uno por piloto a los +0:38); el que llega tras un
         // problema si (se ha recuperado). El resumen final de un piloto es la linea de arriba: en su lista, no
         QVector<racerec::Event> e3 = ev;

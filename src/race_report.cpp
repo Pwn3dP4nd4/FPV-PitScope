@@ -378,6 +378,18 @@ QString movesLine(const Ctx &c, int pilot) {
            QLatin1Char(' ') + done;
 }
 
+// la ultima vez que se vio a su piloto (s desde el seguimiento, de sus muestras); -1 si nunca
+double lastSeenS(const racerec::Pilot &p) {
+    for (auto it = p.samples.rbegin(); it != p.samples.rend(); ++it)
+        if (it->seen) return it->raceS;
+    return -1;
+}
+
+// Una carrera que sigue sin nadie mas de esto (s) no ha acabado sola: la parada automatica salta a ~1,5 min sin
+// pilotos (kRaceHoldS + kLandedS, src/channel_analyzer.cpp). Medido (5-12, carrera 7): de 13:55 a 15:17, sin nada
+// despues de las 14:10
+constexpr double kIdleS = 120;
+
 QString statsLine(const race::ChannelHealth &h) {
     const int intr = h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0;
     const QLocale l;
@@ -419,6 +431,9 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
                          esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size()), lost));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
+    if (const double last = lastSeenS(c.race.pilots[r.pilot]); last >= 0)
+        h += QStringLiteral("<p class=\"stats\">%1</p>")
+                 .arg(esc(T::tr("Last seen %1 (+%2).").arg(clock(at(c, last)), raceTime(last))));
     if (const QString m = movesLine(c, r.pilot); !m.isEmpty())
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(m));
     h += snrChart(c, r.pilot, gaps);
@@ -566,10 +581,15 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     for (const auto &p : c.race.pilots) first << p.channels.value(0);
     const QString date = QLocale().toString(c.race.start.date(), QLocale::LongFormat);
     const int n = int(c.race.pilots.size());
-    const QString sub = T::tr("%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps", nullptr, n)
-                            .arg(clock(c.race.start), clock(end), duration(c.race.start.secsTo(end)),
-                                 first.join(QStringLiteral(", ")))
-                            .arg(sweeps);
+    QString sub = T::tr("%1 – %2 (%3) · %n pilot(s) on %4 · %5 sweeps", nullptr, n)
+                      .arg(clock(c.race.start), clock(end), duration(c.race.start.secsTo(end)),
+                           first.join(QStringLiteral(", ")))
+                      .arg(sweeps);
+    // siguio mucho sin nadie (kIdleS): desde cuando, para saber cuando acabo de verdad
+    double last = -1;
+    for (const auto &p : c.race.pilots) last = std::max(last, lastSeenS(p));
+    if (last >= 0 && c.race.start.msecsTo(end) / 1000.0 - last > kIdleS)
+        sub += T::tr(" · no pilot seen after %1 (+%2)").arg(clock(at(c, last)), raceTime(last));
     QString h = QStringLiteral("<section><h1>%1</h1><p class=\"sub\">%2</p>")
                     .arg(esc(raceName(c.race) + QStringLiteral(" · ") + date), esc(sub));
     h += cards(c, rows);

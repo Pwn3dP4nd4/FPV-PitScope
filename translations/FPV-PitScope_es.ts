@@ -2310,6 +2310,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>sin problemas</translation>
     </message>
     <message>
+        <source>Last seen %1 (+%2).</source>
+        <translation>Visto por última vez a las %1 (+%2).</translation>
+    </message>
+    <message>
         <source>Events (%1)</source>
         <translation>Eventos (%1)</translation>
     </message>
@@ -2374,6 +2378,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Pilot %1 (%2) · %3 dB</source>
         <translation>Piloto %1 (%2) · %3 dB</translation>
+    </message>
+    <message>
+        <source> · no pilot seen after %1 (+%2)</source>
+        <translation> · ningún piloto visto después de las %1 (+%2)</translation>
     </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>
