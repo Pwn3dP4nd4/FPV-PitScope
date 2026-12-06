@@ -915,6 +915,32 @@ int main(int argc, char **argv) {
               "texto: el video flojo, con su peor momento");
     }
     {
+        // lo que hay que hacer ("pulsa Aplicar") va en la ayuda de la tabla de carrera, en vivo; el Historial (y el
+        // informe, despues de la carrera) se queda con el por que (medido: cada recomendacion del informe lo repetia)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 12; k++)
+            emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(kR3), pilot(5748, 18)}));  // ajeno, encima de R3
+        const auto *table = drive::find<QTreeWidget>(&w, "raceTable");
+        QString tip;
+        for (int i = 0; i < table->topLevelItemCount(); i++) {
+            const QTreeWidgetItem *row = table->topLevelItem(i);
+            if (row->text(7).startsWith(QStringLiteral("→"))) tip = row->toolTip(7);
+        }
+        const QString moved = drive::history(w).filter(QStringLiteral("→")).value(0);
+        const QString line = drive::copyHistory(w).split(QLatin1Char('\n')).filter(QStringLiteral(": →")).value(0);
+        std::printf("    ayuda: %s\n    historial: %s\n", qUtf8Printable(tip), qUtf8Printable(line.left(160)));
+        check(tip.contains(QStringLiteral("Tell the pilot, then Apply")), "mover: la ayuda de la tabla dice que hacer");
+        check(!moved.isEmpty() && line.contains(QStringLiteral("Someone else is transmitting on top of it.")) &&
+                  !line.contains(QStringLiteral("Apply")),
+              "mover: en el Historial, el por que, sin la instruccion de la tabla");
+        drive::setRace(w, false);
+    }
+    {
         // los decimales, como los del idioma (medido: en espanol el informe decia "interferencia 1,1 dB" arriba y
         // "1.1 dB" en cada evento)
         QLocale::setDefault(QLocale(QLocale::Spanish, QLocale::Spain));

@@ -999,6 +999,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     raceState_->setWordWrap(true);
     v->addWidget(raceState_);
     raceTable_ = new QTreeWidget;
+    raceTable_->setObjectName(QStringLiteral("raceTable"));
     raceTable_->setRootIsDecorated(false);
     raceTable_->setColumnCount(8);
     raceTable_->header()->setStretchLastSection(true);
@@ -2300,9 +2301,10 @@ void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, 
                   .arg(QString::fromStdString(m.to.name))
                   .arg(m.to.mhz, 0, 'f', 0)
                   .arg(m.gain_db, 0, 'f', 0);
-        tip = (m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
-                                                : tr("Interference or WiFi on its channel.")) +
-              QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
+        // solo el por que: lo que hay que hacer (Aplicar) lo pone la tabla en su ayuda (addRaceRow); al Historial y
+        // al informe, despues de la carrera, no les sirve
+        tip = m.cause == race::Cause::Intruder ? tr("Someone else is transmitting on top of it.")
+                                               : tr("Interference or WiFi on its channel.");
         col = red;
         return;
     }
@@ -2413,6 +2415,8 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     noBetter_[i] = noBetter;
     logRaceRow(i, rec, tip, col);
     it->setText(7, rec);
+    const bool move = std::any_of(moves_.begin(), moves_.end(), [i](const race::Move &m) { return m.from == i; });
+    if (move) tip += QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
     if (!tip.isEmpty()) it->setToolTip(7, tip);
     if (col.isValid()) it->setForeground(7, col);
     it->setFont(7, bold);
