@@ -1,8 +1,9 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--apply] [--mine R4/A6/B3]
+//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names]
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
-// del backend de demo y el seguimiento de carrera activado; --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
+// del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
+// cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
 // propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
 // historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
@@ -29,7 +30,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QStringList pos, pins, mine, excl;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
-    bool race = false, apply = false, history = false, historyWindow = false, autosaveMenu = false;
+    bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false;
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
@@ -59,6 +60,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--menu") && i + 1 < argc)
             menuBand = QString::fromLatin1("ABEFRL").indexOf(QString::fromLocal8Bit(argv[++i]).left(1));
         else if (a == QLatin1String("--apply")) apply = true;
+        else if (a == QLatin1String("--stop")) stop = true;
         else if (a == QLatin1String("--pin") && i + 1 < argc)
             pins = QString::fromLocal8Bit(argv[++i]).split(QLatin1Char(','), Qt::SkipEmptyParts);
         else if (a == QLatin1String("--theme") && i + 1 < argc)
@@ -105,6 +107,7 @@ int main(int argc, char **argv) {
     });
     // cuando ya se ven los pilotos (empezar borra los marcados)
     if (!mine.isEmpty()) QTimer::singleShot(2000, &w, [&] { drive::setMine(w, mine); });
+    if (stop) QTimer::singleShot(secs * 1000 - 2000, &w, [&] { drive::setRace(w, false); });
     if (apply) QTimer::singleShot(secs * 1000 - 1500, &w, [&] { drive::apply(w); });
     QTimer::singleShot(secs * 1000, &w, [&] {
         if (history) drive::showHistory(w);

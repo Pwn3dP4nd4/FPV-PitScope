@@ -224,8 +224,13 @@ inline void setMine(ChannelAnalyzer &w, const QStringList &keys) {
 // El boton de la carrera, uno solo: empezar (relleno) o parar (con borde), como el de empezar el analisis. Su
 // desplegable elige como empieza: ya, o al salir los pilotos
 inline ActionButton *raceButton(const ChannelAnalyzer &w) { return find<ActionButton>(&w, "race"); }
-inline bool raceOn(const ChannelAnalyzer &w) { return raceButton(w)->text() == QLatin1String("Stop race"); }
-inline bool armed(const ChannelAnalyzer &w) { return raceButton(w)->text() == QLatin1String("Stop waiting"); }
+// por el texto del boton, en el idioma que tenga (las capturas con --qm, en espanol)
+inline bool raceOn(const ChannelAnalyzer &w) {
+    return raceButton(w)->text() == QCoreApplication::translate("ChannelAnalyzer", "Stop race");
+}
+inline bool armed(const ChannelAnalyzer &w) {
+    return raceButton(w)->text() == QCoreApplication::translate("ChannelAnalyzer", "Stop waiting");
+}
 // En el desplegable del boton: "ya" o "al salir los pilotos"
 inline void chooseRaceStart(ChannelAnalyzer &w, bool whenUp) {
     find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
