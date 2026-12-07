@@ -267,6 +267,8 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
 
 ## 5.8 GHz analyzer (video)
 
+![5.8 GHz channels: the spectrum with the recommended channels and the pilots on the air, the waterfall and the legend](docs/img/analyzer-5g8.png)
+
 **5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
 
 1. Choose the **bands** to analyse (A, B, E, F, R, L) and how many **analog** and **HDZero** pilots will fly (and

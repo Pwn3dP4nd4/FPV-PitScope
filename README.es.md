@@ -272,6 +272,8 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
 
 ## Analizador de 5,8 GHz (vídeo)
 
+![Canales 5,8 GHz: el espectro con los canales recomendados y los pilotos en el aire, la cascada y la leyenda](docs/img/analyzer-5g8-es.png)
+
 **Canales 5,8 GHz**, en la barra lateral (en versiones anteriores, *Herramientas → Analizador de 5,8 GHz (vídeo)*; hasta la v0.12, *Analizador de canales*), recomienda qué canales usar cuando varios pilotos vuelan a la vez:
 
 1. Elige las **bandas** a analizar (A, B, E, F, R, L) y cuántos pilotos **analógicos** y **HDZero** van a volar
