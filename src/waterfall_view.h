@@ -27,6 +27,8 @@ public:
     // el texto con el raton en mhz sobre la fila row (0 = la mas reciente): "5806 MHz · R5" y "peak 12 dB · 30 s ago"
     QStringList cursorText(double mhz, int row) const;
     const waterfall::History &history() const { return hist_; }
+    // el color de un pico de db dB sobre el suelo (base: el fondo); tambien la muestra de la leyenda
+    static QColor levelColour(float db, const QColor &base);
 
 protected:
     void paintEvent(QPaintEvent *) override;

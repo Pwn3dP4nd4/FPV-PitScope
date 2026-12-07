@@ -18,8 +18,9 @@ QColor mix(const QColor &a, const QColor &b, float t) {
     return QColor::fromRgbF(a.redF() + t * (b.redF() - a.redF()), a.greenF() + t * (b.greenF() - a.greenF()),
                             a.blueF() + t * (b.blueF() - a.blueF()));
 }
+}  // namespace
 
-QColor levelColour(float db, const QColor &base) {
+QColor WaterfallView::levelColour(float db, const QColor &base) {
     struct Stop {
         float db;
         QColor c;
@@ -33,7 +34,6 @@ QColor levelColour(float db, const QColor &base) {
     }
     return stops[std::size(stops) - 1].c;
 }
-}  // namespace
 
 WaterfallView::WaterfallView(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("waterfall"));

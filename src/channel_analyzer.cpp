@@ -158,6 +158,8 @@ enum class Swatch {
     Band,     // fondo/franja (WiFi, canal recomendado)
     Mark,     // marca de canal
     Wifi,     // red WiFi: su canal (barra) y el resto de su bloque (discontinua)
+    Ramp,     // cascada: la escala de color, del suelo (c: el fondo) a rojo (WaterfallView::levelColour)
+    Dots,     // cascada: puntos sueltos (un WiFi)
     Pinned,   // canal fijado: franja con bordes y chincheta
     Sweep,    // barra de barrido: recien medido a la derecha, apagandose hacia atras
 };
@@ -214,6 +216,13 @@ QPixmap swatch(Swatch kind, const QColor &c) {
     }
     case Swatch::Mark:
         p.fillRect(9, 1, 5, 10, c);
+        break;
+    case Swatch::Ramp:
+        for (int x = 0; x < 22; x++) p.fillRect(x, 1, 1, 10, WaterfallView::levelColour(1 + x * 26.f / 21, c));
+        break;
+    case Swatch::Dots:
+        for (const QPoint d : {QPoint(2, 1), QPoint(12, 3), QPoint(6, 6), QPoint(16, 8), QPoint(3, 10)})
+            p.fillRect(d.x(), d.y(), 5, 2, c);
         break;
     }
     return px;
@@ -958,13 +967,13 @@ QWidget *ChannelAnalyzer::buildLegend() {
     lg->setHorizontalSpacing(6);
     lg->setVerticalSpacing(1);
     const QColor hl = palette().color(QPalette::Highlight);
-    const auto add = [&](int row, int col, const QPixmap &px) {
+    const auto add = [&](int row, int col, const QPixmap &px, int span = 1) {
         auto *ic = new QLabel;
         ic->setPixmap(px);
         auto *t = new WrapLabel;
         legendText_.push_back(t);
         lg->addWidget(ic, row, col);
-        lg->addWidget(t, row, col + 1);
+        lg->addWidget(t, row, col + 1, 1, span);
     };
     for (int c : {0, 3}) {
         auto *h = new QLabel;
@@ -989,6 +998,9 @@ QWidget *ChannelAnalyzer::buildLegend() {
     add(5, 0, swatch(Swatch::Wifi, kWifiSeenColour));
     add(6, 3, swatch(Swatch::Pinned, kAnalogColour));
     add(6, 0, swatch(Swatch::Sweep, kSweepColour));
+    // la cascada, debajo y a todo lo ancho: dos filas de una linea (con mas, en una ventana baja, se pisaban)
+    add(7, 0, swatch(Swatch::Ramp, palette().color(QPalette::Base)), 5);
+    add(8, 0, swatch(Swatch::Dots, kBadColour), 5);
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1198,7 +1210,11 @@ void ChannelAnalyzer::retranslate() {
                             tr("Recommended analog channel"), tr("Recommended HDZero channel"),
                             tr("WiFi seen (dashed: rest of its block while its width is unknown)"),
                             tr("Pinned channel (right-click a mark to pin)"),
-                            tr("Sweep: just measured (bright), fading until the next pass")};
+                            tr("Sweep: just measured (bright), fading until the next pass"),
+                            tr("Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red "
+                               "a nearby VTX)"),
+                            tr("Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with "
+                               "traffic)")};
         for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
         legend_->setTitle(tr("Legend"));
         waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));

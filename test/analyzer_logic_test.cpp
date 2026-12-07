@@ -1148,6 +1148,14 @@ int main(int argc, char **argv) {
         check(!drive::legendShown(w2), "leyenda: plegada al volver a abrir");
         drive::toggleLegend(w2);
         check(drive::legendShown(w2), "leyenda: su boton la despliega");
+        // la cascada tambien se explica: su escala de color y lo que dibujan un VTX y un WiFi
+        QStringList texts;
+        for (const QLabel *l : drive::find<QWidget>(&w2, "legend")->findChildren<QLabel *>()) texts << l->text();
+        const auto has = [&](const char *start) {
+            return std::any_of(texts.begin(), texts.end(), [&](const QString &t) { return t.startsWith(start); });
+        };
+        check(has("Waterfall: strongest moment of each sweep") && has("Waterfall: a continuous band is a VTX"),
+              "leyenda: explica la cascada (color, un VTX, un WiFi)");
     }
     {
         // cascada: una fila por pasada, la mas reciente arriba; al volver a empezar, vacia

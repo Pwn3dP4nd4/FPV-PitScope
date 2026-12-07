@@ -196,6 +196,14 @@
         <translation>Aplicar</translation>
     </message>
     <message>
+        <source>Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
+        <translation>Cascada: momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
+    </message>
+    <message>
+        <source>Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)</source>
+        <translation>Cascada: una banda continua es un VTX; puntos sueltos, un WiFi (en casi todas las filas: con tráfico)</translation>
+    </message>
+    <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>
         <translation>Fija el canal nuevo en lugar del antiguo (dile al piloto que lo cambie). Los demás canales conservan su historial.</translation>
     </message>
