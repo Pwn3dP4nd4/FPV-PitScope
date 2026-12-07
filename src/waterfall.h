@@ -18,7 +18,7 @@ inline constexpr int kRows = 120;
 struct Row {
     int sweep = 0;           // SurveyData::sweeps al empezarla
     qint64 tMs = 0;          // cuando empezo (el reloj de quien llama a History::add)
-    std::map<int, float> db;  // por MHz (floor(mhz)): la potencia de esa pasada (SpectrumPoint::lastDb), dB
+    std::map<int, float> db;  // por MHz (floor(mhz)): el pico de esa pasada (SpectrumPoint::lastPeakDb), dB
 };
 
 class History {

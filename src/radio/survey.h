@@ -20,7 +20,8 @@ using cfs = std::complex<float>;
 struct SurveyBin {
   double mhz = 0;      // centre of the bin
   float mean_db = 0;   // average power, dB over the floor
-  float last_db = 0;   // average power in the last pass alone, dB over the floor (the waterfall: no sliding average)
+  float last_peak_db = 0;  // strongest 0.1 ms slice in the last pass alone, dB over the floor (the waterfall: bursts
+                           // show, and nothing lingers as in peak_db)
   float peak_db = 0;   // strongest 0.1 ms slice recently seen, dB over the floor (fades)
   float duty = 0;      // fraction of 0.1 ms slices more than 6 dB over the floor
   unsigned seq = 0;    // SurveyGrid::merges() when this bin was last measured (which part of the band is fresh)
@@ -71,7 +72,7 @@ class SurveyGrid {
  private:
   struct Acc {
     double mean = 0, peak = 0, duty = 0;
-    double last = 0;  // mean of the last merge alone
+    double last_peak = 0;  // peak of the last merge alone
     int n = 0;
     long step = 0;  // the step that last saw it (kHz)
     unsigned seq = 0;  // _merges when it was last updated

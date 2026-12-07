@@ -274,8 +274,9 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
    limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con
    su interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que
-   aparece o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda cada barrido en una fila (el más reciente
-   arriba, unos 3 minutos): cuándo se encendió un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi.
+   aparece o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido en
+   una fila (el más reciente arriba, unos 3 minutos), así que hasta las ráfagas cortas de WiFi se ven: cuándo se
+   encendió un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi.
 4. **Fija** los canales que ya has dado a los pilotos (casilla en la tabla, o clic derecho sobre una marca de
    canal): se conservan entre análisis y la recomendación solo elige los demás. En carrera, el **Seguimiento de
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y dice cuáles tienen

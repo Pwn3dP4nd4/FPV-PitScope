@@ -18,7 +18,7 @@ QVector<SpectrumPoint> bins(double lo, double hi, quint32 seq, float db) {
     QVector<SpectrumPoint> out;
     for (double f = lo + 0.078; f < hi; f += 0.15625) {
         SpectrumPoint p{f, 0, 0, 0, seq};
-        p.lastDb = db;
+        p.lastPeakDb = db;
         out << p;
     }
     return out;
@@ -78,13 +78,13 @@ int main() {
         check(std::fabs(at(h, 0, 5705) - 9) < 0.01f && std::isnan(at(h, 0, 5715)),
               "el principio del nuevo, en la nueva");
     }
-    // un MHz con dos niveles: la media de potencia, no de dB
+    // un MHz con una rafaga en uno solo de sus bins: el pico de la pasada es el de ese bin
     {
         waterfall::History h;
-        QVector<SpectrumPoint> b = bins(5700, 5701, 1, 0);
-        for (int i = 0; i < b.size(); i++) b[i].lastDb = i < b.size() / 2 ? 0.f : 10.f * std::log10(19.f);
+        QVector<SpectrumPoint> b = bins(5700, 5701, 1, 3);
+        b[2].lastPeakDb = 22;
         h.add(b, 0, 0);
-        check(std::fabs(at(h, 0, 5700) - 10) < 0.01f, "un MHz: media de potencia de sus bins (1 y 19 -> 10 dB)");
+        check(std::fabs(at(h, 0, 5700) - 22) < 0.01f, "un MHz: el pico mas alto de sus bins");
     }
     // como mucho kRows filas: se olvidan las mas viejas
     {

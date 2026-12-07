@@ -11,21 +11,25 @@
 #include "channel_names.h"
 
 namespace {
-// del nivel (dB sobre el suelo) al color: el fondo en el suelo, azul con algo, amarillo y rojo con un VTX cerca
-// (los de la grafica: el barrido, aviso y ocupado)
+// del pico de la pasada (dB sobre el suelo) al color: el suelo (su pico, ~3 dB: survey_test) apenas tenido, para que
+// se vea que se mide; azul con algo, amarillo y rojo con un VTX cerca o una rafaga de WiFi (los colores de la grafica:
+// el barrido, aviso y ocupado)
+QColor mix(const QColor &a, const QColor &b, float t) {
+    return QColor::fromRgbF(a.redF() + t * (b.redF() - a.redF()), a.greenF() + t * (b.greenF() - a.greenF()),
+                            a.blueF() + t * (b.blueF() - a.blueF()));
+}
+
 QColor levelColour(float db, const QColor &base) {
     struct Stop {
         float db;
         QColor c;
     };
-    const Stop stops[] = {{2, base}, {6, withAlpha(kSweepColour, 255)}, {15, kWarnColour}, {25, kBadColour}};
+    const Stop stops[] = {{1, base}, {4, mix(base, kSweepColour, 0.2f)}, {9, kSweepColour}, {16, kWarnColour},
+                          {25, kBadColour}};
     if (db <= stops[0].db) return base;
     for (size_t i = 1; i < std::size(stops); i++) {
         if (db > stops[i].db) continue;
-        const float t = (db - stops[i - 1].db) / (stops[i].db - stops[i - 1].db);
-        const QColor &a = stops[i - 1].c, &b = stops[i].c;
-        return QColor::fromRgbF(a.redF() + t * (b.redF() - a.redF()), a.greenF() + t * (b.greenF() - a.greenF()),
-                                a.blueF() + t * (b.blueF() - a.blueF()));
+        return mix(stops[i - 1].c, stops[i].c, (db - stops[i - 1].db) / (stops[i].db - stops[i - 1].db));
     }
     return stops[std::size(stops) - 1].c;
 }
@@ -136,7 +140,7 @@ QStringList WaterfallView::cursorText(double mhz, int row) const {
     const qint64 ago = (nowMs_ - rows[size_t(row)].tMs) / 1000;
     const auto it = rows[size_t(row)].db.find(int(std::floor(mhz)));
     t << (it == rows[size_t(row)].db.end() ? tr("%1 s ago").arg(ago)
-                                           : tr("%1 dB · %2 s ago").arg(it->second, 0, 'f', 0).arg(ago));
+                                           : tr("peak %1 dB · %2 s ago").arg(it->second, 0, 'f', 0).arg(ago));
     return t;
 }
 

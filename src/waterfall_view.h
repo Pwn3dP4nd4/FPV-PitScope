@@ -10,7 +10,8 @@
 
 // Cascada bajo la grafica del analizador de 5,8 GHz: una fila por pasada del barrido (waterfall::History), la mas
 // reciente arriba, de kRowPx de alto (las que quepan; filas de menos de un pixel se perdian al encoger la imagen), el
-// nivel en color (de nada a rojo) y el mismo eje de MHz que la grafica (SpectrumView::plotLeft).
+// pico de cada pasada en color (del suelo, apenas tenido, a rojo: un WiFi a rafagas se ve aunque su media no suba) y
+// el mismo eje de MHz que la grafica (SpectrumView::plotLeft).
 // Los canales fijados, con sus bordes. Con el raton encima, la frecuencia, el canal, el nivel y hace cuanto.
 class WaterfallView : public QWidget {
     Q_OBJECT
@@ -23,7 +24,7 @@ public:
     void add(const SurveyData &d, qint64 nowMs);
     // la zona que se ve y los canales fijados (de la recomendacion)
     void setAxis(double loMHz, double hiMHz, const advisor::Advice &a);
-    // el texto con el raton en mhz sobre la fila row (0 = la mas reciente): "5806 MHz · R5" y "12 dB · 30 s ago"
+    // el texto con el raton en mhz sobre la fila row (0 = la mas reciente): "5806 MHz · R5" y "peak 12 dB · 30 s ago"
     QStringList cursorText(double mhz, int row) const;
     const waterfall::History &history() const { return hist_; }
 

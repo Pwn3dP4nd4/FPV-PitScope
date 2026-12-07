@@ -2539,8 +2539,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>hace %1 s</translation>
     </message>
     <message>
-        <source>%1 dB · %2 s ago</source>
-        <translation>%1 dB · hace %2 s</translation>
+        <source>peak %1 dB · %2 s ago</source>
+        <translation>pico %1 dB · hace %2 s</translation>
     </message>
 </context>
 <context>
