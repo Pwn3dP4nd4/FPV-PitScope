@@ -192,6 +192,35 @@ int main() {
         std::printf("  20 barridos despues: memoria 5 -> %.1f dB, memoria 40 -> %.1f dB\n", m5, m40);
         check(m5 < 2 && m40 > 6, "Recordar: con 5 barridos olvida antes que con 40");
     }
+    // la ultima pasada (cascada): su pico. Un WiFi a rafagas (10 % del tiempo, +20 dB) llega a sus +20 dB, muy por
+    // encima de su media (con beacons, ~1 %, la media ni se mueve); el VTX que se apaga deja de verse en la pasada
+    // siguiente, mientras el pico reciente (que se va apagando) aun lo recuerda
+    {
+        SurveyGrid g;
+        g.reset();
+        auto quiet = capture(0, 0);
+        auto vtx = capture(std::sqrt(100.0), 1);       // +20 dB en todo el paso
+        auto wifi = capture(std::sqrt(100.0), 0.1);    // +20 dB en 1 rodaja de cada 10
+        g.merge(survey_measure(quiet.data(), quiet.size(), 5700e6, kFs, kReach, 0));
+        const double floor = level(g.spectrum(), 5692, 5708, &SurveyBin::last_peak_db);
+        g.merge(survey_measure(wifi.data(), wifi.size(), 5740e6, kFs, kReach, g.reference(5740e6)));
+        const auto w = g.spectrum();
+        const double wpk = level(w, 5732, 5748, &SurveyBin::last_peak_db);
+        const double wmean = level(w, 5732, 5748, &SurveyBin::mean_db);
+        for (int i = 0; i < 5; i++) {
+            g.merge(survey_measure(vtx.data(), vtx.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
+            g.end_sweep();
+        }
+        const double on = level(g.spectrum(), 5712, 5728, &SurveyBin::last_peak_db);
+        g.merge(survey_measure(quiet.data(), quiet.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
+        const auto s = g.spectrum();
+        const double off = level(s, 5712, 5728, &SurveyBin::last_peak_db);
+        const double pk = level(s, 5712, 5728, &SurveyBin::peak_db);
+        std::printf("  ultima pasada (pico): suelo %.1f dB, WiFi %.1f dB (media %.1f dB), VTX %.1f dB, apagado %.1f dB "
+                    "(pico reciente %.1f dB)\n", floor, wpk, wmean, on, off, pk);
+        check(floor < 6 && wpk > 18 && wpk - wmean > 6, "last_peak_db: un WiFi a rafagas, con su pico, no su media");
+        check(on > 15 && off < 6 && pk > 15, "last_peak_db: la ultima pasada, sin el pico que se va apagando");
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

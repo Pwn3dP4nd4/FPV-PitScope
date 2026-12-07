@@ -72,6 +72,10 @@
         <translation>Leyenda</translation>
     </message>
     <message>
+        <source>Waterfall: one row per sweep, newest on top</source>
+        <translation>Cascada: una fila por barrido, el más reciente arriba</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -190,6 +194,14 @@
     <message>
         <source>Apply</source>
         <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
+        <translation>Cascada: momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
+    </message>
+    <message>
+        <source>Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)</source>
+        <translation>Cascada: una banda continua es un VTX; puntos sueltos, un WiFi (en casi todas las filas: con tráfico)</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>
@@ -2518,6 +2530,21 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Last picture %1 s ago</source>
         <translation>Última imagen hace %1 s</translation>
+    </message>
+</context>
+<context>
+    <name>WaterfallView</name>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>hace %1 s</translation>
+    </message>
+    <message>
+        <source>peak %1 dB · %2 s ago</source>
+        <translation>pico %1 dB · hace %2 s</translation>
     </message>
 </context>
 <context>

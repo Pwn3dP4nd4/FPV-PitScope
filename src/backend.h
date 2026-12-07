@@ -66,6 +66,9 @@ struct SpectrumPoint {
     // cuando se midio por ultima vez (fpv::SurveyBin::seq): crece con cada paso del barrido; el analizador lo usa
     // para mostrar que parte del espectro se acaba de refrescar
     quint32 seq = 0;
+    // el pico de la ultima pasada sola (fpv::SurveyBin::last_peak_db): la cascada (las rafagas se ven y nada se queda,
+    // como en peakDb, que se va apagando)
+    float lastPeakDb = 0;
 };
 // Una imagen del video de un piloto analogico, de la comprobacion de su video durante el analisis
 // (Backend::setSurveyShots; fpv::SurveyShot): el ultimo campo que saco el decodificador

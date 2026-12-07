@@ -1148,6 +1148,80 @@ int main(int argc, char **argv) {
         check(!drive::legendShown(w2), "leyenda: plegada al volver a abrir");
         drive::toggleLegend(w2);
         check(drive::legendShown(w2), "leyenda: su boton la despliega");
+        // la cascada tambien se explica: su escala de color y lo que dibujan un VTX y un WiFi
+        QStringList texts;
+        for (const QLabel *l : drive::find<QWidget>(&w2, "legend")->findChildren<QLabel *>()) texts << l->text();
+        const auto has = [&](const char *start) {
+            return std::any_of(texts.begin(), texts.end(), [&](const QString &t) { return t.startsWith(start); });
+        };
+        check(has("Waterfall: strongest moment of each sweep") && has("Waterfall: a continuous band is a VTX"),
+              "leyenda: explica la cascada (color, un VTX, un WiFi)");
+    }
+    {
+        // cascada: una fila por pasada, la mas reciente arriba; al volver a empezar, vacia
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        w.resize(1000, 800);
+        w.show();
+        drive::start(w);
+        const auto pass = [&](int sweeps, quint32 seq, float vtxDb) {  // una pasada entera, un VTX en 5769
+            SurveyData d = survey(sweeps, {});
+            for (SpectrumPoint &p : d.bins) {
+                p.seq = seq;
+                p.lastPeakDb = std::abs(p.mhz - 5769) < 6 ? vtxDb : 0.2f;
+            }
+            emit b.surveyUpdated(d);
+        };
+        pass(0, 1, 0.2f);
+        pass(1, 2, 25);
+        WaterfallView *wf = drive::waterfall(w);
+        check(wf && wf->isVisibleTo(&w), "cascada: se ve bajo la grafica");
+        if (wf) {
+            const QStringList now = wf->cursorText(5769, 0), before = wf->cursorText(5769, 1);
+            std::printf("    %s / %s\n", qUtf8Printable(now.join(QStringLiteral(" | "))),
+                        qUtf8Printable(before.join(QStringLiteral(" | "))));
+            check(now.size() == 2 && now[1].startsWith(QStringLiteral("peak 25 dB")) && before.size() == 2 &&
+                      before[1].startsWith(QStringLiteral("peak 0 dB")),
+                  "cascada: arriba la ultima pasada (el VTX), debajo la anterior (nada)");
+            drive::stop(w);
+            QApplication::processEvents();
+            drive::start(w);
+            check(wf->cursorText(5769, 0).size() == 1, "cascada: al volver a empezar, vacia");
+        }
+    }
+    {
+        // cascada: cada pasada se ve, aunque sean muchas para su altura. Un VTX que se enciende y apaga en pasadas
+        // alternas: tantas franjas como pasadas encendido (al encoger la imagen, filas de menos de un pixel se perdian)
+        WaterfallView wf;
+        wf.resize(600, 80);  // lo que mide en la ventana (1000x900)
+        wf.setAxis(5700, 5800, {});
+        for (int s = 0; s < 30; s++) {
+            QVector<SpectrumPoint> bins;
+            for (double f = 5700.078; f < 5800; f += 0.15625) {
+                SpectrumPoint p{f, 0, 0, 0, quint32(s + 1)};
+                p.lastPeakDb = s % 2 == 0 && std::abs(f - 5750) < 6 ? 25.f : 0.f;
+                bins << p;
+            }
+            SurveyData d;
+            d.bins = bins;
+            d.sweeps = s;
+            wf.add(d, s * 3000);
+        }
+        const QImage img = wf.grab().toImage();
+        const int left = SpectrumView::plotLeft(QFontMetrics(wf.font()));
+        const int x = left + (wf.width() - SpectrumView::kPlotRightMargin - left) / 2;  // 5750 MHz
+        const QColor base = wf.palette().color(QPalette::Base);
+        int stripes = 0;
+        bool hot = false;
+        for (int y = 3; y < img.height() - 3; y++) {
+            const QColor c = img.pixelColor(x, y);
+            const bool h = std::abs(c.red() - base.red()) + std::abs(c.green() - base.green()) > 120;
+            stripes += h && !hot;
+            hot = h;
+        }
+        std::printf("    %d franjas del VTX (15 pasadas encendido)\n", stripes);
+        check(stripes == 15, "cascada: cada pasada se ve, aunque sean mas que pixeles de alto");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

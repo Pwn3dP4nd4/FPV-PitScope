@@ -7,6 +7,7 @@
 #include "channel_names.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
+#include "waterfall_view.h"
 #include "wifi_scanner.h"
 #include "wrap_label.h"
 
@@ -157,6 +158,8 @@ enum class Swatch {
     Band,     // fondo/franja (WiFi, canal recomendado)
     Mark,     // marca de canal
     Wifi,     // red WiFi: su canal (barra) y el resto de su bloque (discontinua)
+    Ramp,     // cascada: la escala de color, del suelo (c: el fondo) a rojo (WaterfallView::levelColour)
+    Dots,     // cascada: puntos sueltos (un WiFi)
     Pinned,   // canal fijado: franja con bordes y chincheta
     Sweep,    // barra de barrido: recien medido a la derecha, apagandose hacia atras
 };
@@ -213,6 +216,13 @@ QPixmap swatch(Swatch kind, const QColor &c) {
     }
     case Swatch::Mark:
         p.fillRect(9, 1, 5, 10, c);
+        break;
+    case Swatch::Ramp:
+        for (int x = 0; x < 22; x++) p.fillRect(x, 1, 1, 10, WaterfallView::levelColour(1 + x * 26.f / 21, c));
+        break;
+    case Swatch::Dots:
+        for (const QPoint d : {QPoint(2, 1), QPoint(12, 3), QPoint(6, 6), QPoint(16, 8), QPoint(3, 10)})
+            p.fillRect(d.x(), d.y(), 5, 2, c);
         break;
     }
     return px;
@@ -315,6 +325,11 @@ void SpectrumView::setData(const SurveyData &d, const advisor::Advice &a, double
     update();
 }
 
+int SpectrumView::plotLeft(const QFontMetrics &fm) {
+    return std::max({fm.horizontalAdvance(QStringLiteral("40 dB")), fm.horizontalAdvance(tr("Analog")),
+                     fm.horizontalAdvance(QStringLiteral("HDZero"))}) + 10;
+}
+
 void SpectrumView::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -322,9 +337,8 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     const QFontMetrics fm(font());
     Geometry g{fm};
     g.rowH = fm.height() + 4;
-    g.left = std::max({fm.horizontalAdvance(QStringLiteral("40 dB")), fm.horizontalAdvance(tr("Analog")),
-                       fm.horizontalAdvance(QStringLiteral("HDZero"))}) + 10;
-    g.right = width() - 8;
+    g.left = plotLeft(fm);
+    g.right = width() - kPlotRightMargin;
     // barra de barrido arriba del todo; la grafica, debajo
     g.barTop = 7;
     g.barH = 7;
@@ -721,6 +735,9 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     main->addWidget(buildAnswer());
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
+    waterfall_ = new WaterfallView;
+    waterfallBox_ = new Collapsible(waterfall_, QStringLiteral("waterfallBox"), QStringLiteral("analyzer/waterfall"));
+    main->addWidget(waterfallBox_, 1);
     legend_ = new Collapsible(buildLegend(), QStringLiteral("legend"), QStringLiteral("analyzer/legend"));
     main->addWidget(legend_);
     // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
@@ -741,6 +758,9 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::pinToggled, this, &ChannelAnalyzer::togglePin);
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
+    connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
+        if (on) waterfall_->clear();
+    });
 
     connect(this, &ChannelAnalyzer::requestStart, backend, &Backend::startSurvey);
     connect(this, &ChannelAnalyzer::requestStop, backend, &Backend::stopSurvey);
@@ -947,13 +967,13 @@ QWidget *ChannelAnalyzer::buildLegend() {
     lg->setHorizontalSpacing(6);
     lg->setVerticalSpacing(1);
     const QColor hl = palette().color(QPalette::Highlight);
-    const auto add = [&](int row, int col, const QPixmap &px) {
+    const auto add = [&](int row, int col, const QPixmap &px, int span = 1) {
         auto *ic = new QLabel;
         ic->setPixmap(px);
         auto *t = new WrapLabel;
         legendText_.push_back(t);
         lg->addWidget(ic, row, col);
-        lg->addWidget(t, row, col + 1);
+        lg->addWidget(t, row, col + 1, 1, span);
     };
     for (int c : {0, 3}) {
         auto *h = new QLabel;
@@ -978,6 +998,9 @@ QWidget *ChannelAnalyzer::buildLegend() {
     add(5, 0, swatch(Swatch::Wifi, kWifiSeenColour));
     add(6, 3, swatch(Swatch::Pinned, kAnalogColour));
     add(6, 0, swatch(Swatch::Sweep, kSweepColour));
+    // la cascada, debajo y a todo lo ancho: dos filas de una linea (con mas, en una ventana baja, se pisaban)
+    add(7, 0, swatch(Swatch::Ramp, palette().color(QPalette::Base)), 5);
+    add(8, 0, swatch(Swatch::Dots, kBadColour), 5);
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1187,9 +1210,14 @@ void ChannelAnalyzer::retranslate() {
                             tr("Recommended analog channel"), tr("Recommended HDZero channel"),
                             tr("WiFi seen (dashed: rest of its block while its width is unknown)"),
                             tr("Pinned channel (right-click a mark to pin)"),
-                            tr("Sweep: just measured (bright), fading until the next pass")};
+                            tr("Sweep: just measured (bright), fading until the next pass"),
+                            tr("Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red "
+                               "a nearby VTX)"),
+                            tr("Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with "
+                               "traffic)")};
         for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
         legend_->setTitle(tr("Legend"));
+        waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));
     }
     table_->setHeaderLabels({tr("Pin"), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),
                              tr("Notes")});
@@ -1528,6 +1556,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
+    waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)
     for (Pilot &p : last_.pilots) chnames::apply(p);
     airIds_.assign(last_.pilots);
@@ -1687,6 +1716,7 @@ void ChannelAnalyzer::recompute() {
     double lo, hi;
     range(lo, hi);
     view_->setData(last_, a, lo, hi, mineForView());
+    waterfall_->setAxis(lo, hi, a);
 
     const QSignalBlocker block(table_);  // las casillas de fijar: solo los clics del usuario
     table_->clear();

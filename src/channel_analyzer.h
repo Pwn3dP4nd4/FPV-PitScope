@@ -36,6 +36,7 @@ class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QVBoxLayout;
+class WaterfallView;
 class WifiScanner;
 
 // Grafica del analizador: espectro medio y picos (dB sobre el suelo), zonas con rafagas, los canales candidatos
@@ -51,6 +52,10 @@ public:
     void setData(const SurveyData &d, const advisor::Advice &a, double loMHz, double hiMHz,
                  const QStringList &mine = {});
     QSize sizeHint() const override { return {760, 300}; }
+    // el eje de MHz: desde plotLeft (el margen de los dB y de los nombres de las filas) hasta kPlotRightMargin del
+    // borde derecho; la cascada (src/waterfall_view.h) usa el mismo para que los MHz caigan en la misma x
+    static int plotLeft(const QFontMetrics &fm);
+    static constexpr int kPlotRightMargin = 8;
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
     void setWifiNames(const WifiScanner *s) { wifiNames_ = s; }  // los nombres de las redes WiFi (o ninguno)
@@ -331,6 +336,8 @@ private:
     QVector<QLabel *> legendText_;
     Collapsible *legend_ = nullptr;  // la leyenda, plegable (src/collapsible.h)
     SpectrumView *view_ = nullptr;
+    WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
+    Collapsible *waterfallBox_ = nullptr;
     QTreeWidget *table_ = nullptr;
     SurveyData last_;
     // por barrido, no por actualizacion: el backend manda el espectro cada segundo y un barrido tarda ~3 s. El
