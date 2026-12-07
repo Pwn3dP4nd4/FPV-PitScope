@@ -413,6 +413,11 @@ add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp s
 target_include_directories(channel_names_test PRIVATE src)
 target_link_libraries(channel_names_test PRIVATE Qt6::Gui kepyur_dsp)
 
+# Filas de la cascada del analizador (una por pasada del barrido): --target waterfall_test
+add_executable(waterfall_test EXCLUDE_FROM_ALL test/waterfall_test.cpp src/waterfall.cpp src/waterfall.h src/backend.h)
+target_include_directories(waterfall_test PRIVATE src)
+target_link_libraries(waterfall_test PRIVATE Qt6::Gui kepyur_dsp)
+
 # Ajustes tras el cambio de nombre (se copia el .ini del nombre anterior): --target app_settings_test
 add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src/app_settings.h src/app_name.h)
 target_include_directories(app_settings_test PRIVATE src)
