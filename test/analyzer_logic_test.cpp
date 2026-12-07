@@ -1182,6 +1182,39 @@ int main(int argc, char **argv) {
             check(wf->cursorText(5769, 0).size() == 1, "cascada: al volver a empezar, vacia");
         }
     }
+    {
+        // cascada: cada pasada se ve, aunque sean muchas para su altura. Un VTX que se enciende y apaga en pasadas
+        // alternas: tantas franjas como pasadas encendido (al encoger la imagen, filas de menos de un pixel se perdian)
+        WaterfallView wf;
+        wf.resize(600, 80);  // lo que mide en la ventana (1000x900)
+        wf.setAxis(5700, 5800, {});
+        for (int s = 0; s < 30; s++) {
+            QVector<SpectrumPoint> bins;
+            for (double f = 5700.078; f < 5800; f += 0.15625) {
+                SpectrumPoint p{f, 0, 0, 0, quint32(s + 1)};
+                p.lastDb = s % 2 == 0 && std::abs(f - 5750) < 6 ? 25.f : 0.f;
+                bins << p;
+            }
+            SurveyData d;
+            d.bins = bins;
+            d.sweeps = s;
+            wf.add(d, s * 3000);
+        }
+        const QImage img = wf.grab().toImage();
+        const int left = SpectrumView::plotLeft(QFontMetrics(wf.font()));
+        const int x = left + (wf.width() - SpectrumView::kPlotRightMargin - left) / 2;  // 5750 MHz
+        const QColor base = wf.palette().color(QPalette::Base);
+        int stripes = 0;
+        bool hot = false;
+        for (int y = 3; y < img.height() - 3; y++) {
+            const QColor c = img.pixelColor(x, y);
+            const bool h = std::abs(c.red() - base.red()) + std::abs(c.green() - base.green()) > 120;
+            stripes += h && !hot;
+            hot = h;
+        }
+        std::printf("    %d franjas del VTX (15 pasadas encendido)\n", stripes);
+        check(stripes == 15, "cascada: cada pasada se ve, aunque sean mas que pixeles de alto");
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

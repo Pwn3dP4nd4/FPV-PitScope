@@ -33,7 +33,7 @@ QColor levelColour(float db, const QColor &base) {
 
 WaterfallView::WaterfallView(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("waterfall"));
-    setMinimumHeight(80);
+    setMinimumHeight(120);  // ~58 pasadas: unos 3 min con el barrido de toda la banda
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     setMouseTracking(true);
 }
@@ -87,14 +87,17 @@ void WaterfallView::paintEvent(QPaintEvent *) {
 void WaterfallView::drawRows(QPainter &p, const Geometry &g) const {
     const int first = int(std::floor(lo_)), cells = int(std::ceil(hi_)) - first;
     if (cells <= 0) return;
-    QImage img(cells, waterfall::kRows, QImage::Format_ARGB32_Premultiplied);
+    const int shown = g.rows();
+    if (shown <= 0) return;
+    QImage img(cells, shown, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
     const QColor base = palette().color(QPalette::Base);
     const auto &rows = hist_.rows();
-    for (size_t r = 0; r < rows.size(); r++)
+    for (size_t r = 0; r < rows.size() && int(r) < shown; r++)
         for (const auto &[mhz, db] : rows[r].db)
             if (mhz >= first && mhz < first + cells) img.setPixelColor(mhz - first, int(r), levelColour(db, base));
-    p.drawImage(QRectF(g.x(first), g.top, g.x(first + cells) - g.x(first), g.bottom - g.top), img);
+    // en alto, un numero entero de pixeles por fila: ninguna se pierde al estirar
+    p.drawImage(QRectF(g.x(first), g.top, g.x(first + cells) - g.x(first), shown * kRowPx), img);
     QColor frame = palette().color(QPalette::Text);
     frame.setAlpha(70);
     p.setPen(frame);
@@ -107,11 +110,11 @@ void WaterfallView::drawTimeAxis(QPainter &p, const Geometry &g) const {
     p.setPen(palette().color(QPalette::Text));
     const auto &rows = hist_.rows();
     qint64 shown = 0;
-    for (size_t r = 0; r < rows.size(); r++) {
+    for (size_t r = 0; r < rows.size() && int(r) < g.rows(); r++) {
         const qint64 min = (nowMs_ - rows[r].tMs) / 60000;
         if (min <= shown) continue;
         shown = min;
-        const double y = g.top + (double(r) + 0.5) * g.rowH();
+        const double y = g.top + (double(r) + 0.5) * kRowPx;
         if (y + fm.height() / 2.0 > g.bottom) break;
         p.drawText(QRectF(0, y - fm.height() / 2.0, g.left - 4, fm.height()), Qt::AlignRight | Qt::AlignVCenter,
                    tr("%1 min").arg(min));
@@ -140,7 +143,8 @@ QStringList WaterfallView::cursorText(double mhz, int row) const {
 void WaterfallView::drawCursor(QPainter &p, const Geometry &g) const {
     if (!mouse_ || mouse_->x() < g.left || mouse_->x() > g.right) return;
     const double mhz = lo_ + (mouse_->x() - g.left) / (g.right - g.left) * (hi_ - lo_);
-    const int row = int((mouse_->y() - g.top) / g.rowH());
+    int row = int((mouse_->y() - g.top) / kRowPx);
+    if (row >= g.rows()) row = -1;  // debajo de las filas que caben: ninguna
     drawFreqCursor(p, palette(), mouse_->x(), g.top, g.bottom, g.right, cursorText(mhz, row));
 }
 

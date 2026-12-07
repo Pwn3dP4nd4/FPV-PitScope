@@ -1,6 +1,7 @@
 #pragma once
 #include <QWidget>
 
+#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -8,13 +9,15 @@
 #include "waterfall.h"
 
 // Cascada bajo la grafica del analizador de 5,8 GHz: una fila por pasada del barrido (waterfall::History), la mas
-// reciente arriba, el nivel en color (de nada a rojo) y el mismo eje de MHz que la grafica (SpectrumView::plotLeft).
+// reciente arriba, de kRowPx de alto (las que quepan; filas de menos de un pixel se perdian al encoger la imagen), el
+// nivel en color (de nada a rojo) y el mismo eje de MHz que la grafica (SpectrumView::plotLeft).
 // Los canales fijados, con sus bordes. Con el raton encima, la frecuencia, el canal, el nivel y hace cuanto.
 class WaterfallView : public QWidget {
     Q_OBJECT
 public:
     explicit WaterfallView(QWidget *parent = nullptr);
-    QSize sizeHint() const override { return {760, 130}; }
+    static constexpr int kRowPx = 2;  // alto de cada pasada
+    QSize sizeHint() const override { return {760, 150}; }
     void clear();  // al empezar un analisis: lo de antes se olvida
     // una actualizacion del espectro (Backend::surveyUpdated) a la hora nowMs
     void add(const SurveyData &d, qint64 nowMs);
@@ -30,11 +33,11 @@ protected:
     void leaveEvent(QEvent *e) override;
 
 private:
-    struct Geometry {  // x por MHz como la grafica; y por fila (kRows filas en toda la altura)
+    struct Geometry {  // x por MHz como la grafica; y por fila (kRowPx cada una, las que quepan)
         int left = 0, right = 0, top = 0, bottom = 0;
         double lo = 0, hi = 1;
         double x(double mhz) const { return left + (mhz - lo) / (hi - lo) * (right - left); }
-        double rowH() const { return double(bottom - top) / waterfall::kRows; }
+        int rows() const { return std::min(waterfall::kRows, (bottom - top) / kRowPx); }
     };
     Geometry geometry() const;
     void drawRows(QPainter &p, const Geometry &g) const;
