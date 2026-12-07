@@ -72,6 +72,10 @@
         <translation>Leyenda</translation>
     </message>
     <message>
+        <source>Waterfall: one row per sweep, newest on top</source>
+        <translation>Cascada: una fila por barrido, el más reciente arriba</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -2522,6 +2526,21 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Last picture %1 s ago</source>
         <translation>Última imagen hace %1 s</translation>
+    </message>
+</context>
+<context>
+    <name>WaterfallView</name>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>hace %1 s</translation>
+    </message>
+    <message>
+        <source>%1 dB · %2 s ago</source>
+        <translation>%1 dB · hace %2 s</translation>
     </message>
 </context>
 <context>

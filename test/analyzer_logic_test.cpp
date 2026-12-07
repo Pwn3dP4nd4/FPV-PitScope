@@ -1149,6 +1149,39 @@ int main(int argc, char **argv) {
         drive::toggleLegend(w2);
         check(drive::legendShown(w2), "leyenda: su boton la despliega");
     }
+    {
+        // cascada: una fila por pasada, la mas reciente arriba; al volver a empezar, vacia
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        w.resize(1000, 800);
+        w.show();
+        drive::start(w);
+        const auto pass = [&](int sweeps, quint32 seq, float vtxDb) {  // una pasada entera, un VTX en 5769
+            SurveyData d = survey(sweeps, {});
+            for (SpectrumPoint &p : d.bins) {
+                p.seq = seq;
+                p.lastDb = std::abs(p.mhz - 5769) < 6 ? vtxDb : 0.2f;
+            }
+            emit b.surveyUpdated(d);
+        };
+        pass(0, 1, 0.2f);
+        pass(1, 2, 25);
+        WaterfallView *wf = drive::waterfall(w);
+        check(wf && wf->isVisibleTo(&w), "cascada: se ve bajo la grafica");
+        if (wf) {
+            const QStringList now = wf->cursorText(5769, 0), before = wf->cursorText(5769, 1);
+            std::printf("    %s / %s\n", qUtf8Printable(now.join(QStringLiteral(" | "))),
+                        qUtf8Printable(before.join(QStringLiteral(" | "))));
+            check(now.size() == 2 && now[1].startsWith(QStringLiteral("25 dB")) && before.size() == 2 &&
+                      before[1].startsWith(QStringLiteral("0 dB")),
+                  "cascada: arriba la ultima pasada (el VTX), debajo la anterior (nada)");
+            drive::stop(w);
+            QApplication::processEvents();
+            drive::start(w);
+            check(wf->cursorText(5769, 0).size() == 1, "cascada: al volver a empezar, vacia");
+        }
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

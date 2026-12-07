@@ -29,6 +29,7 @@
 
 #include "action_button.h"
 #include "channel_analyzer.h"
+#include "waterfall_view.h"
 
 namespace drive {
 
@@ -170,6 +171,8 @@ inline void setCounts(ChannelAnalyzer &w, int analog, int hdzero) {
 }
 
 inline SpectrumView *view(const ChannelAnalyzer &w) { return w.findChild<SpectrumView *>(); }
+// La cascada bajo la grafica (nullptr si no hay)
+inline WaterfallView *waterfall(const ChannelAnalyzer &w) { return w.findChild<WaterfallView *>(); }
 
 // La tarjeta de la respuesta, entera: los canales y, debajo, los avisos (con su HTML)
 inline QString answer(const ChannelAnalyzer &w) {

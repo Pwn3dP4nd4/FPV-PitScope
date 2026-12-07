@@ -110,6 +110,7 @@ void StubBackend::raceTick(SurveyData &d) {
             if (db > p.meanDb) p.meanDb = p.peakDb = db, p.duty = 1;
         }
         p.seq = quint32(k + 1);  // un barrido por actualizacion: todo recien medido
+        p.lastDb = p.meanDb;     // cada barrido, lo suyo (la cascada)
         d.bins.push_back(p);
     }
     for (const Vtx &v : vtx) {
@@ -204,6 +205,9 @@ void StubBackend::surveyTick() {
         }
         if (std::abs(f - 5769) < 6) p.meanDb = p.peakDb = 22 - float(std::abs(f - 5769)) * 2, p.duty = 1;
         if (std::abs(f - 5845) < 13.5) p.meanDb = p.peakDb = 25, p.duty = 1;  // HDZero en R6
+        // la ultima pasada (la cascada): lo de siempre y, en el WiFi a rafagas, trafico en una de cada cuatro
+        p.lastDb = p.meanDb;
+        if (f > 5650 && f < 5690) p.lastDb = qHash(qint64(last) * 31 + 7) % 4 == 0 ? 14.f : 1.f;
         d.bins.push_back(p);
     }
     d.pilots.push_back(Pilot{5769, 20, "R4", "NTSC", 0});

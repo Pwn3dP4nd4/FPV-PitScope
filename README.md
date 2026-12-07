@@ -268,7 +268,8 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
    the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or
-   leaves shows quickly.
+   leaves shows quickly. Under the graph, the **waterfall** keeps each sweep as a row (newest on top, about the last
+   6 minutes): when a VTX was switched on, one drifting as it warms up, the rhythm of a WiFi.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when
