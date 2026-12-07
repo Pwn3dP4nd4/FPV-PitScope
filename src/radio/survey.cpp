@@ -82,6 +82,7 @@ void SurveyGrid::merge(const SurveyStep &s) {
     a.mean += w * (b.mean - a.mean);
     a.duty += w * (b.duty - a.duty);
     a.peak = std::max(b.peak, a.peak * decay);
+    a.last = b.mean;
     a.step = key;
     a.seq = _merges;
   }
@@ -99,6 +100,7 @@ std::vector<SurveyBin> SurveyGrid::spectrum() const {
     b.mhz = (_lo + (static_cast<double>(i) + 0.5) * kBin) / 1e6;
     b.mean_db = static_cast<float>(10 * std::log10(std::max(a.mean, 1e-30) / f));
     b.peak_db = static_cast<float>(10 * std::log10(std::max(a.peak, 1e-30) / f));
+    b.last_db = static_cast<float>(10 * std::log10(std::max(a.last, 1e-30) / f));
     b.duty = static_cast<float>(a.duty);
     b.seq = a.seq;
     out.push_back(b);
