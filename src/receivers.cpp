@@ -13,7 +13,7 @@ std::vector<Receiver> candidates(const Connected &c, const Request &r) {
     if (r.task == Task::Video || r.prefer == Prefer::Rtl8812bu) want = {Receiver::Rtl8812bu};
     else if (r.prefer == Prefer::Esp32c5) want = {Receiver::Esp32c5};
     else want = {Receiver::Rtl8812bu, Receiver::Esp32c5};
-    std::erase_if(want, [&has](Receiver x) { return !has(x); });
+    std::erase_if(want, [&](Receiver x) { return !has(x) || !canDo(x, r.task); });
     return want;
 }
 
@@ -64,6 +64,11 @@ struct Search {
 };
 
 }  // namespace
+
+bool canDo(Receiver r, Task t) {
+    if (r == Receiver::Rtl8812bu) return true;
+    return r == Receiver::Esp32c5 && t == Task::Analyzer58;
+}
 
 Plan assign(const Connected &connected, const std::vector<Request> &requests, int pinned) {
     Search s;

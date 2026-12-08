@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "log.h"
+#include "receivers.h"
 
 namespace {
 constexpr quint16 kEspressifVid = 0x303a;  // USB Serial/JTAG nativo de los ESP32
@@ -127,6 +128,12 @@ void C5Backend::stop() {
 
 void C5Backend::startSurvey(double loMHz, double hiMHz) {
     if (!port_ || !port_->isOpen()) {
+        emit surveyStopped();
+        return;
+    }
+    const auto task = hiMHz < 3000 ? receivers::Task::Analyzer24 : receivers::Task::Analyzer58;
+    if (!receivers::canDo(receivers::Receiver::Esp32c5, task)) {  // de momento, el de 2,4 GHz (src/receivers.h)
+        emit message(tr("The ESP32-C5 does not do the 2.4 GHz analyzer yet: it needs the adapter"));
         emit surveyStopped();
         return;
     }

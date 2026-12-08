@@ -24,6 +24,10 @@
         <translation>El ESP32-C5 no da vídeo: usa los analizadores</translation>
     </message>
     <message>
+        <source>The ESP32-C5 does not do the 2.4 GHz analyzer yet: it needs the adapter</source>
+        <translation>El ESP32-C5 aún no hace el analizador de 2,4 GHz: hace falta el adaptador</translation>
+    </message>
+    <message>
         <source>ESP32-C5 disconnected</source>
         <translation>ESP32-C5 desconectado</translation>
     </message>

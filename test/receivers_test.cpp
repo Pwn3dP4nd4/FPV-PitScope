@@ -42,16 +42,28 @@ void rtlAndC5() {
     check(is(assign(both, {a58, video}, 0), {C5, Rtl}), "RTL+C5: analizar y ver video a la vez");
     check(is(assign(both, {video, a58}, 0), {Rtl, C5}), "RTL+C5: igual con el video primero");
     check(is(assign(both, {a24}, 0), {Rtl}), "RTL+C5: con el RTL libre, el analizador mide con el");
-    check(is(assign(both, {a58, a24}, 0), {Rtl, C5}), "RTL+C5: los dos analizadores a la vez");
-    check(is(assign(both, {a58, a24, video}, 0), {Rtl, C5, None}), "RTL+C5: si no cabe todo, gana el orden");
-    check(is(assign(Connected{true, 2}, {a58, a24, video}, 0), {C5, C5, Rtl}), "RTL+2 C5: todo a la vez");
+    check(is(assign(both, {a58, a24}, 0), {C5, Rtl}), "RTL+C5: los dos analizadores a la vez (el de 2,4, con el RTL)");
+    check(is(assign(both, {a58, a24, video}, 0), {C5, Rtl, None}), "RTL+C5: si no cabe todo, gana el orden");
+    check(is(assign(Connected{true, 2}, {a58, a24, video}, 0), {C5, Rtl, None}),
+          "RTL+2 C5: el de 2,4 y el video quieren el RTL; gana el orden");
+    check(is(assign(both, {preferring(a24, Prefer::Esp32c5)}, 0), {None}),
+          "RTL+C5: el de 2,4 forzado al C5, no se puede");
 }
 
 void onlyC5() {
     const Connected c5{false, 1};
     check(is(assign(c5, {video}, 0), {None}), "solo C5: no hay video");
     check(is(assign(c5, {a58}, 0), {C5}), "solo C5: el analizador mide con el C5");
+    check(is(assign(c5, {a24}, 0), {None}), "solo C5: el analizador de 2,4 GHz aun no (va con el RTL)");
     check(is(assign(Connected{}, {video, a58, a24}, 0), {None, None, None}), "nada conectado: nada");
+}
+
+void tasks() {
+    check(canDo(Rtl, Task::Video) && canDo(Rtl, Task::Analyzer58) && canDo(Rtl, Task::Analyzer24),
+          "el RTL hace las tres cosas");
+    check(canDo(C5, Task::Analyzer58), "el C5: el analizador de 5,8 GHz");
+    check(!canDo(C5, Task::Video) && !canDo(C5, Task::Analyzer24), "el C5: ni video ni el analizador de 2,4 GHz");
+    check(!canDo(None, Task::Analyzer58), "sin radio, nada");
 }
 
 void keep() {
@@ -64,7 +76,7 @@ void keep() {
 
 void prefer() {
     const Connected both{true, 1};
-    check(is(assign(both, {preferring(a24, Prefer::Esp32c5)}, 0), {C5}), "forzar el C5 con el RTL libre");
+    check(is(assign(both, {preferring(a58, Prefer::Esp32c5)}, 0), {C5}), "forzar el C5 con el RTL libre");
     check(is(assign(Connected{true, 0}, {preferring(a24, Prefer::Esp32c5)}, 0), {None}), "forzar el C5 sin C5: nada");
     check(is(assign(both, {preferring(a58, Prefer::Rtl8812bu), video}, 0), {Rtl, None}),
           "forzar el RTL: el video se queda sin el");
@@ -84,6 +96,7 @@ int main() {
     onlyRtl();
     rtlAndC5();
     onlyC5();
+    tasks();
     keep();
     prefer();
     shots();
