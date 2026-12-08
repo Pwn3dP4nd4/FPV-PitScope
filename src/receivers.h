@@ -5,6 +5,9 @@
 //   - el video, solo con el RTL8812BU (el C5 manda el video demodulado en el chip, sin calidad para verlo);
 //   - los analizadores (5,8 y 2,4 GHz), con el RTL8812BU si esta libre (mira el aire mas tiempo y reconoce el
 //     digital) y si no con un C5; el usuario puede forzar uno (Prefer);
+//   - el de 2,4 GHz, de momento solo con el RTL8812BU (canDo): el C5 ve la banda (las redes WiFi en sus canales, ELRS
+//     como picos estrechos que saltan), pero elrs::analyse esta medido con el RTL y lo lee mal (medido: con un ELRS
+//     en la mesa cada paquete enciende 9-19 MHz del paso y todo sale ocupado; sin el, pone las redes 5 MHz movidas);
 //   - cada radio hace una cosa a la vez;
 //   - lo que ya esta midiendo sigue en su radio (Request::keep): no se cambia de receptor a mitad de un analisis
 //     sin decirlo (los dB de dos radios no se pueden mezclar);
@@ -35,6 +38,9 @@ struct Plan {
     std::vector<Receiver> receivers;  // uno por peticion, en su orden; None: ahora no se puede
     int shotC5 = 0;                   // C5 libres para las imagenes de los pilotos fijados (como mucho, uno por canal)
 };
+
+// Lo que puede hacer cada radio (la regla de arriba)
+bool canDo(Receiver r, Task t);
 
 // requests: lo que se pide, de mas a menos prioridad (cada tarea una vez); pinned: canales fijados
 Plan assign(const Connected &connected, const std::vector<Request> &requests, int pinned);

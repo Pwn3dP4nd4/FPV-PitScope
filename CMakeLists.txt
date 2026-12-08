@@ -210,7 +210,8 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIB
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
 find_package(Qt6 QUIET COMPONENTS SerialPort)
 if(TARGET Qt6::SerialPort)
-  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h)
+  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h
+                                     src/receivers.cpp src/receivers.h)
   if(NOT KP_WITH_RADIO)
     target_sources(FPV-PitScope PRIVATE src/radio/survey.cpp)  # con la radio, ya va en fpv_radio
   endif()
