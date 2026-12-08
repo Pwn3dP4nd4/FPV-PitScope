@@ -164,6 +164,27 @@ int main(int argc, char **argv) {
               "un piloto nuevo a medio barrido: se recomienda de nuevo, sin contar otro barrido");
     }
     {
+        // "al salir los pilotos" con un numero: con menos fijados baja al maximo, y al volver a fijar vuelve a ser
+        // el que se eligio (no "todos")
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        const QStringList four{QStringLiteral("R1"), QStringLiteral("R3"), QStringLiteral("R6"), QStringLiteral("R8")};
+        drive::setPinned(w, four);
+        drive::chooseRaceStart(w, true);
+        auto *n = drive::find<QSpinBox>(&w, "armCount");
+        n->setValue(3);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        check(n->value() == 2, "esperar a 3 con 2 fijados: espera a los 2");
+        drive::setPinned(w, four);
+        check(n->value() == 3 && n->maximum() == 4, "esperar a 3: al volver a 4 fijados, sigue siendo 3");
+        n->setValue(n->maximum());
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setPinned(w, four);
+        check(n->value() == 4, "esperar a todos: con mas fijados, siguen siendo todos");
+        appSettings().remove("analyzer/raceAutoPilots");
+    }
+    {
         // redes WiFi con nombre: los que ve la tarjeta del equipo en los canales que detecta el analizador
         FakeBackend b;
         ChannelAnalyzer w(&b);

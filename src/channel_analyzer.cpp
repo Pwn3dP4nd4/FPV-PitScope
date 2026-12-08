@@ -1116,12 +1116,12 @@ QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     armCount_->setObjectName(QStringLiteral("armCount"));
     // guardado: 0 = todos. El rango (1..fijados) lo pone updateRaceControls
     const int saved = appSettings().value("analyzer/raceAutoPilots", 0).toInt();
-    armAll_ = saved <= 0;
+    armWanted_ = std::max(0, saved);
     armCount_->setRange(1, 16);
-    armCount_->setValue(armAll_ ? 16 : saved);
+    armCount_->setValue(armWanted_ == 0 ? 16 : armWanted_);
     connect(armCount_, &QSpinBox::valueChanged, this, [this](int v) {
-        armAll_ = v >= armCount_->maximum();
-        appSettings().setValue("analyzer/raceAutoPilots", armAll_ ? 0 : v);
+        armWanted_ = v >= armCount_->maximum() ? 0 : v;
+        appSettings().setValue("analyzer/raceAutoPilots", armWanted_);
         updateRace();
     });
     row->addWidget(armCount_);
@@ -2097,12 +2097,11 @@ void ChannelAnalyzer::updateRaceControls() {
     armLbl_->setVisible(whenUp);
     armCount_->setVisible(whenUp);
     {
-        // "todos" sigue siendo todos con mas o menos fijados; un numero se queda (o baja al maximo)
+        // "todos" sigue siendo todos con mas o menos fijados; un numero se queda (o, mientras haya menos fijados,
+        // baja al maximo y luego vuelve: es lo que se eligio)
         const QSignalBlocker b(armCount_);
-        const bool all = armAll_;
         armCount_->setMaximum(std::max(1, static_cast<int>(pinned_.size())));
-        if (all) armCount_->setValue(armCount_->maximum());
-        armAll_ = all || armCount_->value() >= armCount_->maximum();
+        armCount_->setValue(armWanted_ == 0 ? armCount_->maximum() : std::min(armWanted_, armCount_->maximum()));
         auto *sb = static_cast<AllSpinBox *>(armCount_);
         sb->setAllText(sb->allText);  // al cambiar el maximo, el mismo valor puede pasar a ser "todos"
     }
@@ -2146,7 +2145,7 @@ void ChannelAnalyzer::setArmed(bool on) {
 
 int ChannelAnalyzer::armWant() const {
     const int n = static_cast<int>(pinned_.size());
-    return armAll_ ? n : std::min(armCount_->value(), n);
+    return armWanted_ == 0 ? n : std::min(armWanted_, n);
 }
 
 void ChannelAnalyzer::checkArmed(const std::vector<advisor::Signal> &now) {
