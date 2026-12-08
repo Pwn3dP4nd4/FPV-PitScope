@@ -72,7 +72,9 @@ QString info(const RadioStatus &s, bool devMode) {
     QString t = devMode ? devInfo(s) : QString();
     // Errores y avisos: tambien sin el modo desarrollador
     if (!s.rxError.isEmpty()) addLine(t, T::tr("error: %1").arg(s.rxError));
-    if (!s.usb3 && s.chip != QLatin1String("demo")) addLine(t, T::tr("WARNING: USB 2, no 40 MS/s. Use a USB 3 port."));
+    // el ESP32-C5 (C5Backend, --c5) es siempre USB 2 y no lo necesita: manda el espectro ya calculado
+    const bool wantsUsb3 = s.chip != QLatin1String("demo") && s.chip != QLatin1String("esp32c5");
+    if (!s.usb3 && wantsUsb3) addLine(t, T::tr("WARNING: USB 2, no 40 MS/s. Use a USB 3 port."));
     return t;
 }
 

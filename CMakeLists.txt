@@ -206,6 +206,20 @@ endif()
 add_executable(FPV-PitScope src/main.cpp ${KP_WIFI_SRC} ${KP_GUI_SRC})
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
+# ---- ESP32-C5 (opcion --c5, prueba): con Qt SerialPort; sin el, la app se compila sin esa opcion -------------
+# (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
+find_package(Qt6 QUIET COMPONENTS SerialPort)
+if(TARGET Qt6::SerialPort)
+  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h)
+  if(NOT KP_WITH_RADIO)
+    target_sources(FPV-PitScope PRIVATE src/radio/survey.cpp)  # con la radio, ya va en fpv_radio
+  endif()
+  target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
+  target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
+else()
+  message(STATUS "Sin Qt SerialPort: sin la opcion --c5 (ESP32-C5)")
+endif()
+
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
 # la distro, opcional: sin el, el boton de grabar video sale desactivado). Las capturas PNG van siempre.
@@ -347,6 +361,26 @@ target_link_libraries(channel_advisor_test PRIVATE kepyur_dsp)
 target_compile_options(channel_advisor_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(channel_advisor_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
+# Reparto de receptores (RTL8812BU y ESP32-C5): cmake --build <dir> --target receivers_test
+add_executable(receivers_test EXCLUDE_FROM_ALL test/receivers_test.cpp src/receivers.cpp src/receivers.h)
+target_include_directories(receivers_test PRIVATE src)
+target_compile_options(receivers_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(receivers_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
+# Barrido de espectro del ESP32-C5 (ESPsoup), con tramas sinteticas y una captura real:
+# cmake --build <dir> --target c5_sweep_test
+add_executable(c5_sweep_test EXCLUDE_FROM_ALL test/c5_sweep_test.cpp src/c5_sweep.cpp src/c5_sweep.h
+               src/radio/survey.cpp src/channel_advisor.cpp)
+target_include_directories(c5_sweep_test PRIVATE src)
+target_link_libraries(c5_sweep_test PRIVATE kepyur_dsp)
+target_compile_definitions(c5_sweep_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
+target_compile_options(c5_sweep_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(c5_sweep_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
 # Analizador de 2,4 GHz para ELRS con espectros sinteticos: cmake --build <dir> --target elrs_advisor_test

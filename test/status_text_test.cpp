@@ -107,6 +107,8 @@ void infoCases() {
               "info: aviso de USB 2");
     w.chip = QStringLiteral("demo");
     checkText(statustext::info(w, false), QString(), "info: la demo no avisa de USB 2");
+    w.chip = QStringLiteral("esp32c5");
+    checkText(statustext::info(w, false), QString(), "info: el ESP32-C5 (siempre USB 2) no avisa de USB 2");
     w.usb3 = true;
     w.rxError = QStringLiteral("timeout");
     checkText(statustext::info(w, false), QStringLiteral("error: timeout"), "info: el error, tambien sin desarrollador");

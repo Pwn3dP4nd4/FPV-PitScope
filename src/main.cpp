@@ -1,6 +1,9 @@
 #include "app_name.h"
 #include "main_window.h"
 #include "stub_backend.h"
+#ifdef KP_WITH_C5
+#include "c5_backend.h"
+#endif
 #include "wifi_scanner.h"
 #ifdef KP_WITH_RADIO
 #include "radio_backend.h"
@@ -54,6 +57,7 @@ void setupApplication() {
 // la linea de comandos
 struct Options {
     bool demo = false, autoConnect = false, noConnect = false, verbose = false, fullscreen = false;
+    bool c5 = false;  // --c5: un ESP32-C5 (ESPsoup) en lugar del RTL8812BU, solo los analizadores (prueba)
     QString rate;     // "40" o "20"; vacio = el guardado
     double watchMHz = 0;
 };
@@ -78,6 +82,11 @@ Options parseOptions(const QApplication &app) {
     QCommandLineOption langOpt(QStringLiteral("lang"), QCoreApplication::translate("main", "Interface language: en, es or system (saved)"),
                                QStringLiteral("lang"));
     cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt});
+#ifdef KP_WITH_C5
+    QCommandLineOption c5Opt(QStringLiteral("c5"), QCoreApplication::translate(
+        "main", "Test: an ESP32-C5 with the ESPsoup firmware instead of the adapter (analyzers only, no video)"));
+    cli.addOption(c5Opt);
+#endif
     cli.process(app);
     if (cli.isSet(langOpt)) {
         const QString l = cli.value(langOpt).toLower();
@@ -85,6 +94,9 @@ Options parseOptions(const QApplication &app) {
     }
     Options o;
     o.demo = cli.isSet(demo);
+#ifdef KP_WITH_C5
+    o.c5 = cli.isSet(c5Opt);
+#endif
     o.autoConnect = cli.isSet(autoOpt);
     o.noConnect = cli.isSet(noAuto);
     o.verbose = cli.isSet(verbose);
@@ -130,11 +142,14 @@ void tuneWindows() {
 }
 #endif
 
-Backend *createBackend(bool demo) {
+Backend *createBackend(const Options &opt) {
+#ifdef KP_WITH_C5
+    if (opt.c5 && !opt.demo) return new C5Backend;
+#endif
 #ifdef KP_WITH_RADIO
-    if (!demo) return new RadioBackend;
+    if (!opt.demo) return new RadioBackend;
 #else
-    Q_UNUSED(demo);
+    Q_UNUSED(opt);
 #endif
     return new StubBackend;
 }
@@ -153,7 +168,7 @@ int main(int argc, char **argv) {
     tuneWindows();
 #endif
 
-    Backend *backend = createBackend(opt.demo);
+    Backend *backend = createBackend(opt);
     QThread thread;
     thread.setObjectName(QStringLiteral("backend"));
     backend->moveToThread(&thread);
