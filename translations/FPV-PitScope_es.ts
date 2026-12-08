@@ -2,6 +2,33 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="es_ES">
 <context>
+    <name>C5Backend</name>
+    <message>
+        <source>No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).</source>
+        <translation>No se encuentra ningún ESP32-C5. Conéctalo por su USB nativo (no por el del puente UART).</translation>
+    </message>
+    <message>
+        <source>Could not open %1: %2</source>
+        <translation>No se puede abrir %1: %2</translation>
+    </message>
+    <message>
+        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP).</source>
+        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP).</translation>
+    </message>
+    <message>
+        <source>ESP32-C5 connected (%1, %2): analyzers only, no video</source>
+        <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
+    </message>
+    <message>
+        <source>The ESP32-C5 has no video: use the analyzers</source>
+        <translation>El ESP32-C5 no da vídeo: usa los analizadores</translation>
+    </message>
+    <message>
+        <source>ESP32-C5 disconnected</source>
+        <translation>ESP32-C5 desconectado</translation>
+    </message>
+</context>
+<context>
     <name>ChannelAnalyzer</name>
     <message>
         <source>Bands to analyse</source>
@@ -2591,6 +2618,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Interface language: en, es or system (saved)</source>
         <translation>Idioma de la interfaz: en, es o system (se guarda)</translation>
+    </message>
+    <message>
+        <source>Test: an ESP32-C5 with the ESPsoup firmware instead of the adapter (analyzers only, no video)</source>
+        <translation>Prueba: un ESP32-C5 con el firmware ESPsoup en lugar del adaptador (solo los analizadores, sin vídeo)</translation>
     </message>
 </context>
 </TS>

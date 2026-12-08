@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "radio/survey.h"  // fpv::SurveyStep: el analizador acumula los barridos del C5 como los del RTL8812BU
+
 namespace c5 {
 
 // De cada paso solo sirven unos +-12 MHz alrededor de su centro: fuera, el filtro analogico del C5 deja ~25 dB
@@ -27,6 +29,11 @@ constexpr int kMaxNfft = 1024;     // lo mas que manda el firmware (SPEC 64..102
 std::string sweepCommand(int loMhz, int hiMhz);
 
 uint32_t crc32(const uint8_t *data, size_t n);  // el de zlib
+
+// La respuesta a una orden de texto ("INFO" -> "C5SDR ...", "CAPS" -> "CAPS ...", "FWOPT?" -> "FWOPT ..."): la primera
+// linea ya completa (con su \n) de buf cuya primera palabra es key, sin el \n; vacia si aun no ha llegado. Una
+// respuesta puede llegar partida (medido: CAPS en dos lecturas): la mitad no vale.
+std::string findReply(const std::string &buf, const std::string &key);
 
 struct Step {
     double centreMhz = 0;
@@ -67,5 +74,70 @@ struct Bin {
 // (sube ~4 dB hacia el centro) y la espuria del centro de cada paso se van; una senal, que solo esta en un paso,
 // no. Medido con R1 encendido: el resto de la banda queda en 0 dB de mediana y ~3 dB de p95; R1, a +50 dB.
 std::vector<Bin> stitch(const Sweep &sweep);
+
+// Los pasos de un barrido como los mide el RTL8812BU (fpv::survey_measure), para fpv::SurveyGrid (que empieza en
+// gridLoHz): los puntos de stitch, ya sobre el suelo (floor 1), cada uno en las dos casillas de 156,25 kHz que cubre.
+// El C5 manda una media de kNavg FFT por paso, sin rodajas de 0,1 ms: media y pico son ese valor, y duty es 1 si
+// pasa de fpv::SurveyGrid::kDutyOver (6 dB). Los pasos van en orden; despues, SurveyGrid::end_sweep.
+std::vector<fpv::SurveyStep> surveySteps(const Sweep &sweep, double gridLoHz);
+
+// Cuantos barridos del C5 hacen un barrido del analizador: los que duran lo que uno del RTL8812BU en esa banda
+// (5,8 GHz ~3 s, src/channel_analyzer.h; 2,4 GHz ~0,5 s, src/radio_backend.cpp). Medido en el C5: ~5,55 ms por paso
+// (16 pasos en 88,6 ms, 17 en 94,5). Con un barrido del analizador por cada uno del C5, su memoria (en barridos)
+// duraba 2 s en lugar de 60 y la recomendacion cambiaba sin parar. f0/f1: centros del primer y el ultimo paso.
+int sweepsPerSurvey(int f0Mhz, int f1Mhz);
+
+// Un VTX analogico visto en el espectro de c5::Survey. El C5 no comprueba el video (el RTL8812BU si: su sincronismo),
+// asi que se reconoce por la forma: una portadora siempre encendida, del ancho de un canal analogico. Sin el, el
+// analizador no sabe que hay un VTX y sus bandas laterales parecen WiFi (advisor::find_wifi descarta las de los
+// pilotos conocidos).
+// Del punto mas fuerte que queda: su canal es lo que esta a menos de kVtxSpanDb de el (y por encima de kVtxDb), con
+// baches de hasta 1 MHz; es un VTX si algun punto de ese canal esta siempre encendido (kVtxDuty) y mide
+// kVtxMinBw..kVtxMaxBw.
+// Lo que caiga en el alcance de sus bandas laterales (advisor::sideband_reach) y sea kSidebandBelowDb mas flojo, no:
+// la misma regla que el recomendador usa con el WiFi.
+// Medido (capturas reales, 5 barridos): R1 a 45 dB, duty 1 en el centro; R1 a 54 dB (mas cerca), sus bandas
+// laterales a 5 y 13 MHz con 20-35 dB de media y duty 0,6-1 (decidiendo los bordes por el duty salian como otros
+// VTX, "E3" y "E4"); la espuria del C5 en 5762,4 MHz, 10,8 dB en un solo punto. Una portadora continua que no sea
+// video, de ese ancho, tambien contaria; un VTX real 10 dB mas flojo pegado a otro, no.
+// Medido con imagen (R1 a ~50 dB, 70 barridos): cada paso mira ~26 us (256 x 8 muestras a 80 MS/s) y la portadora
+// FM salta de 5655,5 a 5659,6 MHz de un barrido a otro. Ningun punto esta siempre encendido (el mas fuerte, duty
+// 0,80-0,96: por debajo de 0,9 no salia y sus bandas laterales parecian el WiFi 132), pero el mas encendido de su
+// canal si (0,98-1). Y en los primeros barridos la media es tan picuda que su canal (20 dB) mide 1,9-2,8 MHz.
+constexpr float kVtxDb = 10;                     // media sobre el suelo
+constexpr float kVtxSpanDb = 20;                 // su canal: hasta 20 dB por debajo de su punto mas fuerte
+constexpr float kVtxDuty = 0.9f;  // el punto mas encendido de su canal, por encima de 6 dB en casi todas las medidas
+// MHz; la espuria (un punto, 0,3), HDZero (27) y WiFi (20) se quedan fuera
+constexpr double kVtxMinBw = 1.5, kVtxMaxBw = 16;
+struct Vtx {
+    double mhz = 0;     // centro (por potencia)
+    float snrDb = 0;    // la media mas alta, dB sobre el suelo
+    double bwMhz = 0;   // ancho de su canal (hasta kVtxSpanDb por debajo)
+    std::string name;   // canal estandar mas cercano ("R1", kp::nearest_channel); "" si ninguno
+};
+// bins: fpv::SurveyGrid::spectrum (ordenados por MHz)
+std::vector<Vtx> findVtx(const std::vector<fpv::SurveyBin> &bins);
+
+// El analisis con los barridos del C5: todos entran en la media (fpv::SurveyGrid) segun llegan, pero el analizador
+// ve un barrido cada sweepsPerSurvey (sweeps) y su memoria dura lo mismo que con el RTL8812BU (setMemory). Asi la
+// grafica se refresca con cada barrido, la recomendacion y la cascada van al ritmo de siempre, y el duty (que
+// fraccion de las medidas pasa de 6 dB) sale de todas las medidas. El pico de la ultima pasada (la cascada) es el
+// de todo el barrido del analizador, no solo el del ultimo del C5.
+class Survey {
+public:
+    // como fpv::SurveyGrid::reset (bins 0: la rejilla de 5,8 GHz); perSurvey: sweepsPerSurvey
+    void reset(double loHz, int bins, int perSurvey);
+    void setMemory(int sweeps);  // en barridos del analizador
+    void add(const Sweep &sweep);
+    int sweeps() const;          // barridos del analizador completos
+    double loHz() const { return grid_.lo_hz(); }
+    std::vector<fpv::SurveyBin> spectrum() const;
+
+private:
+    fpv::SurveyGrid grid_;
+    int perSurvey_ = 1, memory_ = fpv::SurveyGrid::kMemory;
+    // por casilla, lineal: el pico del barrido del analizador en curso y el del anterior
+    std::vector<double> peak_, prevPeak_;
+};
 
 }  // namespace c5

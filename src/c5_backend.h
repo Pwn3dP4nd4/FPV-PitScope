@@ -1,0 +1,59 @@
+#pragma once
+#include "backend.h"
+
+#include <QElapsedTimer>
+#include <QSerialPort>
+
+#include "c5_sweep.h"
+
+class QFile;
+class QTimer;
+
+// Backend de prueba (opcion --c5): un ESP32-C5 con el firmware ESPsoup en lugar del RTL8812BU. Solo los
+// analizadores: el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces por segundo y c5::Survey lo acumula
+// con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s). Sin video; los pilotos del
+// analizador son los VTX analogicos que se reconocen por su espectro (c5::findVtx), sin comprobar su video.
+// Mas adelante el C5 ira junto al RTL8812BU (src/receivers.h).
+// Para reproducir lo que vio: con la variable de entorno KP_C5_RAW=fichero se guarda tal cual lo que manda el C5
+// (lo lee c5::SweepReader, como las capturas de test/data).
+class C5Backend : public Backend {
+    Q_OBJECT
+public:
+    explicit C5Backend(QObject *parent = nullptr);
+    QString name() const override { return QStringLiteral("c5"); }
+
+public slots:
+    void openDevice() override;
+    void closeDevice() override;
+    void startScan() override;
+    void setScanChannels(const QVector<double> &) override {}
+    void watch(double freqMHz) override;
+    void stop() override;
+    void startSurvey(double loMHz, double hiMHz) override;
+    void stopSurvey() override;
+    void setSurveyMemory(int sweeps) override;
+
+private:
+    QString openPort();  // "" si fue bien; si no, el error para la ventana
+    QString ask(const QByteArray &cmd, const QByteArray &want);  // la linea de respuesta que empieza por want
+    void onReadyRead();
+    void onError(QSerialPort::SerialPortError e);
+    void nextSweep();
+    void endSurvey();  // deja de barrer (y para el barrido en curso)
+    void emitStatus();
+    void emitSurvey();
+
+    QSerialPort *port_ = nullptr;
+    QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
+    QString firmware_;            // FWOPT?
+    c5::SweepReader reader_;
+    c5::Survey survey_;
+    QElapsedTimer lastEmit_;
+    int memory_ = fpv::SurveyGrid::kMemory;
+    int f0_ = 0, f1_ = 0;      // centros del primer y el ultimo paso (MHz)
+    bool surveying_ = false;   // el analizador esta en marcha
+    bool sweeping_ = false;    // hay un SWEEP en curso en el C5
+    int discard_ = 0;          // barridos parados (STOP) cuyo final aun ha de llegar: no se acumulan
+    QString air_;              // los VTX del ultimo aviso en el log ("R1 5658"): se avisa cuando cambian
+    QFile *raw_ = nullptr;     // KP_C5_RAW
+};
