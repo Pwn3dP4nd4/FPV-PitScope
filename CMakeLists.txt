@@ -357,6 +357,16 @@ if(WIN32)
   target_link_options(receivers_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# Barrido de espectro del ESP32-C5 (ESPsoup), con tramas sinteticas y una captura real:
+# cmake --build <dir> --target c5_sweep_test
+add_executable(c5_sweep_test EXCLUDE_FROM_ALL test/c5_sweep_test.cpp src/c5_sweep.cpp src/c5_sweep.h)
+target_include_directories(c5_sweep_test PRIVATE src)
+target_compile_definitions(c5_sweep_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
+target_compile_options(c5_sweep_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(c5_sweep_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # Analizador de 2,4 GHz para ELRS con espectros sinteticos: cmake --build <dir> --target elrs_advisor_test
 add_executable(elrs_advisor_test EXCLUDE_FROM_ALL test/elrs_advisor_test.cpp src/elrs_advisor.cpp)
 target_include_directories(elrs_advisor_test PRIVATE src)
