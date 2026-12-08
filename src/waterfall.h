@@ -25,9 +25,10 @@ class History {
 public:
     void clear();
     // Una actualizacion del espectro (bins de 156 kHz, SurveyData::bins), con los barridos completos hasta ahora y la
-    // hora. Cada MHz recien medido (SpectrumPoint::seq ha cambiado) va a la fila en curso; uno que ya estaba en ella
-    // abre otra si ha empezado otro barrido (si no, es el mismo paso medido otra vez y la sustituye). El final del
-    // barrido anterior que llega con el contador ya avanzado completa su fila, no la nueva.
+    // hora. Cada MHz recien medido (SpectrumPoint::seq ha cambiado) va a la fila en curso; en el orden en que se
+    // midio, uno que no esta por encima del anterior abre otra si ha empezado otro barrido (si no, es el mismo paso
+    // medido otra vez y la sustituye). El final del barrido anterior que llega con el contador ya avanzado completa
+    // su fila, no la nueva; el principio del siguiente va a una nueva aunque la cascada empezara a mitad de barrido.
     void add(const QVector<SpectrumPoint> &bins, int sweeps, qint64 nowMs);
     const std::deque<Row> &rows() const { return rows_; }  // la mas reciente primero; como mucho kRows
 
@@ -35,6 +36,7 @@ private:
     void openRow(int sweeps, qint64 nowMs);
     std::deque<Row> rows_;
     std::map<int, quint32> seq_;  // por MHz, el ultimo seq visto
+    int lastMhz_ = 0;              // el ultimo MHz apuntado: si el siguiente no esta por encima, el barrido ha vuelto
 };
 
 }  // namespace waterfall
