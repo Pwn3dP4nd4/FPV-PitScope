@@ -1244,6 +1244,15 @@ int main(int argc, char **argv) {
         std::printf("    %d franjas del VTX (15 pasadas encendido)\n", stripes);
         check(stripes == 15, "cascada: cada pasada se ve, aunque sean mas que pixeles de alto");
     }
+    // etiquetas de lo que hay en el aire: la que pisaria a otra baja una linea (medido: "R6/F6/A2/B7" en 5843 y "F7"
+    // en 5858 se pintaban una sobre otra)
+    {
+        // desde x, su ancho; en el orden en que se piden, no en el de x
+        const std::vector<int> l = labelLines({{100, 90}, {120, 20}, {300, 40}, {140, 30}, {195, 10}});
+        check(l == std::vector<int>({0, 1, 0, 2, 0}),
+              "en el aire: la etiqueta que pisaria a otra va en la primera linea libre");
+        check(labelLines({}).empty(), "en el aire: sin etiquetas, sin lineas");
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

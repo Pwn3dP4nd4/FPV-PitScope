@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "backend.h"  // SpectrumPoint
 #include "race_monitor.h"  // kLowSnrDb
@@ -54,6 +56,25 @@ inline void drawPin(QPainter &p, QPointF at, const QColor &c) {
     p.setBrush(c);
     p.drawEllipse(at + QPointF(0, -7.5), 3, 3);
     p.restore();
+}
+
+// en que linea va cada etiqueta de una fila (desde x, su ancho; en cualquier orden): de izquierda a derecha, cada una
+// en la primera linea donde no pisa a la anterior, con 4 px de aire
+inline std::vector<int> labelLines(const std::vector<std::pair<double, double>> &spans) {
+    constexpr double kGapPx = 4;
+    std::vector<size_t> order(spans.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return spans[a].first < spans[b].first; });
+    std::vector<int> line(spans.size());
+    std::vector<double> ends;  // donde acaba la ultima etiqueta de cada linea
+    for (size_t i : order) {
+        size_t l = 0;
+        while (l < ends.size() && ends[l] + kGapPx > spans[i].first) l++;
+        if (l == ends.size()) ends.push_back(0);
+        ends[l] = spans[i].first + spans[i].second;
+        line[i] = static_cast<int>(l);
+    }
+    return line;
 }
 
 inline QIcon pinIcon(const QColor &c) {

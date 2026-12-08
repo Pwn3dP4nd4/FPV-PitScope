@@ -27,6 +27,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QSpinBox>
+#include <QStyledItemDelegate>
 #include <QTextBrowser>
 #include <QTextDocument>
 #include <QTreeWidget>
@@ -313,6 +314,23 @@ void ElrsView::drawChannels(QPainter &p, const Geometry &g) const {
         }
 }
 
+namespace {
+// alto de una fila con el texto partido al ancho de su columna: QTreeView pide el tamano sin ancho
+// (option.rect.setWidth(-1) en indexRowSizeHint; el estilo solo parte un rect valido) y la fila salia de una linea, con el resto recortado
+class WrapDelegate : public QStyledItemDelegate {
+public:
+    explicit WrapDelegate(QTreeView *view) : QStyledItemDelegate(view), view_(view) {}
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        QStyleOptionViewItem o = option;
+        o.rect = QRect(0, 0, view_->header()->sectionSize(index.column()), QWIDGETSIZE_MAX);  // un rect valido
+        return QStyledItemDelegate::sizeHint(o, index);
+    }
+
+private:
+    QTreeView *view_;
+};
+}  // namespace
+
 // ---- ventana --------------------------------------------------------------------------------------------------
 
 ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
@@ -455,6 +473,18 @@ QLayout *ElrsAnalyzer::buildResults() {
     // y sin el Lua al lado (antes de medir) salia aplastada
     air->setMinimumHeight(180);
     detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    // la senal y la actividad, en lo que dejan las cifras y partidas en lineas: a todo su ancho, a 1000 px la
+    // actividad salia cortada y con barra horizontal (por la fila de las emisoras que saltan, la de nombre mas largo)
+    detected_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    detected_->header()->setSectionResizeMode(3, QHeaderView::Stretch);
+    detected_->setWordWrap(true);
+    detected_->setTextElideMode(Qt::ElideNone);
+    detected_->setItemDelegate(new WrapDelegate(detected_));
+    // y al cambiar el ancho de una columna, QTreeView no vuelve a pedir el alto de las filas. En cola: no rehacer el
+    // reparto dentro del propio cambio de tamano
+    connect(detected_->header(), &QHeaderView::sectionResized, detected_, [this] {
+        QMetaObject::invokeMethod(detected_, &QTreeView::doItemsLayout, Qt::QueuedConnection);
+    });
     av->addWidget(detectedTitle_);
     av->addWidget(detected_, 1);
     row->addWidget(air, 1);

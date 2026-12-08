@@ -343,7 +343,9 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     g.barTop = 7;
     g.barH = 7;
     g.top = g.barTop + g.barH + 14;
-    g.plotBottom = height() - 2 * g.rowH - fm.height() - 10;
+    // debajo de la grafica: los MHz, los nombres de los analogicos, sus dos filas y los nombres de los HDZero (cada
+    // nombre en su franja: encima de su fila pisaba los MHz del eje, y los de HDZero, la fila de los analogicos)
+    g.plotBottom = height() - 2 * g.rowH - 3 * fm.height() - 12;
     g.lo = lo_;
     g.hi = hi_;
     // geometria del ultimo pintado (menu contextual): eje x y filas de canales
@@ -351,7 +353,7 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     right_ = g.right;
     plotBottom_ = g.plotBottom;
     rowH_ = g.rowH;
-    rowsTop_ = g.plotBottom + fm.height() + 6;
+    rowsTop_ = g.plotBottom + 2 * fm.height() + 6;
 
     drawAxes(p, g);
     drawPicks(p, g);
@@ -613,8 +615,15 @@ void SpectrumView::drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const
     }
 }
 
-// lo que hay en el aire
+// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines)
 void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
+    struct Label {
+        double x;
+        QString text;
+        QColor colour;
+    };
+    std::vector<Label> labels;
+    std::vector<std::pair<double, double>> spans;
     for (const auto &s : data_.pilots) {
         if (!onAir(s) || s.freqMHz < lo_ || s.freqMHz > hi_) continue;
         const QString key = s.airId;
@@ -625,8 +634,13 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const QColor c = mine ? kGoodColour : kBadColour;  // tuyo: verde
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
-        p.setPen(c);
-        p.drawText(QPointF(g.x(s.freqMHz) + 3, g.top + g.fm.ascent()), t);
+        labels.push_back({g.x(s.freqMHz) + 3, t, c});
+        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t));
+    }
+    const std::vector<int> lines = labelLines(spans);
+    for (size_t i = 0; i < labels.size(); i++) {
+        p.setPen(labels[i].colour);
+        p.drawText(QPointF(labels[i].x, g.top + g.fm.ascent() + lines[i] * g.fm.height()), labels[i].text);
     }
 }
 
@@ -651,15 +665,16 @@ void SpectrumView::drawChannelRows(QPainter &p, const Geometry &g) const {
             p.fillRect(box, c);
             if (picked || pinned) {
                 const QString name = QString::fromStdString(r.ch.name);
+                // el nombre, en su franja: el analogico encima de su fila, el HDZero debajo de la suya
+                const double nameTop = r.ch.hdzero ? y + g.rowH - 2 : y - g.fm.height() + 2;
                 p.setFont(bf);
                 p.setPen(pal.color(QPalette::Text));
-                p.drawText(QRectF(g.x(r.ch.mhz) - 20, y - g.fm.height() + 2, 40, g.fm.height()), Qt::AlignCenter, name);
+                p.drawText(QRectF(g.x(r.ch.mhz) - 20, nameTop, 40, g.fm.height()), Qt::AlignCenter, name);
                 p.setFont(font());
                 p.setPen(QPen(pal.color(QPalette::Text), pinned ? 2 : 1));
                 p.drawRect(box.adjusted(-1.5, -1.5, 1.5, 1.5));
-                if (pinned)
-                    drawPin(p, QPointF(g.x(r.ch.mhz) + bfm.horizontalAdvance(name) / 2.0 + 5, y + 1),
-                            r.ch.hdzero ? kHdzColour : kAnalogColour);
+                const QPointF pinAt(g.x(r.ch.mhz) + bfm.horizontalAdvance(name) / 2.0 + 5, nameTop + g.fm.height() - 1);
+                if (pinned) drawPin(p, pinAt, r.ch.hdzero ? kHdzColour : kAnalogColour);
             }
         }
     };
