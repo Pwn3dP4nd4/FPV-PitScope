@@ -51,7 +51,8 @@ public:
     explicit SpectrumView(QWidget *parent = nullptr);
     void setData(const SurveyData &d, const advisor::Advice &a, double loMHz, double hiMHz,
                  const QStringList &mine = {});
-    QSize sizeHint() const override { return {760, 300}; }
+    // la grafica, tan alta como antes de dar a los nombres de canal sus dos franjas
+    QSize sizeHint() const override { return {760, 300 + 2 * fontMetrics().height()}; }
     // el eje de MHz: desde plotLeft (el margen de los dB y de los nombres de las filas) hasta kPlotRightMargin del
     // borde derecho; la cascada (src/waterfall_view.h) usa el mismo para que los MHz caigan en la misma x
     static int plotLeft(const QFontMetrics &fm);
