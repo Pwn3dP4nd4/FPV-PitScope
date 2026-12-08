@@ -201,7 +201,8 @@ void survey58() {
     t.reset(fpv::SurveyGrid::kLo, 0, 3);
     t.setMemory(4);
     for (int i = 0; i < 12; ++i) t.add(threeSteps(i % 3 == 0 ? 30.f : 0.f));
-    const auto *b = at(t.spectrum(), 5665.078125);
+    const auto tBins = t.spectrum();  // at() apunta dentro: que siga vivo
+    const auto *b = at(tBins, 5665.078125);
     check(b && std::fabs(b->duty - 1.f / 3) < 0.02f, "rafagas: duty de todas las medidas (1 de cada 3)");
     check(b && b->last_peak_db > 29, "la cascada: el pico de todo el barrido, aunque el ultimo del C5 no lo vea");
     check(b && b->mean_db > 20 && b->mean_db < 26, "la media, de todas las medidas (~25 dB)");
@@ -212,7 +213,8 @@ void survey58() {
     m.setMemory(2);
     for (int i = 0; i < 6; ++i) m.add(threeSteps(30));
     for (int i = 0; i < 6; ++i) m.add(threeSteps(0));
-    const auto *c = at(m.spectrum(), 5665.078125);
+    const auto mBins = m.spectrum();  // at() apunta dentro: que siga vivo
+    const auto *c = at(mBins, 5665.078125);
     // con la memoria en barridos del C5 (2) quedarian ~12 dB; con la de 6, ~25
     check(c && c->mean_db > 20, "memoria de 2 barridos del analizador: 6 del C5 sin senal no la borran");
 
@@ -223,7 +225,8 @@ void survey58() {
     Survey real;
     real.reset(fpv::SurveyGrid::kLo, 0, 5);
     for (const auto &sw : feedAll(r, raw)) real.add(sw);
-    const auto *r1 = at(real.spectrum(), 5658.828125);
+    const auto realBins = real.spectrum();  // at() apunta dentro: que siga vivo
+    const auto *r1 = at(realBins, 5658.828125);
     check(real.sweeps() == 1 && r1 && r1->mean_db > 30 && r1->duty == 1,
           "captura real: R1 en un barrido del analizador");
 }
