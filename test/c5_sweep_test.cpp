@@ -116,8 +116,9 @@ void realCapture() {
         double bestMhz = 0;
         for (const auto &b : bins) {
             if (b.db > best) best = b.db, bestMhz = b.mhz;
-            const bool nearR1 = std::fabs(b.mhz - 5658) < 12, spur = std::fabs(b.mhz - 5762.5) < 2;
-            if (!nearR1 && !spur) rest.push_back(b.db);
+            // fuera de R1 y de una portadora estrecha que habia en 5762,5 (RF de verdad, no del C5: src/c5_sweep.h)
+            const bool nearR1 = std::fabs(b.mhz - 5658) < 12, carrier = std::fabs(b.mhz - 5762.5) < 2;
+            if (!nearR1 && !carrier) rest.push_back(b.db);
         }
         r1 = r1 && best > 40 && std::fabs(bestMhz - 5658.5) <= 1.5;
         std::sort(rest.begin(), rest.end());
@@ -253,12 +254,12 @@ void vtx() {
           "VTX: un bloque de 10 MHz siempre encendido es un VTX (R1), con un bache dentro");
 
     auto o = floorBins();
-    block(o, 5762.3, 5762.6, 11, 1);   // la espuria del C5: un punto
+    block(o, 5762.3, 5762.6, 11, 1);   // una portadora estrecha: un punto
     block(o, 5735, 5755, 12, 0.3f);    // WiFi: 20 MHz, a rafagas
     block(o, 5780, 5788, 15, 0.2f);    // a rafagas aunque sea estrecho
     block(o, 5830, 5857, 20, 1);       // HDZero: 27 MHz
     block(o, 5900, 5908, 8, 1);        // demasiado flojo
-    check(findVtx(o).empty(), "VTX: ni espuria, ni WiFi, ni rafagas, ni HDZero, ni algo flojo");
+    check(findVtx(o).empty(), "VTX: ni portadora estrecha, ni WiFi, ni rafagas, ni HDZero, ni algo flojo");
 
     auto sb = floorBins();
     block(sb, 5653, 5663, 50, 1);

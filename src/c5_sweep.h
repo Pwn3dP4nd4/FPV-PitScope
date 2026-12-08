@@ -98,7 +98,9 @@ int sweepsPerSurvey(int f0Mhz, int f1Mhz);
 // la misma regla que el recomendador usa con el WiFi.
 // Medido (capturas reales, 5 barridos): R1 a 45 dB, duty 1 en el centro; R1 a 54 dB (mas cerca), sus bandas
 // laterales a 5 y 13 MHz con 20-35 dB de media y duty 0,6-1 (decidiendo los bordes por el duty salian como otros
-// VTX, "E3" y "E4"); la espuria del C5 en 5762,4 MHz, 10,8 dB en un solo punto. Una portadora continua que no sea
+// VTX, "E3" y "E4"); una portadora estrecha en 5762,4 MHz, 10,8 dB en un solo punto. No es del C5: con los pasos
+// en otro sitio sigue en la misma frecuencia, y de un dia a otro se ha movido hasta 5765 (~430 ppm, mas de lo que
+// deriva un cristal); otra igual en 5920. Es RF de verdad y cuenta en el analizador. Una portadora continua que no sea
 // video, de ese ancho, tambien contaria; un VTX real 10 dB mas flojo pegado a otro, no.
 // Medido con imagen (R1 a ~50 dB, 70 barridos): cada paso mira ~26 us (256 x 8 muestras a 80 MS/s) y la portadora
 // FM salta de 5655,5 a 5659,6 MHz de un barrido a otro. Ningun punto esta siempre encendido (el mas fuerte, duty
@@ -107,7 +109,7 @@ int sweepsPerSurvey(int f0Mhz, int f1Mhz);
 constexpr float kVtxDb = 10;                     // media sobre el suelo
 constexpr float kVtxSpanDb = 20;                 // su canal: hasta 20 dB por debajo de su punto mas fuerte
 constexpr float kVtxDuty = 0.9f;  // el punto mas encendido de su canal, por encima de 6 dB en casi todas las medidas
-// MHz; la espuria (un punto, 0,3), HDZero (27) y WiFi (20) se quedan fuera
+// MHz; una portadora estrecha (un punto, 0,3), HDZero (27) y WiFi (20) se quedan fuera
 constexpr double kVtxMinBw = 1.5, kVtxMaxBw = 16;
 struct Vtx {
     double mhz = 0;     // centro (por potencia)
