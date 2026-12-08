@@ -615,8 +615,15 @@ void SpectrumView::drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const
     }
 }
 
-// lo que hay en el aire
+// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines)
 void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
+    struct Label {
+        double x;
+        QString text;
+        QColor colour;
+    };
+    std::vector<Label> labels;
+    std::vector<std::pair<double, double>> spans;
     for (const auto &s : data_.pilots) {
         if (!onAir(s) || s.freqMHz < lo_ || s.freqMHz > hi_) continue;
         const QString key = s.airId;
@@ -627,8 +634,13 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const QColor c = mine ? kGoodColour : kBadColour;  // tuyo: verde
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
-        p.setPen(c);
-        p.drawText(QPointF(g.x(s.freqMHz) + 3, g.top + g.fm.ascent()), t);
+        labels.push_back({g.x(s.freqMHz) + 3, t, c});
+        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t));
+    }
+    const std::vector<int> lines = labelLines(spans);
+    for (size_t i = 0; i < labels.size(); i++) {
+        p.setPen(labels[i].colour);
+        p.drawText(QPointF(labels[i].x, g.top + g.fm.ascent() + lines[i] * g.fm.height()), labels[i].text);
     }
 }
 
