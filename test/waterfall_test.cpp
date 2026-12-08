@@ -30,7 +30,8 @@ QVector<SpectrumPoint> operator+(QVector<SpectrumPoint> a, const QVector<Spectru
 }
 
 float at(const waterfall::History &h, size_t row, int mhz) {
-    const auto &r = h.rows().at(row).db;
+    if (row >= h.rows().size()) return NAN;
+    const auto &r = h.rows()[row].db;
     const auto it = r.find(mhz);
     return it == r.end() ? NAN : it->second;
 }
@@ -77,6 +78,18 @@ int main() {
               "el final del barrido anterior completa su fila, no la nueva");
         check(std::fabs(at(h, 0, 5705) - 9) < 0.01f && std::isnan(at(h, 0, 5715)),
               "el principio del nuevo, en la nueva");
+    }
+    // la cascada empieza a mitad de barrido (su primera fila no tiene el principio de la banda): el principio del
+    // barrido siguiente va a una fila nueva, no a esa, aunque en ella no este ese MHz
+    {
+        waterfall::History h;
+        h.add(bins(5700, 5720, 1, 2), 0, 0);
+        h.add(bins(5700, 5720, 1, 2) + bins(5640, 5660, 2, 9), 1, 1000);
+        check(h.rows().size() == 2 && h.rows()[0].sweep == 1, "empezada a medias: el barrido siguiente, otra fila");
+        check(std::fabs(at(h, 0, 5650) - 9) < 0.01f && std::isnan(at(h, 1, 5650)),
+              "el principio del barrido siguiente, en la nueva");
+        h.add(bins(5700, 5720, 1, 2) + bins(5640, 5660, 2, 9) + bins(5660, 5680, 3, 4), 1, 2000);
+        check(h.rows().size() == 2 && std::fabs(at(h, 0, 5670) - 4) < 0.01f, "y lo que sigue, en la misma");
     }
     // un MHz con una rafaga en uno solo de sus bins: el pico de la pasada es el de ese bin
     {
