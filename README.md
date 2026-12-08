@@ -4,6 +4,8 @@
 
 # FPV-PitScope
 
+![5.8 GHz channels: the spectrum with the recommended channels and the pilots on the air, the waterfall and the legend](docs/img/analyzer-5g8.png)
+
 *Formerly FPVDesktopWiFiReceiver: settings are carried over the first time; earlier snapshots, recordings and logs
 stay in the folders with the old name.*
 
@@ -266,8 +268,6 @@ Command-line options (optional, for testing): `--demo` no hardware (colour bars)
 connect on startup · `--lang en|es|system` interface language (saved) · `--verbose` debug log.
 
 ## 5.8 GHz analyzer (video)
-
-![5.8 GHz channels: the spectrum with the recommended channels and the pilots on the air, the waterfall and the legend](docs/img/analyzer-5g8.png)
 
 **5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
 
