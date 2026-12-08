@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QScrollBar>
+#include <QTreeWidget>
 #include <QSettings>
 
 #include <cmath>
@@ -152,6 +153,22 @@ int main(int argc, char **argv) {
                               QStringLiteral("Continuous signal | 2448.6-2451.5 MHz | 22 dB | always on"),
                               QStringLiteral("Very strong signal nearby | 2464.6 MHz | 45 dB | ")},
               "en el aire: saltos, emision continua y transmisor cerca");
+        {  // a 1000 px de ancho (lo que deja la barra de secciones en una pantalla pequena): nada cortado
+            o.resize(1000, 900);
+            o.show();
+            for (int k = 0; k < 3; k++) QApplication::processEvents();  // la ventana, ya asentada
+            const auto *t = drive::find<QTreeWidget>(&o, "detected");
+            bool whole = !t->horizontalScrollBar()->isVisible();
+            for (int r = 0; r < t->topLevelItemCount(); r++) {
+                const QModelIndex i = t->model()->index(r, 3);
+                const QRect cell = t->visualRect(i);
+                const QRect need = t->fontMetrics().boundingRect(QRect(0, 0, cell.width() - 8, 10000), Qt::TextWordWrap,
+                                                                 i.data().toString());
+                whole = whole && cell.right() <= t->viewport()->width() && need.height() <= cell.height();
+            }
+            check(whole, "en el aire, a 1000 px: la actividad se lee entera, sin barra horizontal");
+            o.hide();
+        }
     }
 
     // que poner en el script Lua, con las etiquetas y valores de su menu; al cambiar de uso, ya parado, al momento
