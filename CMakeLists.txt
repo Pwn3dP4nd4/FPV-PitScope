@@ -349,6 +349,14 @@ if(WIN32)
   target_link_options(channel_advisor_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# Reparto de receptores (RTL8812BU y ESP32-C5): cmake --build <dir> --target receivers_test
+add_executable(receivers_test EXCLUDE_FROM_ALL test/receivers_test.cpp src/receivers.cpp src/receivers.h)
+target_include_directories(receivers_test PRIVATE src)
+target_compile_options(receivers_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(receivers_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # Analizador de 2,4 GHz para ELRS con espectros sinteticos: cmake --build <dir> --target elrs_advisor_test
 add_executable(elrs_advisor_test EXCLUDE_FROM_ALL test/elrs_advisor_test.cpp src/elrs_advisor.cpp)
 target_include_directories(elrs_advisor_test PRIVATE src)

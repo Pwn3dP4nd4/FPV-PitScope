@@ -1,0 +1,92 @@
+// Reparto de receptores (src/receivers.cpp): que radio hace cada cosa con un RTL8812BU y placas ESP32-C5.
+//   receivers_test        todos los casos; sale con 1 si alguno falla
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "receivers.h"
+
+using namespace receivers;
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+    std::printf("%-70s %s\n", what.c_str(), ok ? "ok" : "FALLO");
+    if (!ok) failures++;
+}
+
+constexpr Receiver Rtl = Receiver::Rtl8812bu, C5 = Receiver::Esp32c5, None = Receiver::None;
+const Request video{Task::Video}, a58{Task::Analyzer58}, a24{Task::Analyzer24};
+
+Request keeping(Request r, Receiver on) {
+    r.keep = on;
+    return r;
+}
+Request preferring(Request r, Prefer p) {
+    r.prefer = p;
+    return r;
+}
+bool is(const Plan &p, std::vector<Receiver> want) { return p.receivers == want; }
+
+void onlyRtl() {
+    const Connected rtl{true, 0};
+    check(is(assign(rtl, {video}, 0), {Rtl}), "solo RTL: el video va con el RTL");
+    check(is(assign(rtl, {a58}, 0), {Rtl}), "solo RTL: el analizador de 5,8 va con el RTL");
+    check(is(assign(rtl, {a58, video}, 0), {Rtl, None}), "solo RTL: el analisis va antes que el video (como hoy)");
+    check(is(assign(rtl, {a24, a58}, 0), {Rtl, None}), "solo RTL: un analizador a la vez");
+}
+
+void rtlAndC5() {
+    const Connected both{true, 1};
+    check(is(assign(both, {a58, video}, 0), {C5, Rtl}), "RTL+C5: analizar y ver video a la vez");
+    check(is(assign(both, {video, a58}, 0), {Rtl, C5}), "RTL+C5: igual con el video primero");
+    check(is(assign(both, {a24}, 0), {Rtl}), "RTL+C5: con el RTL libre, el analizador mide con el");
+    check(is(assign(both, {a58, a24}, 0), {Rtl, C5}), "RTL+C5: los dos analizadores a la vez");
+    check(is(assign(both, {a58, a24, video}, 0), {Rtl, C5, None}), "RTL+C5: si no cabe todo, gana el orden");
+    check(is(assign(Connected{true, 2}, {a58, a24, video}, 0), {C5, C5, Rtl}), "RTL+2 C5: todo a la vez");
+}
+
+void onlyC5() {
+    const Connected c5{false, 1};
+    check(is(assign(c5, {video}, 0), {None}), "solo C5: no hay video");
+    check(is(assign(c5, {a58}, 0), {C5}), "solo C5: el analizador mide con el C5");
+    check(is(assign(Connected{}, {video, a58, a24}, 0), {None, None, None}), "nada conectado: nada");
+}
+
+void keep() {
+    const Connected both{true, 1};
+    check(is(assign(both, {keeping(a58, Rtl), video}, 0), {Rtl, None}),
+          "lo que ya mide sigue en su radio aunque el video se quede sin ella");
+    check(is(assign(both, {video, keeping(a58, Rtl)}, 0), {None, Rtl}), "tambien si el video va antes en la lista");
+    check(is(assign(Connected{true, 0}, {keeping(a58, C5)}, 0), {Rtl}), "si su radio ya no esta, se le busca otra");
+}
+
+void prefer() {
+    const Connected both{true, 1};
+    check(is(assign(both, {preferring(a24, Prefer::Esp32c5)}, 0), {C5}), "forzar el C5 con el RTL libre");
+    check(is(assign(Connected{true, 0}, {preferring(a24, Prefer::Esp32c5)}, 0), {None}), "forzar el C5 sin C5: nada");
+    check(is(assign(both, {preferring(a58, Prefer::Rtl8812bu), video}, 0), {Rtl, None}),
+          "forzar el RTL: el video se queda sin el");
+    check(is(assign(both, {preferring(video, Prefer::Esp32c5)}, 0), {Rtl}), "el video no usa la preferencia");
+}
+
+void shots() {
+    const Connected rtl3{true, 3};
+    check(assign(rtl3, {video, a58}, 4).shotC5 == 2, "los C5 que sobran, a los pilotos fijados");
+    check(assign(rtl3, {video, a58}, 1).shotC5 == 1, "como mucho uno por canal fijado");
+    check(assign(rtl3, {video}, 0).shotC5 == 0, "sin canales fijados, ninguno");
+    check(assign(Connected{true, 0}, {}, 3).shotC5 == 0, "sin C5, ninguno");
+}
+}  // namespace
+
+int main() {
+    onlyRtl();
+    rtlAndC5();
+    onlyC5();
+    keep();
+    prefer();
+    shots();
+    std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
+    return failures ? 1 : 0;
+}
