@@ -34,10 +34,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
             qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
-            libavformat-dev libavcodec-dev libavutil-dev
+            libavformat-dev libavcodec-dev libavutil-dev qt6-serialport-dev
       - run: scripts/build.sh && scripts/package-linux.sh
       - name: Comprobar grabacion de video (FFmpeg enlazado)
         run: ldd build/release/FPV-PitScope | grep -q libavcodec
+      - name: Comprobar ESP32-C5 (opcion --c5, Qt SerialPort enlazado)
+        run: ldd build/release/FPV-PitScope | grep -q libQt6SerialPort
       - name: Tests (senales sinteticas, sin adaptador)
         run: bash scripts/run-tests.sh
       - name: Radio sin adaptador (grabaciones sinteticas en radio_sim)
@@ -69,7 +71,7 @@ jobs:
             git make curl tar xz vim
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-libusb
-            mingw-w64-ucrt-x86_64-qt6-tools mingw-w64-ucrt-x86_64-qt6-translations
+            mingw-w64-ucrt-x86_64-qt6-tools mingw-w64-ucrt-x86_64-qt6-translations mingw-w64-ucrt-x86_64-qt6-serialport
       - name: Submodulos
         run: |
           git config --global --add safe.directory '*'
