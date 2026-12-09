@@ -154,11 +154,19 @@ try:
     until(ws, STATE, lambda s: s['app'] == 'block')
     # que Chrome busque la version nueva ya: al navegar lo hace cuando le parece (en la CI, a veces nunca dentro de
     # la prueba), y lo que se prueba es que hace con ella nuestro service worker, no cuando la busca Chrome
-    evaluate(ws, '''(async () => { const reg = await navigator.serviceWorker.getRegistration();
-      await reg.update().catch(() => {}); return JSON.stringify(null); })()''')
+    # que paso con la busqueda: el error de update(), o los estados del worker nuevo hasta que se queda quieto
+    UPDATE = '''(async () => { const reg = await navigator.serviceWorker.getRegistration(); const seen = [];
+      try { await reg.update(); } catch (e) { return JSON.stringify({error: String(e)}); }
+      const w = reg.installing || reg.waiting; if (!w) return JSON.stringify({found: false});
+      seen.push(w.state);
+      await new Promise((ok) => { const t = setTimeout(ok, 30000);
+        w.addEventListener('statechange', () => { seen.push(w.state);
+          if (w.state !== 'installing') { clearTimeout(t); ok(); } }); });
+      return JSON.stringify({found: true, states: seen}); })()'''
+    update = evaluate(ws, UPDATE)
     s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
-          'version nueva: se instala al lado y espera (la vieja tiene ventana)', s)
+          'version nueva: se instala al lado y espera (la vieja tiene ventana)', dict(s, update=update))
     ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
     time.sleep(3)
     ws.send('Page.navigate', {'url': url})
