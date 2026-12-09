@@ -723,7 +723,7 @@ void ElrsAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Receive
 
 void ElrsAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
-    receiver_->show();
+    receiver_->setVisible(link_->canChoose());
 }
 
 void ElrsAnalyzer::updateOpen() {

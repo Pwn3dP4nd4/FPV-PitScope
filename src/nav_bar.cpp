@@ -97,6 +97,11 @@ void NavBar::setMeasuring(std::optional<Section> s) {
     updateIcons();
 }
 
+void NavBar::hideSection(Section s) {
+    button(s)->hide();
+    setCollapsed(collapsed_);  // el titulo de su grupo
+}
+
 void NavBar::setAdapterOpen(bool open) {
     adapterOpen_ = open;
     adapterIcon_->setVisible(open);
@@ -107,7 +112,8 @@ void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
     setFixedWidth(on ? kNarrow : kWide);
     for (QToolButton *b : buttons_) b->setToolButtonStyle(on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    for (QLabel *l : {analyseTitle_, receiveTitle_}) l->setVisible(!on);
+    analyseTitle_->setVisible(!on);
+    receiveTitle_->setVisible(!on && !button(Section::Video)->isHidden());  // su grupo es solo Video
     setAdapterOpen(adapterOpen_);
     updateTips();
     updateIcons();

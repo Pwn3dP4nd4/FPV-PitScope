@@ -2,9 +2,10 @@
 // escanea y se queda viendo el piloto de demo, como al abrir la app con --demo.
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
-//                    [--no-adapter]
+//                    [--no-adapter] [--c5-only]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
-// --why: el porque de ELRS, desplegado; --no-adapter: sin conectar.
+// --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
+// ESP32-C5 (como la version web: solo el analizador de 5,8 GHz).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
@@ -34,7 +35,7 @@ int main(int argc, char **argv) {
     QDir(ini).removeRecursively();
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
-    bool measure = false, collapsed = false, why = false, connect = true;
+    bool measure = false, collapsed = false, why = false, connect = true, c5Only = false;
     QSize size(1280, 760);
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
@@ -46,6 +47,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--collapsed")) collapsed = true;
         else if (a == QLatin1String("--why")) why = true;
         else if (a == QLatin1String("--no-adapter")) connect = false;
+        else if (a == QLatin1String("--c5-only")) c5Only = true;
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);
         else if (a == QLatin1String("--size"))
             size = QSize(next.section(QLatin1Char('x'), 0, 0).toInt(), next.section(QLatin1Char('x'), 1, 1).toInt());
@@ -61,7 +63,7 @@ int main(int argc, char **argv) {
     th.start();
     int rc = 0;
     {
-        MainWindow w(backend);
+        MainWindow w(c5Only ? nullptr : backend, c5Only ? backend : nullptr);
         w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen (800x800) se abre maximizada
         w.resize(size);
         w.show();

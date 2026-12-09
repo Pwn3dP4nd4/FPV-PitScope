@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QListWidget>
 #include <QScreen>
 #include <QScrollArea>
@@ -152,6 +153,50 @@ void rtlAndC5() {
     emit c5.statusChanged(RadioStatus{});
     check(!channels->isRunning() && rtl.surveys == 2 && drive::find<QPushButton>(channels, "start")->isEnabled(),
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
+}
+
+// Solo un ESP32-C5, sin RTL8812BU (la version web): solo el analizador de 5,8 GHz, y lo que se conecta es el C5
+void c5Only() {
+    FakeBackend c5;
+    MainWindow w(nullptr, &c5);
+    w.show();
+    QCoreApplication::processEvents();
+    const auto shown = [&w](const char *name) { return drive::find<QToolButton>(&w, name)->isVisible(); };
+    check(shown("nav:channels") && !shown("nav:elrs") && !shown("nav:video"), "solo C5: solo la seccion de 5,8 GHz");
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    check(channels->isVisible(), "solo C5: se abre en el analizador");
+    auto *alert = drive::find<QWidget>(&w, "noAdapter");
+    const QLabel *alertText = alert->findChild<QLabel *>();
+    check(alert->isVisible() && alertText && alertText->text().contains(QLatin1String("ESP32-C5")),
+          "solo C5: el aviso pide el C5");
+    check(drive::find<QLabel>(channels, "state")->text().contains(QLatin1String("ESP32-C5")),
+          "solo C5: el analizador tambien");
+    drive::find<QPushButton>(&w, "alertConnect")->click();
+    check(c5.opens == 1, "solo C5: Conectar abre el C5 (una vez)");
+    c5.connectAdapter();
+    check(!alert->isVisible(), "solo C5: conectado, sin aviso");
+    check(!drive::find<QComboBox>(channels, "receiver")->isVisible(), "solo C5: un solo receptor, no se elige");
+    drive::start(*channels);
+    check(channels->isRunning() && c5.surveys == 1, "solo C5: el analizador mide con el C5");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));
+    emit c5.statusChanged(RadioStatus{});
+    check(alert->isVisible(), "solo C5: desenchufado, el aviso vuelve");
+    // del video y del adaptador no queda nada en los menus
+    bool rtlMenus = false;
+    for (const QAction *a : w.findChildren<QAction *>()) {
+        const QString t = a->text();
+        const bool rtlOnly = t.contains(QLatin1String("snapshot")) || t.contains(QLatin1String("recordings")) ||
+                             t.contains(QLatin1String("driver")) || t.contains(QLatin1String("Picture shape")) ||
+                             t.contains(QLatin1String("Crop"));
+        if (rtlOnly && a->isVisible()) rtlMenus = true;
+    }
+    check(!rtlMenus, "solo C5: sin las opciones del video ni del adaptador");
+    check(!w.windowTitle().isEmpty(), "solo C5: titulo de la ventana");
+    w.startup(true, 0, true);  // como --auto: sin RTL, ni Video ni escanear
+    QCoreApplication::processEvents();
+    check(channels->isVisible() && c5.scans == 0, "solo C5: arrancar con --auto no lleva a Video");
 }
 }  // namespace
 
@@ -532,6 +577,7 @@ int main(int argc, char **argv) {
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     rtlAndC5();
+    c5Only();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

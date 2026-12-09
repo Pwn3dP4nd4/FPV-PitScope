@@ -187,6 +187,14 @@
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
     </message>
     <message>
+        <source>The ESP32-C5 was disconnected</source>
+        <translation>Se ha desconectado el ESP32-C5</translation>
+    </message>
+    <message>
+        <source>Connect the ESP32-C5 first.</source>
+        <translation>Conecta antes el ESP32-C5.</translation>
+    </message>
+    <message>
         <source>Measuring...</source>
         <translation>Midiendo...</translation>
     </message>
@@ -1445,6 +1453,14 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>No adapter connected</source>
         <translation>No hay ningún adaptador conectado</translation>
+    </message>
+    <message>
+        <source>No ESP32-C5 connected</source>
+        <translation>No hay ningún ESP32-C5 conectado</translation>
+    </message>
+    <message>
+        <source>Connect ESP32-C5</source>
+        <translation>Conectar ESP32-C5</translation>
     </message>
     <message>
         <source>&amp;Help</source>

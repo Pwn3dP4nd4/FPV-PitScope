@@ -787,7 +787,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(receiver_, &ReceiverPicker::changed, link_, &SurveyLink::setPrefer);
 
     retranslate();
-    state_->setText(tr("Connect the adapter first."));  // hasta el primer estado del backend
+    state_->setText(connectFirst());  // hasta el primer estado del backend
     resize(1000, 640);
     recompute();
 }
@@ -806,6 +806,7 @@ QLayout *ChannelAnalyzer::buildHeader() {
     row->addWidget(startBtn_);
     v->addLayout(row);
     state_ = new QLabel;
+    state_->setObjectName(QStringLiteral("state"));  // las pruebas
     state_->setWordWrap(true);
     v->addWidget(state_);
     return v;
@@ -1297,7 +1298,7 @@ void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Rece
 
 void ChannelAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
-    receiver_->show();
+    receiver_->setVisible(link_->canChoose());
 }
 
 void ChannelAnalyzer::updateOpen() {
@@ -1306,13 +1307,20 @@ void ChannelAnalyzer::updateOpen() {
     bool lostRun;
     if (!session_.setAdapterOpen(open, &lostRun)) return;
     if (lostRun) {
-        showStopped(QString(), tr("The adapter was disconnected"));
+        showStopped(QString(), link_->hasRtl() ? tr("The adapter was disconnected")
+                                               : tr("The ESP32-C5 was disconnected"));
         emit runningChanged(false);
         if (link_->canStart()) return updateOpen();  // se perdio su radio, pero hay otra
     }
     startBtn_->setEnabled(open && haveChannels());
-    if (!session_.running()) state_->setText(open ? tr("Ready: choose the bands and press Start analysis.")
-                                                  : tr("Connect the adapter first."));
+    if (!session_.running())
+        state_->setText(open ? tr("Ready: choose the bands and press Start analysis.")
+                             : connectFirst());
+}
+
+// lo que hay que conectar: el adaptador; sin RTL8812BU (la version web), el C5
+QString ChannelAnalyzer::connectFirst() const {
+    return link_->hasRtl() ? tr("Connect the adapter first.") : tr("Connect the ESP32-C5 first.");
 }
 
 QString ChannelAnalyzer::bands() const {

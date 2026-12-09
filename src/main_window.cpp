@@ -95,7 +95,7 @@ protected:
 
 MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
     : QMainWindow(parent), backend_(backend), c5_(c5) {
-    setWindowTitle(backend->name() == QLatin1String("demo")
+    setWindowTitle(backend && backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
 
@@ -116,8 +116,9 @@ MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
     showSection(Section::Channels);
 
-    connectBackend(backend);
+    if (backend_) connectBackend(backend_);
     connectEsp32c5();
+    if (!backend_) hideRtlOnly();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
     scanChannels_ = appSettings().value("scanChannels").toStringList();
@@ -225,6 +226,7 @@ QWidget *MainWindow::buildVideoPage() {
 }
 
 void MainWindow::showSection(Section s) {
+    if (!backend_ && s != Section::Channels) return;  // sin RTL8812BU solo esta (hideRtlOnly)
     pages_->setCurrentIndex(static_cast<int>(s));
     nav_->setCurrent(s);
     for (QAction *a : videoShortcuts_) a->setEnabled(s == Section::Video);
@@ -609,11 +611,26 @@ std::vector<receivers::Request> MainWindow::runningBesides(const QObject *who) c
 // el ESP32-C5 (--c5): se conecta con el adaptador; sus avisos, en la barra de estado (sin el, todo sigue con el RTL)
 void MainWindow::connectEsp32c5() {
     if (!c5_) return;
+    if (!backend_) {  // solo el C5: es lo que se conecta (aviso de arriba, barra lateral)
+        connect(this, &MainWindow::requestClose, c5_, &Backend::closeDevice);
+        connect(c5_, &Backend::opened, this, &MainWindow::onOpened);
+        connect(c5_, &Backend::lost, this, &MainWindow::onLost);
+        connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
+        return;
+    }
     connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::lost, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::opened, this, [this](bool ok, const QString &err) {
         if (!ok) statusBar()->showMessage(err, 8000);
     });
+}
+
+void MainWindow::hideRtlOnly() {
+    nav_->hideSection(Section::Elrs);  // el C5 aun no hace el de 2,4 GHz (receivers::canDo)
+    nav_->hideSection(Section::Video);
+    for (QAction *a : {snapAct_, dvrAct_, snapDirMenu_->menuAction(), videoDirMenu_->menuAction(), recDirAct_,
+                       driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2]})
+        if (a) a->setVisible(false);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -715,8 +732,8 @@ void MainWindow::retranslate() {
     langSystemAct_->setText(tr("&System default"));
     busyText_->setText(tr("An analyzer is using the adapter to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
-    alertText_->setText(tr("No adapter connected"));
-    alertBtn_->setText(tr("Connect adapter"));
+    alertText_->setText(backend_ ? tr("No adapter connected") : tr("No ESP32-C5 connected"));
+    alertBtn_->setText(backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"));
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
@@ -1129,7 +1146,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     updateRecordButton();
     updateMediaButtons();
     if (ok) {
-        statusBar()->showMessage(tr("Adapter ready"), 5000);
+        if (backend_) statusBar()->showMessage(tr("Adapter ready"), 5000);  // el C5 ya lo dice (y con que firmware)
         screen_ = Screen::Ready;
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
@@ -1144,7 +1161,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         return;
     }
-    statusBar()->showMessage(tr("Could not open the adapter"));
+    statusBar()->showMessage(backend_ ? tr("Could not open the adapter") : err);
     // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: lo dicen el aviso de arriba y, con
     // el motivo, la zona del video.
     openError_ = err;
@@ -1296,7 +1313,7 @@ void MainWindow::onLost(const QString &msg) {
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();
-    statusBar()->showMessage(tr("Adapter disconnected"));
+    statusBar()->showMessage(backend_ ? tr("Adapter disconnected") : msg);
 }
 
 void MainWindow::watchPilot(double mhz) {

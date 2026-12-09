@@ -1,7 +1,7 @@
 #include "survey_link.h"
 
 SurveyLink::SurveyLink(receivers::Task task, Backend *rtl, QObject *parent) : QObject(parent), task_(task), rtl_(rtl) {
-    listen(rtl, Receiver::Rtl8812bu);
+    if (rtl) listen(rtl, Receiver::Rtl8812bu);
 }
 
 void SurveyLink::addEsp32c5(Backend *c5) {
@@ -47,21 +47,25 @@ SurveyLink::Receiver SurveyLink::choose() {
 
 void SurveyLink::survey(double loMHz, double hiMHz) {
     Backend *b = backend(cur_);
+    if (!b) return;  // aun sin radio (sin RTL, antes de elegir el C5)
     QMetaObject::invokeMethod(b, [b, loMHz, hiMHz] { b->startSurvey(loMHz, hiMHz); });
 }
 
 void SurveyLink::stop() {
     Backend *b = backend(cur_);
+    if (!b) return;  // aun sin radio (sin RTL, antes de elegir el C5)
     stops_[b]++;
     QMetaObject::invokeMethod(b, [b] { b->stopSurvey(); });
 }
 
 void SurveyLink::setMemory(int sweeps) {
     Backend *b = backend(cur_);
+    if (!b) return;  // aun sin radio (sin RTL, antes de elegir el C5)
     QMetaObject::invokeMethod(b, [b, sweeps] { b->setSurveyMemory(sweeps); });
 }
 
 void SurveyLink::setShots(const QVector<QPair<double, double>> &bands) {
     Backend *b = backend(cur_);
+    if (!b) return;  // aun sin radio (sin RTL, antes de elegir el C5)
     QMetaObject::invokeMethod(b, [b, bands] { b->setSurveyShots(bands); });
 }
