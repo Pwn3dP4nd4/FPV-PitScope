@@ -17,14 +17,18 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
   decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
+**Web version** of the 5.8 GHz analyzer, with an ESP32-C5 board instead of the adapter:
+[pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome or Edge on a computer or in Chrome on
+Android. It fits a phone screen, installs as an app and works offline ([details](#esp32-c5-board-espsoup-firmware)).
+
 It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
 version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
 is this app's own, derived from kepyur's, and drives the adapter through
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
 
-**For a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog and HDZero on Android and Meta
-Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has a web version for Chrome and
-Edge, analog only.
+**For video on a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog and
+HDZero on Android and Meta Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has a
+web version for Chrome and Edge, analog only.
 
 Adapters: any RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; the V1,
@@ -341,10 +345,17 @@ the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.
 (GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
 installer) does not have it, and the app then says that the board "does not have a compatible firmware".
 
+The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), measures with the board
+from the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG
+adapter (WebUSB). On a narrow screen, such as a phone, the analyzer is stacked: the chart and the recommendation on
+top, the settings below. It can be installed as an app (the browser's *Install* button) and, once loaded, works
+without a network. The board needs the ESPsoup firmware there too.
+
 To install it, once, the easy way: in Chrome or Edge on a computer, open the ESPsoup web app on its Device tab,
 [app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (in the app, **Help > Install the ESP32-C5
 firmware**), connect the board by its native USB port and use **Firmware**: it backs the board up first and verifies
-what it writes. Then go to step 3.
+what it writes. Then go to step 3. That installer needs Web Serial, so it does not work in Chrome on Android: flash
+the board from a computer (once is enough), or with the [ESPsoup Android app](https://espsoup.com/).
 
 Or with esptool:
 
@@ -360,8 +371,8 @@ Or with esptool:
    ```
 
 3. Unplug and plug the board back in, and press **Connect ESP32-C5**. On Linux, your user must be able to open the
-   port (group `dialout`, or `uucp` on Arch). In the browser, Chrome or Edge on a computer (Web Serial): the first
-   time, it asks which board to use.
+   port (group `dialout`, or `uucp` on Arch). In the browser (Chrome or Edge on a computer, Chrome on Android), the
+   first time it asks which board to use.
 
 ## 2.4 GHz analyzer (ELRS)
 
