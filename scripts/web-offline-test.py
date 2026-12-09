@@ -71,9 +71,16 @@ def evaluate(ws, expr):
     return json.loads(r['result']['result']['value'])
 
 
-def serve(d):
-    return subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1', '-d', d],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def serve(d):  # y espera a que conteste: si se recarga antes, la pagina sale de la cache y no ve la version nueva
+    p = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1', '-d', d],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(150):  # hasta 30 s
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{PORT}/sw.js', timeout=1)
+            return p
+        except OSError:
+            time.sleep(0.2)
+    sys.exit(f'el servidor de {d} no contesta')
 
 
 def until(ws, expr, ok, secs=60):  # la app tarda en arrancar (20 MB de wasm): mira cada medio segundo
@@ -138,7 +145,6 @@ try:
     check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
 
     server = serve(newer)
-    time.sleep(1)
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
