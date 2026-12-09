@@ -15,10 +15,17 @@ inline bool copyLegacySettings(const QString &legacyPath, const QString &path) {
     return QFile::copy(legacyPath, path);
 }
 
-// El .ini de la aplicacion: %APPDATA%\FPV-PitScope (Windows) o ~/.config/FPV-PitScope (Linux).
+// El .ini de la aplicacion: %APPDATA%\FPV-PitScope (Windows) o ~/.config/FPV-PitScope (Linux). En el navegador, el
+// localStorage de la pagina: un .ini iria a la memoria de la pagina y se perderia al recargarla (medido).
 // Uno solo por proceso (inline: la misma variable estatica en todas las unidades), compartido por la ventana
 // principal, los analizadores y los nombres de canal: lo que escribe uno lo ven los demas.
 inline QSettings &appSettings() {
+#ifdef Q_OS_WASM
+    // WebLocalStorageFormat, no WebIndexedDBFormat: es sincrono (IndexedDB carga despues) y los ajustes son pocos
+    static QSettings s(QSettings::WebLocalStorageFormat, QSettings::UserScope, QString::fromLatin1(kAppName),
+                       QString::fromLatin1(kAppName));
+    return s;
+#else
     static const bool copied = [] {
         const auto iniOf = [](const char *name) {
             return QSettings(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(name),
@@ -30,4 +37,5 @@ inline QSettings &appSettings() {
     static QSettings s(QSettings::IniFormat, QSettings::UserScope, QString::fromLatin1(kAppName),
                        QString::fromLatin1(kAppName));
     return s;
+#endif
 }

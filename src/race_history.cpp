@@ -100,6 +100,9 @@ QHBoxLayout *RaceHistory::buildTop() {
     histAuto_->setPopupMode(QToolButton::InstantPopup);
     histAuto_->setMenu(buildAutosaveMenu());
     top->addWidget(histAuto_, 0, Qt::AlignTop);
+#ifdef Q_OS_WASM
+    histAuto_->hide();  // en el navegador no hay carpeta donde guardar solo: se descarga a mano (saveReport, save)
+#endif
     histWindow_ = new QToolButton;
     histWindow_->setObjectName(QStringLiteral("historyDetach"));
     histWindow_->setAutoRaise(true);
@@ -466,6 +469,14 @@ bool RaceHistory::writeReport(const QString &fn, int race, const QString &export
 }
 
 void RaceHistory::saveReport() {
+#ifdef Q_OS_WASM
+    // en el navegador, una descarga, con las imagenes dentro (no hay carpeta al lado)
+    QFileDialog::saveFileContent(racereport::html(races_, events_, episodes_, histRace()).toUtf8(),
+                                 QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(
+                                     QStringLiteral("yyyyMMdd-HHmm"))),
+                                 this);
+    return;
+#endif
     const QString def = QDir::home().filePath(
         QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
@@ -963,6 +974,14 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
 }
 
 void RaceHistory::save() {
+#ifdef Q_OS_WASM
+    // en el navegador, el CSV como descarga. Sin imagenes: las saca el RTL8812BU, y aqui solo hay el ESP32-C5
+    QFileDialog::saveFileContent(historyText(true).toUtf8(),
+                                 QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(
+                                     QStringLiteral("yyyyMMdd-HHmm"))),
+                                 this);
+    return;
+#endif
     const QString def = QDir::home().filePath(
         QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Export race history"), def,

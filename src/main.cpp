@@ -3,6 +3,11 @@
 #include "stub_backend.h"
 #ifdef KP_WITH_C5
 #include "c5_backend.h"
+#ifdef Q_OS_WASM
+#include "serial_link_web.h"
+#else
+#include "serial_link_qt.h"
+#endif
 #endif
 #include "wifi_scanner.h"
 #ifdef KP_WITH_RADIO
@@ -106,8 +111,14 @@ Options parseOptions(const QApplication &app) {
     return o;
 }
 
-// Log de kepyur/wifi-sdr: stderr + fichero (como kepyur.log en Android)
+// Log de kepyur/wifi-sdr: stderr + fichero (como kepyur.log en Android). En el navegador, stderr es la consola y un
+// fichero se perderia al cerrar la pagina: solo la consola
 void openLog(bool verbose) {
+#ifdef Q_OS_WASM
+    kp::set_log_debug(verbose);
+    KP_LOGI("%s %s start (web)", kAppName, KP_VERSION);
+    return;
+#endif
     const QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QDir().mkpath(logDir);
     const QString logPath = logDir + QLatin1Char('/') + kAppName + QStringLiteral(".log");
@@ -142,7 +153,12 @@ void tuneWindows() {
 }
 #endif
 
+// El RTL8812BU (o la demo); en el navegador, ninguno: solo el C5 (MainWindow sin backend)
 Backend *createBackend(const Options &opt) {
+#ifdef Q_OS_WASM
+    Q_UNUSED(opt);
+    return nullptr;
+#endif
 #ifdef KP_WITH_RADIO
     if (!opt.demo) return new RadioBackend;
 #else
@@ -151,18 +167,28 @@ Backend *createBackend(const Options &opt) {
     return new StubBackend;
 }
 
-// --c5: el ESP32-C5, junto al RTL8812BU (cada analizador elige radio, src/receivers.h); sin el, ninguno
+// --c5: el ESP32-C5, junto al RTL8812BU (cada analizador elige radio, src/receivers.h); sin el, ninguno. En el
+// navegador, siempre (es la unica radio), por Web Serial
 Backend *createEsp32c5(const Options &opt) {
-#ifdef KP_WITH_C5
-    if (opt.c5 && !opt.demo) return new C5Backend;
+#ifdef Q_OS_WASM
+    Q_UNUSED(opt);
+    return new C5Backend(new WebSerialLink);
+#elif defined(KP_WITH_C5)
+    if (opt.c5 && !opt.demo) return new C5Backend(new QtSerialLink);
 #else
     Q_UNUSED(opt);
 #endif
     return nullptr;
 }
 
-// Cada radio, en su propio hilo: los slots bloqueantes de una (abrir el RTL tarda ~5 s) no frenan a la otra
+// Cada radio, en su propio hilo: los slots bloqueantes de una (abrir el RTL tarda ~5 s) no frenan a la otra. En el
+// navegador no hay hilos (Qt wasm de un hilo): el C5, que no bloquea, va en el de la ventana (nullptr)
 QThread *startThread(Backend *b, const char *name) {
+    if (!b) return nullptr;
+#ifdef Q_OS_WASM
+    Q_UNUSED(name);
+    return nullptr;
+#endif
     auto *t = new QThread;
     t->setObjectName(QString::fromLatin1(name));
     b->moveToThread(t);
@@ -172,6 +198,11 @@ QThread *startThread(Backend *b, const char *name) {
 
 // Cerrar la radio en su propio hilo (para los timers), destruirla alli mismo y parar el hilo
 void stopThread(Backend *b, QThread *t) {
+    if (!t) {  // en el hilo de la ventana (o ninguna)
+        if (b) b->closeDevice();
+        delete b;
+        return;
+    }
     QMetaObject::invokeMethod(b, [b] {
         b->closeDevice();
         delete b;
@@ -198,7 +229,7 @@ int main(int argc, char **argv) {
     Backend *backend = createBackend(opt);
     QThread *thread = startThread(backend, "backend");
     Backend *c5 = createEsp32c5(opt);
-    QThread *c5Thread = c5 ? startThread(c5, "esp32c5") : nullptr;
+    QThread *c5Thread = startThread(c5, "esp32c5");
 
     WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
     MainWindow w(backend, c5);
@@ -217,7 +248,7 @@ int main(int argc, char **argv) {
 
     const int rc = app.exec();
 
-    if (c5) stopThread(c5, c5Thread);
+    stopThread(c5, c5Thread);
     stopThread(backend, thread);
     closeLog();
     return rc;

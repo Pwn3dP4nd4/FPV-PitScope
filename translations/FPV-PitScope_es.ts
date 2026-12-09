@@ -8,16 +8,24 @@
         <translation>No se encuentra ningún ESP32-C5. Conéctalo por su USB nativo (no por el del puente UART).</translation>
     </message>
     <message>
+        <source>This browser cannot talk to the ESP32-C5 (it has no Web Serial): open the page in Chrome or Edge on a computer.</source>
+        <translation>Este navegador no puede hablar con el ESP32-C5 (no tiene Web Serial): abre la página en Chrome o Edge en un ordenador.</translation>
+    </message>
+    <message>
         <source>Could not open %1: %2</source>
         <translation>No se puede abrir %1: %2</translation>
     </message>
     <message>
-        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP).</source>
-        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP).</translation>
+        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to install it: %2</source>
+        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
         <source>ESP32-C5 connected (%1, %2): analyzers only, no video</source>
         <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
+    </message>
+    <message>
+        <source>/blob/main/README.md#esp32-c5-board-espsoup-firmware</source>
+        <translation>/blob/main/README.es.md#placa-esp32-c5-firmware-espsoup</translation>
     </message>
     <message>
         <source>The ESP32-C5 has no video: use the analyzers</source>
@@ -185,6 +193,14 @@
     <message>
         <source>Stops race tracking by itself when no pinned pilot has been seen for about a minute and a half (VTXs off). A pilot that leaves its VTX on after landing keeps it going.</source>
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
+    </message>
+    <message>
+        <source>The ESP32-C5 was disconnected</source>
+        <translation>Se ha desconectado el ESP32-C5</translation>
+    </message>
+    <message>
+        <source>Connect the ESP32-C5 first.</source>
+        <translation>Conecta antes el ESP32-C5.</translation>
     </message>
     <message>
         <source>Measuring...</source>
@@ -1445,6 +1461,14 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>No adapter connected</source>
         <translation>No hay ningún adaptador conectado</translation>
+    </message>
+    <message>
+        <source>No ESP32-C5 connected</source>
+        <translation>No hay ningún ESP32-C5 conectado</translation>
+    </message>
+    <message>
+        <source>Connect ESP32-C5</source>
+        <translation>Conectar ESP32-C5</translation>
     </message>
     <message>
         <source>&amp;Help</source>

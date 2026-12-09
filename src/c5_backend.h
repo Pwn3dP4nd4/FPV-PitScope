@@ -2,9 +2,11 @@
 #include "backend.h"
 
 #include <QElapsedTimer>
-#include <QSerialPort>
+
+#include <string>
 
 #include "c5_sweep.h"
+#include "serial_link.h"
 
 class QFile;
 class QTimer;
@@ -17,10 +19,12 @@ class QTimer;
 // Que radio mide cada analizador lo decide src/receivers.h (SurveyLink, src/survey_link.h).
 // Para reproducir lo que vio: con la variable de entorno KP_C5_RAW=fichero se guarda tal cual lo que manda el C5
 // (lo lee c5::SweepReader, como las capturas de test/data).
+// El puerto, detras de SerialLink (src/serial_link.h): QSerialPort en el escritorio, un C5 falso en las pruebas.
+// Nada espera a la placa (en el navegador no se puede): la apertura es una orden cada vez, con su plazo (Step).
 class C5Backend : public Backend {
     Q_OBJECT
 public:
-    explicit C5Backend(QObject *parent = nullptr);
+    explicit C5Backend(SerialLink *link, QObject *parent = nullptr);  // se queda con link
     QString name() const override { return QStringLiteral("c5"); }
 
 public slots:
@@ -35,16 +39,35 @@ public slots:
     void setSurveyMemory(int sweeps) override;
 
 private:
-    QString openPort();  // "" si fue bien; si no, el error para la ventana
-    QString ask(const QByteArray &cmd, const QByteArray &want);  // la linea de respuesta que empieza por want
+    // La apertura: buscar la placa; STOP (lo que quedara de un SWEEP anterior) y lo que llegue, se tira; y una orden
+    // cada vez, hasta su respuesta o su plazo: INFO, CAPS, FWOPT? y GAIN. Ready: abierta y lista para barrer
+    enum class Step { Closed, Finding, Draining, Info, Caps, FwOpt, Gain, Ready };
+    struct Connection {
+        Step step = Step::Closed;
+        std::string buf;  // lo llegado desde la ultima orden
+        QString info, caps;
+    };
+    bool ready() const { return conn_.step == Step::Ready; }
+    static QByteArray command(Step step);   // la orden de un paso de la apertura
+    static std::string replyKey(Step step);  // la primera palabra de su respuesta
+    static QString firmwareHelpUrl();         // como instalar ESPsoup: la seccion del README en el idioma de la app
+    void onLinkOpened(SerialLink::Open result);
+    void ask(Step step);                     // manda su orden y espera (sin bloquear) la respuesta
+    void openingData(const QByteArray &data);
+    void openingTimeout();
+    void answered(const QString &reply);     // la respuesta del paso en curso ("" si no llego): el siguiente
+    void openFailed(const QString &error);   // cierra y lo dice a la ventana
+    void finishOpen();
     void onReadyRead();
-    void onError(QSerialPort::SerialPortError e);
+    void onLost();
     void nextSweep();
     void endSurvey();  // deja de barrer (y para el barrido en curso)
     void emitStatus();
     void emitSurvey();
 
-    QSerialPort *port_ = nullptr;
+    SerialLink *link_;
+    Connection conn_;
+    QTimer *openTimer_ = nullptr;  // el plazo del paso de la apertura en curso
     QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
     QString firmware_;            // FWOPT?
     c5::SweepReader reader_;

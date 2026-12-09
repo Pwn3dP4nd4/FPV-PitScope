@@ -21,6 +21,7 @@ public:
     void setCurrent(Section s);
     void setMeasuring(std::optional<Section> s);  // la que tiene el barrido (solo puede una): con un punto verde
     void setAdapterOpen(bool open);
+    void hideSection(Section s);  // la que no se puede usar con estas radios (sin RTL8812BU: Video y ELRS)
 
 signals:
     void chosen(Section s);

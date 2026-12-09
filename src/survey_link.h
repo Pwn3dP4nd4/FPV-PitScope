@@ -19,9 +19,12 @@ class SurveyLink : public QObject {
     Q_OBJECT
 public:
     using Receiver = receivers::Receiver;
+    // rtl: nullptr si no hay RTL8812BU (la version web: solo el C5)
     SurveyLink(receivers::Task task, Backend *rtl, QObject *parent = nullptr);
     void addEsp32c5(Backend *c5);  // --c5 (uno)
     bool hasEsp32c5() const { return c5_ != nullptr; }
+    bool hasRtl() const { return rtl_ != nullptr; }
+    bool canChoose() const { return rtl_ && c5_; }  // hay radios entre las que elegir (ReceiverPicker)
 
     void setPrefer(receivers::Prefer p);
     // lo demas que esta en marcha (el otro analizador con su radio, el video), de mas a menos prioridad; sin esto, nada
@@ -47,9 +50,12 @@ signals:
 
 private:
     void listen(Backend *b, Receiver r);
-    Backend *backend(Receiver r) const { return r == Receiver::Esp32c5 ? c5_ : rtl_; }
+    Backend *backend(Receiver r) const { return r == Receiver::Esp32c5 ? c5_ : rtl_; }  // nullptr si no esta
     receivers::Connected connected() const { return {rtlOpen_, c5Open_ ? 1 : 0}; }
-    receivers::Request request() const { return {task_, prefer_, Receiver::None}; }
+    // la preferencia del usuario, solo si hay entre que elegir (guardada con el RTL, no deja sin radio a la web)
+    receivers::Request request() const {
+        return {task_, canChoose() ? prefer_ : receivers::Prefer::Auto, Receiver::None};
+    }
 
     receivers::Task task_;
     receivers::Prefer prefer_ = receivers::Prefer::Auto;

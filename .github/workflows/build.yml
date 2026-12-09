@@ -56,6 +56,76 @@ jobs:
           name: FPV-PitScope-linux-x64
           path: dist/FPV-PitScope-linux
 
+  # La version web: Qt for WebAssembly de un hilo, solo el ESP32-C5 (scripts/build-wasm.sh)
+  wasm:
+    runs-on: ubuntu-24.04
+    env:
+      QT_VERSION: 6.12.1
+      EMSDK_VERSION: 5.0.5  # el que pide ese Qt (QT_EMCC_RECOMMENDED_VERSION)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Submodulos
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.update_deps }}" = true ]; then
+            scripts/update-deps.sh
+          else
+            scripts/update-deps.sh --init
+          fi
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3 libgl1-mesa-dev
+          python3 -m venv "$HOME/aqt" && "$HOME/aqt/bin/pip" install aqtinstall  # Ubuntu 24.04: sin pip --user
+          # Qt wasm y, para sus herramientas (moc, rcc, lrelease), el de escritorio de la misma version (en gcc_64)
+          "$HOME/aqt/bin/aqt" install-qt all_os wasm "$QT_VERSION" wasm_singlethread -O "$HOME/Qt"
+          "$HOME/aqt/bin/aqt" install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$HOME/Qt"
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$HOME/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Compilar
+        run: |
+          QT_WASM="$HOME/Qt/$QT_VERSION/wasm_singlethread" QT_HOST_PATH="$HOME/Qt/$QT_VERSION/gcc_64" \
+            EMSDK="$HOME/emsdk" scripts/build-wasm.sh
+      - name: Comprobar (la pagina, el wasm y el espanol dentro)
+        run: |
+          test -f build/wasm/FPV-PitScope.html && test -f build/wasm/qtloader.js
+          test -f build/wasm/FPV-PitScope_es.qm
+          ls -l build/wasm/FPV-PitScope.wasm
+          echo "wasm con gzip: $(gzip -9 -c build/wasm/FPV-PitScope.wasm | wc -c) bytes"
+      - name: Empaquetar (pagina, manifiesto, iconos, service worker)
+        run: scripts/package-web.sh
+      - name: Sin red y al actualizarse (Chrome headless)
+        env:
+          CHROME_ARGS: --no-sandbox  # Ubuntu 24.04 (AppArmor) no deja arrancar el sandbox de Chrome; es una pagina local
+        run: timeout 300 python3 scripts/web-offline-test.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: FPV-PitScope-web
+          path: dist/web
+      # lo que publica el trabajo pages (solo desde main)
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: dist/web
+
+  # La version web en GitHub Pages con cada push a main (en el repo: Settings > Pages > Source: GitHub Actions)
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: wasm
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+
   windows:
     runs-on: windows-latest
     defaults:

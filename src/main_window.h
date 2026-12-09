@@ -33,7 +33,8 @@ class VideoRecorder;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 para los analizadores (--c5), o ninguno
+    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 para los analizadores (--c5), o ninguno.
+    // Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda el analizador de 5,8 GHz
     explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
@@ -172,6 +173,8 @@ private:
     // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
     std::vector<receivers::Request> runningBesides(const QObject *who) const;
     void connectEsp32c5();
+    void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
+    void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;
@@ -179,6 +182,8 @@ private:
     QAction *langSystemAct_ = nullptr, *manualAct_ = nullptr, *aboutAct_ = nullptr;
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
+    // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
+    bool videoFullScreen_ = false;
     double watching_ = 0, lastSaved_ = 0;
     double pendingWatch_ = 0;   // canal a ver al entrar en Video ya conectado (startPendingVideo)
     bool pendingScan_ = false;  // o escanear

@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# La version web sin red y al actualizarse (lo que hace web/sw.js), en un Chromium headless con un perfil temporal:
+#   1. con red, el service worker guarda todos los ficheros y la app arranca;
+#   2. con el servidor parado, al recargar la app sale de la cache;
+#   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
+#      mando y la cache vieja se borra.
+#   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
+# El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
+# Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
+# estandar, para no instalar nada.
+import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist', 'web')
+CHROME = os.environ.get('CHROME') or shutil.which('chromium') or shutil.which('google-chrome')
+PORT, DBG = 8767, 9333
+failed = False
+
+
+def check(ok, what, seen=None):
+    global failed
+    failed |= not ok
+    print(f'{what:<70}{"ok" if ok else "FALLO"}')
+    if not ok and seen is not None:
+        print(f'    visto: {seen}')  # que se veia al fallar
+
+
+class WS:
+    def __init__(self, url):
+        host, rest = url[len('ws://'):].split('/', 1)
+        h, p = host.split(':')
+        self.s = socket.create_connection((h, int(p)))
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f'GET /{rest} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+                        f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n').encode())
+        buf = b''
+        while b'\r\n\r\n' not in buf:
+            buf += self.s.recv(4096)
+        self.rest = buf.split(b'\r\n\r\n', 1)[1]
+        self.n = 0
+
+    def _read(self, n):
+        while len(self.rest) < n:
+            self.rest += self.s.recv(65536)
+        out, self.rest = self.rest[:n], self.rest[n:]
+        return out
+
+    def send(self, method, params=None):
+        self.n += 1
+        data = json.dumps({'id': self.n, 'method': method, 'params': params or {}}).encode()
+        mask = os.urandom(4)
+        head = bytes([0x81])
+        L = len(data)
+        head += bytes([0x80 | L]) if L < 126 else bytes([0x80 | 126]) + struct.pack('>H', L) if L < 65536 else \
+            bytes([0x80 | 127]) + struct.pack('>Q', L)
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+        while True:
+            b1, b2 = self._read(2)
+            L = b2 & 0x7f
+            if L == 126: L = struct.unpack('>H', self._read(2))[0]
+            elif L == 127: L = struct.unpack('>Q', self._read(8))[0]
+            msg = json.loads(self._read(L))
+            if msg.get('id') == self.n:
+                return msg
+
+
+def evaluate(ws, expr):
+    r = ws.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True})
+    if 'exceptionDetails' in r['result']:  # p. ej. la pagina de error del navegador, sin la app
+        return {'sw': None, 'waiting': False, 'keys': [], 'controlled': False, 'cached': 0, 'app': 'sin pagina'}
+    return json.loads(r['result']['result']['value'])
+
+
+def serve(d):  # y espera a que conteste: si se recarga antes, la pagina sale de la cache y no ve la version nueva
+    p = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1', '-d', d],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(150):  # hasta 30 s
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{PORT}/sw.js', timeout=1)
+            return p
+        except OSError:
+            time.sleep(0.2)
+    sys.exit(f'el servidor de {d} no contesta')
+
+
+def until(ws, expr, ok, secs=60):  # la app tarda en arrancar (20 MB de wasm): mira cada medio segundo
+    end = time.time() + secs
+    while True:
+        v = evaluate(ws, expr)
+        if ok(v) or time.time() > end:
+            return v
+        time.sleep(0.5)
+
+
+# lo que se mira de la pagina: el service worker, sus caches y si la app (Qt) se ve
+# con la pagina controlada, ready espera al service worker activo (getRegistration puede darlo a medias)
+STATE = '''(async () => { const sw = navigator.serviceWorker;
+  const reg = sw.controller ? await sw.ready : await sw.getRegistration();
+  const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
+  return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
+    controlled: !!navigator.serviceWorker.controller,
+    cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
+
+
+if not CHROME:
+    sys.exit('Falta Chromium o Chrome (CHROME=...)')
+files = sum(len(f) for _, _, f in os.walk(DIST)) - 1  # todo menos sw.js, y "./"
+work = tempfile.mkdtemp()
+profile, newer = os.path.join(work, 'perfil'), os.path.join(work, 'nueva')
+# la version nueva: la misma, con otro nombre de version en sw.js (basta para que el navegador la instale)
+shutil.copytree(DIST, newer)
+with open(os.path.join(newer, 'sw.js')) as f:
+    sw = f.read()
+build = sw.split("const BUILD = '", 1)[1].split("'", 1)[0]
+with open(os.path.join(newer, 'sw.js'), 'w') as f:
+    f.write(sw.replace(build, 'nueva'))
+# y de mas tarde, como en una publicacion de verdad: Chrome pregunta con If-Modified-Since (en segundos), y si se
+# acaba de empaquetar (la CI) las dos fechas pueden caer en el mismo segundo: 304, y la version nueva no se ve
+later = os.path.getmtime(os.path.join(DIST, 'sw.js')) + 60
+os.utime(os.path.join(newer, 'sw.js'), (later, later))
+server = serve(DIST)
+log = open(os.path.join(work, 'chrome.log'), 'w+')
+chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={DBG}', f'--user-data-dir={profile}',
+                           '--no-first-run', *os.environ.get('CHROME_ARGS', '').split(), 'about:blank'],
+                          stdout=log, stderr=subprocess.STDOUT)
+try:
+    targets = None
+    for _ in range(150):  # hasta 30 s
+        try:
+            targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{DBG}/json'))
+            break
+        except OSError:
+            if chrome.poll() is not None: break
+            time.sleep(0.2)
+    if targets is None:  # no ha arrancado: lo que dijo, y fuera
+        log.seek(0)
+        sys.exit(f'{CHROME} no arranca (sale con {chrome.poll()}):\n{log.read()[-3000:]}')
+    ws = WS(next(t for t in targets if t['type'] == 'page')['webSocketDebuggerUrl'])
+    print('navegador:', ws.send('Browser.getVersion')['result']['product'])
+    url = f'http://127.0.0.1:{PORT}/'
+    old = 'fpv-pitscope-' + build
+
+    ws.send('Page.navigate', {'url': url})
+    # espera a todo lo que se comprueba: los ficheros pueden estar ya en la cache antes de que el worker se active
+    installed = lambda s: s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1
+    s = until(ws, STATE, lambda s: s['app'] == 'block' and installed(s))
+    check(s['app'] == 'block', 'con red: la app arranca', s)
+    check(installed(s),
+          f'con red: el service worker guarda los {files + 1} ficheros', s)
+
+    server.terminate(); server.wait()
+    ws.send('Page.reload', {})
+    s = until(ws, STATE, lambda s: s['app'] == 'block')
+    check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
+
+    server = serve(newer)
+    ws.send('Page.reload', {})
+    until(ws, STATE, lambda s: s['app'] == 'block')
+    # que Chrome busque la version nueva ya: al navegar lo hace cuando le parece (en la CI, a veces nunca dentro de
+    # la prueba), y lo que se prueba es que hace con ella nuestro service worker, no cuando la busca Chrome
+    # que paso con la busqueda: el error de update(), o los estados del worker nuevo hasta que se queda quieto
+    UPDATE = '''(async () => { const reg = await navigator.serviceWorker.getRegistration(); const seen = [];
+      try { await reg.update(); } catch (e) { return JSON.stringify({error: String(e)}); }
+      const w = reg.installing || reg.waiting; if (!w) return JSON.stringify({found: false});
+      seen.push(w.state);
+      await new Promise((ok) => { const t = setTimeout(ok, 30000);
+        w.addEventListener('statechange', () => { seen.push(w.state);
+          if (w.state !== 'installing') { clearTimeout(t); ok(); } }); });
+      return JSON.stringify({found: true, states: seen}); })()'''
+    update = evaluate(ws, UPDATE)
+    s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
+    check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
+          'version nueva: se instala al lado y espera (la vieja tiene ventana)', dict(s, update=update))
+    ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
+    time.sleep(3)
+    ws.send('Page.navigate', {'url': url})
+    s = until(ws, STATE, lambda s: s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block')
+    check(s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block' and not s['waiting'],
+          'version nueva: al cerrar la vieja, toma el mando y borra su cache', s)
+finally:
+    chrome.terminate(); chrome.wait()
+    if server.poll() is None: server.terminate()
+    shutil.rmtree(work, ignore_errors=True)
+print('FALLAN algunos casos' if failed else 'TODO OK')
+sys.exit(1 if failed else 0)

@@ -211,6 +211,19 @@ Microsoft).
 - Probado con BrosTrend AC1200 (`0bda:b812`) en USB 3, Windows 11: escaneo completo de 29 pasos a 40 MS/s sin
   fallos; 2 minutos viendo a 20 MS/s con 0 bancos perdidos y 0 reinicios.
 
+### Versión web (solo ESP32-C5)
+
+Qt for WebAssembly (de un hilo) y Emscripten, en las versiones que dice el principio de `scripts/build-wasm.sh`;
+luego la página, el manifiesto, los iconos y el service worker en `dist/web`, y su prueba sin red (Chromium o Chrome):
+
+```bash
+scripts/build-wasm.sh && scripts/package-web.sh
+scripts/web-offline-test.py
+python3 -m http.server -d dist/web 8000   # http://localhost:8000 en Chrome o Edge
+```
+
+La CI la publica en GitHub Pages con cada push a `main`.
+
 ## Uso
 
 Abre `FPV-PitScope.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y se abre en
@@ -322,6 +335,34 @@ los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la 
 (2·f1 − f2 de dos analógicos sobre otro canal elegido, también HDZero) y,
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
 separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (banco: `channel_advisor_test`).
+
+## Placa ESP32-C5 (firmware ESPsoup)
+
+El analizador de 5,8 GHz también puede medir con una placa **ESP32-C5** en lugar del adaptador: es el único receptor
+de la versión web, y la app de escritorio la usa con `--c5` (una opción de prueba, junto al adaptador). Sirve
+cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
+ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
+[firmware ESPsoup](https://github.com/pit711/espsoup-firmware) (GPL-3.0), que añade la orden `SWEEP` que usa la app;
+el firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
+tiene un firmware compatible".
+
+Para instalarlo, una vez:
+
+1. Descarga los ficheros de la [última versión](https://github.com/pit711/espsoup-firmware/releases/latest)
+   (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
+2. Conecta la placa por su USB nativo (no por el puente UART), instala esptool (`pip install esptool`) y, en esa
+   carpeta, guarda una copia de lo que tiene la placa y escribe el firmware (`PUERTO`: `/dev/ttyACM0` en Linux,
+   `COM5` o similar en Windows):
+
+   ```sh
+   python -m esptool --chip esp32c5 -p PUERTO read-flash 0 ALL copia.bin
+   python -m esptool --chip esp32c5 -p PUERTO -b 921600 write-flash @flash_args
+   ```
+
+   También lo instala la app ESPsoup (Device > Firmware).
+3. Desenchufa y vuelve a enchufar la placa, y pulsa **Conectar ESP32-C5**. En Linux, tu usuario tiene que poder abrir
+   el puerto (grupo `dialout`, o `uucp` en Arch). En el navegador, Chrome o Edge en un ordenador (Web Serial): la
+   primera vez pregunta qué placa usar.
 
 ## Analizador de 2,4 GHz (ELRS)
 

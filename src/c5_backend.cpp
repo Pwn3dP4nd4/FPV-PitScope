@@ -1,69 +1,32 @@
 #include "c5_backend.h"
 
 #include <QFile>
-#include <QSerialPortInfo>
 #include <QTimer>
 
 #include <algorithm>
 #include <cmath>
 
+#include "app_name.h"
 #include "log.h"
 #include "receivers.h"
 
 namespace {
-constexpr quint16 kEspressifVid = 0x303a;  // USB Serial/JTAG nativo de los ESP32
-constexpr int kGainDb = 60;                // ganancia fija: con la automatica cada paso iria a otra escala
-constexpr int kAskMs = 1500;
+constexpr int kGainDb = 60;    // ganancia fija: con la automatica cada paso iria a otra escala
+constexpr int kAskMs = 1500;   // plazo de cada respuesta de la apertura
+constexpr int kDrainMs = 300;  // tras el STOP de la apertura, lo que llegue aun es de antes
 // un barrido de 5,8 GHz tarda ~95 ms (medido: 17 pasos): si en este tiempo no acaba, algo se perdio
 constexpr int kSweepTimeoutMs = 3000;
 // como el RTL8812BU a 2,4 GHz (RadioBackend::poll): la ventana no necesita mas a menudo
 constexpr int kEmitMs = 250;
 }  // namespace
 
-C5Backend::C5Backend(QObject *parent) : Backend(parent) {}
-
-QString C5Backend::ask(const QByteArray &cmd, const QByteArray &want) {
-    port_->write(cmd + '\n');
-    std::string buf;
-    QElapsedTimer t;
-    t.start();
-    while (t.elapsed() < kAskMs) {
-        if (!port_->waitForReadyRead(int(kAskMs - t.elapsed()))) break;
-        buf += port_->readAll().toStdString();
-        const std::string l = c5::findReply(buf, want.toStdString());  // solo una linea completa
-        if (!l.empty()) return QString::fromStdString(l);
-    }
-    return {};
-}
-
-QString C5Backend::openPort() {
-    QSerialPortInfo found;
-    for (const auto &p : QSerialPortInfo::availablePorts())
-        if (p.hasVendorIdentifier() && p.vendorIdentifier() == kEspressifVid) found = p;
-    if (found.isNull())
-        return tr("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).");
-    port_->setPort(found);
-    if (!port_->open(QIODevice::ReadWrite))
-        return tr("Could not open %1: %2").arg(found.portName(), port_->errorString());
-    // lo que quedara de una sesion anterior (un SWEEP sin parar): cualquier linea lo para
-    port_->write("STOP\n");
-    port_->waitForReadyRead(300);
-    port_->readAll();
-    const QString info = ask("INFO", "C5SDR"), caps = ask("CAPS", "CAPS");
-    firmware_ = ask("FWOPT?", "FWOPT").mid(6);
-    KP_LOGI("c5: %s, %s, %s", qPrintable(found.portName()), qPrintable(info), qPrintable(firmware_));
-    if (info.isEmpty() || !caps.split(' ').contains(QStringLiteral("SWEEP"))) {
-        port_->close();
-        return tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP).").arg(found.portName());
-    }
-    if (ask(QByteArray("GAIN MANUAL ") + QByteArray::number(kGainDb), "OK").isEmpty()) KP_LOGW("c5: GAIN sin OK");
-    return {};
+C5Backend::C5Backend(SerialLink *link, QObject *parent) : Backend(parent), link_(link) {
+    link_->setParent(this);  // va con el backend a su hilo
 }
 
 void C5Backend::openDevice() {
-    if (!port_) {
+    if (!watchdog_) {
         // en el hilo del backend (primer slot llamado), no en el constructor
-        port_ = new QSerialPort(this);
         watchdog_ = new QTimer(this);
         watchdog_->setSingleShot(true);
         connect(watchdog_, &QTimer::timeout, this, [this] {
@@ -71,20 +34,97 @@ void C5Backend::openDevice() {
             sweeping_ = false;
             nextSweep();
         });
-        connect(port_, &QSerialPort::errorOccurred, this, &C5Backend::onError);
+        openTimer_ = new QTimer(this);
+        openTimer_->setSingleShot(true);
+        connect(openTimer_, &QTimer::timeout, this, &C5Backend::openingTimeout);
+        connect(link_, &SerialLink::openFinished, this, &C5Backend::onLinkOpened);
+        connect(link_, &SerialLink::readyRead, this, &C5Backend::onReadyRead);
+        connect(link_, &SerialLink::lost, this, &C5Backend::onLost);
     }
-    if (port_->isOpen()) {
+    if (ready()) {
         emit opened(true, {});
         return;
     }
-    disconnect(port_, &QSerialPort::readyRead, this, &C5Backend::onReadyRead);  // ask() lee a mano
-    const QString err = openPort();
-    emit opened(err.isEmpty(), err);
-    if (!err.isEmpty()) {
-        KP_LOGW("c5: no se abre: %s", qPrintable(err));
+    if (conn_.step != Step::Closed) return;  // ya se esta abriendo: su opened llegara
+    conn_ = Connection{};
+    conn_.step = Step::Finding;
+    link_->open();
+}
+
+void C5Backend::onLinkOpened(SerialLink::Open result) {
+    if (conn_.step != Step::Finding) {  // se cerro mientras se buscaba
+        if (result == SerialLink::Open::Ok) link_->close();
         return;
     }
-    connect(port_, &QSerialPort::readyRead, this, &C5Backend::onReadyRead);
+    if (result == SerialLink::Open::NotFound)
+        return openFailed(tr("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge)."));
+    if (result == SerialLink::Open::Unsupported)
+        return openFailed(tr("This browser cannot talk to the ESP32-C5 (it has no Web Serial): open the page in "
+                             "Chrome or Edge on a computer."));
+    if (result == SerialLink::Open::Failed)
+        return openFailed(tr("Could not open %1: %2").arg(link_->portName(), link_->errorString()));
+    // lo que quedara de una sesion anterior (un SWEEP sin parar): cualquier linea lo para
+    link_->write("STOP\n");
+    conn_.step = Step::Draining;
+    openTimer_->start(kDrainMs);
+}
+
+void C5Backend::ask(Step step) {
+    conn_.step = step;
+    conn_.buf.clear();
+    link_->write(command(step) + '\n');
+    openTimer_->start(kAskMs);
+}
+
+void C5Backend::openingData(const QByteArray &data) {
+    if (conn_.step == Step::Finding || conn_.step == Step::Draining) return;  // lo de antes del STOP: se tira
+    conn_.buf += data.toStdString();
+    const std::string l = c5::findReply(conn_.buf, replyKey(conn_.step));  // linea completa
+    if (!l.empty()) answered(QString::fromStdString(l));
+}
+
+void C5Backend::openingTimeout() {
+    if (conn_.step == Step::Draining) ask(Step::Info);
+    else answered({});
+}
+
+void C5Backend::answered(const QString &reply) {
+    openTimer_->stop();
+    switch (conn_.step) {
+    case Step::Info:
+        conn_.info = reply;
+        return ask(Step::Caps);
+    case Step::Caps:
+        conn_.caps = reply;
+        return ask(Step::FwOpt);
+    case Step::FwOpt:
+        firmware_ = reply.mid(6);
+        KP_LOGI("c5: %s, %s, %s", qPrintable(link_->portName()), qPrintable(conn_.info), qPrintable(firmware_));
+        if (conn_.info.isEmpty() || !conn_.caps.split(' ').contains(QStringLiteral("SWEEP")))
+            return openFailed(tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to "
+                                 "install it: %2")
+                                  .arg(link_->portName(), firmwareHelpUrl()));
+        return ask(Step::Gain);
+    case Step::Gain:
+        if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
+        return finishOpen();
+    default:
+        return;
+    }
+}
+
+void C5Backend::openFailed(const QString &error) {
+    openTimer_->stop();
+    conn_ = Connection{};
+    link_->close();
+    KP_LOGW("c5: no se abre: %s", qPrintable(error));
+    emit opened(false, error);
+}
+
+void C5Backend::finishOpen() {
+    conn_ = Connection{};
+    conn_.step = Step::Ready;
+    emit opened(true, {});
     if (!raw_ && qEnvironmentVariableIsSet("KP_C5_RAW")) {
         raw_ = new QFile(qEnvironmentVariable("KP_C5_RAW"), this);
         if (raw_->open(QIODevice::WriteOnly | QIODevice::Append)) KP_LOGI("c5: guardando lo que manda en %s",
@@ -93,22 +133,46 @@ void C5Backend::openDevice() {
     }
     reader_ = c5::SweepReader{};
     discard_ = 0;
-    emit message(tr("ESP32-C5 connected (%1, %2): analyzers only, no video").arg(port_->portName(), firmware_));
+    emit message(tr("ESP32-C5 connected (%1, %2): analyzers only, no video").arg(link_->portName(), firmware_));
     emitStatus();
+}
+
+QString C5Backend::firmwareHelpUrl() {
+    // el ancla del titulo de la seccion en GitHub; en espanol, la del README.es.md (traduccion)
+    return QString::fromLatin1(kRepoUrl) + tr("/blob/main/README.md#esp32-c5-board-espsoup-firmware");
+}
+
+QByteArray C5Backend::command(Step step) {
+    switch (step) {
+    case Step::Info: return "INFO";
+    case Step::Caps: return "CAPS";
+    case Step::FwOpt: return "FWOPT?";
+    case Step::Gain: return QByteArray("GAIN MANUAL ") + QByteArray::number(kGainDb);
+    default: return {};
+    }
+}
+
+std::string C5Backend::replyKey(Step step) {
+    switch (step) {
+    case Step::Info: return "C5SDR";
+    case Step::Caps: return "CAPS";
+    case Step::FwOpt: return "FWOPT";
+    case Step::Gain: return "OK";
+    default: return {};
+    }
 }
 
 void C5Backend::closeDevice() {
     endSurvey();
-    if (port_ && port_->isOpen()) {
-        port_->waitForBytesWritten(200);
-        port_->close();
-    }
+    if (openTimer_) openTimer_->stop();
+    conn_ = Connection{};
+    link_->close();
     emit statusChanged(RadioStatus{});
 }
 
 void C5Backend::emitStatus() {
     RadioStatus s;
-    s.open = port_ && port_->isOpen();
+    s.open = ready();
     s.chip = QStringLiteral("esp32c5");
     s.mode = QStringLiteral("idle");
     emit statusChanged(s);
@@ -127,7 +191,7 @@ void C5Backend::stop() {
 }
 
 void C5Backend::startSurvey(double loMHz, double hiMHz) {
-    if (!port_ || !port_->isOpen()) {
+    if (!ready()) {
         emit surveyStopped();
         return;
     }
@@ -155,16 +219,16 @@ void C5Backend::startSurvey(double loMHz, double hiMHz) {
 }
 
 void C5Backend::nextSweep() {
-    if (!surveying_ || sweeping_ || !port_->isOpen()) return;
-    port_->write(QByteArray::fromStdString(c5::sweepCommand(f0_, f1_)) + '\n');
+    if (!surveying_ || sweeping_ || !ready()) return;
+    link_->write(QByteArray::fromStdString(c5::sweepCommand(f0_, f1_)) + '\n');
     sweeping_ = true;
     watchdog_->start(kSweepTimeoutMs);
 }
 
 void C5Backend::endSurvey() {
     surveying_ = false;
-    if (sweeping_ && port_ && port_->isOpen()) {
-        port_->write("STOP\n");  // cualquier linea para el SWEEP; su END SWEEP llega igual (o ya venia)
+    if (sweeping_ && ready()) {
+        link_->write("STOP\n");  // cualquier linea para el SWEEP; su END SWEEP llega igual (o ya venia)
         discard_++;
     }
     if (watchdog_) watchdog_->stop();
@@ -182,7 +246,8 @@ void C5Backend::setSurveyMemory(int sweeps) {
 }
 
 void C5Backend::onReadyRead() {
-    const QByteArray data = port_->readAll();
+    const QByteArray data = link_->readAll();
+    if (!ready()) return openingData(data);
     if (raw_ && raw_->isOpen()) raw_->write(data);
     const auto sweeps = reader_.feed(data.constData(), size_t(data.size()));
     bool merged = false;
@@ -228,14 +293,18 @@ void C5Backend::emitSurvey() {
     emit surveyUpdated(d);
 }
 
-void C5Backend::onError(QSerialPort::SerialPortError e) {
-    if (e != QSerialPort::ResourceError) return;  // desenchufado
-    KP_LOGW("c5: puerto perdido: %s", qPrintable(port_->errorString()));
+void C5Backend::onLost() {
+    if (!ready()) {  // abriendo
+        if (conn_.step != Step::Closed) openFailed(tr("ESP32-C5 disconnected"));
+        return;
+    }
+    KP_LOGW("c5: puerto perdido: %s", qPrintable(link_->errorString()));
     const bool was = surveying_;
     surveying_ = sweeping_ = false;
+    conn_ = Connection{};
     discard_ = 0;
     watchdog_->stop();
-    port_->close();
+    link_->close();
     emit statusChanged(RadioStatus{});
     if (was) emit surveyStopped();
     emit lost(tr("ESP32-C5 disconnected"));

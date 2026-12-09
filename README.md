@@ -209,6 +209,19 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 - Tested with a BrosTrend AC1200 (`0bda:b812`) on USB 3, Windows 11: full 29-step scan at 40 MS/s with no
   faults; 2 minutes watching at 20 MS/s with 0 banks dropped and 0 restarts.
 
+### Web version (ESP32-C5 only)
+
+Qt for WebAssembly (single-threaded) and Emscripten, at the versions listed at the top of `scripts/build-wasm.sh`;
+then the page, manifest, icons and service worker in `dist/web`, and its offline test (Chromium or Chrome):
+
+```bash
+scripts/build-wasm.sh && scripts/package-web.sh
+scripts/web-offline-test.py
+python3 -m http.server -d dist/web 8000   # http://localhost:8000 in Chrome or Edge
+```
+
+The CI publishes it on GitHub Pages with each push to `main`.
+
 ## Usage
 
 Open `FPV-PitScope.exe` (or the menu icon on Linux): it **connects the adapter by itself** and opens
@@ -318,6 +331,33 @@ penalises going under the ideal (37, 40 and 37 MHz), avoids 3rd-order intermodul
 on another chosen channel, HDZero too) and, with a
 clean band, spreads them as far as possible (4 pilots on Raceband: R1, R3, R6, R8). If they don't fit with safe
 spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `channel_advisor_test`).
+
+## ESP32-C5 board (ESPsoup firmware)
+
+The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
+the web version, and the desktop app uses it with `--c5` (a test option, next to the adapter). Any ESP32-C5 board
+with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
+the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.com/pit711/espsoup-firmware)
+(GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
+installer) does not have it, and the app then says that the board "does not have a compatible firmware".
+
+To install it, once:
+
+1. Download the files of the [latest release](https://github.com/pit711/espsoup-firmware/releases/latest)
+   (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
+2. Connect the board by its native USB port (not the UART bridge), install esptool (`pip install esptool`) and, in
+   that folder, back up what the board has and write the firmware (`PORT`: `/dev/ttyACM0` on Linux, `COM5` or the
+   like on Windows):
+
+   ```sh
+   python -m esptool --chip esp32c5 -p PORT read-flash 0 ALL backup.bin
+   python -m esptool --chip esp32c5 -p PORT -b 921600 write-flash @flash_args
+   ```
+
+   The ESPsoup app can also install it (Device > Firmware).
+3. Unplug and plug the board back in, and press **Connect ESP32-C5**. On Linux, your user must be able to open the
+   port (group `dialout`, or `uucp` on Arch). In the browser, Chrome or Edge on a computer (Web Serial): the first
+   time, it asks which board to use.
 
 ## 2.4 GHz analyzer (ELRS)
 

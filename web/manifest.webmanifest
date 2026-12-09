@@ -1,0 +1,14 @@
+{
+  "name": "FPV-PitScope",
+  "short_name": "PitScope",
+  "description": "5.8 GHz FPV channel analyzer with an ESP32-C5 board.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e2128",
+  "theme_color": "#1e2128",
+  "icons": [
+    { "src": "icons/app-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "icons/app-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
