@@ -17,10 +17,12 @@ PORT, DBG = 8767, 9333
 failed = False
 
 
-def check(ok, what):
+def check(ok, what, seen=None):
     global failed
     failed |= not ok
     print(f'{what:<70}{"ok" if ok else "FALLO"}')
+    if not ok and seen is not None:
+        print(f'    visto: {seen}')  # que se veia al fallar
 
 
 class WS:
@@ -65,7 +67,7 @@ class WS:
 def evaluate(ws, expr):
     r = ws.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True})
     if 'exceptionDetails' in r['result']:  # p. ej. la pagina de error del navegador, sin la app
-        return {'sw': None, 'waiting': False, 'keys': [], 'cached': 0, 'app': 'sin pagina'}
+        return {'sw': None, 'waiting': False, 'keys': [], 'controlled': False, 'cached': 0, 'app': 'sin pagina'}
     return json.loads(r['result']['result']['value'])
 
 
@@ -74,7 +76,7 @@ def serve(d):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def until(ws, expr, ok, secs=30):  # la app tarda en arrancar (20 MB de wasm): mira cada medio segundo
+def until(ws, expr, ok, secs=60):  # la app tarda en arrancar (20 MB de wasm): mira cada medio segundo
     end = time.time() + secs
     while True:
         v = evaluate(ws, expr)
@@ -87,6 +89,7 @@ def until(ws, expr, ok, secs=30):  # la app tarda en arrancar (20 MB de wasm): m
 STATE = '''(async () => { const reg = await navigator.serviceWorker.getRegistration();
   const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
   return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
+    controlled: !!navigator.serviceWorker.controller,
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
 
@@ -125,27 +128,27 @@ try:
 
     ws.send('Page.navigate', {'url': url})
     s = until(ws, STATE, lambda s: s['app'] == 'block' and s['cached'] == files + 1)
-    check(s['app'] == 'block', 'con red: la app arranca')
+    check(s['app'] == 'block', 'con red: la app arranca', s)
     check(s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1,
-          f'con red: el service worker guarda los {files + 1} ficheros')
+          f'con red: el service worker guarda los {files + 1} ficheros', s)
 
     server.terminate(); server.wait()
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['app'] == 'block')
-    check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache')
+    check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
 
     server = serve(newer)
     time.sleep(1)
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
-          'version nueva: se instala al lado y espera (la vieja tiene ventana)')
+          'version nueva: se instala al lado y espera (la vieja tiene ventana)', s)
     ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
     time.sleep(3)
     ws.send('Page.navigate', {'url': url})
     s = until(ws, STATE, lambda s: s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block')
     check(s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block' and not s['waiting'],
-          'version nueva: al cerrar la vieja, toma el mando y borra su cache')
+          'version nueva: al cerrar la vieja, toma el mando y borra su cache', s)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
