@@ -272,6 +272,8 @@ void noSweepFirmware() {
           "firmware sin SWEEP: el error lo dice, con el puerto");
     check(!link->isOpen(), "firmware sin SWEEP: puerto cerrado");
     check(count(link->sent, "GAIN") == 0, "firmware sin SWEEP: no se toca la ganancia");
+    check(seen.error.contains(QLatin1String("https://github.com/Pwn3dP4nd4/FPV-PitScope/blob/main/README.md#")),
+          "firmware sin SWEEP: enlaza a como instalarlo (README)");
 }
 
 void otherBoard() {

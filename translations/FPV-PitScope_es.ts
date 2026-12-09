@@ -16,12 +16,16 @@
         <translation>No se puede abrir %1: %2</translation>
     </message>
     <message>
-        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP).</source>
-        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP).</translation>
+        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to install it: %2</source>
+        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
         <source>ESP32-C5 connected (%1, %2): analyzers only, no video</source>
         <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
+    </message>
+    <message>
+        <source>/blob/main/README.md#esp32-c5-board-espsoup-firmware</source>
+        <translation>/blob/main/README.es.md#placa-esp32-c5-firmware-espsoup</translation>
     </message>
     <message>
         <source>The ESP32-C5 has no video: use the analyzers</source>

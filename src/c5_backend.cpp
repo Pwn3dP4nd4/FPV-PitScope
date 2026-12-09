@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "app_name.h"
 #include "log.h"
 #include "receivers.h"
 
@@ -100,8 +101,9 @@ void C5Backend::answered(const QString &reply) {
         firmware_ = reply.mid(6);
         KP_LOGI("c5: %s, %s, %s", qPrintable(link_->portName()), qPrintable(conn_.info), qPrintable(firmware_));
         if (conn_.info.isEmpty() || !conn_.caps.split(' ').contains(QStringLiteral("SWEEP")))
-            return openFailed(tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP).")
-                                  .arg(link_->portName()));
+            return openFailed(tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to "
+                                 "install it: %2")
+                                  .arg(link_->portName(), firmwareHelpUrl()));
         return ask(Step::Gain);
     case Step::Gain:
         if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
@@ -133,6 +135,11 @@ void C5Backend::finishOpen() {
     discard_ = 0;
     emit message(tr("ESP32-C5 connected (%1, %2): analyzers only, no video").arg(link_->portName(), firmware_));
     emitStatus();
+}
+
+QString C5Backend::firmwareHelpUrl() {
+    // el ancla del titulo de la seccion en GitHub; en espanol, la del README.es.md (traduccion)
+    return QString::fromLatin1(kRepoUrl) + tr("/blob/main/README.md#esp32-c5-board-espsoup-firmware");
 }
 
 QByteArray C5Backend::command(Step step) {

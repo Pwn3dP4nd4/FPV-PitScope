@@ -63,7 +63,6 @@
 #include "video_widget.h"
 
 namespace {
-const char *kRepoUrl = "https://github.com/Pwn3dP4nd4/FPV-PitScope";
 #ifdef _WIN32
 // WinUSB no sostiene de forma estable las ~24.400 transferencias/s de 40 MS/s (la version web de kepyur
 // tambien ve a 20). Misma imagen: el filtro RX deja +-10 MHz en ambos casos. El escaneo sigue a 40 MS/s.
@@ -1185,6 +1184,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     if (userConnect_) {  // sin exec(): en el navegador (Qt wasm de un hilo) no se puede bloquear
         auto *box = new QMessageBox(QMessageBox::Warning, kAppName, err, QMessageBox::Ok, this);
         box->setAttribute(Qt::WA_DeleteOnClose);
+        box->setTextFormat(Qt::MarkdownText);  // las URL del motivo (como instalar el firmware del C5), como enlaces
         box->open();
     }
 }

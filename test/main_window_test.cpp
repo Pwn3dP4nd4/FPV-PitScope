@@ -196,6 +196,19 @@ void c5Only() {
           "solo C5: el aviso de que no se abrio no bloquea (sin exec)");
     const auto *box = w.findChild<QMessageBox *>();
     check(box && box->isVisible() && box->text().contains(QLatin1String("No ESP32-C5")), "solo C5: y se ve, con el motivo");
+    {  // si el motivo lleva un enlace (como instalar el firmware), se puede abrir
+        emit c5.opened(false, QStringLiteral("No firmware. How to install it: https://example.com/readme#c5"));
+        const QMessageBox *last = w.findChildren<QMessageBox *>().constLast();
+        const auto *text = last->findChild<QLabel *>(QStringLiteral("qt_msgbox_label"));
+        // como lo pinta la etiqueta: con AutoText, un texto sin etiquetas sale plano y la URL no es un enlace
+        const auto fmt = text ? text->textFormat() : Qt::PlainText;
+        const bool link = fmt == Qt::MarkdownText || ((fmt == Qt::RichText || (fmt == Qt::AutoText &&
+                                                       Qt::mightBeRichText(text->text()))) &&
+                                                      text->text().contains(QLatin1String("href=")));
+        check(link && (text->textInteractionFlags() & Qt::LinksAccessibleByMouse) && text->openExternalLinks(),
+              "solo C5: el enlace del aviso se puede abrir");
+        for (QMessageBox *m : w.findChildren<QMessageBox *>()) m->close();
+    }
     QCoreApplication::processEvents();  // el temporizador de blocks() lo cierra
     drive::find<QPushButton>(&w, "alertConnect")->click();
     c5.connectAdapter();

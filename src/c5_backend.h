@@ -50,6 +50,7 @@ private:
     bool ready() const { return conn_.step == Step::Ready; }
     static QByteArray command(Step step);   // la orden de un paso de la apertura
     static std::string replyKey(Step step);  // la primera palabra de su respuesta
+    static QString firmwareHelpUrl();         // como instalar ESPsoup: la seccion del README en el idioma de la app
     void onLinkOpened(SerialLink::Open result);
     void ask(Step step);                     // manda su orden y espera (sin bloquear) la respuesta
     void openingData(const QByteArray &data);
