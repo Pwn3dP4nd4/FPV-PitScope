@@ -119,6 +119,7 @@ MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
     if (backend_) connectBackend(backend_);
     connectEsp32c5();
     if (!backend_) hideRtlOnly();
+    hidePlatformOnly();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
     scanChannels_ = appSettings().value("scanChannels").toStringList();
@@ -630,8 +631,20 @@ void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Video);
     for (QAction *a : {snapAct_, dvrAct_, snapDirMenu_->menuAction(), videoDirMenu_->menuAction(), recDirAct_,
                        driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2],
-                       fullScreenAct_})
+                       fullScreenAct_, onConnectSection_, resumeLastAct_, scanAct_})
         if (a) a->setVisible(false);
+}
+
+// Lo que no tiene sentido en el navegador: no hay carpetas que abrir (el log va a la consola) y la app se cierra
+// cerrando la pestana. Un menu sin nada que mostrar, tampoco
+void MainWindow::hidePlatformOnly() {
+#ifdef Q_OS_WASM
+    for (QAction *a : {logDirAct_, quitAct_}) a->setVisible(false);
+#endif
+    const auto shown = fileMenu_->actions();
+    const bool any =
+        std::any_of(shown.begin(), shown.end(), [](QAction *a) { return a->isVisible() && !a->isSeparator(); });
+    fileMenu_->menuAction()->setVisible(any);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {

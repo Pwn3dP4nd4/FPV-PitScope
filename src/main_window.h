@@ -174,6 +174,7 @@ private:
     std::vector<receivers::Request> runningBesides(const QObject *who) const;
     void connectEsp32c5();
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
+    void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;

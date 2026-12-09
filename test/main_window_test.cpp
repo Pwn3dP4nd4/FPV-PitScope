@@ -197,7 +197,8 @@ void c5Only() {
         const QString t = a->text();
         const bool rtlOnly = t.contains(QLatin1String("snapshot")) || t.contains(QLatin1String("recordings")) ||
                              t.contains(QLatin1String("driver")) || t.contains(QLatin1String("Picture shape")) ||
-                             t.contains(QLatin1String("Crop"));
+                             t.contains(QLatin1String("Crop")) || t.contains(QLatin1String("When Video")) ||
+                             t.contains(QLatin1String("last channel")) || t.contains(QLatin1String("Scan the bands"));
         if (rtlOnly && a->isVisible()) rtlMenus = true;
     }
     check(!rtlMenus, "solo C5: sin las opciones del video ni del adaptador");
