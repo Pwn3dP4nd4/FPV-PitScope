@@ -1,0 +1,167 @@
+// El puerto serie del ESP32-C5 en el navegador, para WebSerialLink (src/serial_link_web.cpp, que lo llama desde
+// EM_JS). Se enlaza con --pre-js: lo de aqui queda en el ambito del modulo de Emscripten.
+//
+// Dos caminos con la misma forma (transporte: usbId, read() -> bytes o null al cerrarse, write(bytes), close()):
+//   - Web Serial (Chrome y Edge de escritorio): el sistema ya tiene el driver CDC.
+//   - WebUSB (Android): Chrome para Android tiene Web Serial, pero su selector no ve el USB del C5 (medido: Pixel 10,
+//     Chrome 158, "no se han podido encontrar dispositivos compatibles"); por WebUSB si se ve y se habla CDC-ACM
+//     directamente.
+// Al abrir: la placa ya autorizada, sin preguntar (Web Serial y luego WebUSB); si no hay, con un gesto del usuario,
+// el selector: el de WebUSB en Android, el de Web Serial en los demas.
+
+var kpSerial = (() => {
+  // el resultado de abrir, como lo espera serial_link_web.cpp
+  const OK = 0, NOT_FOUND = 1, UNSUPPORTED = 2, FAILED = 3;
+  const live = {};  // los transportes abiertos, por id del enlace
+  const android = /Android/i.test(navigator.userAgent);
+
+  const usbIdOf = (vid, pid) => ((vid || 0) << 16) | (pid || 0);
+
+  // --- Web Serial ---
+  function serialTransport(port) {
+    const info = port.getInfo();
+    let reader, writer;
+    return {
+      usbId: usbIdOf(info.usbVendorId, info.usbProductId),
+      async open() {
+        await port.open({baudRate: 115200});  // CDC: la velocidad no cuenta
+        reader = port.readable.getReader();
+        writer = port.writable.getWriter();
+      },
+      async read() {
+        const {value, done} = await reader.read();
+        return done ? null : value;
+      },
+      write(bytes) { return writer.write(bytes); },  // en orden: el writer los encola
+      async close() {  // lo escrito sale antes (writer.close espera), luego el puerto
+        try { await reader.cancel(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        try { await writer.close(); } catch (e) {}
+        try { await port.close(); } catch (e) {}
+      },
+    };
+  }
+
+  // --- WebUSB, CDC-ACM ---
+  // La interfaz de datos (clase 0x0A) con sus dos endpoints bulk, y la de control (clase 0x02) para DTR/RTS
+  function cdcInterfaces(configuration) {
+    let control = null, data = null;
+    for (const itf of configuration.interfaces) {
+      const alt = itf.alternates[0];
+      if (alt.interfaceClass === 0x02 && control === null) control = itf.interfaceNumber;
+      if (alt.interfaceClass !== 0x0a || data) continue;
+      const bulk = (dir) => alt.endpoints.find((e) => e.type === 'bulk' && e.direction === dir);
+      if (bulk('in') && bulk('out')) data = {number: itf.interfaceNumber, in: bulk('in'), out: bulk('out')};
+    }
+    return data ? {control, data} : null;
+  }
+
+  function usbTransport(device) {
+    let cdc, queue = Promise.resolve();
+    return {
+      usbId: usbIdOf(device.vendorId, device.productId),
+      async open() {
+        await device.open();
+        if (!device.configuration) await device.selectConfiguration(1);
+        cdc = cdcInterfaces(device.configuration);
+        if (!cdc) throw new Error('the board has no USB serial (CDC) interface');
+        if (cdc.control !== null) await device.claimInterface(cdc.control);
+        if (cdc.data.number !== cdc.control) await device.claimInterface(cdc.data.number);
+        // DTR=1, RTS=0, como el polyfill de Google (lo que se probo en el movil). En el ESP32, RTS=1 con DTR=0
+        // reinicia la placa: nunca esa combinacion
+        if (cdc.control !== null)
+          await device.controlTransferOut({requestType: 'class', recipient: 'interface', request: 0x22,
+                                           value: 0x01, index: cdc.control});
+      },
+      async read() {
+        for (;;) {
+          const r = await device.transferIn(cdc.data.in.endpointNumber, 16384);
+          if (r.status === 'stall') { await device.clearHalt('in', cdc.data.in.endpointNumber); continue; }
+          if (r.data && r.data.byteLength) return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+        }
+      },
+      write(bytes) {  // en orden: cada envio espera al anterior
+        queue = queue.then(() => device.transferOut(cdc.data.out.endpointNumber, bytes)).catch(() => {});
+        return queue;
+      },
+      async close() {
+        try { await queue; } catch (e) {}
+        try { await device.close(); } catch (e) {}  // suelta las interfaces y corta el transferIn pendiente
+      },
+    };
+  }
+
+  // --- elegir ---
+  // La placa ya autorizada (sin preguntar); null si no hay
+  async function granted(vid) {
+    if ('serial' in navigator) {
+      const port = (await navigator.serial.getPorts()).find((p) => p.getInfo().usbVendorId === vid);
+      if (port) return serialTransport(port);
+    }
+    if ('usb' in navigator) {
+      const dev = (await navigator.usb.getDevices()).find((d) => d.vendorId === vid);
+      if (dev) return usbTransport(dev);
+    }
+    return null;
+  }
+
+  // El selector del navegador (necesita el gesto del usuario); en Android, el de WebUSB
+  async function choose(vid) {
+    if ('usb' in navigator && (android || !('serial' in navigator)))
+      return usbTransport(await navigator.usb.requestDevice({filters: [{vendorId: vid}]}));
+    return serialTransport(await navigator.serial.requestPort({filters: [{usbVendorId: vid}]}));
+  }
+
+  const text = (e) => new TextEncoder().encode(String(e && e.message ? e.message : e));
+
+  // Abrir y leer hasta que se cierre o se pierda. send(tipo, bytes, resultado, usbId): tipos en el orden de
+  // WebSerialLink::Event (0 abierto, 1 datos, 2 perdido)
+  async function open(id, vid, send) {
+    if (!('serial' in navigator) && !('usb' in navigator)) return send(0, null, UNSUPPORTED, 0);
+    let t;
+    try {
+      t = await granted(vid);
+      if (!t) {
+        // sin gesto (al abrir la pagina), sin preguntar: lo hara el clic de Conectar
+        if (navigator.userActivation && !navigator.userActivation.isActive) return send(0, null, NOT_FOUND, 0);
+        t = await choose(vid);
+      }
+    } catch (e) {
+      return send(0, text(e), e && e.name === 'NotFoundError' ? NOT_FOUND : FAILED, 0);  // NotFound: no eligio
+    }
+    try {
+      await t.open();
+    } catch (e) {
+      try { await t.close(); } catch (e2) {}
+      return send(0, text(e), FAILED, t.usbId);
+    }
+    const st = live[id] = {t, closing: false};
+    send(0, null, OK, t.usbId);
+    try {
+      for (;;) {
+        const bytes = await t.read();
+        if (bytes === null) break;
+        if (bytes.length) send(1, bytes, 0, 0);
+      }
+    } catch (e) {
+      if (!st.closing) send(2, text(e), 0, 0);  // desenchufada
+      return;
+    }
+    if (!st.closing) send(2, text('closed'), 0, 0);
+  }
+
+  function write(id, bytes) {
+    const st = live[id];
+    if (st) st.t.write(bytes).catch(() => {});
+  }
+
+  function close(id) {  // sin esperar
+    const st = live[id];
+    if (!st) return;
+    delete live[id];
+    st.closing = true;
+    st.t.close();
+  }
+
+  return {open, write, close, cdcInterfaces};
+})();

@@ -1,13 +1,14 @@
 #pragma once
 #include "serial_link.h"
 
-// SerialLink en el navegador (Qt for WebAssembly): Web Serial (Chrome y Edge de escritorio). El USB nativo del C5 es
-// CDC: el navegador lo abre sin driver. Todo es asincrono y nada espera (en el navegador no se puede bloquear): el
-// JavaScript (serial_link_web.cpp) avisa al acabar de abrir, con cada trozo que llega y si se pierde la placa.
-//   - abrir: la placa ya autorizada antes (navigator.serial.getPorts, sin preguntar) o, con un gesto del usuario (el
-//     clic de Conectar), el selector del navegador filtrado por kEspressifVid. Sin gesto ni placa autorizada (al
-//     abrir la pagina), NotFound sin preguntar: lo hara el clic.
-//   - lo escrito sale en orden (un solo writer); cerrar espera a que salga.
+// SerialLink en el navegador (Qt for WebAssembly): Web Serial en Chrome y Edge de escritorio, WebUSB en Android
+// (alli el selector de Web Serial no ve el USB del C5). El USB nativo del C5 es CDC. Todo es asincrono y nada espera
+// (en el navegador no se puede bloquear): el JavaScript (serial_link_web.js) avisa al acabar de abrir, con cada trozo
+// que llega y si se pierde la placa.
+//   - abrir: la placa ya autorizada antes (sin preguntar) o, con un gesto del usuario (el clic de Conectar), el
+//     selector del navegador filtrado por kEspressifVid. Sin gesto ni placa autorizada (al abrir la pagina),
+//     NotFound sin preguntar: lo hara el clic.
+//   - lo escrito sale en orden; cerrar espera a que salga.
 class WebSerialLink : public SerialLink {
     Q_OBJECT
 public:
