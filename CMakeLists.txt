@@ -375,7 +375,7 @@ endif()
 # Barrido de espectro del ESP32-C5 (ESPsoup), con tramas sinteticas y una captura real:
 # cmake --build <dir> --target c5_sweep_test
 add_executable(c5_sweep_test EXCLUDE_FROM_ALL test/c5_sweep_test.cpp src/c5_sweep.cpp src/c5_sweep.h
-               src/radio/survey.cpp src/channel_advisor.cpp)
+               src/radio/survey.cpp src/channel_advisor.cpp src/elrs_advisor.cpp)
 target_include_directories(c5_sweep_test PRIVATE src)
 target_link_libraries(c5_sweep_test PRIVATE kepyur_dsp)
 target_compile_definitions(c5_sweep_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
