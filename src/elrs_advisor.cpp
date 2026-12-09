@@ -22,6 +22,12 @@ constexpr float kNoiseDuty = 0.02f;
 // Emisoras que saltan (Bluetooth, otros ELRS): picos cortos en muchos canales fuera de los WiFi
 constexpr float kHopperDuty = 0.05f, kHopperShare = 0.25f;
 constexpr int kHopperMinChannels = 8;
+// Una emisora que salta muy cerca (ELRS a 100 mW a 1,5 m): cada rafaga enciende todo el paso del barrido y la banda
+// entera sube 20-30 dB, hasta sus huecos. Medido con el RTL8812BU y el ESP32-C5: el 10 % mas bajo de la media, a
+// 8-23 dB con el ELRS encendido; sin el, con mucha WiFi, como mucho 1,7 dB (la WiFi deja libres los bordes y los
+// huecos). Asi no se distinguen WiFi ni saltos cortos: todo es la emisora que salta
+constexpr float kRaisedBandDb = 6;
+constexpr double kRaisedBandShare = 0.1;
 constexpr float kContDuty = 0.8f, kContMeanDb = 6;
 constexpr double kContMinMhz = 1.0;  // mas estrecho: puede ser una espuria del propio adaptador
 // Veredicto, por la parte de los saltos que caen ocupados
@@ -170,8 +176,9 @@ void measure_channels(const std::vector<Bin> &bins, Report &r) {
     r.hit = r.measured > 0 ? hitSum / r.measured : 0;
 }
 
-// emisoras que saltan (Bluetooth, otros ELRS): picos cortos en muchos canales fuera de los WiFi
-void find_hoppers(float lit, Report &r) {
+// emisoras que saltan (Bluetooth, otros ELRS): picos cortos en muchos canales fuera de los WiFi; raised: una tan cerca
+// que levanta toda la banda (kRaisedBandDb), y entonces es cada canal
+void find_hoppers(float lit, bool raised, Report &r) {
     int n = 0, hop = 0;
     std::vector<float> pk;
     for (const auto &c : r.channels) {
@@ -179,7 +186,7 @@ void find_hoppers(float lit, Report &r) {
         n++;
         // picos sobre el ruido (umbral fijo: con un ELRS por toda la banda el percentil de los picos sube) y
         // poco tiempo encendido; la media no cuenta (la suben las rafagas fuertes)
-        if (c.peak_db >= std::max(kNoisePeakDb, lit - 3) && c.duty < kHopperDuty) {
+        if (raised || (c.peak_db >= std::max(kNoisePeakDb, lit - 3) && c.duty < kHopperDuty)) {
             hop++;
             pk.push_back(c.peak_db);
         }
@@ -242,15 +249,17 @@ Report analyse(const std::vector<Bin> &bins, Use use, Region region, int others)
     r.others = std::max(0, others);
     r.pilot_hit = 1 - static_cast<float>(std::pow(1 - pilot_collision(mode(ModeId::Hz500)), r.others));
     r.modes = modes_for(use);
-    std::vector<float> allPeak;
+    std::vector<float> allPeak, allMean;
     for (const auto &b : bins) {
         allPeak.push_back(b.peak_db);
+        allMean.push_back(b.mean_db);
         r.worst_peak = std::max(r.worst_peak, b.peak_db);
     }
     const float lit = std::max(kWifiPeakMin, percentile(allPeak, 0.25) + kWifiOverNoise);
-    r.wifi = find_wifi(bins, lit);
+    const bool raised = percentile(allMean, kRaisedBandShare) >= kRaisedBandDb;
+    if (!raised) r.wifi = find_wifi(bins, lit);
     measure_channels(bins, r);
-    find_hoppers(lit, r);
+    find_hoppers(lit, raised, r);
     find_continuous(bins, r);
     find_strong(bins, r);
     r.verdict = verdict_for(r);
