@@ -120,6 +120,17 @@ struct Vtx {
 // bins: fpv::SurveyGrid::spectrum (ordenados por MHz)
 std::vector<Vtx> findVtx(const std::vector<fpv::SurveyBin> &bins);
 
+// La parte del tiempo ocupada (duty) del C5 a 2,4 GHz, en la escala del RTL8812BU (con la que se ajusto el analisis de
+// ELRS, src/elrs_advisor.h). Cada medida del C5 es la media de unas pocas FFT de 3,2 us repartidas por el paso; la
+// del RTL, rodajas seguidas de 0,1 ms. Una trama corta de WiFi enciende toda una rodaja del RTL y se diluye en la
+// media del C5. Medido a la vez (60 s, mucha WiFi): el C5 ve la WiFi ocupada 2-3 veces menos, y un ELRS cerca 1-1,5
+// veces; ni el suelo (mediana de mas barridos), ni el umbral (2-4 dB: el ruido de las zonas vacias pasa a ocupado), ni
+// 1-32 FFT por paso lo igualan. Por 2,5 lo que pasa de su ruido (zonas vacias: 0,002-0,011): el C5 ya no ve limpio
+// lo que el RTL ve ocupado, y el nivel de 40-59 de 78 canales coincide (sin: 27-41; el RTL consigo mismo un minuto
+// despues: 52 con WiFi, 60-66 con ELRS). Con WiFi aun se queda corto, y falta medir una banda tranquila
+constexpr float kC5NoiseDuty = 0.01f, kDutyToRtl = 2.5f;
+float dutyLikeRtl(float duty);
+
 // El analisis con los barridos del C5: todos entran en la media (fpv::SurveyGrid) segun llegan, pero el analizador
 // ve un barrido cada sweepsPerSurvey (sweeps) y su memoria dura lo mismo que con el RTL8812BU (setMemory). Asi la
 // grafica se refresca con cada barrido, la recomendacion y la cascada van al ritmo de siempre, y el duty (que
@@ -138,6 +149,7 @@ public:
 private:
     fpv::SurveyGrid grid_;
     int perSurvey_ = 1, memory_ = fpv::SurveyGrid::kMemory;
+    bool band24_ = false;  // 2,4 GHz: el duty, como el del RTL8812BU (dutyLikeRtl)
     // por casilla, lineal: el pico del barrido del analizador en curso y el del anterior
     std::vector<double> peak_, prevPeak_;
 };

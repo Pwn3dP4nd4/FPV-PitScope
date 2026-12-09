@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "c5_sweep.h"
+#include "elrs_advisor.h"
 
 using namespace c5;
 
@@ -310,6 +311,65 @@ void vtx() {
               rv[0].bwMhz >= kVtxMinBw && rv[0].bwMhz <= kVtxMaxBw,
           "captura real: un VTX, R1");
 }
+// mhz,mean_db,peak_db,duty (radio_live --survey 2402 2482 --dump)
+std::vector<elrs::Bin> loadCsv(const std::string &path) {
+    std::ifstream f(path);
+    std::string line;
+    std::getline(f, line);
+    std::vector<elrs::Bin> out;
+    elrs::Bin b;
+    char c;
+    while (f >> b.mhz >> c >> b.mean_db >> c >> b.peak_db >> c >> b.duty) out.push_back(b);
+    return out;
+}
+
+// el espectro de 2,4 GHz de c5::Survey como lo ve el analizador ELRS (src/elrs_analyzer.cpp, toBins)
+std::vector<elrs::Bin> c5Elrs(const std::string &path) {
+    std::ifstream f(path, std::ios::binary);
+    const std::string raw((std::istreambuf_iterator<char>(f)), {});
+    const double lo = 2402, hi = 2482;
+    SweepReader r;
+    Survey s;
+    s.setMemory(5);
+    s.reset(lo * 1e6, int(std::ceil((hi - lo) * 1e6 / fpv::SurveyGrid::kBin)), sweepsPerSurvey(2412, 2472));
+    for (const auto &sw : feedAll(r, raw)) s.add(sw);
+    std::vector<elrs::Bin> out;
+    for (const auto &b : s.spectrum()) out.push_back({b.mhz, b.mean_db, b.peak_db, b.duty});
+    return out;
+}
+
+void elrs24() {
+    check(dutyLikeRtl(0) == 0 && dutyLikeRtl(kC5NoiseDuty) == kC5NoiseDuty && dutyLikeRtl(0.005f) == 0.005f,
+          "duty a 2,4 GHz: el ruido del C5 se queda como esta");
+    check(std::fabs(dutyLikeRtl(0.05f) - (kC5NoiseDuty + kDutyToRtl * (0.05f - kC5NoiseDuty))) < 1e-6f &&
+              dutyLikeRtl(0.9f) == 1,
+          "duty a 2,4 GHz: lo que pasa del ruido, por kDutyToRtl (hasta 1)");
+
+    // medidas de verdad, el RTL8812BU y el C5 a la vez (60 s, 2026-12-09; del C5, los ultimos 115 barridos: la memoria
+    // del analizador): sin ELRS con mucha WiFi, y la emisora ELRS a 100 mW a 1,5 m a 250 Hz y a 500 Hz enlazada
+    using elrs::Verdict;
+    struct Pair {
+        const char *c5, *rtl;
+        Verdict rtlVerdict;
+    };
+    for (const Pair &p : {Pair{"c5_elrs_24_off_wifi.raw", "elrs_24_off_wifi_with_c5.csv", Verdict::Heavy},
+                          Pair{"c5_elrs_24_on_250hz_near.raw", "elrs_24_on_250hz_near.csv", Verdict::Heavy},
+                          Pair{"c5_elrs_24_on_500hz_link.raw", "elrs_24_on_500hz_link.csv", Verdict::Heavy}}) {
+        const auto c = elrs::analyse(c5Elrs(std::string(KP_TEST_DATA) + "/" + p.c5), elrs::Use::Racing,
+                                     elrs::Region::Fcc);
+        const auto r = elrs::analyse(loadCsv(std::string(KP_TEST_DATA) + "/" + p.rtl), elrs::Use::Racing,
+                                     elrs::Region::Fcc);
+        int same = 0;
+        for (size_t i = 0; i < c.channels.size() && i < r.channels.size(); ++i)
+            same += c.channels[i].measured && r.channels[i].measured && c.channels[i].level == r.channels[i].level;
+        check(r.verdict == p.rtlVerdict && c.verdict != Verdict::Clean,
+              std::string("2,4 GHz real: el C5 no ve limpio lo que el RTL ve ocupado (") + p.c5 + ")");
+        // sin pasar el duty a la escala del RTL: 27-41 de 78; con: 40-59. El RTL consigo mismo, un minuto despues en la
+        // misma escena: 52 con WiFi, 60-66 con el ELRS (con WiFi el C5 aun se queda corto)
+        check(same >= 40, std::string("2,4 GHz real: el C5 ve como el RTL al menos 40 de 78 canales (") + p.c5 +
+                              ": " + std::to_string(same) + ")");
+    }
+}
 }  // namespace
 
 int main() {
@@ -319,6 +379,7 @@ int main() {
     survey();
     survey58();
     vtx();
+    elrs24();
     std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
     return failures ? 1 : 0;
 }

@@ -214,6 +214,11 @@ std::vector<Vtx> findVtx(const std::vector<fpv::SurveyBin> &bins) {
     return out;
 }
 
+float dutyLikeRtl(float duty) {
+    if (duty <= kC5NoiseDuty) return duty;
+    return std::min(1.f, kC5NoiseDuty + kDutyToRtl * (duty - kC5NoiseDuty));
+}
+
 int sweepsPerSurvey(int f0Mhz, int f1Mhz) {
     constexpr double kC5StepMs = 5.55;                  // medido: ver c5_sweep.h
     const double rtlMs = f1Mhz < 3000 ? 500 : 3000;     // un barrido del RTL8812BU en esa banda
@@ -225,6 +230,7 @@ void Survey::reset(double loHz, int bins, int perSurvey) {
     if (bins > 0) grid_.reset(loHz, bins);
     else grid_.reset(), bins = fpv::SurveyGrid::kBins;
     perSurvey_ = std::max(1, perSurvey);
+    band24_ = grid_.lo_hz() < 3e9;
     grid_.set_memory(memory_ * perSurvey_);
     peak_.assign(size_t(bins), 0);
     prevPeak_.assign(size_t(bins), 0);
@@ -256,6 +262,7 @@ int Survey::sweeps() const { return grid_.sweeps() / perSurvey_; }
 std::vector<fpv::SurveyBin> Survey::spectrum() const {
     auto out = grid_.spectrum();
     for (auto &b : out) {
+        if (band24_) b.duty = dutyLikeRtl(b.duty);
         const long i = std::lround((b.mhz * 1e6 - grid_.lo_hz()) / fpv::SurveyGrid::kBin - 0.5);
         if (i < 0 || size_t(i) >= peak_.size()) continue;
         // el barrido en curso y el anterior: justo al acabar uno, la cascada aun lo esta leyendo (src/waterfall.h)
