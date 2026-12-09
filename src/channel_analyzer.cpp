@@ -4,6 +4,7 @@
 #include "app_name.h"
 #include "app_settings.h"
 #include "collapsible.h"
+#include "receiver_picker.h"
 #include "channel_names.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
@@ -777,14 +778,13 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
         if (on) waterfall_->clear();
     });
 
-    connect(this, &ChannelAnalyzer::requestStart, backend, &Backend::startSurvey);
-    connect(this, &ChannelAnalyzer::requestStop, backend, &Backend::stopSurvey);
-    connect(this, &ChannelAnalyzer::requestMemory, backend, &Backend::setSurveyMemory);
-    connect(this, &ChannelAnalyzer::requestShots, backend, &Backend::setSurveyShots);
-    emit requestMemory(memory_->currentData().toInt());
-    connect(backend, &Backend::surveyUpdated, this, &ChannelAnalyzer::onSurvey);
-    connect(backend, &Backend::surveyStopped, this, &ChannelAnalyzer::onStopped);
-    connect(backend, &Backend::statusChanged, this, [this](const RadioStatus &s) { setAdapterOpen(s.open); });
+    link_ = new SurveyLink(receivers::Task::Analyzer58, backend, this);
+    link_->setPrefer(receiver_->prefer());
+    link_->setMemory(memory_->currentData().toInt());
+    connect(link_, &SurveyLink::surveyUpdated, this, &ChannelAnalyzer::onSurvey);
+    connect(link_, &SurveyLink::surveyStopped, this, &ChannelAnalyzer::onStopped);
+    connect(link_, &SurveyLink::openChanged, this, &ChannelAnalyzer::updateOpen);
+    connect(receiver_, &ReceiverPicker::changed, link_, &SurveyLink::setPrefer);
 
     retranslate();
     state_->setText(tr("Connect the adapter first."));  // hasta el primer estado del backend
@@ -907,7 +907,7 @@ void ChannelAnalyzer::addPilotsPanel(QVBoxLayout *side) {
     connect(memory_, &QComboBox::currentIndexChanged, this, [this] {
         const int n = memory_->currentData().toInt();
         appSettings().setValue("analyzer/memory", n);
-        emit requestMemory(n);
+        link_->setMemory(n);
     });
 
     side->addLayout(g);
@@ -963,6 +963,9 @@ QWidget *ChannelAnalyzer::buildSide() {
         row->addWidget(memory_, 1);
         side->addLayout(row);
     }
+    receiver_ = new ReceiverPicker(receivers::Task::Analyzer58, "analyzer/receiver");
+    receiver_->hide();  // con un C5 (addEsp32c5)
+    side->addWidget(receiver_);
     hint_ = new QLabel;
     hint_->setWordWrap(true);
     side->addWidget(hint_);
@@ -1290,14 +1293,24 @@ void ChannelAnalyzer::changeEvent(QEvent *e) {
     QWidget::changeEvent(e);
 }
 
-void ChannelAnalyzer::setAdapterOpen(bool open) {
+void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Receiver::Rtl8812bu, open); }
+
+void ChannelAnalyzer::addEsp32c5(Backend *c5) {
+    link_->addEsp32c5(c5);
+    receiver_->show();
+}
+
+void ChannelAnalyzer::updateOpen() {
+    // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
+    const bool open = session_.running() ? link_->isOpen(link_->receiver()) : link_->canStart();
     bool lostRun;
     if (!session_.setAdapterOpen(open, &lostRun)) return;
-    startBtn_->setEnabled(open && haveChannels());
     if (lostRun) {
         showStopped(QString(), tr("The adapter was disconnected"));
         emit runningChanged(false);
+        if (link_->canStart()) return updateOpen();  // se perdio su radio, pero hay otra
     }
+    startBtn_->setEnabled(open && haveChannels());
     if (!session_.running()) state_->setText(open ? tr("Ready: choose the bands and press Start analysis.")
                                                   : tr("Connect the adapter first."));
 }
@@ -1333,7 +1346,7 @@ void ChannelAnalyzer::bandsChanged() {
     if (session_.running()) {  // otra zona que barrer: se empieza de nuevo
         double lo, hi;
         range(lo, hi);
-        if (haveChannels()) emit requestStart(lo, hi);
+        if (haveChannels()) link_->survey(lo, hi);
         else stop();
     }
     recompute();
@@ -1466,6 +1479,7 @@ void ChannelAnalyzer::updateStartButton() {
     const QString start = tr("Start analysis"), stop = tr("Stop");
     startBtn_->reserveWidthFor({start, stop});
     startBtn_->setText(on ? stop : start);
+    if (link_) receiver_->setMeasuring(on ? link_->receiver() : receivers::Receiver::None);
 }
 
 void ChannelAnalyzer::toggle() {
@@ -1480,15 +1494,17 @@ void ChannelAnalyzer::toggle() {
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
     adviceLogKey_.clear();  // cada analisis empieza su recomendacion en el log
     wifiMem_.reset();
+    if (link_->choose() == receivers::Receiver::None) return;  // sin radio (el boton ya estaria apagado)
     session_.start();
     surveyT_ = session_.now();
     lastSweep_ = -1;
     updateAir();
     updateStartButton();
     state_->setText(tr("Analysing %1-%2 MHz...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
-    emit requestMemory(memory_->currentData().toInt());  // el backend puede tener la del analizador de 2,4 GHz
-    emit requestStart(lo, hi);
+    // primero runningChanged: la ventana principal deja lo que usaba esta radio (abandon) antes de pedir el barrido
     emit runningChanged(true);
+    link_->setMemory(memory_->currentData().toInt());  // la radio puede tener la del analizador de 2,4 GHz
+    link_->survey(lo, hi);
     recompute();
     updateRace();
 }
@@ -1498,7 +1514,7 @@ void ChannelAnalyzer::stop() {
     showStopped(last_.sweeps > 0 ? tr("Stopped after %n sweep(s).", nullptr, last_.sweeps)
                                  : tr("Ready: choose the bands and press Start analysis."),
                 tr("The analysis was stopped"));
-    emit requestStop();  // su surveyStopped llega en cola: SurveySession lo descuenta
+    link_->stop();  // su surveyStopped llega en cola: SurveySession lo descuenta
     emit runningChanged(false);
 }
 
@@ -2090,7 +2106,7 @@ void ChannelAnalyzer::updateShots() {
     if (raceOn_)
         for (const auto &h : race_.health())
             if (!h.ch.hdzero) bands.push_back({h.ch.mhz - race::kMatchMhz, h.ch.mhz + race::kMatchMhz});
-    emit requestShots(bands);
+    link_->setShots(bands);
 }
 
 void ChannelAnalyzer::updateRaceControls() {

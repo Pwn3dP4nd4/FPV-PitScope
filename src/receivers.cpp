@@ -87,4 +87,13 @@ Plan assign(const Connected &connected, const std::vector<Request> &requests, in
     return p;
 }
 
+Receiver startOn(const Connected &connected, const Request &start, const std::vector<Request> &running) {
+    std::vector<Request> all{start};
+    all.insert(all.end(), running.begin(), running.end());
+    const Receiver r = assign(connected, all, 0).receivers.front();
+    // assign no quita la radio a lo que ya mide (keep): si asi no cabe, el que empieza gana (como con un solo
+    // adaptador) y lo que la usaba se para
+    return r != Receiver::None ? r : assign(connected, {start}, 0).receivers.front();
+}
+
 }  // namespace receivers

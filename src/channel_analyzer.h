@@ -17,10 +17,12 @@
 #include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
+#include "survey_link.h"
 #include "survey_session.h"
 
 class ActionButton;
 class Collapsible;
+class ReceiverPicker;
 class QCheckBox;
 class QFont;
 class QAction;
@@ -125,12 +127,18 @@ private:
 };
 
 // Analizador de canales (seccion de la ventana principal): barre las bandas elegidas sin parar y recomienda canales para N pilotos
-// analogicos y M HDZero (src/channel_advisor.h). No se ve video mientras esta en marcha.
+// analogicos y M HDZero (src/channel_advisor.h). Midiendo con el RTL8812BU no se ve video; con un ESP32-C5 si
+// (src/survey_link.h).
 class ChannelAnalyzer : public QWidget {
     Q_OBJECT
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
-    void setAdapterOpen(bool open);
+    void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
+    // --c5: tambien puede medir con un ESP32-C5 (y se elige con cual, src/receiver_picker.h)
+    void addEsp32c5(Backend *c5);
+    // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
+    void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }
+    receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
     // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
     void setWifiScanner(WifiScanner *s);
     bool isRunning() const { return session_.running(); }
@@ -144,11 +152,6 @@ public:
     int recomputesForTest() const { return recomputes_; }
 
 signals:
-    void requestStart(double loMHz, double hiMHz);
-    void requestMemory(int sweeps);
-    // imagenes de los pilotos analogicos fijados (Backend::setSurveyShots): con la carrera en marcha
-    void requestShots(const QVector<QPair<double, double>> &bands);
-    void requestStop();
     void runningChanged(bool running);
 
 protected:
@@ -171,7 +174,7 @@ private:
     void raceTableMenu(const QPoint &pos);
     void retranslate();
     void toggle();
-    void updateStartButton();  // texto e icono: empezar o, en marcha, parar
+    void updateStartButton();  // texto e icono: empezar o, en marcha, parar; y la radio con que mide
     void onStopped();     // el backend lo ha parado (otra orden): solo la ventana
     void showStopped(const QString &state, const QString &why);  // ya parado: boton, estado, carrera
     QByteArray airKey() const;        // los pilotos en el aire, sin la edad (cambia: hay que recomendar de nuevo)
@@ -322,6 +325,9 @@ private:
     QLabel *regionLbl_ = nullptr;
     advisor::WifiMemory wifiMem_;  // redes WiFi vistas en este analisis (un AP callado se ve a ratos)
     SurveySession session_;        // en marcha, adaptador, paradas pendientes y el reloj del analisis
+    SurveyLink *link_ = nullptr;   // el barrido, con la radio que toca
+    ReceiverPicker *receiver_ = nullptr;
+    void updateOpen();             // si se puede medir (o seguir midiendo): de link_
     double surveyT_ = 0;           // s de session_.now() en el ultimo barrido recibido
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)

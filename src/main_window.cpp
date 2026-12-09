@@ -93,7 +93,8 @@ protected:
 };
 }  // namespace
 
-MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent), backend_(backend) {
+MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
+    : QMainWindow(parent), backend_(backend), c5_(c5) {
     setWindowTitle(backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
@@ -116,6 +117,7 @@ MainWindow::MainWindow(Backend *backend, QWidget *parent) : QMainWindow(parent),
     showSection(Section::Channels);
 
     connectBackend(backend);
+    connectEsp32c5();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
     scanChannels_ = appSettings().value("scanChannels").toStringList();
@@ -173,6 +175,12 @@ void MainWindow::buildPages() {
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
+    analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
+    elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
+    if (c5_) {
+        analyzer_->addEsp32c5(c5_);
+        elrs_->addEsp32c5(c5_);
+    }
     auto *wheel = new WheelToPage(this);
     for (QWidget *w : {static_cast<QWidget *>(analyzer_), static_cast<QWidget *>(elrs_)}) {
         for (auto *c : w->findChildren<QComboBox *>()) wheel->guard(c);
@@ -203,8 +211,9 @@ QWidget *MainWindow::buildVideoPage() {
     busyStopBtn_ = new ActionButton(ActionButton::Action::Stop);
     busyStopBtn_->setObjectName(QStringLiteral("stopAnalysis"));
     connect(busyStopBtn_, &QPushButton::clicked, this, [this] {
-        analyzer_->stop();  // el que no este en marcha no hace nada
-        elrs_->stop();
+        // el que mide con el RTL (el que quita el video); el que mida con un C5 sigue
+        if (analyzer_->measuringOn() == receivers::Receiver::Rtl8812bu) analyzer_->stop();
+        if (elrs_->measuringOn() == receivers::Receiver::Rtl8812bu) elrs_->stop();
     });
     row->addWidget(busyText_, 1);
     row->addWidget(busyStopBtn_);
@@ -585,14 +594,38 @@ void MainWindow::buildLanguageMenu() {
     connect(langGroup_, &QActionGroup::triggered, this, [](QAction *a) { i18n::apply(a->data().toString()); });
 }
 
+// lo que esta en marcha aparte de ese analizador, de mas a menos prioridad: el otro, que no cambia de radio, y el video
+std::vector<receivers::Request> MainWindow::runningBesides(const QObject *who) const {
+    std::vector<receivers::Request> r;
+    if (who == elrs_ && analyzer_->isRunning())
+        r.push_back({receivers::Task::Analyzer58, receivers::Prefer::Auto, analyzer_->measuringOn()});
+    if (who == analyzer_ && elrs_->isRunning())
+        r.push_back({receivers::Task::Analyzer24, receivers::Prefer::Auto, elrs_->measuringOn()});
+    const QString &mode = lastStatus_.mode;
+    if (open_ && (mode == QLatin1String("watch") || mode == QLatin1String("scan"))) r.push_back({receivers::Task::Video});
+    return r;
+}
+
+// el ESP32-C5 (--c5): se conecta con el adaptador; sus avisos, en la barra de estado (sin el, todo sigue con el RTL)
+void MainWindow::connectEsp32c5() {
+    if (!c5_) return;
+    connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
+    connect(c5_, &Backend::lost, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
+    connect(c5_, &Backend::opened, this, [this](bool ok, const QString &err) {
+        if (!ok) statusBar()->showMessage(err, 8000);
+    });
+}
+
 void MainWindow::analyzerRunning(QObject *who, bool on) {
-    // los dos usan el mismo barrido del backend: el que empieza se lo queda (el otro para sin pedir nada: el
-    // startSurvey nuevo ya cambia la banda)
-    if (on && who == analyzer_)
+    // cada radio, una cosa: el que empieza se queda la suya; el otro, si la usaba, para sin pedir nada (el
+    // startSurvey nuevo ya cambia la banda). Con radios distintas (src/receivers.h) siguen los dos
+    using receivers::Receiver;
+    if (on && who == analyzer_ && elrs_->measuringOn() == analyzer_->measuringOn())
         elrs_->abandon(tr("Stopped: the 5.8 GHz analyzer (video) is using the adapter."));
-    if (on && who == elrs_)
+    if (on && who == elrs_ && analyzer_->measuringOn() == elrs_->measuringOn())
         analyzer_->abandon(tr("Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter."));
-    const bool any = analyzer_->isRunning() || elrs_->isRunning();
+    // sin video solo si un analizador mide con el RTL
+    const bool any = analyzer_->measuringOn() == Receiver::Rtl8812bu || elrs_->measuringOn() == Receiver::Rtl8812bu;
     nav_->setMeasuring(analyzer_->isRunning() ? std::optional(Section::Channels)
                        : elrs_->isRunning()   ? std::optional(Section::Elrs)
                                               : std::nullopt);
@@ -1062,6 +1095,7 @@ void MainWindow::connectAdapter(bool userInitiated) {
     screen_ = Screen::Connecting;
     updatePlaceholder();
     emit requestOpen();
+    if (c5_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);
 }
 
 void MainWindow::setRate(int rateSel) { rate_->setCurrentIndex(rateSel == 1 ? 0 : 1); }

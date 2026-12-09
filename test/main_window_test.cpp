@@ -11,6 +11,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QStandardItemModel>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -45,7 +46,10 @@ public:
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override {}
-    void startSurvey(double, double) override { memoryAtStart = memory; }
+    void startSurvey(double, double) override {
+        memoryAtStart = memory;
+        surveys++;
+    }
     void stopSurvey() override {
         stops++;
         QMetaObject::invokeMethod(this, [this] { emit surveyStopped(); }, Qt::QueuedConnection);
@@ -60,8 +64,9 @@ public:
     }
     QVector<double> watched, watchedHdz;
     int scans = 0;
-    int opens = 0, stops = 0, memory = 0, memoryAtStart = 0;
+    int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
+
 
 void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
 bool enabled(const MainWindow &w, Qt::Key k) {
@@ -69,6 +74,84 @@ bool enabled(const MainWindow &w, Qt::Key k) {
         if (a->shortcuts().contains(QKeySequence(k))) return a->isEnabled();
     std::fprintf(stderr, "main_window_test: no hay atajo\n");
     std::abort();
+}
+// El RTL8812BU y un ESP32-C5 a la vez (--c5): cada analizador con su radio (receivers::startOn), elegible
+void rtlAndC5() {
+    const auto picker = [](QWidget *w) { return drive::find<QComboBox>(w, "receiver"); };
+    // cada analizador, en su seccion: se ve su desplegable de receptor
+    const auto pickersShown = [&](MainWindow &w) {
+        go(w, "nav:channels");
+        const bool shown58 = picker(w.findChild<ChannelAnalyzer *>())->isVisible();
+        go(w, "nav:elrs");
+        return shown58 && picker(w.findChild<ElrsAnalyzer *>())->isVisible();
+    };
+    {
+        FakeBackend rtl;
+        MainWindow w(&rtl);
+        w.show();
+        go(w, "nav:channels");
+        check(!picker(w.findChild<ChannelAnalyzer *>())->isVisible(), "sin C5: no se elige receptor");
+    }
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, &c5);
+    w.show();
+    w.startup(false, 0, false);
+    rtl.connectAdapter();
+    c5.connectAdapter();
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    auto *elrs = w.findChild<ElrsAnalyzer *>();
+    auto *busy = drive::find<QWidget>(&w, "busy");
+    check(rtl.opens == 1 && c5.opens == 1, "RTL+C5: al arrancar se conectan los dos");
+    check(pickersShown(w), "RTL+C5: cada analizador elige receptor");
+    const auto *model = qobject_cast<const QStandardItemModel *>(picker(elrs)->model());
+    check(!model->item(picker(elrs)->findText(QStringLiteral("ESP32-C5")))->isEnabled(),
+          "RTL+C5: el de 2,4 GHz no puede elegir el C5 (aun)");
+
+    // viendo video con el RTL: el de 5,8 mide con el C5 y el video sigue
+    go(w, "nav:video");
+    RadioStatus watching;
+    watching.open = true;
+    watching.mode = QStringLiteral("watch");
+    watching.watchMHz = 5769;
+    emit rtl.statusChanged(watching);
+    drive::start(*channels);
+    check(channels->isRunning() && c5.surveys == 1 && rtl.surveys == 0, "viendo video: el de 5,8 mide con el C5");
+    check(!busy->isVisible() && drive::find<QListWidget>(&w, "pilots")->isEnabled(),
+          "con el analisis en el C5, el video sigue (sin aviso, con los pilotos)");
+    // el de 2,4 con el RTL a la vez: el de 5,8 sigue en el C5
+    drive::start(*elrs);
+    check(elrs->isRunning() && channels->isRunning() && rtl.surveys == 1 && c5.surveys == 1,
+          "los dos analizadores a la vez: el de 2,4 con el RTL, el de 5,8 sigue en el C5");
+    check(busy->isVisible(), "con el RTL midiendo, sin video");
+    // la respuesta al Parar del de 2,4 (del RTL) no para al de 5,8
+    drive::stop(*elrs);
+    QCoreApplication::processEvents();
+    check(channels->isRunning() && !busy->isVisible(), "parar el de 2,4 no para al de 5,8 (otra radio)");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    check(c5.stops == 1 && rtl.stops == 1, "cada Parar, a su radio");
+
+    // forzar el RTL: se guarda, y el de 5,8 mide con el aunque pare el video
+    picker(channels)->setCurrentIndex(picker(channels)->findText(QStringLiteral("RTL8812BU")));
+    check(appSettings().value("analyzer/receiver").toInt() == int(receivers::Prefer::Rtl8812bu),
+          "el receptor elegido se guarda");
+    drive::start(*channels);
+    check(rtl.surveys == 2 && c5.surveys == 1, "forzado al RTL: mide con el RTL");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    // forzar el C5 sin C5: no se puede empezar
+    picker(channels)->setCurrentIndex(picker(channels)->findText(QStringLiteral("ESP32-C5")));
+    emit c5.statusChanged(RadioStatus{});
+    check(!drive::find<QPushButton>(channels, "start")->isEnabled(), "forzado al C5 desconectado: no se puede empezar");
+    picker(channels)->setCurrentIndex(0);
+    check(drive::find<QPushButton>(channels, "start")->isEnabled(), "en Auto, con el RTL: si");
+    // se desenchufa el C5 midiendo: el analisis se acaba (no pasa al RTL a mitad) y se puede volver a empezar
+    c5.connectAdapter();
+    drive::start(*channels);
+    check(c5.surveys == 2, "otra vez con el C5 (el RTL ve video)");
+    emit c5.statusChanged(RadioStatus{});
+    check(!channels->isRunning() && rtl.surveys == 2 && drive::find<QPushButton>(channels, "start")->isEnabled(),
+          "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
 }
 }  // namespace
 
@@ -448,6 +531,7 @@ int main(int argc, char **argv) {
         emit b.statusChanged(s);
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
+    rtlAndC5();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }
