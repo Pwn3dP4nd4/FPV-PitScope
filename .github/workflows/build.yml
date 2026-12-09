@@ -92,14 +92,37 @@ jobs:
           test -f build/wasm/FPV-PitScope_es.qm
           ls -l build/wasm/FPV-PitScope.wasm
           echo "wasm con gzip: $(gzip -9 -c build/wasm/FPV-PitScope.wasm | wc -c) bytes"
+      - name: Empaquetar (pagina, manifiesto, iconos, service worker)
+        run: scripts/package-web.sh
+      - name: Sin red y al actualizarse (Chrome headless)
+        run: timeout 300 python3 scripts/web-offline-test.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: FPV-PitScope-web
-          path: |
-            build/wasm/FPV-PitScope.html
-            build/wasm/FPV-PitScope.js
-            build/wasm/FPV-PitScope.wasm
-            build/wasm/qtloader.js
+          path: dist/web
+      # lo que publica el trabajo pages (solo desde main)
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: dist/web
+
+  # La version web en GitHub Pages con cada push a main (en el repo: Settings > Pages > Source: GitHub Actions)
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: wasm
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
 
   windows:
     runs-on: windows-latest
