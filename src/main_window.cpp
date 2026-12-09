@@ -5,6 +5,7 @@
 #include "main_window.h"
 #include "driver_install.h"
 #include "app_name.h"
+#include "c5_firmware.h"
 #include "app_settings.h"
 #include "icons.h"
 #include "pilot_card.h"
@@ -442,6 +443,9 @@ void MainWindow::buildMenus() {
     buildLanguageMenu();
     helpMenu_ = menuBar()->addMenu(QString());
     manualAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kRepoUrl))); });
+    c5FirmwareAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(c5FirmwareUrl())); });
+    c5FirmwareAct_->setObjectName(QStringLiteral("c5Firmware"));
+    c5FirmwareAct_->setVisible(c5_);  // sin el C5 (solo el RTL) no hace falta
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
 }
 
@@ -768,6 +772,7 @@ void MainWindow::retranslate() {
     alertBtn_->setText(backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"));
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
+    c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (ESPsoup)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
 
     updatePlaceholder();

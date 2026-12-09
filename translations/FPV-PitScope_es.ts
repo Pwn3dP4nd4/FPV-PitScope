@@ -1479,6 +1479,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>&amp;Manual y código (GitHub)</translation>
     </message>
     <message>
+        <source>Install the ESP32-C5 &amp;firmware (ESPsoup)</source>
+        <translation>Instalar el &amp;firmware del ESP32-C5 (ESPsoup)</translation>
+    </message>
+    <message>
         <source>&amp;About %1</source>
         <translation>&amp;Acerca de %1</translation>
     </message>

@@ -4,6 +4,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFont>
 #include <QKeyEvent>
@@ -178,6 +179,39 @@ void rtlAndC5() {
 // Pantalla de movil (la version web, solo el C5): a 375 px de ancho y con su letra, todo cabe a lo ancho. Lo que
 // importa en la pista (Empezar y la recomendacion) arriba; los ajustes debajo; sin la barra lateral (una sola
 // seccion). A lo ancho, como siempre
+// Abrir una URL, sin navegador: la apunta (QDesktopServices::setUrlHandler)
+class UrlCatcher : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> opened;
+public slots:
+    void open(const QUrl &u) { opened << u; }
+};
+
+// Ayuda > como instalar el firmware del C5 (ESPsoup): con el C5, a la vista y abre la seccion del README; solo con
+// el RTL, no sale
+void firmwareHelp() {
+    UrlCatcher urls;
+    QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+    {
+        FakeBackend c5;
+        MainWindow w(nullptr, &c5);
+        auto *act = w.findChild<QAction *>(QStringLiteral("c5Firmware"));
+        check(act && act->isVisible() && !act->text().isEmpty(), "Ayuda: con el C5, como instalar su firmware");
+        if (act) act->trigger();
+        check(urls.opened.size() == 1 &&
+                  urls.opened.value(0).toString().endsWith(QLatin1String("README.md#esp32-c5-board-espsoup-firmware")),
+              "Ayuda: abre la seccion del firmware del README");
+    }
+    {
+        FakeBackend rtl;
+        MainWindow w(&rtl);
+        auto *act = w.findChild<QAction *>(QStringLiteral("c5Firmware"));
+        check(!act || !act->isVisible(), "Ayuda: solo con el RTL, sin el firmware del C5");
+    }
+    QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
 void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
@@ -669,7 +703,10 @@ int main(int argc, char **argv) {
     }
     rtlAndC5();
     c5Only();
+    firmwareHelp();
     smallScreen();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }
+
+#include "main_window_test.moc"

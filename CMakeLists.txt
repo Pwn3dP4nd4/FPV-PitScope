@@ -172,7 +172,7 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
                   src/receivers.cpp src/receivers.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
-  src/main_window.cpp src/main_window.h
+  src/main_window.cpp src/main_window.h src/c5_firmware.h
   src/video_widget.cpp src/video_widget.h
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h

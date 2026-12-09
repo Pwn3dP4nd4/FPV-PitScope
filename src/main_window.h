@@ -182,6 +182,7 @@ private:
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;
     QAction *langSystemAct_ = nullptr, *manualAct_ = nullptr, *aboutAct_ = nullptr;
+    QAction *c5FirmwareAct_ = nullptr;  // Ayuda: como instalar el firmware del C5 (solo si hay C5)
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
