@@ -341,7 +341,12 @@ the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.
 (GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
 installer) does not have it, and the app then says that the board "does not have a compatible firmware".
 
-To install it, once:
+To install it, once, the easy way: in Chrome or Edge on a computer, open the ESPsoup web app on its Device tab,
+[app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (in the app, **Help > Install the ESP32-C5
+firmware**), connect the board by its native USB port and use **Firmware**: it backs the board up first and verifies
+what it writes. Then go to step 3.
+
+Or with esptool:
 
 1. Download the files of the [latest release](https://github.com/pit711/espsoup-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
@@ -354,7 +359,6 @@ To install it, once:
    python -m esptool --chip esp32c5 -p PORT -b 921600 write-flash @flash_args
    ```
 
-   The ESPsoup app can also install it (Device > Firmware).
 3. Unplug and plug the board back in, and press **Connect ESP32-C5**. On Linux, your user must be able to open the
    port (group `dialout`, or `uucp` on Arch). In the browser, Chrome or Edge on a computer (Web Serial): the first
    time, it asks which board to use.

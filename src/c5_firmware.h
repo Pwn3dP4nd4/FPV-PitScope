@@ -1,13 +1,8 @@
 #pragma once
-#include "app_name.h"
-
-#include <QCoreApplication>
 #include <QString>
 
-// Como instalar el firmware ESPsoup en el ESP32-C5: la seccion del README en el idioma de la app (en espanol, la del
-// README.es.md). En el aviso de firmware incompatible (C5Backend) y en Ayuda (MainWindow), que se compila aunque no
-// haya C5 (sin Qt SerialPort). Contexto "C5Backend": donde ya estaba su traduccion
-inline QString c5FirmwareUrl() {
-    return QString::fromLatin1(kRepoUrl) +
-           QCoreApplication::translate("C5Backend", "/blob/main/README.md#esp32-c5-board-espsoup-firmware");
-}
+// Donde instalar el firmware ESPsoup en el ESP32-C5: la app web de ESPsoup, en su pestana Device (?tab=device), que
+// abre Firmware > instalar, actualizar o hacer copia (con copia antes y verificacion). Va por Web Serial: en Chrome o
+// Edge de un ordenador. En el aviso de firmware incompatible (C5Backend) y en Ayuda (MainWindow), que se compila
+// aunque no haya C5 (sin Qt SerialPort). Sin traducir: esa app elige sola el idioma
+inline QString c5FirmwareUrl() { return QStringLiteral("https://app.espsoup.com/?tab=device"); }

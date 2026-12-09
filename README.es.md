@@ -346,7 +346,12 @@ ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
 el firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
 tiene un firmware compatible".
 
-Para instalarlo, una vez:
+Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre la app web de ESPsoup en su pestaña
+Device, [app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (en la app, **Ayuda > Instalar el
+firmware del ESP32-C5**), conecta la placa por su USB nativo y usa **Firmware**: antes guarda una copia de la placa y
+comprueba lo que escribe. Luego, el paso 3.
+
+O con esptool:
 
 1. Descarga los ficheros de la [última versión](https://github.com/pit711/espsoup-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
@@ -359,7 +364,6 @@ Para instalarlo, una vez:
    python -m esptool --chip esp32c5 -p PUERTO -b 921600 write-flash @flash_args
    ```
 
-   También lo instala la app ESPsoup (Device > Firmware).
 3. Desenchufa y vuelve a enchufar la placa, y pulsa **Conectar ESP32-C5**. En Linux, tu usuario tiene que poder abrir
    el puerto (grupo `dialout`, o `uucp` en Arch). En el navegador, Chrome o Edge en un ordenador (Web Serial): la
    primera vez pregunta qué placa usar.

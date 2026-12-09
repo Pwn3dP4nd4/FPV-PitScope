@@ -188,8 +188,8 @@ public slots:
     void open(const QUrl &u) { opened << u; }
 };
 
-// Ayuda > como instalar el firmware del C5 (ESPsoup): con el C5, a la vista y abre la seccion del README; solo con
-// el RTL, no sale
+// Ayuda > instalar el firmware del C5 (ESPsoup): con el C5, a la vista y abre el instalador de ESPsoup; solo con el
+// RTL, no sale
 void firmwareHelp() {
     UrlCatcher urls;
     QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
@@ -200,8 +200,8 @@ void firmwareHelp() {
         check(act && act->isVisible() && !act->text().isEmpty(), "Ayuda: con el C5, como instalar su firmware");
         if (act) act->trigger();
         check(urls.opened.size() == 1 &&
-                  urls.opened.value(0).toString().endsWith(QLatin1String("README.md#esp32-c5-board-espsoup-firmware")),
-              "Ayuda: abre la seccion del firmware del README");
+                  urls.opened.value(0) == QUrl(QStringLiteral("https://app.espsoup.com/?tab=device")),
+              "Ayuda: abre el instalador de ESPsoup (su app web, pestana Device)");
     }
     {
         FakeBackend rtl;

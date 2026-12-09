@@ -24,10 +24,6 @@
         <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
     </message>
     <message>
-        <source>/blob/main/README.md#esp32-c5-board-espsoup-firmware</source>
-        <translation>/blob/main/README.es.md#placa-esp32-c5-firmware-espsoup</translation>
-    </message>
-    <message>
         <source>The ESP32-C5 has no video: use the analyzers</source>
         <translation>El ESP32-C5 no da vídeo: usa los analizadores</translation>
     </message>

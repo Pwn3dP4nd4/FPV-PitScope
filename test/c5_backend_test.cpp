@@ -270,10 +270,10 @@ void noSweepFirmware() {
     check(!openOk(b, seen) && seen.opened == 1, "firmware sin SWEEP: opened(false)");
     check(seen.error.contains(QLatin1String("compatible firmware")) && seen.error.contains(QLatin1String("fake0")),
           "firmware sin SWEEP: el error lo dice, con el puerto");
+    check(seen.error.contains(QLatin1String("https://app.espsoup.com/?tab=device")),
+          "firmware sin SWEEP: y donde instalarlo (el instalador de ESPsoup)");
     check(!link->isOpen(), "firmware sin SWEEP: puerto cerrado");
     check(count(link->sent, "GAIN") == 0, "firmware sin SWEEP: no se toca la ganancia");
-    check(seen.error.contains(QLatin1String("https://github.com/Pwn3dP4nd4/FPV-PitScope/blob/main/README.md#")),
-          "firmware sin SWEEP: enlaza a como instalarlo (README)");
 }
 
 void otherBoard() {
