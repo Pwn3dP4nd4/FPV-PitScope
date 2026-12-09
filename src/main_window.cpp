@@ -161,7 +161,7 @@ QWidget *MainWindow::buildAlert() {
 }
 
 // conectando (~5 s) aun no se sabe si falta; en pantalla completa, solo el video (que ya dice que se ha perdido)
-void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !isFullScreen()); }
+void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !videoFullScreen_); }
 
 void MainWindow::setWifiScanner(WifiScanner *s) {
     analyzer_->setWifiScanner(s);
@@ -629,7 +629,8 @@ void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);  // el C5 aun no hace el de 2,4 GHz (receivers::canDo)
     nav_->hideSection(Section::Video);
     for (QAction *a : {snapAct_, dvrAct_, snapDirMenu_->menuAction(), videoDirMenu_->menuAction(), recDirAct_,
-                       driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2]})
+                       driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2],
+                       fullScreenAct_})
         if (a) a->setVisible(false);
 }
 
@@ -1465,7 +1466,8 @@ void MainWindow::onStatus(const RadioStatus &s) {
 }
 
 void MainWindow::toggleFullScreen() {
-    const bool fs = !isFullScreen();
+    if (!backend_) return;  // sin RTL8812BU no hay video
+    const bool fs = videoFullScreen_ = !videoFullScreen_;
     if (fs) showSection(Section::Video);
     nav_->setVisible(!fs);
     side_->setVisible(!fs);
@@ -1477,7 +1479,7 @@ void MainWindow::toggleFullScreen() {
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
-    if (isFullScreen()) toggleFullScreen();
+    if (videoFullScreen_) toggleFullScreen();
     if (dvr_->isRecording()) {  // terminar el MP4 (sin su indice no se podria abrir); el backend aun existe aqui
         backend_->setFrameTap({});
         dvr_->waitFinished();
@@ -1502,7 +1504,7 @@ void MainWindow::setupShortcuts() {
         videoShortcuts_ << a;
     };
     add({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)}, [this] { toggleFullScreen(); });
-    add({QKeySequence(Qt::Key_Escape)}, [this] { if (isFullScreen()) toggleFullScreen(); });
+    add({QKeySequence(Qt::Key_Escape)}, [this] { if (videoFullScreen_) toggleFullScreen(); });
     add({QKeySequence(Qt::Key_O)}, [this] { video_->setOsdVisible(!video_->osdVisible()); });
     add({QKeySequence(Qt::Key_S)}, [this] { takeSnapshot(); });
     add({QKeySequence(Qt::Key_R)}, [this] { toggleVideoRecording(); });

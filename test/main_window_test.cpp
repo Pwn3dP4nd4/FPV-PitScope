@@ -183,6 +183,14 @@ void c5Only() {
     emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));
     emit c5.statusChanged(RadioStatus{});
     check(alert->isVisible(), "solo C5: desenchufado, el aviso vuelve");
+    // en el navegador la ventana va siempre a pantalla completa (Qt wasm): no es el modo de solo video
+    w.showFullScreen();
+    QCoreApplication::processEvents();
+    emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));  // el aviso se recalcula con la ventana ya asi
+    check(alert->isVisible() && drive::find<QWidget>(&w, "nav")->isVisible(),
+          "solo C5, ventana a pantalla completa (navegador): aviso y barra lateral");
+    check(!enabled(w, Qt::Key_F), "solo C5: sin la pantalla completa del video (F)");
+    w.showNormal();
     // del video y del adaptador no queda nada en los menus
     bool rtlMenus = false;
     for (const QAction *a : w.findChildren<QAction *>()) {
