@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- La pagina de la version web (scripts/package-web.sh la copia a dist/web). Como la de Qt (wasm_shell.html): una
+     capa #screen para la app y qtLoad; mas el manifiesto y el service worker, para instalarla y usarla sin red. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- escala 1: un pixel CSS es un pixel de Qt -->
+  <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
+  <title>FPV-PitScope</title>
+  <meta name="description" content="5.8 GHz FPV channel analyzer with an ESP32-C5 board, in the browser.">
+  <meta name="theme-color" content="#1e2128">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/app-64.png">
+  <link rel="apple-touch-icon" href="icons/app-256.png">
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1e2128; color: #e6e8ec;
+                 font: 15px system-ui, sans-serif; }
+    #screen { width: 100%; height: 100%; display: none; }
+    #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
+               gap: 12px; text-align: center; }
+    #loading img { width: 96px; height: 96px; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <img src="icons/app-256.png" alt="">
+    <strong>FPV-PitScope</strong>
+    <div id="status">Loading…</div>
+    <noscript>FPV-PitScope needs JavaScript.</noscript>
+  </div>
+  <div id="screen"></div>
+  <script>
+    // sin red: el service worker (sw.js) guarda la pagina y la app la primera vez
+    if ('serviceWorker' in navigator)
+      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('service worker:', e));
+
+    async function init() {
+      const loading = document.querySelector('#loading');
+      const screen = document.querySelector('#screen');
+      const status = document.querySelector('#status');
+      const show = (ui) => {
+        loading.style.display = ui === loading ? 'flex' : 'none';
+        screen.style.display = ui === screen ? 'block' : 'none';
+      };
+      try {
+        await qtLoad({
+          qt: {
+            onLoaded: () => show(screen),
+            onExit: (exit) => {
+              status.textContent = 'The app stopped' + (exit.text !== undefined ? ` (${exit.text})` : '') +
+                '. Reload the page to start it again.';
+              show(loading);
+            },
+            entryFunction: window.FPV_PitScope_entry,
+            containerElements: [screen],
+          },
+        });
+      } catch (e) {
+        console.error(e);
+        status.textContent = 'Could not start the app: ' + e;
+      }
+    }
+  </script>
+  <script src="FPV-PitScope.js"></script>
+  <script src="qtloader.js" onload="init()"></script>
+</body>
+</html>

@@ -211,6 +211,19 @@ Microsoft).
 - Probado con BrosTrend AC1200 (`0bda:b812`) en USB 3, Windows 11: escaneo completo de 29 pasos a 40 MS/s sin
   fallos; 2 minutos viendo a 20 MS/s con 0 bancos perdidos y 0 reinicios.
 
+### Versión web (solo ESP32-C5)
+
+Qt for WebAssembly (de un hilo) y Emscripten, en las versiones que dice el principio de `scripts/build-wasm.sh`;
+luego la página, el manifiesto, los iconos y el service worker en `dist/web`, y su prueba sin red (Chromium o Chrome):
+
+```bash
+scripts/build-wasm.sh && scripts/package-web.sh
+scripts/web-offline-test.py
+python3 -m http.server -d dist/web 8000   # http://localhost:8000 en Chrome o Edge
+```
+
+La CI la publica en GitHub Pages con cada push a `main`.
+
 ## Uso
 
 Abre `FPV-PitScope.exe` (o el icono del menú en Linux): **conecta el adaptador solo** y se abre en

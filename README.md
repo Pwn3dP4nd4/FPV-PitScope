@@ -209,6 +209,19 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 - Tested with a BrosTrend AC1200 (`0bda:b812`) on USB 3, Windows 11: full 29-step scan at 40 MS/s with no
   faults; 2 minutes watching at 20 MS/s with 0 banks dropped and 0 restarts.
 
+### Web version (ESP32-C5 only)
+
+Qt for WebAssembly (single-threaded) and Emscripten, at the versions listed at the top of `scripts/build-wasm.sh`;
+then the page, manifest, icons and service worker in `dist/web`, and its offline test (Chromium or Chrome):
+
+```bash
+scripts/build-wasm.sh && scripts/package-web.sh
+scripts/web-offline-test.py
+python3 -m http.server -d dist/web 8000   # http://localhost:8000 in Chrome or Edge
+```
+
+The CI publishes it on GitHub Pages with each push to `main`.
+
 ## Usage
 
 Open `FPV-PitScope.exe` (or the menu icon on Linux): it **connects the adapter by itself** and opens
