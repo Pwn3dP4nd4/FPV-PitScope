@@ -900,21 +900,22 @@ void MainWindow::installDriver() {
 #endif
 
 void MainWindow::showAbout() {
-    QMessageBox box(this);
-    box.setWindowTitle(tr("About %1").arg(kAppName));
-    box.setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
-    box.setTextFormat(Qt::RichText);
-    box.setText(tr("<h3>%1 %2</h3>"
-                   "<p>FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an "
-                   "RTL8812BU USB WiFi adapter, for Windows and Linux.</p>"
-                   "<p>Independent app based on "
-                   "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), whose analog video "
-                   "decoder it uses, with "
-                   "<a href='https://github.com/gilankpam/wifi-sdr'>wifi-sdr</a>, "
-                   "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb.</p>"
-                   "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
-                    .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
-    box.exec();
+    auto *box = new QMessageBox(this);  // sin exec(), como el aviso de onOpened
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setWindowTitle(tr("About %1").arg(kAppName));
+    box->setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
+    box->setTextFormat(Qt::RichText);
+    box->setText(tr("<h3>%1 %2</h3>"
+                    "<p>FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an "
+                    "RTL8812BU USB WiFi adapter, for Windows and Linux.</p>"
+                    "<p>Independent app based on "
+                    "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), whose analog video "
+                    "decoder it uses, with "
+                    "<a href='https://github.com/gilankpam/wifi-sdr'>wifi-sdr</a>, "
+                    "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb.</p>"
+                    "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
+                     .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
+    box->open();
 }
 
 QString MainWindow::recordingsDir() const {
@@ -1181,7 +1182,11 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     openError_ = err;
     screen_ = Screen::Error;
     updatePlaceholder();
-    if (userConnect_) QMessageBox::warning(this, kAppName, err);
+    if (userConnect_) {  // sin exec(): en el navegador (Qt wasm de un hilo) no se puede bloquear
+        auto *box = new QMessageBox(QMessageBox::Warning, kAppName, err, QMessageBox::Ok, this);
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        box->open();
+    }
 }
 
 void MainWindow::updateRecordButton() {

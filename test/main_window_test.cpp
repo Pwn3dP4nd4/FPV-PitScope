@@ -8,16 +8,19 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
 #include <QStandardItemModel>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 
 #include "analyzer_driver.h"
@@ -68,6 +71,21 @@ public:
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
+
+// Si f abre un dialogo modal con exec() (bloquea hasta cerrarlo): un temporizador lo encuentra abierto dentro de f y
+// lo cierra. Con open(), f vuelve antes y el temporizador cierra el dialogo despues
+bool blocks(const std::function<void()> &f) {
+    bool blocked = false, inside = true;
+    QTimer::singleShot(0, [&blocked, &inside] {
+        if (QWidget *m = QApplication::activeModalWidget()) {
+            blocked = inside;
+            m->close();
+        }
+    });
+    f();
+    inside = false;
+    return blocked;
+}
 
 void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
 bool enabled(const MainWindow &w, Qt::Key k) {
@@ -173,6 +191,13 @@ void c5Only() {
           "solo C5: el analizador tambien");
     drive::find<QPushButton>(&w, "alertConnect")->click();
     check(c5.opens == 1, "solo C5: Conectar abre el C5 (una vez)");
+    // si no se abre, se dice sin bloquear: en el navegador (Qt wasm de un hilo) un exec() aborta la pagina
+    check(!blocks([&] { emit c5.opened(false, QStringLiteral("No ESP32-C5 found.")); }),
+          "solo C5: el aviso de que no se abrio no bloquea (sin exec)");
+    const auto *box = w.findChild<QMessageBox *>();
+    check(box && box->isVisible() && box->text().contains(QLatin1String("No ESP32-C5")), "solo C5: y se ve, con el motivo");
+    QCoreApplication::processEvents();  // el temporizador de blocks() lo cierra
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     c5.connectAdapter();
     check(!alert->isVisible(), "solo C5: conectado, sin aviso");
     check(!drive::find<QComboBox>(channels, "receiver")->isVisible(), "solo C5: un solo receptor, no se elige");
@@ -203,6 +228,11 @@ void c5Only() {
     }
     check(!rtlMenus, "solo C5: sin las opciones del video ni del adaptador");
     check(!w.windowTitle().isEmpty(), "solo C5: titulo de la ventana");
+    QAction *about = nullptr;
+    for (QAction *a : w.findChildren<QAction *>())
+        if (a->text().contains(QLatin1String("About"))) about = a;
+    check(about && !blocks([about] { about->trigger(); }), "Acerca de: no bloquea (sin exec)");
+    QCoreApplication::processEvents();
     w.startup(true, 0, true);  // como --auto: sin RTL, ni Video ni escanear
     QCoreApplication::processEvents();
     check(channels->isVisible() && c5.scans == 0, "solo C5: arrancar con --auto no lleva a Video");
