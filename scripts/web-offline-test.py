@@ -114,6 +114,10 @@ with open(os.path.join(newer, 'sw.js')) as f:
 build = sw.split("const BUILD = '", 1)[1].split("'", 1)[0]
 with open(os.path.join(newer, 'sw.js'), 'w') as f:
     f.write(sw.replace(build, 'nueva'))
+# y de mas tarde, como en una publicacion de verdad: Chrome pregunta con If-Modified-Since (en segundos), y si se
+# acaba de empaquetar (la CI) las dos fechas pueden caer en el mismo segundo: 304, y la version nueva no se ve
+later = os.path.getmtime(os.path.join(DIST, 'sw.js')) + 60
+os.utime(os.path.join(newer, 'sw.js'), (later, later))
 server = serve(DIST)
 log = open(os.path.join(work, 'chrome.log'), 'w+')
 chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={DBG}', f'--user-data-dir={profile}',
