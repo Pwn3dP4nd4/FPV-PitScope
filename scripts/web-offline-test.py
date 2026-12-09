@@ -5,8 +5,9 @@
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
 #      mando y la cache vieja se borra.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
-# El navegador: CHROME (por defecto, chromium o google-chrome). Habla con el por CDP con un websocket minimo de la
-# biblioteca estandar, para no instalar nada.
+# El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
+# Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
+# estandar, para no instalar nada.
 import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,15 +103,22 @@ build = sw.split("const BUILD = '", 1)[1].split("'", 1)[0]
 with open(os.path.join(newer, 'sw.js'), 'w') as f:
     f.write(sw.replace(build, 'nueva'))
 server = serve(DIST)
+log = open(os.path.join(work, 'chrome.log'), 'w+')
 chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={DBG}', f'--user-data-dir={profile}',
-                           '--no-first-run', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           '--no-first-run', *os.environ.get('CHROME_ARGS', '').split(), 'about:blank'],
+                          stdout=log, stderr=subprocess.STDOUT)
 try:
-    for _ in range(100):
+    targets = None
+    for _ in range(150):  # hasta 30 s
         try:
             targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{DBG}/json'))
             break
         except OSError:
+            if chrome.poll() is not None: break
             time.sleep(0.2)
+    if targets is None:  # no ha arrancado: lo que dijo, y fuera
+        log.seek(0)
+        sys.exit(f'{CHROME} no arranca (sale con {chrome.poll()}):\n{log.read()[-3000:]}')
     ws = WS(next(t for t in targets if t['type'] == 'page')['webSocketDebuggerUrl'])
     url = f'http://127.0.0.1:{PORT}/'
     old = 'fpv-pitscope-' + build

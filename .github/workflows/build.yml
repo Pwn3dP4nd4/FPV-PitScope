@@ -95,6 +95,8 @@ jobs:
       - name: Empaquetar (pagina, manifiesto, iconos, service worker)
         run: scripts/package-web.sh
       - name: Sin red y al actualizarse (Chrome headless)
+        env:
+          CHROME_ARGS: --no-sandbox  # Ubuntu 24.04 (AppArmor) no deja arrancar el sandbox de Chrome; es una pagina local
         run: timeout 300 python3 scripts/web-offline-test.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
