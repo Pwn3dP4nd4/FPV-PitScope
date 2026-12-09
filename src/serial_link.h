@@ -13,7 +13,8 @@ constexpr quint16 kEspressifVid = 0x303a;
 class SerialLink : public QObject {
     Q_OBJECT
 public:
-    enum class Open { Ok, NotFound, Failed };  // Failed: errorString() dice por que
+    // Failed: errorString() dice por que. Unsupported: esta plataforma no tiene puerto serie (un navegador sin Web Serial)
+    enum class Open { Ok, NotFound, Failed, Unsupported };
     Q_ENUM(Open)
     using QObject::QObject;
 

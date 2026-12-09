@@ -57,6 +57,9 @@ void C5Backend::onLinkOpened(SerialLink::Open result) {
     }
     if (result == SerialLink::Open::NotFound)
         return openFailed(tr("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge)."));
+    if (result == SerialLink::Open::Unsupported)
+        return openFailed(tr("This browser cannot talk to the ESP32-C5 (it has no Web Serial): open the page in "
+                             "Chrome or Edge on a computer."));
     if (result == SerialLink::Open::Failed)
         return openFailed(tr("Could not open %1: %2").arg(link_->portName(), link_->errorString()));
     // lo que quedara de una sesion anterior (un SWEEP sin parar): cualquier linea lo para

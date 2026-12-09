@@ -8,6 +8,10 @@
         <translation>No se encuentra ningún ESP32-C5. Conéctalo por su USB nativo (no por el del puente UART).</translation>
     </message>
     <message>
+        <source>This browser cannot talk to the ESP32-C5 (it has no Web Serial): open the page in Chrome or Edge on a computer.</source>
+        <translation>Este navegador no puede hablar con el ESP32-C5 (no tiene Web Serial): abre la página en Chrome o Edge en un ordenador.</translation>
+    </message>
+    <message>
         <source>Could not open %1: %2</source>
         <translation>No se puede abrir %1: %2</translation>
     </message>

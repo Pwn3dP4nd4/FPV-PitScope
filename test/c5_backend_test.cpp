@@ -43,6 +43,7 @@ QList<QByteArray> recordedSweeps(const char *file) {
 class FakeC5 : public SerialLink {
 public:
     bool present = true;  // hay placa
+    bool unsupported = false;  // un navegador sin Web Serial
     QByteArray info = "C5SDR 1 ESP32-C5 rev0.1", caps = "CAPS SPEC SWEEP GAIN", fwopt = "FWOPT espsoup-0.3";
     QList<QByteArray> sweeps = recordedSweeps(KP_TEST_DATA "/c5_sweep_r1.raw");
     int errSweeps = 0;        // los primeros SWEEP contestan ERR
@@ -54,8 +55,8 @@ public:
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
-            open_ = present;
-            emit openFinished(present ? Open::Ok : Open::NotFound);
+            open_ = present && !unsupported;
+            emit openFinished(unsupported ? Open::Unsupported : present ? Open::Ok : Open::NotFound);
         });
     }
     void close() override { open_ = false; }
@@ -241,6 +242,17 @@ void noBoard() {
     check(link->sent.isEmpty(), "sin placa: no se manda nada");
 }
 
+void noWebSerial() {
+    auto *link = new FakeC5;
+    link->unsupported = true;
+    C5Backend b(link);
+    Seen seen(b);
+    check(!openOk(b, seen) && seen.error.contains(QLatin1String("Web Serial")) &&
+              seen.error.contains(QLatin1String("Chrome")),
+          "navegador sin Web Serial: opened(false), dice que use Chrome o Edge");
+    check(link->sent.isEmpty(), "navegador sin Web Serial: no se manda nada");
+}
+
 void splitReplies() {
     auto *link = new FakeC5;
     link->splitReplies = true;  // medido: CAPS llega a veces en dos lecturas
@@ -369,6 +381,7 @@ int main(int argc, char **argv) {
     surveyWhileOpening();
     closeWhileOpening();
     noBoard();
+    noWebSerial();
     splitReplies();
     noSweepFirmware();
     otherBoard();
