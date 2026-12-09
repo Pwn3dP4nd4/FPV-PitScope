@@ -57,7 +57,7 @@ void setupApplication() {
 // la linea de comandos
 struct Options {
     bool demo = false, autoConnect = false, noConnect = false, verbose = false, fullscreen = false;
-    bool c5 = false;  // --c5: un ESP32-C5 (ESPsoup) en lugar del RTL8812BU, solo los analizadores (prueba)
+    bool c5 = false;  // --c5: tambien un ESP32-C5 (ESPsoup) para los analizadores (prueba, src/receivers.h)
     QString rate;     // "40" o "20"; vacio = el guardado
     double watchMHz = 0;
 };
@@ -84,7 +84,7 @@ Options parseOptions(const QApplication &app) {
     cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt});
 #ifdef KP_WITH_C5
     QCommandLineOption c5Opt(QStringLiteral("c5"), QCoreApplication::translate(
-        "main", "Test: an ESP32-C5 with the ESPsoup firmware instead of the adapter (analyzers only, no video)"));
+        "main", "Test: also use an ESP32-C5 with the ESPsoup firmware for the analyzers, next to the adapter"));
     cli.addOption(c5Opt);
 #endif
     cli.process(app);
@@ -143,15 +143,42 @@ void tuneWindows() {
 #endif
 
 Backend *createBackend(const Options &opt) {
-#ifdef KP_WITH_C5
-    if (opt.c5 && !opt.demo) return new C5Backend;
-#endif
 #ifdef KP_WITH_RADIO
     if (!opt.demo) return new RadioBackend;
 #else
     Q_UNUSED(opt);
 #endif
     return new StubBackend;
+}
+
+// --c5: el ESP32-C5, junto al RTL8812BU (cada analizador elige radio, src/receivers.h); sin el, ninguno
+Backend *createEsp32c5(const Options &opt) {
+#ifdef KP_WITH_C5
+    if (opt.c5 && !opt.demo) return new C5Backend;
+#else
+    Q_UNUSED(opt);
+#endif
+    return nullptr;
+}
+
+// Cada radio, en su propio hilo: los slots bloqueantes de una (abrir el RTL tarda ~5 s) no frenan a la otra
+QThread *startThread(Backend *b, const char *name) {
+    auto *t = new QThread;
+    t->setObjectName(QString::fromLatin1(name));
+    b->moveToThread(t);
+    t->start();
+    return t;
+}
+
+// Cerrar la radio en su propio hilo (para los timers), destruirla alli mismo y parar el hilo
+void stopThread(Backend *b, QThread *t) {
+    QMetaObject::invokeMethod(b, [b] {
+        b->closeDevice();
+        delete b;
+    }, Qt::BlockingQueuedConnection);
+    t->quit();
+    t->wait();
+    delete t;
 }
 }  // namespace
 
@@ -169,13 +196,12 @@ int main(int argc, char **argv) {
 #endif
 
     Backend *backend = createBackend(opt);
-    QThread thread;
-    thread.setObjectName(QStringLiteral("backend"));
-    backend->moveToThread(&thread);
-    thread.start();
+    QThread *thread = startThread(backend, "backend");
+    Backend *c5 = createEsp32c5(opt);
+    QThread *c5Thread = c5 ? startThread(c5, "esp32c5") : nullptr;
 
     WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
-    MainWindow w(backend);
+    MainWindow w(backend, c5);
     w.setWifiScanner(&wifi);
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
@@ -191,13 +217,8 @@ int main(int argc, char **argv) {
 
     const int rc = app.exec();
 
-    // Cerrar la radio en su propio hilo (para los timers) y luego destruirla alli mismo.
-    QMetaObject::invokeMethod(backend, [backend] {
-        backend->closeDevice();
-        delete backend;
-    }, Qt::BlockingQueuedConnection);
-    thread.quit();
-    thread.wait();
+    if (c5) stopThread(c5, c5Thread);
+    stopThread(backend, thread);
     closeLog();
     return rc;
 }

@@ -1,11 +1,14 @@
 #pragma once
 #include "backend.h"
 #include "nav_bar.h"
+#include "receivers.h"
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QStringList>
 #include <QThreadPool>
+
+#include <vector>
 
 class QAction;
 class QActionGroup;
@@ -30,7 +33,8 @@ class VideoRecorder;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(Backend *backend, QWidget *parent = nullptr);
+    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 para los analizadores (--c5), o ninguno
+    explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
     // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
@@ -131,6 +135,7 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
+    Backend *c5_;  // --c5: el ESP32-C5 de los analizadores; nullptr sin el
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;
     QPushButton *alertBtn_;
@@ -164,7 +169,10 @@ private:
     ElrsAnalyzer *elrs_ = nullptr;         // analizador de 2,4 GHz (ELRS)
     // uno de los dos analizadores ha empezado o parado: el otro deja el barrido; sin video mientras alguno barre
     void analyzerRunning(QObject *who, bool on);
-    bool analyzing_ = false;               // el analizador barre: sin escaneo ni video
+    // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
+    std::vector<receivers::Request> runningBesides(const QObject *who) const;
+    void connectEsp32c5();
+    bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;

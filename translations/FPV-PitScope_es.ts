@@ -2647,8 +2647,8 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Idioma de la interfaz: en, es o system (se guarda)</translation>
     </message>
     <message>
-        <source>Test: an ESP32-C5 with the ESPsoup firmware instead of the adapter (analyzers only, no video)</source>
-        <translation>Prueba: un ESP32-C5 con el firmware ESPsoup en lugar del adaptador (solo los analizadores, sin vídeo)</translation>
+        <source>Test: also use an ESP32-C5 with the ESPsoup firmware for the analyzers, next to the adapter</source>
+        <translation>Prueba: usar también un ESP32-C5 con el firmware ESPsoup para los analizadores, junto al adaptador</translation>
     </message>
 </context>
 </TS>

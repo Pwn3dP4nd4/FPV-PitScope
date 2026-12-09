@@ -9,12 +9,12 @@
 class QFile;
 class QTimer;
 
-// Backend de prueba (opcion --c5): un ESP32-C5 con el firmware ESPsoup en lugar del RTL8812BU. Solo el analizador
+// Backend de prueba (opcion --c5): un ESP32-C5 con el firmware ESPsoup junto al RTL8812BU. Solo el analizador
 // de 5,8 GHz (el de 2,4 GHz aun no, receivers::canDo): el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces
 // por segundo y c5::Survey lo acumula con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s).
 // Sin video; los pilotos del analizador son los VTX analogicos que se reconocen por su espectro (c5::findVtx), sin
 // comprobar su video.
-// Mas adelante el C5 ira junto al RTL8812BU (src/receivers.h).
+// Que radio mide cada analizador lo decide src/receivers.h (SurveyLink, src/survey_link.h).
 // Para reproducir lo que vio: con la variable de entorno KP_C5_RAW=fichero se guarda tal cual lo que manda el C5
 // (lo lee c5::SweepReader, como las capturas de test/data).
 class C5Backend : public Backend {
