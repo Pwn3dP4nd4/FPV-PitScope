@@ -11,8 +11,8 @@
 //   - cada radio hace una cosa a la vez;
 //   - lo que ya esta midiendo sigue en su radio (Request::keep): no se cambia de receptor a mitad de un analisis
 //     sin decirlo (los dB de dos radios no se pueden mezclar);
-//   - si no cabe todo, gana lo que va antes en la lista (la ventana decide el orden: hoy, el analisis antes que el
-//     video, como con un solo adaptador);
+//   - si no cabe todo, gana lo que va antes en la lista (la ventana decide el orden: el analisis que empieza va
+//     antes que lo que ya esta en marcha, startOn; con un solo adaptador, como siempre);
 //   - los C5 que sobran sacan las imagenes de los pilotos fijados, uno por canal.
 #pragma once
 #include <vector>
@@ -44,5 +44,9 @@ bool canDo(Receiver r, Task t);
 
 // requests: lo que se pide, de mas a menos prioridad (cada tarea una vez); pinned: canales fijados
 Plan assign(const Connected &connected, const std::vector<Request> &requests, int pinned);
+
+// La radio para un analizador que empieza: va antes que lo que ya esta en marcha (running: el otro analizador con su
+// radio en keep, el video), que sigue en la suya si puede; lo que no quepa, se para. None: no puede empezar
+Receiver startOn(const Connected &connected, const Request &start, const std::vector<Request> &running);
 
 }  // namespace receivers

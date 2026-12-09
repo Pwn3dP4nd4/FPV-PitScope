@@ -90,6 +90,21 @@ void shots() {
     check(assign(rtl3, {video}, 0).shotC5 == 0, "sin canales fijados, ninguno");
     check(assign(Connected{true, 0}, {}, 3).shotC5 == 0, "sin C5, ninguno");
 }
+
+// startOn: la radio de un analizador que empieza, frente a lo que ya esta en marcha
+void starting() {
+    const Connected both{true, 1}, rtl{true, 0};
+    check(startOn(both, a58, {}) == Rtl, "empezar: con todo libre, el RTL");
+    check(startOn(both, a58, {video}) == C5, "empezar con el video en marcha: al C5, el video sigue");
+    check(startOn(rtl, a58, {video}) == Rtl, "solo RTL: el analisis se queda el RTL (el video para, como hoy)");
+    check(startOn(both, a58, {keeping(a24, Rtl)}) == C5, "el de 2,4 mide con el RTL: el de 5,8 va al C5");
+    check(startOn(both, a24, {keeping(a58, Rtl)}) == Rtl,
+          "el de 2,4 solo puede con el RTL: se lo queda (el de 5,8 para, no cambia de radio)");
+    check(startOn(both, a24, {keeping(a58, C5), video}) == Rtl, "el de 2,4 va antes que el video");
+    check(startOn(both, preferring(a58, Prefer::Rtl8812bu), {video}) == Rtl, "forzado al RTL, aunque pare el video");
+    check(startOn(rtl, preferring(a58, Prefer::Esp32c5), {}) == None, "forzado al C5 sin C5: no empieza");
+    check(startOn(Connected{}, a58, {}) == None, "nada conectado: no empieza");
+}
 }  // namespace
 
 int main() {
@@ -100,6 +115,7 @@ int main() {
     keep();
     prefer();
     shots();
+    starting();
     std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
     return failures ? 1 : 0;
 }
