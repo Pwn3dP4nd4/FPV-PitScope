@@ -323,6 +323,34 @@ los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la 
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
 separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (banco: `channel_advisor_test`).
 
+## Placa ESP32-C5 (firmware ESPsoup)
+
+El analizador de 5,8 GHz también puede medir con una placa **ESP32-C5** en lugar del adaptador: es el único receptor
+de la versión web, y la app de escritorio la usa con `--c5` (una opción de prueba, junto al adaptador). Sirve
+cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
+ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
+[firmware ESPsoup](https://github.com/pit711/espsoup-firmware) (GPL-3.0), que añade la orden `SWEEP` que usa la app;
+el firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
+tiene un firmware compatible".
+
+Para instalarlo, una vez:
+
+1. Descarga los ficheros de la [última versión](https://github.com/pit711/espsoup-firmware/releases/latest)
+   (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
+2. Conecta la placa por su USB nativo (no por el puente UART), instala esptool (`pip install esptool`) y, en esa
+   carpeta, guarda una copia de lo que tiene la placa y escribe el firmware (`PUERTO`: `/dev/ttyACM0` en Linux,
+   `COM5` o similar en Windows):
+
+   ```sh
+   python -m esptool --chip esp32c5 -p PUERTO read-flash 0 ALL copia.bin
+   python -m esptool --chip esp32c5 -p PUERTO -b 921600 write-flash @flash_args
+   ```
+
+   También lo instala la app ESPsoup (Device > Firmware).
+3. Desenchufa y vuelve a enchufar la placa, y pulsa **Conectar ESP32-C5**. En Linux, tu usuario tiene que poder abrir
+   el puerto (grupo `dialout`, o `uucp` en Arch). En el navegador, Chrome o Edge en un ordenador (Web Serial): la
+   primera vez pregunta qué placa usar.
+
 ## Analizador de 2,4 GHz (ELRS)
 
 **ELRS 2,4 GHz**, en la barra lateral, barre 2402–2482 MHz sin parar con el mismo adaptador (el RTL8812BU
