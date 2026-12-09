@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
         wifi(b, 6, 10, 30, 0.5f);
         wifi(b, 11, 8, 28, 0.5f);
         const Report r = analyse(b, Use::Racing, Region::EuLbt);
-        check(r.wifi.size() == 3, "WiFi en 1, 6 y 11: tres redes");
+        check(r.wifi.size() == 3 && !hasOther(r, Other::Hoppers), "WiFi en 1, 6 y 11: tres redes, nada que salte");
         check(r.verdict == Verdict::Heavy, "WiFi en 1, 6 y 11: mucha interferencia");
         check(hasTip(r, Tip::RateHeavy) && hasTip(r, Tip::Gemini) && hasTip(r, Tip::LbtBusy),
               "WiFi en 1, 6 y 11: DVDA, Gemini y aviso de LBT");
@@ -235,6 +235,25 @@ int main(int argc, char **argv) {
         check(hasOther(b, Other::Hoppers) && hasTip(b, Tip::Hoppers), "real, ELRS a 250 Hz: emisora que salta");
         // su media sube 5-10 dB (rafagas fuertes y raras), pero ocupa cada canal un 1-3 % del tiempo
         check(b.bad == 0 && b.verdict != Verdict::Heavy, "real, ELRS a 250 Hz: no deja canales muy ocupados");
+    }
+    {
+        // medidas de verdad (RTL8812BU y ESP32-C5 a la vez, 60 s, 2026-12-09): la emisora ELRS a 100 mW en un armario a
+        // 1,5 m, a 250 Hz sin enlace y a 500 Hz enlazada; y sin ELRS, con mucha WiFi en la casa. Tan cerca, cada rafaga
+        // enciende todo el paso del barrido: la banda entera sube 20-30 dB y ningun canal parece un salto corto
+        const auto at = [](const char *f) { return analyse(load(std::string(KP_TEST_DATA) + "/" + f), Use::Racing,
+                                                           Region::Fcc); };
+        for (const char *f :
+             {"elrs_24_on_250hz_near.csv", "elrs_24_on_500hz_link.csv", "c5_elrs_24_on_250hz_near.csv"}) {
+            const Report r = at(f);
+            check(hasOther(r, Other::Hoppers) && hasTip(r, Tip::Hoppers), std::string("real, ELRS a 1,5 m: emisora que "
+                                                                                    "salta (") + f + ")");
+            check(r.wifi.empty(), std::string("real, ELRS a 1,5 m: no se inventa WiFi (") + f + ")");
+        }
+        for (const char *f : {"elrs_24_off_wifi.csv", "c5_elrs_24_off_wifi.csv"}) {
+            const Report r = at(f);
+            check(!hasOther(r, Other::Hoppers) && !r.wifi.empty(),
+                  std::string("real, mucha WiFi sin ELRS: WiFi, no emisora que salta (") + f + ")");
+        }
     }
 #endif
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
