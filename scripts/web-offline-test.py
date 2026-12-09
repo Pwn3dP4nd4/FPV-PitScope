@@ -137,9 +137,11 @@ try:
     old = 'fpv-pitscope-' + build
 
     ws.send('Page.navigate', {'url': url})
-    s = until(ws, STATE, lambda s: s['app'] == 'block' and s['cached'] == files + 1)
+    # espera a todo lo que se comprueba: los ficheros pueden estar ya en la cache antes de que el worker se active
+    installed = lambda s: s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1
+    s = until(ws, STATE, lambda s: s['app'] == 'block' and installed(s))
     check(s['app'] == 'block', 'con red: la app arranca', s)
-    check(s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1,
+    check(installed(s),
           f'con red: el service worker guarda los {files + 1} ficheros', s)
 
     server.terminate(); server.wait()
