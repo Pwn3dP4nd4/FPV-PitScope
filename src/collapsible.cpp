@@ -10,6 +10,8 @@ Collapsible::Collapsible(QWidget *body, const QString &name, const QString &sett
     toggle_->setObjectName(name + QStringLiteral("Toggle"));
     toggle_->setAutoRaise(true);
     toggle_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    // el titulo no impone su ancho: en una pantalla estrecha (movil) se recorta el final
+    toggle_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);

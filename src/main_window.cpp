@@ -5,6 +5,7 @@
 #include "main_window.h"
 #include "driver_install.h"
 #include "app_name.h"
+#include "c5_firmware.h"
 #include "app_settings.h"
 #include "icons.h"
 #include "pilot_card.h"
@@ -40,6 +41,7 @@
 #include <QPushButton>
 #include <QAbstractSpinBox>
 #include <QScreen>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSettings>
 #include <QStackedWidget>
@@ -70,6 +72,9 @@ constexpr int kDefaultRateIndex = 1;  // 20 MS/s
 #else
 constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 #endif
+// mas estrecha que esto, compacta (setCompact): un movil en vertical (360-430 px). Por encima cabe el panel de ajustes
+// al lado de la grafica
+constexpr int kCompactWidth = 600;
 }  // namespace
 
 namespace {
@@ -152,6 +157,7 @@ QWidget *MainWindow::buildAlert() {
     auto *row = new QHBoxLayout(alert_);
     row->setContentsMargins(12, 6, 12, 6);
     alertText_ = new QLabel;
+    alertText_->setWordWrap(true);  // en un movil, en dos lineas al lado del boton
     alertBtn_ = new QPushButton;
     alertBtn_->setObjectName(QStringLiteral("alertConnect"));
     connect(alertBtn_, &QPushButton::clicked, this, [this] { connectAdapter(true); });
@@ -437,6 +443,9 @@ void MainWindow::buildMenus() {
     buildLanguageMenu();
     helpMenu_ = menuBar()->addMenu(QString());
     manualAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kRepoUrl))); });
+    c5FirmwareAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(c5FirmwareUrl())); });
+    c5FirmwareAct_->setObjectName(QStringLiteral("c5Firmware"));
+    c5FirmwareAct_->setVisible(c5_);  // sin el C5 (solo el RTL) no hace falta
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
 }
 
@@ -628,6 +637,8 @@ void MainWindow::connectEsp32c5() {
 void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);  // el C5 aun no hace el de 2,4 GHz (receivers::canDo)
     nav_->hideSection(Section::Video);
+    // y su pagina no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px)
+    pages_->widget(static_cast<int>(Section::Video))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (QAction *a : {snapAct_, dvrAct_, snapDirMenu_->menuAction(), videoDirMenu_->menuAction(), recDirAct_,
                        driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2],
                        fullScreenAct_, onConnectSection_, resumeLastAct_, scanAct_})
@@ -644,6 +655,18 @@ void MainWindow::hidePlatformOnly() {
     const bool any =
         std::any_of(shown.begin(), shown.end(), [](QAction *a) { return a->isVisible() && !a->isSeparator(); });
     fileMenu_->menuAction()->setVisible(any);
+}
+
+void MainWindow::resizeEvent(QResizeEvent *e) {
+    QMainWindow::resizeEvent(e);
+    setCompact(width() < kCompactWidth);
+}
+
+// Movil: el analizador, con los ajustes debajo (ChannelAnalyzer::setCompact); con solo el C5 (una seccion) la barra
+// lateral no aporta nada y quita ancho
+void MainWindow::setCompact(bool on) {
+    analyzer_->setCompact(on);
+    if (!backend_) nav_->setVisible(!on);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -749,6 +772,7 @@ void MainWindow::retranslate() {
     alertBtn_->setText(backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"));
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
+    c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (ESPsoup)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
 
     updatePlaceholder();

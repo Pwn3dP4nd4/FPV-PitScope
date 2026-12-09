@@ -172,7 +172,7 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
                   src/receivers.cpp src/receivers.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
-  src/main_window.cpp src/main_window.h
+  src/main_window.cpp src/main_window.h src/c5_firmware.h
   src/video_widget.cpp src/video_widget.h
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
@@ -221,7 +221,7 @@ endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
 # ---- ESP32-C5: opcion --c5 (prueba) con Qt SerialPort; sin el, la app se compila sin esa opcion. En la version web,
-# solo el C5, por Web Serial (src/serial_link_web.h)
+# solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript, serial_link_web.js, con --pre-js)
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/serial_link.h)
 if(NOT EMSCRIPTEN)
@@ -230,6 +230,8 @@ endif()
 if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
+  target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js")
+  set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js)
 elseif(TARGET Qt6::SerialPort)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/serial_link_qt.cpp src/serial_link_qt.h)
   if(NOT KP_WITH_RADIO)

@@ -4,7 +4,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDir>
+#include <QFont>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
@@ -174,6 +176,77 @@ void rtlAndC5() {
 }
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): solo el analizador de 5,8 GHz, y lo que se conecta es el C5
+// Pantalla de movil (la version web, solo el C5): a 375 px de ancho y con su letra, todo cabe a lo ancho. Lo que
+// importa en la pista (Empezar y la recomendacion) arriba; los ajustes debajo; sin la barra lateral (una sola
+// seccion). A lo ancho, como siempre
+// Abrir una URL, sin navegador: la apunta (QDesktopServices::setUrlHandler)
+class UrlCatcher : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> opened;
+public slots:
+    void open(const QUrl &u) { opened << u; }
+};
+
+// Ayuda > instalar el firmware del C5 (ESPsoup): con el C5, a la vista y abre el instalador de ESPsoup; solo con el
+// RTL, no sale
+void firmwareHelp() {
+    UrlCatcher urls;
+    QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+    {
+        FakeBackend c5;
+        MainWindow w(nullptr, &c5);
+        auto *act = w.findChild<QAction *>(QStringLiteral("c5Firmware"));
+        check(act && act->isVisible() && !act->text().isEmpty(), "Ayuda: con el C5, como instalar su firmware");
+        if (act) act->trigger();
+        check(urls.opened.size() == 1 &&
+                  urls.opened.value(0) == QUrl(QStringLiteral("https://app.espsoup.com/?tab=device")),
+              "Ayuda: abre el instalador de ESPsoup (su app web, pestana Device)");
+    }
+    {
+        FakeBackend rtl;
+        MainWindow w(&rtl);
+        auto *act = w.findChild<QAction *>(QStringLiteral("c5Firmware"));
+        check(!act || !act->isVisible(), "Ayuda: solo con el RTL, sin el firmware del C5");
+    }
+    QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
+void smallScreen() {
+    const QFont before = QApplication::font();
+    QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
+    phone.setPointSize(12);
+    QApplication::setFont(phone);
+    FakeBackend c5;
+    MainWindow w(nullptr, &c5);
+    w.show();
+    w.setWindowState(Qt::WindowNoState);  // offscreen (800 px) la abre maximizada: no obedeceria a resize
+    w.resize(375, 800);  // como el navegador de un movil: la ventana, del ancho de la pagina
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *air = drive::find<QListWidget>(&w, "onTheAir");
+    const auto *headline = drive::find<QLabel>(&w, "headline");
+    const auto *tabs = drive::find<QWidget>(&w, "tabs");  // lo ultimo de la columna de la grafica
+    QScrollArea *scroll = nullptr;  // la del analizador
+    for (QScrollArea *a : w.findChildren<QScrollArea *>())
+        if (a->widget() && a->widget()->isAncestorOf(air)) scroll = a;
+    const auto at = [&w](const QWidget *x) { return x->mapTo(&w, QPoint(0, 0)); };
+    check(w.width() <= 375,
+          qPrintable(QStringLiteral("pantalla pequena: la ventana baja a 375 px (%1)").arg(w.width())));
+    check(scroll && !scroll->horizontalScrollBar()->isVisible() &&
+              scroll->widget()->width() <= scroll->viewport()->width(),
+          "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
+    check(at(air).y() > at(tabs).y() && at(air).x() <= at(headline).x() + 4,
+          "pantalla pequena: los ajustes, debajo de la grafica y las pestanas");
+    check(!drive::find<QWidget>(&w, "nav")->isVisible(), "pantalla pequena: sin barra lateral (una sola seccion)");
+    w.resize(1100, 800);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    check(at(air).x() < at(headline).x() && drive::find<QWidget>(&w, "nav")->isVisible(),
+          "a lo ancho: los ajustes a la izquierda y la barra lateral, como siempre");
+    QApplication::setFont(before);
+}
+
 void c5Only() {
     FakeBackend c5;
     MainWindow w(nullptr, &c5);
@@ -630,6 +703,10 @@ int main(int argc, char **argv) {
     }
     rtlAndC5();
     c5Only();
+    firmwareHelp();
+    smallScreen();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }
+
+#include "main_window_test.moc"

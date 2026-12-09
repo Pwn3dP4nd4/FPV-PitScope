@@ -23,6 +23,7 @@
 class ActionButton;
 class Collapsible;
 class ReceiverPicker;
+class QBoxLayout;
 class QCheckBox;
 class QFont;
 class QAction;
@@ -58,6 +59,9 @@ public:
     // el eje de MHz: desde plotLeft (el margen de los dB y de los nombres de las filas) hasta kPlotRightMargin del
     // borde derecho; la cascada (src/waterfall_view.h) usa el mismo para que los MHz caigan en la misma x
     static int plotLeft(const QFontMetrics &fm);
+    // cada cuantos MHz va una etiqueta del eje (50, 100 o 200): el menor en el que labelPx (la etiqueta y su hueco)
+    // cabe con pxPerMhz. En un movil, cada 50 se pisaban
+    static int axisStep(double pxPerMhz, int labelPx);
     static constexpr int kPlotRightMargin = 8;
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
@@ -136,6 +140,9 @@ public:
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
     // --c5: tambien puede medir con un ESP32-C5 (y se elige con cual, src/receiver_picker.h)
     void addEsp32c5(Backend *c5);
+    // pantalla estrecha (movil): los ajustes debajo de la grafica, a todo el ancho. Lo decide la ventana
+    // (MainWindow::kCompactWidth): dentro de su barra de desplazamiento, este no sabe cuanto sitio hay
+    void setCompact(bool on);
     // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
     void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }
     receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
@@ -346,6 +353,8 @@ private:
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
+    QBoxLayout *body_ = nullptr;  // los ajustes y la columna de la grafica: lado a lado o, en compacto, uno encima
+    QWidget *side_ = nullptr;     // los ajustes (buildSide)
     QTreeWidget *table_ = nullptr;
     SurveyData last_;
     // por barrido, no por actualizacion: el backend manda el espectro cada segundo y un barrido tarda ~3 s. El

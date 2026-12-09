@@ -13,6 +13,7 @@
 #include "race_record.h"
 
 class QComboBox;
+class QBoxLayout;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -35,6 +36,8 @@ public:
     static Cat category(Ev k) { return racerec::category(k); }
 
     explicit RaceHistory(QWidget *parent = nullptr);
+    // pantalla estrecha (movil): las filas de arriba y de botones, apiladas (ChannelAnalyzer::setCompact)
+    void setCompact(bool on);
 
     // Empieza una carrera: un piloto por canal fijado (por orden), con su canal (channels[i]); el reloj, a 0
     void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels);
@@ -139,6 +142,7 @@ private:
     QVector<RaceRec> races_;
     QVector<racerec::Episode> episodes_;  // los empeoramientos (episodeStarted), para el informe
     QElapsedTimer raceClock_;
+    QBoxLayout *topRow_ = nullptr, *buttonRow_ = nullptr;  // buildTop, buildButtons: en compacto, apiladas
     QComboBox *histRace_ = nullptr, *histView_ = nullptr;
     QLabel *histVerdict_ = nullptr, *pilotInfo_ = nullptr;
     QStackedWidget *histStack_ = nullptr;

@@ -17,14 +17,19 @@ de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** (con el
   decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero)).
 
+**Versión web** del analizador de 5,8 GHz, con una placa ESP32-C5 en lugar del adaptador:
+[pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en Chrome o Edge en un ordenador o en Chrome en
+Android. Cabe en la pantalla de un móvil, se instala como una app y funciona sin red
+([detalles](#placa-esp32-c5-firmware-espsoup)).
+
 Es una app Qt 6 independiente basada en [kepyur](https://github.com/gilankpam/kepyur) (de gilankpam), no su versión de
 escritorio. El decodificador de vídeo analógico es el de kepyur, en la versión fijada en `third_party/kepyur`; la
 radio (`src/radio`) es propia, derivada de la de kepyur, y maneja el adaptador con
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
 
-**Para un móvil o unas gafas, o HDZero con las dos antenas y su OSD, usa kepyur:** recibe analógico y HDZero en Android y Meta Quest
-3 / 3S y puede combinar las dos antenas del adaptador (esta app usa una). También tiene una versión web para Chrome y
-Edge, solo con analógico.
+**Para ver vídeo en un móvil o unas gafas, o HDZero con las dos antenas y su OSD, usa kepyur:** recibe analógico y
+HDZero en Android y Meta Quest 3 / 3S y puede combinar las dos antenas del adaptador (esta app usa una). También tiene
+una versión web para Chrome y Edge, solo con analógico.
 
 Adaptadores: cualquier RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; la V1,
@@ -346,7 +351,20 @@ ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
 el firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
 tiene un firmware compatible".
 
-Para instalarlo, una vez:
+La **versión web**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), mide con la placa desde el
+navegador: Chrome o Edge en un ordenador (Web Serial), o Chrome en Android con la placa en un adaptador USB-C OTG
+(WebUSB). En una pantalla estrecha, como la de un móvil, el analizador se apila: arriba la gráfica y la recomendación,
+debajo los ajustes. Se puede instalar como una app (el botón *Instalar* del navegador) y, una vez cargada, funciona
+sin red. Ahí la placa también necesita el firmware ESPsoup.
+
+Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre la app web de ESPsoup en su pestaña
+Device, [app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (en la app, **Ayuda > Instalar el
+firmware del ESP32-C5**), conecta la placa por su USB nativo y usa **Firmware**: antes guarda una copia de la placa y
+comprueba lo que escribe. Luego, el paso 3. Ese instalador necesita Web Serial, así que no funciona en Chrome en
+Android: flashea la placa desde un ordenador (basta una vez) o con la
+[app de ESPsoup para Android](https://espsoup.com/).
+
+O con esptool:
 
 1. Descarga los ficheros de la [última versión](https://github.com/pit711/espsoup-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
@@ -359,10 +377,9 @@ Para instalarlo, una vez:
    python -m esptool --chip esp32c5 -p PUERTO -b 921600 write-flash @flash_args
    ```
 
-   También lo instala la app ESPsoup (Device > Firmware).
 3. Desenchufa y vuelve a enchufar la placa, y pulsa **Conectar ESP32-C5**. En Linux, tu usuario tiene que poder abrir
-   el puerto (grupo `dialout`, o `uucp` en Arch). En el navegador, Chrome o Edge en un ordenador (Web Serial): la
-   primera vez pregunta qué placa usar.
+   el puerto (grupo `dialout`, o `uucp` en Arch). En el navegador (Chrome o Edge en un ordenador, Chrome en
+   Android), la primera vez pregunta qué placa usar.
 
 ## Analizador de 2,4 GHz (ELRS)
 
