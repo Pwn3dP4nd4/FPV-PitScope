@@ -3,7 +3,7 @@
 #include <QSerialPort>
 #include <QSerialPortInfo>
 
-SerialLink::Open QtSerialLink::open() {
+void QtSerialLink::open() {
     if (!port_) {
         port_ = new QSerialPort(this);
         connect(port_, &QSerialPort::readyRead, this, &SerialLink::readyRead);
@@ -14,9 +14,12 @@ SerialLink::Open QtSerialLink::open() {
     QSerialPortInfo found;
     for (const auto &p : QSerialPortInfo::availablePorts())
         if (p.hasVendorIdentifier() && p.vendorIdentifier() == kEspressifVid) found = p;
-    if (found.isNull()) return Open::NotFound;
+    if (found.isNull()) {
+        emit openFinished(Open::NotFound);
+        return;
+    }
     port_->setPort(found);
-    return port_->open(QIODevice::ReadWrite) ? Open::Ok : Open::Failed;
+    emit openFinished(port_->open(QIODevice::ReadWrite) ? Open::Ok : Open::Failed);
 }
 
 void QtSerialLink::close() {
@@ -30,4 +33,3 @@ QString QtSerialLink::portName() const { return port_ ? port_->portName() : QStr
 QString QtSerialLink::errorString() const { return port_ ? port_->errorString() : QString(); }
 void QtSerialLink::write(const QByteArray &data) { port_->write(data); }
 QByteArray QtSerialLink::readAll() { return port_->readAll(); }
-bool QtSerialLink::waitForReadyRead(int ms) { return port_->waitForReadyRead(ms); }

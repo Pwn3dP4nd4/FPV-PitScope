@@ -39,7 +39,7 @@ QList<QByteArray> recordedSweeps(const char *file) {
 }
 
 // Un ESP32-C5 con ESPsoup en el otro lado del cable. Lo que contesta va llegando como por un puerto de verdad: despues,
-// en el bucle de eventos (o al esperarlo con waitForReadyRead), un trozo cada vez
+// en el bucle de eventos, un trozo cada vez. No se puede esperar a que llegue (como en el navegador)
 class FakeC5 : public SerialLink {
 public:
     bool present = true;  // hay placa
@@ -49,11 +49,14 @@ public:
     bool splitReplies = false;  // cada respuesta de texto, en dos lecturas
     QList<QByteArray> sent;   // las lineas que le llegaron
     bool sweepsMuted = false;  // los SWEEP no contestan (un barrido que no acaba)
+    bool mute = false;         // no contesta a nada (otra cosa en el puerto)
+    bool gainOk = true;        // GAIN contesta OK
 
-    Open open() override {
-        if (!present) return Open::NotFound;
-        open_ = true;
-        return Open::Ok;
+    void open() override {
+        QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
+            open_ = present;
+            emit openFinished(present ? Open::Ok : Open::NotFound);
+        });
     }
     void close() override { open_ = false; }
     bool isOpen() const override { return open_; }
@@ -64,13 +67,8 @@ public:
         for (qsizetype nl; (nl = in_.indexOf('\n')) >= 0; in_.remove(0, nl + 1)) answer(in_.left(nl));
     }
     QByteArray readAll() override { return std::exchange(rx_, {}); }
-    bool waitForReadyRead(int) override {
-        if (pending_.isEmpty()) return false;
-        rx_ += pending_.takeFirst();
-        return true;
-    }
     void unplug() {
-        open_ = false;
+        open_ = present = false;
         error_ = QStringLiteral("unplugged");
         emit lost();
     }
@@ -82,18 +80,21 @@ private:
         } else {
             pending_ << bytes;
         }
-        QTimer::singleShot(0, this, [this] {  // como un puerto: llega luego, no dentro de write()
-            if (pending_.isEmpty()) return;
-            while (!pending_.isEmpty()) rx_ += pending_.takeFirst();
-            emit readyRead();
-        });
+        QTimer::singleShot(0, this, &FakeC5::deliver);  // como un puerto: llega luego, no dentro de write()
+    }
+    void deliver() {  // un trozo cada vez
+        if (pending_.isEmpty() || !open_) return;
+        rx_ += pending_.takeFirst();
+        emit readyRead();
+        if (!pending_.isEmpty()) QTimer::singleShot(0, this, &FakeC5::deliver);
     }
     void answer(const QByteArray &line) {
         sent << line;
+        if (mute) return;
         if (line == "INFO") reply(info + '\n');
         else if (line == "CAPS") reply(caps + '\n');
         else if (line == "FWOPT?") reply(fwopt + '\n');
-        else if (line.startsWith("GAIN ")) reply("OK\n");
+        else if (line.startsWith("GAIN ") && gainOk) reply("OK\n");
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
         else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
     }
@@ -128,7 +129,9 @@ struct Seen {
 bool spinUntil(const std::function<bool()> &done, int ms) {
     QElapsedTimer t;
     t.start();
-    while (!done() && t.elapsed() < ms) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    QTimer tick;  // despierta la espera para mirar done y el reloj
+    tick.start(5);
+    while (!done() && t.elapsed() < ms) QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
     return done();
 }
 
@@ -157,6 +160,75 @@ void opens() {
     b.openDevice();
     spinUntil([&] { return seen.opened > 1; }, 1000);
     check(seen.opened == 2 && seen.ok && link->sent.size() == 5, "abrir otra vez ya abierta: opened(true) sin ordenes");
+}
+
+void opensWithoutWaiting() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    QElapsedTimer t;
+    t.start();
+    b.openDevice();
+    check(t.elapsed() < 100 && seen.opened == 0, "abrir no espera a la placa: vuelve sin opened (la ventana sigue)");
+    check(spinUntil([&] { return seen.opened > 0; }, 3000) && seen.ok, "abrir: opened(true) despues");
+}
+
+void silentBoard() {
+    auto *link = new FakeC5;
+    link->mute = true;
+    C5Backend b(link);
+    Seen seen(b);
+    QElapsedTimer t;
+    t.start();
+    b.openDevice();
+    check(t.elapsed() < 100, "placa muda: abrir vuelve enseguida");
+    check(spinUntil([&] { return seen.opened > 0; }, 8000) && !seen.ok &&
+              seen.error.contains(QLatin1String("compatible firmware")),
+          "placa muda: al acabar los plazos, opened(false)");
+    check(!link->isOpen(), "placa muda: puerto cerrado");
+}
+
+void noGainOk() {
+    auto *link = new FakeC5;
+    link->gainOk = false;  // como antes: se avisa en el log y sigue
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    check(spinUntil([&] { return seen.opened > 0; }, 5000) && seen.ok, "GAIN sin OK: abre igual");
+}
+
+void unpluggedWhileOpening() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    link->unplug();
+    check(spinUntil([&] { return seen.opened > 0; }, 3000) && !seen.ok &&
+              seen.error.contains(QLatin1String("disconnected")),
+          "desenchufada abriendo: opened(false), lo dice");
+    spinUntil([] { return false; }, 300);
+    check(seen.opened == 1 && !seen.status.open, "desenchufada abriendo: no se abre luego");
+}
+
+void surveyWhileOpening() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    b.startSurvey(5630, 5970);
+    check(seen.stopped == 1, "analizador antes de acabar de abrir: surveyStopped");
+    spinUntil([&] { return seen.opened > 0; }, 3000);
+    check(seen.ok && count(link->sent, "SWEEP ") == 0, "analizador antes de acabar de abrir: ningun SWEEP en medio");
+}
+
+void closeWhileOpening() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    b.closeDevice();
+    spinUntil([] { return false; }, 300);
+    check(seen.opened == 0 && !link->isOpen() && !seen.status.open, "cerrar abriendo: ni se abre ni queda abierta");
 }
 
 void noBoard() {
@@ -270,7 +342,8 @@ void unplugged() {
     check(seen.stopped == 1, "desenchufada midiendo: surveyStopped");
     check(!seen.status.open, "desenchufada: estado cerrado");
     const int statuses = seen.statuses;
-    b.openDevice();  // se vuelve a enchufar
+    link->present = true;  // se vuelve a enchufar
+    b.openDevice();
     check(spinUntil([&] { return seen.opened == 2; }, 3000) && seen.ok && seen.statuses > statuses,
           "vuelta a enchufar: abre otra vez");
 }
@@ -289,6 +362,12 @@ void closes() {
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     opens();
+    opensWithoutWaiting();
+    silentBoard();
+    noGainOk();
+    unpluggedWhileOpening();
+    surveyWhileOpening();
+    closeWhileOpening();
     noBoard();
     splitReplies();
     noSweepFirmware();

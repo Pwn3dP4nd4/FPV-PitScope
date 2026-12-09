@@ -14,20 +14,20 @@ class SerialLink : public QObject {
     Q_OBJECT
 public:
     enum class Open { Ok, NotFound, Failed };  // Failed: errorString() dice por que
+    Q_ENUM(Open)
     using QObject::QObject;
 
-    virtual Open open() = 0;  // busca la placa y abre su puerto
+    // Busca la placa y abre su puerto; al acabar, openFinished (puede ser antes de volver: en el navegador, despues)
+    virtual void open() = 0;
     virtual void close() = 0;  // lo escrito sale antes (como mucho ~200 ms)
     virtual bool isOpen() const = 0;
     virtual QString portName() const = 0;  // el de la placa encontrada, aunque no se abriera
     virtual QString errorString() const = 0;
     virtual void write(const QByteArray &data) = 0;
-    virtual QByteArray readAll() = 0;
-    // Hasta ms esperando a que llegue algo (lo que llega se lee con readAll). De transicion: C5Backend aun espera las
-    // respuestas al abrir; cuando no lo haga, se quita (en el navegador no se puede esperar)
-    virtual bool waitForReadyRead(int ms) = 0;
+    virtual QByteArray readAll() = 0;  // nada espera a que llegue: se avisa con readyRead
 
 signals:
+    void openFinished(SerialLink::Open result);
     void readyRead();
     void lost();  // desenchufada: errorString() dice que paso
 };
