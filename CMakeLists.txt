@@ -163,6 +163,9 @@ if(WIN32)
 endif()
 
 # ---- GUI ----------------------------------------------------------------------------------------------------
+# El barrido de los analizadores con la radio que toca (RTL8812BU o ESP32-C5) y el control para elegirla
+set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp src/receiver_picker.h
+                  src/receivers.cpp src/receivers.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
   src/main_window.cpp src/main_window.h
@@ -174,7 +177,7 @@ set(KP_GUI_SRC
   src/channel_analyzer.cpp src/channel_analyzer.h src/channel_advisor.cpp src/channel_advisor.h
   src/waterfall.cpp src/waterfall.h src/waterfall_view.cpp src/waterfall_view.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
-  src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h
+  src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h ${KP_SURVEY_SRC}
   src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
@@ -210,8 +213,7 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIB
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
 find_package(Qt6 QUIET COMPONENTS SerialPort)
 if(TARGET Qt6::SerialPort)
-  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h
-                                     src/receivers.cpp src/receivers.h)
+  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h)
   if(NOT KP_WITH_RADIO)
     target_sources(FPV-PitScope PRIVATE src/radio/survey.cpp)  # con la radio, ya va en fpv_radio
   endif()
@@ -305,6 +307,7 @@ endif()
 
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
 add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src/channel_analyzer.h
+               ${KP_SURVEY_SRC}
                src/waterfall.cpp src/waterfall_view.cpp src/waterfall_view.h
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
@@ -317,6 +320,7 @@ target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
 
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
+               ${KP_SURVEY_SRC}
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
@@ -326,6 +330,7 @@ target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h
 
 # Captura del analizador de 2,4 GHz (ELRS) con el backend de demo: QT_QPA_PLATFORM=offscreen elrs_shot salida.png [s]
 add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp
+               ${KP_SURVEY_SRC}
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
@@ -336,6 +341,7 @@ target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
 # Logica de la ventana del analizador (ritmo de barridos, parar/empezar, auto-inicio y fin de la carrera) con un
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
 add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp src/channel_analyzer.cpp
+               ${KP_SURVEY_SRC}
                src/waterfall.cpp src/waterfall_view.cpp src/waterfall_view.h
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h

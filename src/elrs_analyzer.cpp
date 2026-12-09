@@ -4,6 +4,7 @@
 #include "app_settings.h"
 #include "card.h"
 #include "collapsible.h"
+#include "receiver_picker.h"
 #include "log.h"
 #include "wifi_scanner.h"
 #include "wrap_label.h"
@@ -351,12 +352,12 @@ ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) 
     connectSettings();
 
     connect(this, &ElrsAnalyzer::runningChanged, view_, &ElrsView::setScanning);
-    connect(this, &ElrsAnalyzer::requestStart, backend, &Backend::startSurvey);
-    connect(this, &ElrsAnalyzer::requestStop, backend, &Backend::stopSurvey);
-    connect(this, &ElrsAnalyzer::requestMemory, backend, &Backend::setSurveyMemory);
-    connect(backend, &Backend::surveyUpdated, this, &ElrsAnalyzer::onSurvey);
-    connect(backend, &Backend::surveyStopped, this, &ElrsAnalyzer::onStopped);
-    connect(backend, &Backend::statusChanged, this, [this](const RadioStatus &s) { setAdapterOpen(s.open); });
+    link_ = new SurveyLink(receivers::Task::Analyzer24, backend, this);
+    link_->setPrefer(receiver_->prefer());
+    connect(link_, &SurveyLink::surveyUpdated, this, &ElrsAnalyzer::onSurvey);
+    connect(link_, &SurveyLink::surveyStopped, this, &ElrsAnalyzer::onStopped);
+    connect(link_, &SurveyLink::openChanged, this, &ElrsAnalyzer::updateOpen);
+    connect(receiver_, &ReceiverPicker::changed, link_, &SurveyLink::setPrefer);
 
     retranslate();
     state_->setText(tr("Connect the adapter first."));
@@ -423,6 +424,10 @@ QLayout *ElrsAnalyzer::buildControls() {
     row2->addSpacing(12);
     row2->addWidget(memoryLbl_);
     row2->addWidget(memory_);
+    row2->addSpacing(12);
+    receiver_ = new ReceiverPicker(receivers::Task::Analyzer24, "elrs/receiver");
+    receiver_->hide();  // con un C5 (addEsp32c5)
+    row2->addWidget(receiver_);
     row2->addStretch(1);
     return rows;
 }
@@ -640,7 +645,7 @@ void ElrsAnalyzer::connectSettings() {
     connect(memory_, &QComboBox::currentIndexChanged, this, [this] {
         const int n = memory_->currentData().toInt();
         appSettings().setValue("elrs/memory", n);
-        if (session_.running()) emit requestMemory(n);
+        if (session_.running()) link_->setMemory(n);
         updateAutoStopTip();  // dice cuantos barridos
     });
 
@@ -714,14 +719,24 @@ void ElrsAnalyzer::buildLegend() {
 }
 
 
-void ElrsAnalyzer::setAdapterOpen(bool open) {
+void ElrsAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Receiver::Rtl8812bu, open); }
+
+void ElrsAnalyzer::addEsp32c5(Backend *c5) {
+    link_->addEsp32c5(c5);
+    receiver_->show();
+}
+
+void ElrsAnalyzer::updateOpen() {
+    // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
+    const bool open = session_.running() ? link_->isOpen(link_->receiver()) : link_->canStart();
     bool lostRun;
     if (!session_.setAdapterOpen(open, &lostRun)) return;
-    startBtn_->setEnabled(open);
     if (lostRun) {
         updateStartButton();
         emit runningChanged(false);
+        if (link_->canStart()) return updateOpen();  // se perdio su radio, pero hay otra
     }
+    startBtn_->setEnabled(open);
     if (!session_.running())
         state_->setText(open ? tr("Ready: press Start analysis.") : tr("Connect the adapter first."));
 }
@@ -732,6 +747,7 @@ void ElrsAnalyzer::updateStartButton() {
     const QString start = tr("Start analysis"), stop = tr("Stop");
     startBtn_->reserveWidthFor({start, stop});
     startBtn_->setText(on ? stop : start);
+    if (link_) receiver_->setMeasuring(on ? link_->receiver() : receivers::Receiver::None);
 }
 
 void ElrsAnalyzer::toggle() {
@@ -739,14 +755,15 @@ void ElrsAnalyzer::toggle() {
         stop();
         return;
     }
+    if (link_->choose() == receivers::Receiver::None) return;  // sin radio (el boton ya estaria apagado)
     run_ = Run{};
     session_.start();
     updateStartButton();
     state_->setText(tr("Analysing %1-%2 MHz...").arg(kSurveyLo, 0, 'f', 0).arg(kSurveyHi, 0, 'f', 0));
     // primero runningChanged: la ventana principal deja al otro analizador (abandon) antes de pedir este barrido
     emit runningChanged(true);
-    emit requestMemory(memory_->currentData().toInt());
-    emit requestStart(kSurveyLo, kSurveyHi);
+    link_->setMemory(memory_->currentData().toInt());
+    link_->survey(kSurveyLo, kSurveyHi);
     recompute();
 }
 
@@ -754,7 +771,7 @@ void ElrsAnalyzer::stop() {
     if (!session_.stop()) return;
     showStopped(run_.last.sweeps > 0 ? tr("Stopped after %n sweep(s).", nullptr, run_.last.sweeps)
                                  : tr("Ready: press Start analysis."));
-    emit requestStop();  // su surveyStopped llega en cola: SurveySession lo descuenta
+    link_->stop();  // su surveyStopped llega en cola: SurveySession lo descuenta
     emit runningChanged(false);
 }
 

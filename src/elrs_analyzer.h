@@ -13,11 +13,13 @@
 #include "analyzer_style.h"  // SpanMeter
 #include "backend.h"
 #include "elrs_advisor.h"
+#include "survey_link.h"
 #include "survey_session.h"
 
 class Card;
 class ActionButton;
 class Collapsible;
+class ReceiverPicker;
 class QCheckBox;
 class QComboBox;
 class QGridLayout;
@@ -92,14 +94,19 @@ private:
 };
 
 // Analizador de 2,4 GHz (seccion de la ventana principal): barre 2402-2482 MHz sin parar y dice que canales de ELRS estan ocupados, que
-// redes WiFi y otras emisiones hay, y como configurar ELRS para aguantarlo (src/elrs_advisor.h). No se ve video
-// mientras esta en marcha. Usa el mismo barrido que el analizador de canales de 5,8 GHz: no pueden ir a la vez.
+// redes WiFi y otras emisiones hay, y como configurar ELRS para aguantarlo (src/elrs_advisor.h). Mide con el
+// RTL8812BU (receivers::canDo): sin video mientras tanto, y si el de 5,8 GHz tambien lo usa, uno de los dos para.
 class ElrsAnalyzer : public QWidget {
     Q_OBJECT
 public:
     ElrsAnalyzer(Backend *backend, QWidget *parent = nullptr);
     bool isRunning() const { return session_.running(); }
-    void setAdapterOpen(bool open);  // tambien llega solo, con el estado del backend
+    void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
+    // --c5: se ve con que radio mide (src/receiver_picker.h); el ESP32-C5 aun no hace este (receivers::canDo)
+    void addEsp32c5(Backend *c5);
+    // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
+    void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }
+    receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
     // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
     void setWifiScanner(WifiScanner *s);
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
@@ -109,9 +116,6 @@ public:
     void setTimeForTest(double s) { session_.setTimeForTest(s); }
 
 signals:
-    void requestStart(double loMHz, double hiMHz);
-    void requestMemory(int sweeps);
-    void requestStop();
     void runningChanged(bool running);
 
 protected:
@@ -177,6 +181,9 @@ private:
     QTreeWidget *detected_ = nullptr;
     QTextBrowser *tips_ = nullptr;
     SurveySession session_;  // en marcha, adaptador, paradas pendientes y el reloj del analisis
+    SurveyLink *link_ = nullptr;  // el barrido, con la radio que toca
+    ReceiverPicker *receiver_ = nullptr;
+    void updateOpen();            // si se puede medir (o seguir midiendo): de link_
     // ---- lo que se muestra no salta a cada barrido ----
     static constexpr double kHoldS = 8;      // un veredicto nuevo tiene que durar esto para mostrarse
     static constexpr double kKeepS = 12;     // una sugerencia o algo "en el aire" sigue a la vista esto tras dejar de verse

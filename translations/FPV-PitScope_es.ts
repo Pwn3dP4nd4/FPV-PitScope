@@ -2480,6 +2480,29 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     </message>
 </context>
 <context>
+    <name>ReceiverPicker</name>
+    <message>
+        <source>Receiver</source>
+        <translation>Receptor</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Automático</translation>
+    </message>
+    <message>
+        <source>Which radio measures. Auto: the RTL8812BU adapter if it is free (it listens longer and recognises digital video), otherwise the ESP32-C5. An analysis keeps its radio until it stops.</source>
+        <translation>Con qué radio se mide. Automático: el adaptador RTL8812BU si está libre (escucha más tiempo y reconoce el vídeo digital); si no, el ESP32-C5. Un análisis sigue con su radio hasta que se para.</translation>
+    </message>
+    <message>
+        <source>The ESP32-C5 cannot do this analyzer yet: it reads the 2.4 GHz band differently from the adapter.</source>
+        <translation>El ESP32-C5 aún no puede hacer este análisis: lee la banda de 2,4 GHz de otra forma que el adaptador.</translation>
+    </message>
+    <message>
+        <source>Measuring with the %1</source>
+        <translation>Midiendo con el %1</translation>
+    </message>
+</context>
+<context>
     <name>ScanChannelsDialog</name>
     <message>
         <source>L  Low band</source>
