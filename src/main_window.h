@@ -62,6 +62,7 @@ signals:
 protected:
     void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
+    void resizeEvent(QResizeEvent *e) override;  // mas estrecha que kCompactWidth, compacta (setCompact)
 
 private:
     enum class Screen { Idle, Connecting, Ready, Error, Lost };
@@ -175,6 +176,7 @@ private:
     void connectEsp32c5();
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
+    void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;

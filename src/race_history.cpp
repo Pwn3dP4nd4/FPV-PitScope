@@ -55,7 +55,7 @@ QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
 RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(4, 4, 4, 4);
-    v->addLayout(buildTop());
+    v->addLayout(topRow_ = buildTop());
     histStack_ = new QStackedWidget;
     histStack_->addWidget(buildPilotView());
     histStack_->addWidget(buildTimeline());
@@ -63,11 +63,22 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     histHint_ = new QLabel;
     histHint_->setWordWrap(true);
     v->addWidget(histHint_);  // encima de los botones: en su fila no cabian en una ventana estrecha
-    v->addLayout(buildButtons());
+    v->addLayout(buttonRow_ = buildButtons());
     retranslate();
 }
 
 // arriba: que carrera, que vista (por piloto / cronologica) y el veredicto
+void RaceHistory::setCompact(bool on) {
+    for (QBoxLayout *row : {topRow_, buttonRow_})
+        row->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    // en una pestana oculta Qt no rehace los tamanos de los de arriba (lo haria al mostrarla): el analizador seguiria
+    // pidiendo el ancho de antes, y en el movil saldria la barra horizontal. updateGeometry: el tamano guardado de
+    // este en el layout de su padre; invalidate: los de cada layout hasta la ventana
+    updateGeometry();
+    for (QWidget *w = this; w; w = w->parentWidget())
+        if (w->layout()) w->layout()->invalidate();
+}
+
 QHBoxLayout *RaceHistory::buildTop() {
     auto *top = new QHBoxLayout;
     histRace_ = new QComboBox;

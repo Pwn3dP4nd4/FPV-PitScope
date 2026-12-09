@@ -72,6 +72,7 @@ constexpr int kRaceHoldS = 30;
 // Fin automatico de la carrera: ningun piloto en su canal fijado durante esto (s, contados desde que dejan de estar
 // en lo que se pasa al seguimiento, que ya los guarda kRaceHoldS: en total ~1,5 min sin verlos)
 constexpr int kLandedS = 60;
+constexpr int kSideWidth = 220;  // el panel de ajustes, a la izquierda (en compacto, a todo el ancho: setCompact)
 
 QString pilotMhz(const Pilot &p) { return QString::number(p.freqMHz, 'f', 0); }
 // como se muestra: su canal ("R5/A4" mientras no se elija cual es) o, si no tiene, sus MHz
@@ -742,10 +743,10 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     page->setContentsMargins(12, 12, 12, 12);
     page->setSpacing(10);
     page->addLayout(buildHeader());
-    auto *h = new QHBoxLayout;
+    auto *h = body_ = new QHBoxLayout;
     page->addLayout(h, 1);
 
-    h->addWidget(buildSide());
+    h->addWidget(side_ = buildSide());
 
     auto *main = new QVBoxLayout;
     main->addWidget(buildAnswer());
@@ -973,8 +974,17 @@ QWidget *ChannelAnalyzer::buildSide() {
     side->addStretch(1);
     auto *sideW = new QWidget;
     sideW->setLayout(side);
-    sideW->setFixedWidth(220);
+    sideW->setFixedWidth(kSideWidth);
     return sideW;
+}
+
+// En compacto, la columna de la grafica arriba (Empezar y la recomendacion se ven al abrir) y los ajustes debajo, a
+// todo el ancho: BottomToTop pone el primero (los ajustes) abajo
+void ChannelAnalyzer::setCompact(bool on) {
+    body_->setDirection(on ? QBoxLayout::BottomToTop : QBoxLayout::LeftToRight);
+    side_->setMinimumWidth(on ? 0 : kSideWidth);
+    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
+    history_->setCompact(on);
 }
 
 // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)
