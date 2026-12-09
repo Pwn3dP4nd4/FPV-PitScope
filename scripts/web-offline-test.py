@@ -93,7 +93,9 @@ def until(ws, expr, ok, secs=60):  # la app tarda en arrancar (20 MB de wasm): m
 
 
 # lo que se mira de la pagina: el service worker, sus caches y si la app (Qt) se ve
-STATE = '''(async () => { const reg = await navigator.serviceWorker.getRegistration();
+# con la pagina controlada, ready espera al service worker activo (getRegistration puede darlo a medias)
+STATE = '''(async () => { const sw = navigator.serviceWorker;
+  const reg = sw.controller ? await sw.ready : await sw.getRegistration();
   const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
   return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
     controlled: !!navigator.serviceWorker.controller,
@@ -130,6 +132,7 @@ try:
         log.seek(0)
         sys.exit(f'{CHROME} no arranca (sale con {chrome.poll()}):\n{log.read()[-3000:]}')
     ws = WS(next(t for t in targets if t['type'] == 'page')['webSocketDebuggerUrl'])
+    print('navegador:', ws.send('Browser.getVersion')['result']['product'])
     url = f'http://127.0.0.1:{PORT}/'
     old = 'fpv-pitscope-' + build
 
@@ -146,6 +149,11 @@ try:
 
     server = serve(newer)
     ws.send('Page.reload', {})
+    until(ws, STATE, lambda s: s['app'] == 'block')
+    # que Chrome busque la version nueva ya: al navegar lo hace cuando le parece (en la CI, a veces nunca dentro de
+    # la prueba), y lo que se prueba es que hace con ella nuestro service worker, no cuando la busca Chrome
+    evaluate(ws, '''(async () => { const reg = await navigator.serviceWorker.getRegistration();
+      await reg.update().catch(() => {}); return JSON.stringify(null); })()''')
     s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
           'version nueva: se instala al lado y espera (la vieja tiene ventana)', s)
