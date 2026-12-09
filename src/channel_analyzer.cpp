@@ -418,6 +418,12 @@ void SpectrumView::leaveEvent(QEvent *e) {
 
 // rejilla y ejes: la rejilla, el color del texto muy tenue; los textos, el del texto (QPalette::Mid es casi negro
 // en tema oscuro: ni la rejilla ni los dB se veian)
+int SpectrumView::axisStep(double pxPerMhz, int labelPx) {
+    for (int step : {50, 100})
+        if (step * pxPerMhz >= labelPx) return step;
+    return 200;
+}
+
 void SpectrumView::drawAxes(QPainter &p, const Geometry &g) const {
     const QPalette pal = palette();
     QColor grid = pal.color(QPalette::Text);
@@ -430,7 +436,9 @@ void SpectrumView::drawAxes(QPainter &p, const Geometry &g) const {
                    QStringLiteral("%1 dB").arg(db));
     }
     p.setPen(pal.color(QPalette::Text));
-    for (int f = int(std::ceil(lo_ / 50) * 50); f <= hi_; f += 50) {
+    const int step = axisStep((g.x(hi_) - g.x(lo_)) / std::max(1.0, hi_ - lo_),
+                              g.fm.horizontalAdvance(QStringLiteral("5950")) + g.fm.averageCharWidth() * 2);
+    for (int f = int(std::ceil(lo_ / step) * step); f <= hi_; f += step) {
         p.drawLine(QPointF(g.x(f), g.plotBottom), QPointF(g.x(f), g.plotBottom + 3));
         p.drawText(QRectF(g.x(f) - 30, g.plotBottom + 3, 60, g.fm.height()), Qt::AlignCenter, QString::number(f));
     }

@@ -577,6 +577,15 @@ int main(int argc, char **argv) {
               "cursor: sin canal cerca ni medida, solo los MHz");
     }
     {
+        // las etiquetas de MHz bajo la grafica: cada 50 si caben; en una pantalla estrecha (movil), cada 100 o 200
+        // para que no se pisen. 40 px por etiqueta ("5950" y su hueco)
+        check(SpectrumView::axisStep(2.0, 40) == 50, "eje de MHz: a lo ancho (2 px/MHz), cada 50");
+        check(SpectrumView::axisStep(0.8, 40) == 50, "eje de MHz: 0,8 px/MHz (40 px cada 50), aun cada 50");
+        check(SpectrumView::axisStep(0.6, 40) == 100, "eje de MHz: movil (0,6 px/MHz), cada 100");
+        check(SpectrumView::axisStep(0.3, 40) == 200, "eje de MHz: muy estrecho, cada 200");
+        check(SpectrumView::axisStep(0.05, 40) == 200, "eje de MHz: aun mas, cada 200 (no hay paso mayor)");
+    }
+    {
         // medidor de ancho (src/analyzer_style.h): dos puntos, en MHz enteros, y lo que hay entre ellos
         using Span = std::optional<std::pair<double, double>>;
         SpanMeter m;  // en la grafica, 1 px ~ 0,4 MHz

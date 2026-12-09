@@ -59,6 +59,9 @@ public:
     // el eje de MHz: desde plotLeft (el margen de los dB y de los nombres de las filas) hasta kPlotRightMargin del
     // borde derecho; la cascada (src/waterfall_view.h) usa el mismo para que los MHz caigan en la misma x
     static int plotLeft(const QFontMetrics &fm);
+    // cada cuantos MHz va una etiqueta del eje (50, 100 o 200): el menor en el que labelPx (la etiqueta y su hueco)
+    // cabe con pxPerMhz. En un movil, cada 50 se pisaban
+    static int axisStep(double pxPerMhz, int labelPx);
     static constexpr int kPlotRightMargin = 8;
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
