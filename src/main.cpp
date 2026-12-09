@@ -3,6 +3,7 @@
 #include "stub_backend.h"
 #ifdef KP_WITH_C5
 #include "c5_backend.h"
+#include "serial_link_qt.h"
 #endif
 #include "wifi_scanner.h"
 #ifdef KP_WITH_RADIO
@@ -154,7 +155,7 @@ Backend *createBackend(const Options &opt) {
 // --c5: el ESP32-C5, junto al RTL8812BU (cada analizador elige radio, src/receivers.h); sin el, ninguno
 Backend *createEsp32c5(const Options &opt) {
 #ifdef KP_WITH_C5
-    if (opt.c5 && !opt.demo) return new C5Backend;
+    if (opt.c5 && !opt.demo) return new C5Backend(new QtSerialLink);
 #else
     Q_UNUSED(opt);
 #endif

@@ -213,7 +213,8 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIB
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
 find_package(Qt6 QUIET COMPONENTS SerialPort)
 if(TARGET Qt6::SerialPort)
-  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h)
+  target_sources(FPV-PitScope PRIVATE src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h
+                 src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h)
   if(NOT KP_WITH_RADIO)
     target_sources(FPV-PitScope PRIVATE src/radio/survey.cpp)  # con la radio, ya va en fpv_radio
   endif()
@@ -388,6 +389,17 @@ target_compile_definitions(c5_sweep_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_S
 target_compile_options(c5_sweep_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(c5_sweep_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
+# C5Backend con un ESP32-C5 falso (contesta como ESPsoup, barridos de una captura real): --target c5_backend_test
+add_executable(c5_backend_test EXCLUDE_FROM_ALL test/c5_backend_test.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
+               src/serial_link.h src/c5_sweep.cpp src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp)
+target_include_directories(c5_backend_test PRIVATE src)
+target_link_libraries(c5_backend_test PRIVATE Qt6::Gui kepyur_dsp)
+target_compile_definitions(c5_backend_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
+target_compile_options(c5_backend_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(c5_backend_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
 # Analizador de 2,4 GHz para ELRS con espectros sinteticos: cmake --build <dir> --target elrs_advisor_test

@@ -2,9 +2,9 @@
 #include "backend.h"
 
 #include <QElapsedTimer>
-#include <QSerialPort>
 
 #include "c5_sweep.h"
+#include "serial_link.h"
 
 class QFile;
 class QTimer;
@@ -17,10 +17,11 @@ class QTimer;
 // Que radio mide cada analizador lo decide src/receivers.h (SurveyLink, src/survey_link.h).
 // Para reproducir lo que vio: con la variable de entorno KP_C5_RAW=fichero se guarda tal cual lo que manda el C5
 // (lo lee c5::SweepReader, como las capturas de test/data).
+// El puerto, detras de SerialLink (src/serial_link.h): QSerialPort en el escritorio, un C5 falso en las pruebas.
 class C5Backend : public Backend {
     Q_OBJECT
 public:
-    explicit C5Backend(QObject *parent = nullptr);
+    explicit C5Backend(SerialLink *link, QObject *parent = nullptr);  // se queda con link
     QString name() const override { return QStringLiteral("c5"); }
 
 public slots:
@@ -38,13 +39,13 @@ private:
     QString openPort();  // "" si fue bien; si no, el error para la ventana
     QString ask(const QByteArray &cmd, const QByteArray &want);  // la linea de respuesta que empieza por want
     void onReadyRead();
-    void onError(QSerialPort::SerialPortError e);
+    void onLost();
     void nextSweep();
     void endSurvey();  // deja de barrer (y para el barrido en curso)
     void emitStatus();
     void emitSurvey();
 
-    QSerialPort *port_ = nullptr;
+    SerialLink *link_;
     QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
     QString firmware_;            // FWOPT?
     c5::SweepReader reader_;
