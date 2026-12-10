@@ -3,6 +3,7 @@
 //   c5_video_test        todos los casos; sale con 1 si alguno falla
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -33,7 +34,9 @@ std::vector<VideoFrame> feedAll(VideoReader &r, const std::string &bytes, size_t
 }
 
 void commands() {
-    check(videoCommand() == "VFM 2 2 48 0 0 1 850", "VFM: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 850 kB/s");
+    check(videoCommand(false) == "VFM 2 2 48 0 0 1 850", "VFM: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 850 kB/s");
+    check(videoCommand(true) == "VFM 2 2 40 0 0 1 850 16 0 2",
+          "VFM con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lineas lo decide el C5");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }
@@ -52,6 +55,18 @@ void reader() {
         check(frames[0].lines[0].px.size() == size_t(kPx) && frames[0].lines[0].px[5] == 213, "y sus pixeles");
         check(frames[0].st == 3 && frames[1].st == 7, "el estado de cada trama (st)");
     }
+    VideoReader c;  // el color llega en sus tramas (VFC), entre las del brillo
+    const std::string bytes2 = vfl::frame(1, {{23, 0, 213}}) + vfl::colorFrame(2, {{23, 0, 40, -20}, {24, 4, 1, 1}}) +
+                               vfl::colorFrame(3, {{25, 0, 1, 1}}, false);
+    const auto mixed = feedAll(c, bytes2, 5);
+    check(mixed.size() == 2 && c.badFrames() == 1, "color: sus tramas se leen; con el CRC mal, se cuentan");
+    if (mixed.size() == 2) {
+        const auto &col = mixed[1].color;
+        check(mixed[1].lines.empty() && col.size() == 2 && col[0].line == 23 && col[1].flags == 4,
+              "color: cada linea con su numero y sus flags");
+        check(col[0].uv.size() == 2 * vfl::kCseg && col[0].uv[0] == 40 && col[0].uv[1] == -20,
+              "color: sus pares U/V, con signo");
+    }
     VideoReader e;
     e.feed("ERR vfm_busy\n", 13);
     check(e.error() == "vfm_busy", "un ERR se guarda");
@@ -63,10 +78,55 @@ void reader() {
           "lo que queda de otra cosa delante de una cabecera no la tapa");
 }
 
-std::vector<Gray> addLines(Picture &p, const std::vector<Line> &lines) {
+std::vector<Image> addLines(Picture &p, const std::vector<Line> &lines, const std::vector<vfl::Color> &color = {}) {
     VideoFrame f;
     for (const Line &l : lines) f.lines.push_back(VideoLine{l.number, l.flags, std::vector<uint8_t>(kPx, l.level)});
+    for (const vfl::Color &c : color) {
+        ColorLine cl{c.number, c.flags, {}};
+        for (int i = 0; i < vfl::kCseg; ++i) cl.uv.insert(cl.uv.end(), {c.u, c.v});
+        f.color.push_back(cl);
+    }
     return p.add(f);
+}
+
+// Una imagen PAL entera de un gris (level) con color en unas pocas lineas (como llega: una de cada ~29); la devuelve
+// al empezar la siguiente
+Image palWith(Picture &p, uint8_t level, const std::vector<vfl::Color> &color) {
+    std::vector<Line> lines;
+    for (int l = 23; l <= 310; ++l) lines.push_back({l, 0, level});
+    for (int l = 336; l <= 623; ++l) lines.push_back({l, 0, level});
+    addLines(p, lines, color);
+    const auto done = addLines(p, {{1, 0, level}});
+    return done.empty() ? Image{} : done[0];
+}
+
+// El color de un pixel (fila, columna) de una imagen con color: {R, G, B}
+std::vector<int> rgbAt(const Image &g, int row, int col) {
+    const size_t i = (size_t(row) * g.width + col) * 3;
+    return {g.rgb[i], g.rgb[i + 1], g.rgb[i + 2]};
+}
+
+void color() {
+    Picture gray;
+    check(palWith(gray, 139, {}).rgb.empty(), "sin lineas de color: en grises (como antes)");
+    // gris medio (Y = 0,5) con V > 0 (rojo): R arriba, G y B abajo; tambien en las filas sin color propio
+    Picture red;
+    const Image r = palWith(red, 139, {{23, 0, 0, 40}, {100, 0, 0, 40}, {400, 0, 0, 40}});
+    check(r.rgb.size() == size_t(r.width) * r.height * 3, "con color: RGB, del tamano de la imagen");
+    if (r.rgb.empty()) return;
+    const auto mid = rgbAt(r, 300, kPx / 2);
+    check(mid[0] > 150 && mid[1] < 110 && mid[2] < 135, "V > 0: rojo (tambien en una fila sin color propio)");
+    check(std::abs(rgbAt(r, 0, 0)[0] - mid[0]) < 30, "el color llega a los bordes de la imagen");
+    // U > 0 (azul)
+    Picture blue;
+    const auto b = rgbAt(palWith(blue, 139, {{50, 0, 40, 0}, {360, 0, 40, 0}}), 200, 10);
+    check(b[2] > 150 && b[0] < 135, "U > 0: azul");
+    // el color se guarda de una imagen a otra (cada imagen trae color en unas pocas filas)
+    const Image again = palWith(red, 139, {});
+    check(!again.rgb.empty() && rgbAt(again, 300, 10)[0] > 150, "la imagen siguiente sigue con el color guardado");
+    // rafaga debil (camara en blanco y negro): sin color
+    Picture weak;
+    check(palWith(weak, 139, {{23, 4, 0, 40}, {336, 4, 0, 40}}).rgb.empty(), "rafaga debil: en grises");
 }
 
 void picture() {
@@ -75,7 +135,7 @@ void picture() {
     const auto done = addLines(p, {{0, 0, 213}, {1, 0, 64}});  // la numeracion vuelve a empezar: imagen nueva
     check(done.size() == 1, "al volver a la linea 1, una imagen");
     if (done.size() != 1) return;
-    const Gray &g = done[0];
+    const Image &g = done[0];
     check(g.width == kPx && g.height == 576, "PAL: 48 x 576");
     const auto at = [&g](int row) { return int(g.px[size_t(row) * g.width + 3]); };
     check(at(0) == 255, "linea 23 (campo 1): la primera fila, blanca");
@@ -99,6 +159,7 @@ int main() {
     commands();
     reader();
     picture();
+    color();
     std::printf(failures ? "\n%d FALLOS\n" : "\nTODO OK\n", failures);
     return failures ? 1 : 0;
 }

@@ -82,7 +82,7 @@ private:
     void sweepsArrived(const QByteArray &data);
     void finishScan();
     void videoArrived(const QByteArray &data);
-    void showPicture(const c5::Gray &g);
+    void showPicture(const c5::Image &g);
     void emitStatus();
     void emitSurvey();
 
@@ -92,6 +92,7 @@ private:
     QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
     QString firmware_;            // FWOPT?
     bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
+    bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
     c5::SweepReader reader_;
     c5::VideoReader videoReader_;
     c5::Picture picture_;

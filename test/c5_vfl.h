@@ -36,6 +36,35 @@ inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 
     return head + payload;
 }
 
+// Una linea con color (VFC, ESPsoup VFMCOLOR): sus cseg pares U/V, todos iguales (en pasos de luma: 149 = blanco)
+struct Color {
+    int number = 0;
+    uint8_t flags = 0;  // 4 = rafaga debil (sin color), 32 = NTSC
+    int8_t u = 0, v = 0;
+};
+
+constexpr int kCseg = 16;
+
+// una trama de color: "VFC seq t_us n 2+2*cseg every crc step" y n x (10 + 2*cseg) bytes con su CRC32
+inline std::string colorFrame(int seq, const std::vector<Color> &lines, bool goodCrc = true) {
+    std::string payload;
+    for (const Color &c : lines) {
+        payload += char(c.number & 0xff);
+        payload += char(c.number >> 8);
+        payload += char(c.flags);
+        payload += char(32);                    // amplitud de la rafaga
+        payload += std::string(4, char(0x11));  // t16
+        payload += char(0);                     // fase de la rafaga
+        payload += char(0);                     // fase de referencia
+        for (int i = 0; i < kCseg; ++i) payload += {char(c.u), char(c.v)};
+    }
+    uint32_t crc = c5::crc32(reinterpret_cast<const uint8_t *>(payload.data()), payload.size());
+    if (!goodCrc) crc ^= 1;
+    char head[128];
+    std::snprintf(head, sizeof head, "VFC %d 123456 %zu %d 29 %08x 2\n", seq, lines.size(), 2 + 2 * kCseg, crc);
+    return head + payload;
+}
+
 // n imagenes PAL enteras (las lineas activas de los dos campos), de un gris (level) y en tramas de 64 lineas; al
 // final, la linea 1 de la siguiente (la que completa la ultima)
 inline std::string palPictures(int n, uint8_t level, unsigned st = 3) {

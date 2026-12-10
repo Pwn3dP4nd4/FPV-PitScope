@@ -487,6 +487,26 @@ void scans() {
           "escanear: y llega su video");
 }
 
+// ESPsoup con color (VFMCOLOR): se pide (40 px y 16 U/V por linea) y las imagenes salen en color
+void watchesInColor() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR";
+    // el color, entre las lineas (tras la primera imagen, como llega: intercalado con el brillo)
+    link->video = QByteArray::fromStdString(vfl::palPictures(1, 139) +
+                                            vfl::colorFrame(1, {{100, 0, 0, 40}, {400, 0, 0, 40}}) +
+                                            vfl::palPictures(3, 139));
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 40 0 0 1 850 16 0 2"}), "con VFMCOLOR: VFM con color");
+    check(spinUntil([&] { return seen.frames >= 4; }, 3000), "con color: llegan las imagenes");
+    const QRgb px = seen.frame.pixel(360, 288);
+    check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,
+          "con color: 720 x 576, y del color que manda el C5 (V > 0: rojo)");
+}
+
 void noVideoFirmware() {
     auto *link = new FakeC5;
     link->caps = "CAPS SPEC SWEEP GAIN";  // sin DEMODFM (ESPsoup antiguo)
@@ -540,6 +560,7 @@ int main(int argc, char **argv) {
     watchStopsSurvey();
     surveyStopsVideo();
     scans();
+    watchesInColor();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);

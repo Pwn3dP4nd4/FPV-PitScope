@@ -14,6 +14,11 @@ constexpr size_t kMaxLines = 4096;  // lineas por trama: mas, la cabecera esta r
 constexpr size_t kMaxPx = 256;      // lo mas que manda el firmware
 constexpr size_t kRecord = 8;       // bytes de cada linea antes de sus pixeles
 constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
+constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
+// Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
+constexpr int kColorHold = 50;
+// El color, suavizado en vertical sobre tantas filas: cada linea de color tiene su ruido (ESPsoup: ~6 filas)
+constexpr int kColorRows = 7;
 
 // Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 283-524 (484)
 struct Fields {
@@ -35,9 +40,10 @@ uint8_t luma(uint8_t level) {
 
 }  // namespace
 
-std::string videoCommand() {
+std::string videoCommand(bool color) {
     char s[64];
-    std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850", kVideoPx);
+    if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850 %d 0 2", kColorPx, kColorSeg);
+    else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850", kVideoPx);
     return s;
 }
 
@@ -61,12 +67,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
                 bad_++;
                 continue;
             }
-            VideoFrame f{st_, {}};
-            for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
-                const uint8_t *px = p + kRecord;
-                f.lines.push_back(VideoLine{p[0] | p[1] << 8, p[2], std::vector<uint8_t>(px, px + px_)});
-            }
-            done_.push_back(std::move(f));
+            done_.push_back(payload(p));
             continue;
         }
         const size_t nl = buf_.find('\n', pos);
@@ -77,7 +78,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(fromKey(l, {"VFL ", "ERR "}));
+        line(fromKey(l, {"VFL ", "VFC ", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<VideoFrame> out;
@@ -85,14 +86,40 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
     return out;
 }
 
+// Las lineas de una trama ya comprobada (su CRC): de brillo (VFL) o de color (VFC)
+VideoFrame VideoReader::payload(const uint8_t *p) const {
+    VideoFrame f{st_, {}, {}};
+    for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
+        const int number = p[0] | p[1] << 8;
+        const uint8_t *data = p + kRecord;
+        if (color_)
+            f.color.push_back(ColorLine{number, p[2], std::vector<int8_t>(data + kColorHead, data + px_)});
+        else
+            f.lines.push_back(VideoLine{number, p[2], std::vector<uint8_t>(data, data + px_)});
+    }
+    return f;
+}
+
 void VideoReader::line(const std::string &l) {
-    if (l.rfind("VFL ", 0) == 0) {
+    if (l.rfind("VFC ", 0) == 0) {
+        unsigned seq = 0, us = 0, n = 0, rec = 0, every = 0, crc = 0, step = 0;
+        if (std::sscanf(l.c_str(), "VFC %u %u %u %u %u %x %u", &seq, &us, &n, &rec, &every, &crc, &step) == 7 &&
+            n <= kMaxLines && rec > kColorHead && rec <= kMaxPx && (rec - kColorHead) % 2 == 0) {
+            wantPayload_ = color_ = true;
+            lines_ = n;
+            px_ = rec;
+            crc_ = crc;
+        } else {
+            bad_++;
+        }
+    } else if (l.rfind("VFL ", 0) == 0) {
         unsigned seq = 0, us = 0, nlines = 0, px = 0, gap = 0, crc = 0, st = 0;
         int tip = 0, blank = 0;
         if (std::sscanf(l.c_str(), "VFL %u %u %u %u %u %x %d %d %u", &seq, &us, &nlines, &px, &gap, &crc, &tip, &blank,
                         &st) == 9 &&
             nlines <= kMaxLines && px > 0 && px <= kMaxPx) {
             wantPayload_ = true;
+            color_ = false;
             lines_ = nlines;
             px_ = px;
             crc_ = crc;
@@ -107,34 +134,111 @@ void VideoReader::line(const std::string &l) {
 
 void Picture::start(int width, bool ntsc) {
     ntsc_ = ntsc;
-    cur_ = Gray{width, (ntsc ? kNtsc : kPal).rows, {}};
+    cur_ = Image{width, (ntsc ? kNtsc : kPal).rows, {}, {}};
     cur_.px.assign(size_t(cur_.width) * cur_.height, 0);
     written_.assign(size_t(cur_.height), false);
+    uv_.assign(size_t(cur_.height), {});
     any_ = false;
 }
 
-std::vector<Gray> Picture::add(const VideoFrame &frame) {
-    std::vector<Gray> out;
+void Picture::addColor(const ColorLine &c) {
+    if (c.line <= 0 || (c.flags & kColorWeak) || c.uv.empty() || bool(c.flags & kLineNtsc) != ntsc_) return;
+    const int row = rowOf(c.line, ntsc_ ? kNtsc : kPal);
+    if (row < 0 || row >= int(uv_.size())) return;
+    uv_[size_t(row)] = c.uv;
+    colorFor_ = kColorHold;
+}
+
+// La imagen que se acaba: las filas que nunca llegaron, como la de encima (o la de debajo); con color, pintada
+Image Picture::finish() {
+    Image g = cur_;
+    for (int r = 0; r < g.height; ++r)
+        if (!written_[size_t(r)]) {
+            const int from = r > 0 ? r - 1 : 1;
+            const auto src = g.px.begin() + ptrdiff_t(from) * g.width;
+            std::copy_n(src, g.width, g.px.begin() + ptrdiff_t(r) * g.width);
+        }
+    if (colorFor_ > 0) {
+        colorFor_--;
+        paint(g);
+    }
+    return g;
+}
+
+namespace {
+
+// El color de cada fila: el suyo o, sin el, entre los de encima y debajo (antes de la primera o tras la ultima, como
+// ella), suavizado en vertical. n valores U/V por fila; filas sin n valores: sin color propio
+std::vector<float> rowColors(const std::vector<std::vector<int8_t>> &uv, size_t n) {
+    const int h = int(uv.size());
+    std::vector<float> rows(size_t(h) * n);
+    int prev = -1;
+    for (int r = 0; r <= h; ++r) {
+        if (r < h && uv[size_t(r)].size() != n) continue;
+        const int from = prev < 0 ? r : prev, to = r < h ? r : prev;
+        for (int k = prev + 1; k < std::min(r + 1, h); ++k)
+            for (size_t j = 0; j < n; ++j) {
+                const float t = to == from ? 0.f : float(k - from) / float(to - from);
+                rows[size_t(k) * n + j] = (1 - t) * uv[size_t(from)][j] + t * uv[size_t(to)][j];
+            }
+        prev = r;
+    }
+    std::vector<float> smooth(rows.size());
+    for (int r = 0; r < h; ++r) {
+        const int a = std::max(0, r - kColorRows / 2), b = std::min(h - 1, r + kColorRows / 2);
+        for (size_t j = 0; j < n; ++j) {
+            float sum = 0;
+            for (int k = a; k <= b; ++k) sum += rows[size_t(k) * n + j];
+            smooth[size_t(r) * n + j] = sum / float(b - a + 1);
+        }
+    }
+    return smooth;
+}
+
+// Una fila a R G B: sus U/V (seg pares) estirados a lo ancho y con el brillo (Y'UV, como en el PAL:
+// B = Y + U/0,493, R = Y + V/0,877)
+void rgbRow(const uint8_t *y, const float *uv, int seg, int width, uint8_t *out) {
+    for (int x = 0; x < width; ++x) {
+        const float pos = std::clamp((x + 0.5f) * seg / width - 0.5f, 0.f, float(seg - 1));
+        const int i = std::min(int(pos), std::max(seg - 2, 0)), i2 = std::min(i + 1, seg - 1);
+        const float t = pos - float(i);
+        const float u = ((1 - t) * uv[2 * i] + t * uv[2 * i2]) / (kWhite - kBlank);
+        const float v = ((1 - t) * uv[2 * i + 1] + t * uv[2 * i2 + 1]) / (kWhite - kBlank);
+        const float luma = y[x] / 255.f;
+        const float red = luma + v / 0.877f, blue = luma + u / 0.493f;
+        const float green = (luma - 0.299f * red - 0.114f * blue) / 0.587f;
+        for (const float ch : {red, green, blue}) *out++ = uint8_t(std::clamp(ch * 255.f + 0.5f, 0.f, 255.f));
+    }
+}
+
+}  // namespace
+
+void Picture::paint(Image &img) const {
+    size_t n = 0;  // valores U/V por fila (2 x cseg): los de la ultima fila con color
+    for (const auto &uv : uv_)
+        if (!uv.empty()) n = uv.size();
+    if (n < 2) return;
+    const std::vector<float> rows = rowColors(uv_, n);
+    img.rgb.resize(size_t(img.width) * img.height * 3);
+    for (int r = 0; r < img.height; ++r)
+        rgbRow(&img.px[size_t(r) * img.width], &rows[size_t(r) * n], int(n / 2), img.width,
+               &img.rgb[size_t(r) * img.width * 3]);
+}
+
+std::vector<Image> Picture::add(const VideoFrame &frame) {
+    std::vector<Image> out;
     for (const VideoLine &l : frame.lines) {
         if (l.line <= 0 || l.px.empty()) continue;
         const bool ntsc = l.flags & kLineNtsc;
         if (ntsc != ntsc_ || int(l.px.size()) != cur_.width) start(int(l.px.size()), ntsc);
-        if (l.line < last_ && any_) {  // la numeracion vuelve a empezar: imagen completa
-            Gray g = cur_;
-            for (int r = 0; r < g.height; ++r)  // las filas que nunca llegaron, como la de encima (o la de debajo)
-                if (!written_[size_t(r)]) {
-                    const int from = r > 0 ? r - 1 : 1;
-                    const auto src = g.px.begin() + ptrdiff_t(from) * g.width;
-                    std::copy_n(src, g.width, g.px.begin() + ptrdiff_t(r) * g.width);
-                }
-            out.push_back(std::move(g));
-        }
+        if (l.line < last_ && any_) out.push_back(finish());  // la numeracion vuelve a empezar: imagen completa
         last_ = l.line;
         const int row = rowOf(l.line, ntsc ? kNtsc : kPal);
         if (row < 0) continue;
         std::transform(l.px.begin(), l.px.end(), cur_.px.begin() + ptrdiff_t(row) * cur_.width, luma);
         written_[size_t(row)] = any_ = true;
     }
+    for (const ColorLine &c : frame.color) addColor(c);
     return out;
 }
 

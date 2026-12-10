@@ -123,6 +123,7 @@ void C5Backend::answered(const QString &reply) {
                                  "install it: %2")
                                   .arg(link_->portName(), c5FirmwareUrl()));
         video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));
+        color_ = conn_.caps.split(' ').contains(QStringLiteral("VFMCOLOR"));
         return ask(Step::Gain);
     case Step::Gain:
         if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
@@ -252,7 +253,7 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     link_->write(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
-    link_->write(QByteArray::fromStdString(c5::videoCommand()) + '\n');
+    link_->write(QByteArray::fromStdString(c5::videoCommand(color_)) + '\n');
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
 }
@@ -371,14 +372,16 @@ void C5Backend::videoArrived(const QByteArray &data) {
     if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
 }
 
-// En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888
-void C5Backend::showPicture(const c5::Gray &g) {
+// En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888; en color si llega
+void C5Backend::showPicture(const c5::Image &g) {
     if (!watch_.since.isValid()) watch_.since.start();
     else ++watch_.pictures;  // las que llegan desde la primera: imagenes por segundo
     const bool tap = tapActive();
     if (!tap && !reserveFrame()) return;
-    const QImage gray(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8);
-    const QImage img = gray.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+    const QImage small = g.rgb.empty()
+                             ? QImage(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8)
+                             : QImage(g.rgb.data(), g.width, g.height, g.width * 3, QImage::Format_RGB888);
+    const QImage img = small.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                            .convertToFormat(QImage::Format_RGBX8888);
     const qint64 ns = nowNs();
     if (tap) {
