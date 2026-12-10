@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QThreadPool>
 
+#include <functional>
 #include <vector>
 
 class QAction;
@@ -32,6 +33,7 @@ class ElrsAnalyzer;
 class QJsonObject;
 class VideoWidget;
 class VideoRecorder;
+class ReceiverPicker;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -79,6 +81,8 @@ private:
     QWidget *buildDevBox();
     void setupVideo();
     void connectBackend(Backend *backend);
+    void connectRequests();
+    void toVideo(const std::function<void(Backend *)> &order);  // una orden a la radio del video (en su hilo)
     void connectControls();
     void showSection(Section s);
     void startPendingVideo();
@@ -141,12 +145,26 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
-    Backend *c5_;  // el ESP32-C5 de los analizadores (si esta enchufado); nullptr en la demo
-    // la radio del video: el RTL8812BU; sin el, el C5 (receivers.h)
-    Backend *videoBackend() const { return backend_ ? backend_ : c5_; }
-    receivers::Receiver videoRadio() const {
-        return backend_ ? receivers::Receiver::Rtl8812bu : receivers::Receiver::Esp32c5;
-    }
+    Backend *c5_;  // el ESP32-C5 (si esta enchufado); nullptr en la demo
+    // Cada radio, como la ve la ventana: abierta o no, su ultimo estado y por que no se abrio
+    struct Radio {
+        receivers::RadioState state = receivers::RadioState::Closed;
+        RadioStatus status;
+        QString error;
+    };
+    Radio rtl_, c5r_;
+    Radio &radio(const Backend *b) { return b == c5_ ? c5r_ : rtl_; }
+    receivers::RadioState stateOf(receivers::Receiver r) const;
+    // la radio del video (receivers::videoOn): sus ordenes, su imagen y su estado; de la otra, solo sus avisos
+    receivers::Receiver videoOn_ = receivers::Receiver::Rtl8812bu;
+    Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? c5_ : backend_; }
+    receivers::Receiver videoRadio() const { return videoOn_; }
+    bool rtlVideo() const { return videoOn_ == receivers::Receiver::Rtl8812bu; }
+    ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
+    void radioOpened(Backend *b, bool ok, const QString &err);
+    void radioLost(Backend *b, const QString &msg);
+    bool chooseVideoRadio();     // cambia a la radio que toca, si es otra (true)
+    void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;
     QPushButton *alertBtn_;
@@ -186,7 +204,6 @@ private:
     void analyzerRunning(QObject *who, bool on);
     // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
     std::vector<receivers::Request> runningBesides(const QObject *who) const;
-    void connectEsp32c5();
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra

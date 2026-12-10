@@ -68,6 +68,15 @@ struct Search {
 
 }  // namespace
 
+Receiver videoOn(RadioState rtl, RadioState c5, Prefer prefer) {
+    const auto up = [](RadioState s) { return s == RadioState::Open || s == RadioState::Opening; };
+    if (prefer == Prefer::Esp32c5 && up(c5)) return Receiver::Esp32c5;
+    if (prefer == Prefer::Rtl8812bu && up(rtl)) return Receiver::Rtl8812bu;
+    if (up(rtl)) return Receiver::Rtl8812bu;
+    if (up(c5)) return Receiver::Esp32c5;
+    return rtl == RadioState::None ? Receiver::Esp32c5 : Receiver::Rtl8812bu;
+}
+
 bool canDo(Receiver r, Task t) {
     if (r == Receiver::Rtl8812bu) return true;
     return r == Receiver::Esp32c5 && t != Task::Analyzer24;

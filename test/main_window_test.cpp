@@ -54,7 +54,7 @@ public:
     void setScanChannels(const QVector<double> &) override {}
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
-    void stop() override {}
+    void stop() override { videoStops++; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
         surveys++;
@@ -73,6 +73,7 @@ public:
     }
     QVector<double> watched, watchedHdz;
     int scans = 0;
+    int videoStops = 0;
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
@@ -482,6 +483,66 @@ void c5Video() {
     QCoreApplication::processEvents();
     check(c5.stops == 1 && !channels->isRunning(), "C5: Parar desde Video para el analizador del C5");
 }
+
+// Con el RTL y un C5: el video, con la radio elegida (Auto: el RTL; si no abre, el C5). Se elige en Video
+void videoReceiver() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, &c5);
+    w.show();
+    go(w, "nav:video");
+    auto *box = drive::find<QWidget>(&w, "videoReceiver");
+    auto *combo = drive::find<QComboBox>(box, "receiver");
+    auto *video = w.findChild<VideoWidget *>();
+    // el RTL no esta enchufado: el video, con el C5, sin dialogo de error
+    drive::find<QPushButton>(&w, "connect")->click();
+    emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
+    c5.connectAdapter();
+    QCoreApplication::processEvents();
+    check(w.findChildren<QMessageBox *>().isEmpty(), "sin RTL y con C5: sin dialogo de error del adaptador");
+    check(video->placeholder().contains(QLatin1String("ESP32-C5")), "sin RTL enchufado: el video, con el C5");
+    check(!box->isVisible(), "solo el C5 abierto: no se elige la radio del video");
+    drive::find<QPushButton>(&w, "scan")->click();
+    check(c5.scans == 1 && rtl.scans == 0, "sin RTL: Escanear, con el C5");
+    // se abre el RTL: en Auto, el video pasa a el
+    rtl.connectAdapter();
+    check(box->isVisible(), "con los dos abiertos: se elige la radio del video");
+    check(video->placeholder().contains(QLatin1String("Adapter")), "Auto con los dos: el video, con el RTL");
+    // elegir el C5: tocar un piloto lo ve con el
+    combo->setCurrentIndex(combo->findText(QStringLiteral("ESP32-C5")));
+    check(appSettings().value("video/receiver").toInt() == int(receivers::Prefer::Esp32c5),
+          "la radio del video se guarda");
+    Pilot p;
+    p.freqMHz = 5658;
+    p.snrDb = 30;
+    emit c5.pilotsChanged({p});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    if (list->count() == 1) emit list->itemClicked(list->item(0));
+    check(c5.watched == QVector<double>{5658} && rtl.watched.isEmpty(), "forzado al C5: un piloto se ve con el C5");
+    RadioStatus st;
+    st.open = true;
+    st.mode = QStringLiteral("watch");
+    st.watchMHz = 5658;
+    emit c5.statusChanged(st);
+    QImage img(720, 576, QImage::Format_RGBX8888);
+    img.fill(Qt::white);
+    emit rtl.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(!video->hasLiveFrame(), "viendo con el C5: lo que mande el RTL no se pinta");
+    emit c5.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(video->hasLiveFrame(), "viendo con el C5: su imagen se ve");
+    // el analizador de 5,8 mide con el RTL y el video del C5 sigue
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::start(*channels);
+    check(rtl.surveys == 1 && c5.surveys == 0 && !drive::find<QWidget>(&w, "busy")->isVisible(),
+          "video con el C5: el analisis, con el RTL, y el video sigue");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    // volver a Auto: el C5 deja de ver y el video pasa al RTL
+    combo->setCurrentIndex(0);
+    check(c5.videoStops == 1 && video->placeholder().contains(QLatin1String("Adapter")),
+          "de vuelta a Auto: el C5 para y el video, con el RTL");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -863,6 +924,7 @@ int main(int argc, char **argv) {
     rtlAndC5();
     c5Only();
     c5Video();
+    videoReceiver();
     firmwareHelp();
     smallScreen();
     touchScroll();

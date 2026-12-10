@@ -351,7 +351,9 @@ With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog
 (experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
 the USB cannot carry all the lines), at about 25 pictures per second. Enough to recognise a channel and a quad, not to
 fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a time: starting the
-analyzer stops the video.
+analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
+connected, *Receiver* in Video chooses (watching with the board, the 5.8 GHz analyzer measures with the adapter
+without stopping the video).
 
 The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), measures with the board from
 the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG adapter

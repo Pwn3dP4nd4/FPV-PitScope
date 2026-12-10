@@ -109,6 +109,24 @@ void starting() {
     check(startOn(Connected{}, a58, {}) == None, "nada conectado: no empieza");
     check(startOn(Connected{false, 1}, a58, {video}) == C5, "solo C5 viendo video: el analisis se lo queda");
 }
+
+// La radio del video: la elegida si esta (o se esta abriendo); en Auto, el RTL (color, resolucion completa)
+void videoRadio() {
+    using S = RadioState;
+    check(videoOn(S::Open, S::Open, Prefer::Auto) == Rtl, "video en Auto con los dos: el RTL");
+    check(videoOn(S::Opening, S::Open, Prefer::Auto) == Rtl, "Auto: con el RTL abriendose, se le espera");
+    check(videoOn(S::Closed, S::Open, Prefer::Auto) == C5, "Auto: sin el RTL abierto, el C5");
+    check(videoOn(S::Closed, S::Opening, Prefer::Auto) == C5, "Auto: el RTL no abre y el C5 se abre: el C5");
+    check(videoOn(S::Open, S::Open, Prefer::Esp32c5) == C5, "forzado al C5: el C5");
+    check(videoOn(S::Open, S::Opening, Prefer::Esp32c5) == C5, "forzado al C5 abriendose: se le espera");
+    check(videoOn(S::Open, S::Closed, Prefer::Esp32c5) == Rtl, "forzado al C5 sin C5: el RTL");
+    check(videoOn(S::Closed, S::Open, Prefer::Rtl8812bu) == C5, "forzado al RTL sin RTL: el C5");
+    check(videoOn(S::Closed, S::Closed, Prefer::Auto) == Rtl, "nada abierto: el RTL");
+    check(videoOn(S::None, S::Closed, Prefer::Auto) == C5, "sin RTL (la web): el C5");
+    check(videoOn(S::Closed, S::None, Prefer::Esp32c5) == Rtl, "sin C5 (la demo): el RTL");
+    const Connected both{true, 1};
+    check(startOn(both, a58, {keeping(video, C5)}) == Rtl, "viendo video con el C5: el analisis, con el RTL");
+}
 }  // namespace
 
 int main() {
@@ -120,6 +138,7 @@ int main() {
     prefer();
     shots();
     starting();
+    videoRadio();
     std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
     return failures ? 1 : 0;
 }
