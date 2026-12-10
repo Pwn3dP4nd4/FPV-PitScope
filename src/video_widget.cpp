@@ -76,6 +76,22 @@ QImage VideoWidget::snapshot() const {
 
 void VideoWidget::mouseDoubleClickEvent(QMouseEvent *) { emit doubleClicked(); }
 
+void VideoWidget::setCornerWidget(QWidget *w) {
+    corner_ = w;
+    w->setParent(this);
+    placeCorner();
+}
+
+void VideoWidget::resizeEvent(QResizeEvent *) { placeCorner(); }
+
+void VideoWidget::placeCorner() {
+    if (!corner_) return;
+    constexpr int kMargin = 8;
+    corner_->adjustSize();
+    corner_->move(width() - corner_->width() - kMargin, height() - corner_->height() - kMargin);
+    corner_->raise();
+}
+
 void VideoWidget::paintEvent(QPaintEvent *) {
     const qint64 t0 = perf_now_ns();
     QPainter p(this);

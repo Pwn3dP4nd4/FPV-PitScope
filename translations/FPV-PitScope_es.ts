@@ -1321,20 +1321,12 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>Muestreo</translation>
     </message>
     <message>
-        <source>Picture</source>
-        <translation>Imagen</translation>
-    </message>
-    <message>
         <source>Sharp</source>
         <translation>Nítida</translation>
     </message>
     <message>
         <source>Smooth</source>
         <translation>Fluida</translation>
-    </message>
-    <message>
-        <source>ESP32-C5 video. Sharp: more detail (the OSD can be read), but each line is refreshed every other picture. Smooth: every line, less detail.</source>
-        <translation>Vídeo del ESP32-C5. Nítida: más detalle (se lee el OSD), pero cada línea se renueva una imagen de cada dos. Fluida: todas las líneas, con menos detalle.</translation>
     </message>
     <message>
         <source>Gain</source>
@@ -1515,6 +1507,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>Connect adapter</source>
         <translation>Conectar adaptador</translation>
+    </message>
+    <message>
+        <source>Picture: Sharp has more detail (the OSD can be read), but each line is refreshed every other picture; Smooth has every line, with less detail.</source>
+        <translation>Imagen: Nítida tiene más detalle (se lee el OSD), pero cada línea se renueva una imagen de cada dos; Fluida tiene todas las líneas, con menos detalle.</translation>
     </message>
     <message>
         <source>Connecting to the adapter...</source>

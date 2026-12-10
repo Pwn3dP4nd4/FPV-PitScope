@@ -227,7 +227,8 @@ void severalC5() {
           "varias C5: queda una sola: el analisis se la queda (sin video)");
 }
 
-// Viendo con un C5: la imagen nitida (por defecto) o fluida, guardada; con el RTL no sale
+// Viendo con un C5: el engranaje sobre la imagen (como el de YouTube) elige nitida (por defecto) o fluida, guardada;
+// con el RTL no sale
 void c5Picture() {
     {
         FakeBackend rtl;
@@ -235,22 +236,27 @@ void c5Picture() {
         w.show();
         go(w, "nav:video");
         rtl.connectAdapter();
-        check(!drive::find<QComboBox>(&w, "c5Picture")->isVisible(), "solo el RTL: no se elige la imagen del C5");
+        check(!drive::find<QToolButton>(&w, "videoSettings")->isVisible(), "solo el RTL: sin engranaje en la imagen");
     }
     appSettings().remove("video/c5Sharp");
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
     w.show();
     go(w, "nav:video");
-    auto *picture = drive::find<QComboBox>(&w, "c5Picture");
+    auto *gear = drive::find<QToolButton>(&w, "videoSettings");
     drive::find<QPushButton>(&w, "connect")->click();
     c5.connectAdapter();
-    check(picture->isVisible() && picture->currentData().toBool(), "viendo con el C5: se elige la imagen, nitida");
+    auto *sharp = drive::find<QAction>(&w, "c5Sharp");
+    auto *smooth = drive::find<QAction>(&w, "c5Smooth");
+    check(gear->isVisible() && gear->parentWidget() == w.findChild<VideoWidget *>(),
+          "viendo con el C5: el engranaje, sobre la imagen");
+    check(sharp->isChecked() && !smooth->isChecked() && gear->menu()->actions().contains(sharp),
+          "en su menu, nitida (por defecto)");
     check(c5.sharp == 1, "al abrir, la imagen elegida va a la placa (nitida)");
-    const int smooth = picture->findData(false);
-    picture->setCurrentIndex(smooth);
-    emit picture->activated(smooth);
+    smooth->trigger();
+    check(smooth->isChecked() && !sharp->isChecked(), "fluida: marcada (una sola)");
     check(c5.sharp == 0 && !appSettings().value("video/c5Sharp").toBool(), "fluida: a la placa, y se guarda");
+    check(!w.findChild<QComboBox *>(QStringLiteral("c5Picture")), "ya no hay desplegable en el lateral");
     appSettings().remove("video/c5Sharp");
 }
 

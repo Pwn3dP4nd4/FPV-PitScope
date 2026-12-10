@@ -168,11 +168,10 @@ private:
     Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? videoC5_ : backend_; }
     bool rtlVideo() const { return videoOn_ == receivers::Receiver::Rtl8812bu; }
     ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
-    // viendo con un C5: la imagen nitida o fluida (Backend::setSharpVideo), en el .ini
-    QWidget *c5PictureBox_ = nullptr;
-    QLabel *c5PictureLabel_ = nullptr;
-    QComboBox *c5Picture_ = nullptr;
-    QWidget *buildC5Picture();
+    // viendo con un C5: el engranaje sobre la imagen, nitida o fluida (Backend::setSharpVideo), en el .ini
+    QToolButton *videoSettings_ = nullptr;
+    QAction *c5Sharp_ = nullptr, *c5Smooth_ = nullptr;
+    void buildVideoSettings();
     void radioOpened(Backend *b, bool ok, const QString &err);
     void radioLost(Backend *b, const QString &msg);
     bool chooseVideoRadio();     // cambia a la radio que toca, si es otra (true)

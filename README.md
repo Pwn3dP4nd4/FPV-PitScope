@@ -352,10 +352,11 @@ With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog
 (experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
 the USB cannot carry all the lines), at about 25-30 pictures per second. With ESPsoup 0.7.1 (`VFMCOLOR`) it is in
 **colour**: the board works out a coarse colour on some lines of each picture (16 values per line) and the app fills
-in the rest, with 40 pixels per line so that the colour fits through the USB too. *Picture* in Video chooses
-**Sharp** (the default: 96 pixels per line, the OSD can be read, but only half of the lines fit, so each line is
-refreshed every other picture) or **Smooth** (every line, 40-48 pixels). Enough to recognise a channel and a quad, not
-to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a time: starting the
+in the rest, with 40 pixels per line so that the colour fits through the USB too. The gear on the picture (as on
+YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read, but only half of the lines fit, so
+each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels). Enough to recognise a channel
+and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
+time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
 connected, *Receiver* in Video chooses (watching with the board, the 5.8 GHz analyzer measures with the adapter
 without stopping the video).
