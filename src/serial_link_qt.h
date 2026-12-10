@@ -3,7 +3,8 @@
 
 class QSerialPort;
 
-// SerialLink con Qt SerialPort (escritorio): la placa es el ultimo puerto con el VID de Espressif
+// SerialLink con Qt SerialPort (escritorio): la placa es el ultimo puerto con el VID de Espressif que no haya abierto
+// otro QtSerialLink (freeBoard): con varias placas, un enlace (y un C5Backend) por placa
 class QtSerialLink : public SerialLink {
     Q_OBJECT
 public:
@@ -17,6 +18,8 @@ public:
     QByteArray readAll() override;
 
 private:
+    void release();  // deja libre el puerto apartado
     // se crea al abrir, en el hilo de quien lo usa (C5Backend vive en el suyo), no en el constructor
     QSerialPort *port_ = nullptr;
+    QString claimed_;  // el puerto que tiene apartado (ningun otro enlace lo abre) hasta close()
 };

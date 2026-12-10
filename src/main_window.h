@@ -2,12 +2,15 @@
 #include "backend.h"
 #include "nav_bar.h"
 #include "receivers.h"
+#include "survey_link.h"
 #include <QDateTime>
+#include <QHash>
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QStringList>
 #include <QThreadPool>
 
+#include <functional>
 #include <vector>
 
 class QAction;
@@ -32,13 +35,15 @@ class ElrsAnalyzer;
 class QJsonObject;
 class VideoWidget;
 class VideoRecorder;
+class ReceiverPicker;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 (se busca al conectar; en la demo, ninguno).
-    // Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda el analizador de 5,8 GHz
-    explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
+    // backend: el RTL8812BU (o la demo); c5s: un C5Backend por cada placa ESP32-C5 que pueda haber (se buscan al
+    // conectar; en la demo, ninguno). Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda
+    // el analizador de 5,8 GHz
+    explicit MainWindow(Backend *backend, const QList<Backend *> &c5s = {}, QWidget *parent = nullptr);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
     // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
@@ -79,6 +84,8 @@ private:
     QWidget *buildDevBox();
     void setupVideo();
     void connectBackend(Backend *backend);
+    void connectRequests();
+    void toVideo(const std::function<void(Backend *)> &order);  // una orden a la radio del video (en su hilo)
     void connectControls();
     void showSection(Section s);
     void startPendingVideo();
@@ -141,12 +148,30 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
-    Backend *c5_;  // el ESP32-C5 de los analizadores (si esta enchufado); nullptr en la demo
-    // la radio del video: el RTL8812BU; sin el, el C5 (receivers.h)
-    Backend *videoBackend() const { return backend_ ? backend_ : c5_; }
-    receivers::Receiver videoRadio() const {
-        return backend_ ? receivers::Receiver::Rtl8812bu : receivers::Receiver::Esp32c5;
-    }
+    QList<Backend *> c5s_;  // las placas ESP32-C5 (abiertas las que esten enchufadas); ninguna en la demo
+    // Cada radio, como la ve la ventana: abierta o no, su ultimo estado y por que no se abrio
+    struct Radio {
+        receivers::RadioState state = receivers::RadioState::Closed;
+        RadioStatus status;
+        QString error;
+    };
+    QHash<const Backend *, Radio> radios_;  // cada radio, como la ve la ventana
+    Radio &radio(const Backend *b) { return radios_[b]; }
+    receivers::RadioState rtlState() const;
+    receivers::RadioState c5State() const;  // la mejor de las placas: abierta, abriendose, cerrada (None: ninguna)
+    Backend *videoBoard() const;            // la placa C5 para el video (receivers::pickBoard)
+    void resetRadios(bool opening);         // todas cerradas, o abriendose (al conectar)
+    // la radio del video (receivers::videoOn; si es un C5, la placa en videoC5_): sus ordenes, su imagen y su estado;
+    // de las demas, solo sus avisos
+    receivers::Receiver videoOn_ = receivers::Receiver::Rtl8812bu;
+    Backend *videoC5_ = nullptr;
+    Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? videoC5_ : backend_; }
+    bool rtlVideo() const { return videoOn_ == receivers::Receiver::Rtl8812bu; }
+    ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
+    void radioOpened(Backend *b, bool ok, const QString &err);
+    void radioLost(Backend *b, const QString &msg);
+    bool chooseVideoRadio();     // cambia a la radio que toca, si es otra (true)
+    void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;
     QPushButton *alertBtn_;
@@ -185,8 +210,7 @@ private:
     // uno de los dos analizadores ha empezado o parado: el otro deja el barrido; sin video mientras alguno barre
     void analyzerRunning(QObject *who, bool on);
     // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
-    std::vector<receivers::Request> runningBesides(const QObject *who) const;
-    void connectEsp32c5();
+    SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra

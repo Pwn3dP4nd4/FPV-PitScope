@@ -2544,6 +2544,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Automático</translation>
     </message>
     <message>
+        <source>Which radio shows the video. Auto: the RTL8812BU adapter (colour, full resolution), otherwise the ESP32-C5 (black and white, 48 pixels per line).</source>
+        <translation>Con qué radio se ve el vídeo. Automático: el adaptador RTL8812BU (en color y a resolución completa); si no, el ESP32-C5 (en blanco y negro, de 48 píxeles por línea).</translation>
+    </message>
+    <message>
         <source>Which radio measures. Auto: the RTL8812BU adapter if it is free (it listens longer and recognises digital video), otherwise the ESP32-C5. An analysis keeps its radio until it stops.</source>
         <translation>Con qué radio se mide. Automático: el adaptador RTL8812BU si está libre (escucha más tiempo y reconoce el vídeo digital); si no, el ESP32-C5. Un análisis sigue con su radio hasta que se para.</translation>
     </message>

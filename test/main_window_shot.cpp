@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
     th.start();
     int rc = 0;
     {
-        MainWindow w(c5Only ? nullptr : backend, c5Only ? backend : nullptr);
+        MainWindow w(c5Only ? nullptr : backend, c5Only ? QList<Backend *>{backend} : QList<Backend *>{});
         w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen (800x800) se abre maximizada
         w.resize(size);
         w.show();

@@ -47,7 +47,7 @@ En cada cambio: **primero que funcione, luego dejarlo bien, y seguir la práctic
 
 - **Commits pequeños y en orden**, uno por cambio que se pueda comprobar solo. Mensaje en español:
   título corto, y en el cuerpo *Por que*, *Que* y *Como se ha probado*.
-- **Pruebas con hardware (adaptador o VTX): avisar antes y esperar confirmación.** Nunca lanzar `radio_live` ni la app
+- **Pruebas con hardware (adaptador o VTX): avisar antes y esperar confirmación.** Nunca lanzar `radio_live`, `c5_live` ni la app
   con el adaptador sin preguntar. Sin hardware se prueba con `radio_sim` y grabaciones sintéticas.
 - **No ejecutar la app real para comprobar algo**: escribe en el `.ini` y el log del usuario. Usar las capturas de
   `test/` (cada una con su propio `.ini` temporal).

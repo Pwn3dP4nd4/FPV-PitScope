@@ -436,6 +436,16 @@ if(WIN32)
   target_link_options(c5_backend_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# c5_live: el video del ESP32-C5 de verdad, sin ventana (solo la placa): c5_live DIR [--watch MHz] [--seconds N]
+if(TARGET Qt6::SerialPort)
+  add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
+                 src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h src/c5_sweep.cpp src/c5_video.cpp
+                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp)
+  target_include_directories(c5_live PRIVATE src)
+  target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort kepyur_dsp)
+  target_compile_options(c5_live PRIVATE -Wall -Wextra)
+endif()
+
 # Analizador de 2,4 GHz para ELRS con espectros sinteticos: cmake --build <dir> --target elrs_advisor_test
 add_executable(elrs_advisor_test EXCLUDE_FROM_ALL test/elrs_advisor_test.cpp src/elrs_advisor.cpp)
 target_include_directories(elrs_advisor_test PRIVATE src)

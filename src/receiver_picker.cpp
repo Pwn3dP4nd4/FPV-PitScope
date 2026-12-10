@@ -64,8 +64,12 @@ void ReceiverPicker::changeEvent(QEvent *e) {
 void ReceiverPicker::retranslate() {
     label_->setText(tr("Receiver"));
     combo_->setItemText(0, tr("Auto"));
-    QString tip = tr("Which radio measures. Auto: the RTL8812BU adapter if it is free (it listens longer and "
-                     "recognises digital video), otherwise the ESP32-C5. An analysis keeps its radio until it stops.");
+    QString tip = task_ == receivers::Task::Video
+                      ? tr("Which radio shows the video. Auto: the RTL8812BU adapter (colour, full resolution), "
+                           "otherwise the ESP32-C5 (black and white, 48 pixels per line).")
+                      : tr("Which radio measures. Auto: the RTL8812BU adapter if it is free (it listens longer and "
+                           "recognises digital video), otherwise the ESP32-C5. An analysis keeps its radio until it "
+                           "stops.");
     if (!receivers::canDo(Receiver::Esp32c5, task_))
         tip += QStringLiteral("\n") + tr("The ESP32-C5 cannot do this analyzer yet: it reads the 2.4 GHz band "
                                          "differently from the adapter.");

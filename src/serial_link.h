@@ -2,6 +2,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 // El puerto serie de un ESP32-C5 (ESPsoup) para C5Backend (src/c5_backend.h): escribir, leer lo que llega y saber
 // si se ha desenchufado. Lo que cambia por plataforma va detras: QSerialPort en el escritorio
@@ -9,6 +10,14 @@
 
 // USB Serial/JTAG nativo de los ESP32: el puerto se busca por el
 constexpr quint16 kEspressifVid = 0x303a;
+
+// Con varias placas, cada enlace abre una: la ultima de los puertos de Espressif (como con una sola) que no tenga
+// abierta otro (taken). Vacio: no queda ninguna libre
+inline QString freeBoard(const QStringList &ports, const QStringList &taken) {
+    for (auto it = ports.crbegin(); it != ports.crend(); ++it)
+        if (!taken.contains(*it)) return *it;
+    return {};
+}
 
 class SerialLink : public QObject {
     Q_OBJECT

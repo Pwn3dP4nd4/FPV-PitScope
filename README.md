@@ -341,7 +341,8 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 
 The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
 the web version, and the desktop app uses it too if it is plugged in when connecting, next to the adapter (each
-analyzer then lets you choose the receiver). Any ESP32-C5 board
+analyzer then lets you choose the receiver). On the desktop up to four boards can be plugged in at once, and each
+task takes a different one (for example, the video with one and the 5.8 GHz analyzer with another). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
 the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.com/pit711/espsoup-firmware)
 (GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
@@ -351,7 +352,9 @@ With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog
 (experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
 the USB cannot carry all the lines), at about 25 pictures per second. Enough to recognise a channel and a quad, not to
 fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a time: starting the
-analyzer stops the video.
+analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
+connected, *Receiver* in Video chooses (watching with the board, the 5.8 GHz analyzer measures with the adapter
+without stopping the video).
 
 The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), measures with the board from
 the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG adapter

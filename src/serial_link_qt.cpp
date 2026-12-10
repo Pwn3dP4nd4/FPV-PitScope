@@ -1,7 +1,14 @@
 #include "serial_link_qt.h"
 
+#include <QMutex>
 #include <QSerialPort>
 #include <QSerialPortInfo>
+
+namespace {
+// Los puertos que tiene abiertos algun QtSerialLink, de todos los hilos (cada C5Backend va en el suyo)
+QMutex takenMutex;
+QStringList taken;
+}  // namespace
 
 void QtSerialLink::open() {
     if (!port_) {
@@ -11,21 +18,37 @@ void QtSerialLink::open() {
             if (e == QSerialPort::ResourceError) emit lost();  // desenchufado
         });
     }
-    QSerialPortInfo found;
+    QStringList ports;
     for (const auto &p : QSerialPortInfo::availablePorts())
-        if (p.hasVendorIdentifier() && p.vendorIdentifier() == kEspressifVid) found = p;
-    if (found.isNull()) {
+        if (p.hasVendorIdentifier() && p.vendorIdentifier() == kEspressifVid) ports << p.portName();
+    release();  // la de antes, si se abre otra vez sin cerrar
+    {
+        QMutexLocker lock(&takenMutex);
+        claimed_ = freeBoard(ports, taken);
+        if (!claimed_.isEmpty()) taken << claimed_;
+    }
+    if (claimed_.isEmpty()) {
         emit openFinished(Open::NotFound);
         return;
     }
-    port_->setPort(found);
-    emit openFinished(port_->open(QIODevice::ReadWrite) ? Open::Ok : Open::Failed);
+    port_->setPortName(claimed_);
+    const bool ok = port_->open(QIODevice::ReadWrite);
+    if (!ok) release();
+    emit openFinished(ok ? Open::Ok : Open::Failed);
 }
 
 void QtSerialLink::close() {
-    if (!isOpen()) return;
-    port_->waitForBytesWritten(200);
-    port_->close();
+    if (isOpen()) {
+        port_->waitForBytesWritten(200);
+        port_->close();
+    }
+    release();
+}
+
+void QtSerialLink::release() {
+    QMutexLocker lock(&takenMutex);
+    taken.removeAll(claimed_);
+    claimed_.clear();
 }
 
 bool QtSerialLink::isOpen() const { return port_ && port_->isOpen(); }

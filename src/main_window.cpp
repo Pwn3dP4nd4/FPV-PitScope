@@ -10,6 +10,7 @@
 #include "icons.h"
 #include "pilot_card.h"
 #include "pilot_delegate.h"
+#include "receiver_picker.h"
 #include "status_text.h"
 #include "theme.h"
 
@@ -105,8 +106,8 @@ protected:
 };
 }  // namespace
 
-MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
-    : QMainWindow(parent), backend_(backend), c5_(c5) {
+MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *parent)
+    : QMainWindow(parent), backend_(backend), c5s_(c5s) {
     setWindowTitle(backend && backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
@@ -128,8 +129,11 @@ MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
     showSection(Section::Channels);
 
-    if (videoBackend()) connectBackend(videoBackend());
-    connectEsp32c5();
+    videoOn_ = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
+    videoC5_ = c5s_.value(0);
+    if (backend_) connectBackend(backend_);
+    for (Backend *b : c5s_) connectBackend(b);
+    connectRequests();
     if (!backend_) hideRtlOnly();
     hidePlatformOnly();
     connectControls();
@@ -192,9 +196,9 @@ void MainWindow::buildPages() {
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
-    if (c5_) {
-        analyzer_->addEsp32c5(c5_);
-        elrs_->addEsp32c5(c5_);
+    for (Backend *c5 : c5s_) {
+        analyzer_->addEsp32c5(c5);
+        elrs_->addEsp32c5(c5);
     }
     auto *wheel = new WheelToPage(this);
     for (QWidget *w : {static_cast<QWidget *>(analyzer_), static_cast<QWidget *>(elrs_)}) {
@@ -230,8 +234,8 @@ QWidget *MainWindow::buildVideoPage() {
     busyStopBtn_->setObjectName(QStringLiteral("stopAnalysis"));
     connect(busyStopBtn_, &QPushButton::clicked, this, [this] {
         // el que mide con la radio del video (el que lo quita); el que mida con otra sigue
-        if (analyzer_->measuringOn() == videoRadio()) analyzer_->stop();
-        if (elrs_->measuringOn() == videoRadio()) elrs_->stop();
+        if (analyzer_->measuringWith() == videoBackend()) analyzer_->stop();
+        if (elrs_->measuringWith() == videoBackend()) elrs_->stop();
     });
     row->addWidget(busyText_, 1);
     row->addWidget(busyStopBtn_);
@@ -277,6 +281,11 @@ QWidget *MainWindow::buildSide() {
     scanBtn_->setObjectName(QStringLiteral("scan"));
     scanBtn_->setProperty("primary", true);  // la accion principal: resaltada en los temas propios (src/theme.cpp)
     left->addWidget(connectBtn_);
+    videoPick_ = new ReceiverPicker(receivers::Task::Video, "video/receiver");
+    videoPick_->setObjectName(QStringLiteral("videoReceiver"));
+    videoPick_->hide();  // con el RTL y un C5 abiertos (chooseVideoRadio)
+    connect(videoPick_, &ReceiverPicker::changed, this, [this] { chooseVideoRadio(); });
+    left->addWidget(videoPick_);
     auto *scanRow = new QHBoxLayout;
     scanRow->setSpacing(4);
     scanRow->addWidget(scanBtn_, 1);
@@ -361,31 +370,148 @@ void MainWindow::setupVideo() {
     });
 }
 
-// ordenes al backend (otro hilo: conexiones en cola) y lo que llega de el
-void MainWindow::connectBackend(Backend *backend) {
-    // GUI -> backend (otro hilo: conexiones en cola)
-    connect(this, &MainWindow::requestOpen, backend, &Backend::openDevice);
-    connect(this, &MainWindow::requestClose, backend, &Backend::closeDevice);
-    connect(this, &MainWindow::requestScan, backend, &Backend::startScan);
-    connect(this, &MainWindow::requestScanChannels, backend, &Backend::setScanChannels);
-    connect(this, &MainWindow::requestWatch, backend, &Backend::watch);
-    connect(this, &MainWindow::requestWatchHdzero, backend, &Backend::watchHdzero);
-    connect(this, &MainWindow::requestStop, backend, &Backend::stop);
-    connect(this, &MainWindow::requestWatchRate, backend, &Backend::setWatchRate);
-    connect(this, &MainWindow::requestGain, backend, &Backend::setGain);
-    connect(this, &MainWindow::requestRecord, backend, &Backend::record);
-    // backend -> GUI
-    connect(backend, &Backend::frameReady, this, [this](const QImage &img, qint64 producedNs) {
-        // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero si:
-        // sus imagenes llegan antes de que el estado (cada 250 ms) diga que engancha
-        if (!digitalWatch_ || lastStatus_.hdzero) video_->setFrame(img, producedNs);
-        videoBackend()->frameConsumed();
+// lo que llega de cada radio: de la del video, a la pagina Video; de la otra, sus avisos a la barra de estado
+void MainWindow::connectBackend(Backend *b) {
+    connect(this, &MainWindow::requestOpen, b, &Backend::openDevice);  // abrir y cerrar: todas
+    connect(this, &MainWindow::requestClose, b, &Backend::closeDevice);
+    connect(b, &Backend::frameReady, this, [this, b](const QImage &img, qint64 producedNs) {
+        // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero
+        // si: sus imagenes llegan antes de que el estado (cada 250 ms) diga que engancha
+        if (b == videoBackend() && (!digitalWatch_ || lastStatus_.hdzero)) video_->setFrame(img, producedNs);
+        b->frameConsumed();
     });
-    connect(backend, &Backend::opened, this, &MainWindow::onOpened);
-    connect(backend, &Backend::lost, this, &MainWindow::onLost);
-    connect(backend, &Backend::pilotsChanged, this, &MainWindow::onPilots);
-    connect(backend, &Backend::statusChanged, this, &MainWindow::onStatus);
-    connect(backend, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
+    connect(b, &Backend::opened, this, [this, b](bool ok, const QString &err) { radioOpened(b, ok, err); });
+    connect(b, &Backend::lost, this, [this, b](const QString &msg) { radioLost(b, msg); });
+    connect(b, &Backend::pilotsChanged, this, [this, b](const QVector<Pilot> &p) {
+        if (b == videoBackend()) onPilots(p);
+    });
+    connect(b, &Backend::statusChanged, this, [this, b](const RadioStatus &s) {
+        radio(b).status = s;
+        if (b == videoBackend()) onStatus(s);
+    });
+    connect(b, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
+}
+
+void MainWindow::toVideo(const std::function<void(Backend *)> &order) {
+    Backend *b = videoBackend();
+    if (b) QMetaObject::invokeMethod(b, [b, order] { order(b); });  // en el hilo de la radio
+}
+
+// las ordenes del video, a la radio del video (puede cambiar: chooseVideoRadio)
+void MainWindow::connectRequests() {
+    connect(this, &MainWindow::requestScan, this, [this] { toVideo([](Backend *b) { b->startScan(); }); });
+    connect(this, &MainWindow::requestScanChannels, this, [this](const QVector<double> &mhz) {
+        toVideo([mhz](Backend *b) { b->setScanChannels(mhz); });
+    });
+    connect(this, &MainWindow::requestWatch, this, [this](double mhz) {
+        toVideo([mhz](Backend *b) { b->watch(mhz); });
+    });
+    connect(this, &MainWindow::requestWatchHdzero, this, [this](double mhz) {
+        toVideo([mhz](Backend *b) { b->watchHdzero(mhz); });
+    });
+    connect(this, &MainWindow::requestStop, this, [this] { toVideo([](Backend *b) { b->stop(); }); });
+    connect(this, &MainWindow::requestWatchRate, this, [this](int sel) {
+        toVideo([sel](Backend *b) { b->setWatchRate(sel); });
+    });
+    connect(this, &MainWindow::requestGain, this, [this](double db) { toVideo([db](Backend *b) { b->setGain(db); }); });
+    connect(this, &MainWindow::requestRecord, this, [this](double seconds, const QString &prefix) {
+        toVideo([seconds, prefix](Backend *b) { b->record(seconds, prefix); });
+    });
+}
+
+receivers::RadioState MainWindow::rtlState() const {
+    return backend_ ? radios_.value(backend_).state : receivers::RadioState::None;
+}
+
+receivers::RadioState MainWindow::c5State() const {
+    using receivers::RadioState;
+    if (c5s_.isEmpty()) return RadioState::None;
+    RadioState best = RadioState::Closed;
+    for (const Backend *b : c5s_) best = std::max(best, radios_.value(b).state);  // en el orden del enum
+    return best;
+}
+
+// la placa del video: la de ahora mientras siga arriba y sin analizador; si no, otra (receivers::pickBoard). Sin
+// ninguna arriba, la de ahora (lo que se conecta)
+Backend *MainWindow::videoBoard() const {
+    using receivers::RadioState;
+    std::vector<receivers::Board> boards;
+    for (const Backend *b : c5s_) {
+        const RadioState s = radios_.value(b).state;
+        const bool busy = b == analyzer_->measuringWith() || b == elrs_->measuringWith();
+        boards.push_back({s == RadioState::Open || s == RadioState::Opening, busy});
+    }
+    const int i = receivers::pickBoard(boards, static_cast<int>(c5s_.indexOf(videoC5_)));
+    return i < 0 ? videoC5_ : c5s_[i];
+}
+
+void MainWindow::resetRadios(bool opening) {
+    for (Backend *b : c5s_ + QList<Backend *>{backend_}) {
+        if (!b) continue;
+        radios_[b] = Radio{};
+        if (opening) radios_[b].state = receivers::RadioState::Opening;
+    }
+}
+
+void MainWindow::radioOpened(Backend *b, bool ok, const QString &err) {
+    Radio &r = radio(b);
+    r.state = ok ? receivers::RadioState::Open : receivers::RadioState::Closed;
+    r.error = err;
+    if (!chooseVideoRadio() && b == videoBackend()) return onOpened(ok, err);
+    if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // la otra (sin placa C5: sin aviso)
+}
+
+void MainWindow::radioLost(Backend *b, const QString &msg) {
+    Radio &r = radio(b);
+    r.state = receivers::RadioState::Closed;
+    r.error = msg;
+    r.status = RadioStatus{};
+    if (b == videoBackend()) onLost(msg);
+    else statusBar()->showMessage(msg, 8000);
+    chooseVideoRadio();  // si queda otra abierta, el video sigue con ella
+}
+
+// La radio del video que toca (receivers::videoOn). Si es otra: la de antes deja de ver y la pagina pasa a la nueva,
+// con su estado (conectando, lista, error)
+bool MainWindow::chooseVideoRadio() {
+    using receivers::RadioState;
+    videoPick_->setVisible(rtlState() == RadioState::Open && c5State() == RadioState::Open);
+    const receivers::Receiver want = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
+    Backend *board = want == receivers::Receiver::Esp32c5 ? videoBoard() : videoC5_;
+    if (want == videoOn_ && board == videoC5_) return false;
+    if (dvr_->isRecording()) toggleVideoRecording();  // la grabacion es de la imagen de esa radio
+    const Radio &old = radio(videoBackend());
+    if (old.state == RadioState::Open &&
+        (old.status.mode == QLatin1String("watch") || old.status.mode == QLatin1String("scan")))
+        toVideo([](Backend *b) { b->stop(); });
+    videoOn_ = want;
+    videoC5_ = board;
+    video_->clear();
+    updateRadioControls();
+    const Radio &now = radio(videoBackend());
+    if (now.state == RadioState::Opening) {
+        opening_ = true;
+        open_ = false;
+        screen_ = Screen::Connecting;
+        updateConnectButton();
+        updatePlaceholder();
+    } else {
+        onOpened(now.state == RadioState::Open, now.error);
+    }
+    onStatus(now.status);
+    analyzerRunning(nullptr, false);  // el aviso de encima del video: si un analizador mide con esta
+    retranslate();
+    return true;
+}
+
+// lo que solo sirve viendo con el RTL8812BU: la velocidad de muestreo (el C5 va siempre a 20 MS/s), los canales del
+// escaneo (el C5 barre toda la banda) y grabar I/Q
+void MainWindow::updateRadioControls() {
+    const bool rtl = rtlVideo();
+    rateLabel_->setVisible(rtl);
+    rate_->setVisible(rtl);
+    scanCfgBtn_->setVisible(rtl);
+    recBtn_->setVisible(rtl && devMode_);
 }
 
 // los botones y la lista de pilotos
@@ -394,6 +520,7 @@ void MainWindow::connectControls() {
         if (opening_) return;
         if (open_) {
             emit requestClose();
+            resetRadios(false);
             open_ = false;
             video_->clear();
             list_->clear();
@@ -458,7 +585,7 @@ void MainWindow::buildMenus() {
     manualAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kRepoUrl))); });
     c5FirmwareAct_ = helpMenu_->addAction(QString(), this, [] { QDesktopServices::openUrl(QUrl(c5FirmwareUrl())); });
     c5FirmwareAct_->setObjectName(QStringLiteral("c5Firmware"));
-    c5FirmwareAct_->setVisible(c5_);  // sin el C5 (solo el RTL) no hace falta
+    c5FirmwareAct_->setVisible(!c5s_.isEmpty());  // sin el C5 (solo el RTL) no hace falta
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
 }
 
@@ -619,26 +746,22 @@ void MainWindow::buildLanguageMenu() {
 }
 
 // lo que esta en marcha aparte de ese analizador, de mas a menos prioridad: el otro, que no cambia de radio, y el video
-std::vector<receivers::Request> MainWindow::runningBesides(const QObject *who) const {
-    std::vector<receivers::Request> r;
+SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
+    SurveyLink::Others r;
+    const auto add = [&r](receivers::Task t, receivers::Receiver on, const Backend *radio) {
+        r.requests.push_back({t, receivers::Prefer::Auto, on});
+        r.radios.push_back(radio);
+    };
     if (who == elrs_ && analyzer_->isRunning())
-        r.push_back({receivers::Task::Analyzer58, receivers::Prefer::Auto, analyzer_->measuringOn()});
+        add(receivers::Task::Analyzer58, analyzer_->measuringOn(), analyzer_->measuringWith());
     if (who == analyzer_ && elrs_->isRunning())
-        r.push_back({receivers::Task::Analyzer24, receivers::Prefer::Auto, elrs_->measuringOn()});
+        add(receivers::Task::Analyzer24, elrs_->measuringOn(), elrs_->measuringWith());
     const QString &mode = lastStatus_.mode;
-    if (open_ && (mode == QLatin1String("watch") || mode == QLatin1String("scan"))) r.push_back({receivers::Task::Video});
+    if (open_ && (mode == QLatin1String("watch") || mode == QLatin1String("scan")))
+        add(receivers::Task::Video, videoOn_, videoBackend());
+    else if (videoBackend())
+        r.radios.push_back(videoBackend());  // sin ver: no la pide, pero con otra placa libre, el analisis va a esa
     return r;
-}
-
-// el ESP32-C5, si esta enchufado: se conecta con el adaptador; sus avisos, en la barra de estado (sin el, el RTL)
-void MainWindow::connectEsp32c5() {
-    if (!c5_) return;
-    if (!backend_) return;  // solo el C5: es la radio del video y lo que se conecta (connectBackend)
-    connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
-    connect(c5_, &Backend::lost, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
-    connect(c5_, &Backend::opened, this, [this](bool ok, const QString &err) {
-        if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // sin placa: sin aviso (setOptional)
-    });
 }
 
 // Solo el C5: el analizador de 2,4 GHz aun no (receivers::canDo); del video, lo que es del RTL8812BU: el driver, la
@@ -651,9 +774,6 @@ void MainWindow::hideRtlOnly() {
         pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (QAction *a : {driverAct_, recDirAct_})
         if (a) a->setVisible(false);
-    for (QWidget *x : {static_cast<QWidget *>(rateLabel_), static_cast<QWidget *>(rate_),
-                       static_cast<QWidget *>(scanCfgBtn_), static_cast<QWidget *>(recBtn_)})
-        x->hide();
 }
 
 // Lo que no tiene sentido en el navegador: no hay carpetas que abrir (el log va a la consola) y la app se cierra
@@ -694,12 +814,13 @@ void MainWindow::setCompact(bool on) {
 void MainWindow::analyzerRunning(QObject *who, bool on) {
     // cada radio, una cosa: el que empieza se queda la suya; el otro, si la usaba, para sin pedir nada (el
     // startSurvey nuevo ya cambia la banda). Con radios distintas (src/receivers.h) siguen los dos
-    if (on && who == analyzer_ && elrs_->measuringOn() == analyzer_->measuringOn())
+    if (on && who == analyzer_ && elrs_->measuringWith() == analyzer_->measuringWith())
         elrs_->abandon(tr("Stopped: the 5.8 GHz analyzer (video) is using the adapter."));
-    if (on && who == elrs_ && analyzer_->measuringOn() == elrs_->measuringOn())
+    if (on && who == elrs_ && analyzer_->measuringWith() == elrs_->measuringWith())
         analyzer_->abandon(tr("Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter."));
     // sin video solo si un analizador mide con su radio
-    const bool any = analyzer_->measuringOn() == videoRadio() || elrs_->measuringOn() == videoRadio();
+    const Backend *video = videoBackend();
+    const bool any = video && (analyzer_->measuringWith() == video || elrs_->measuringWith() == video);
     nav_->setMeasuring(analyzer_->isRunning() ? std::optional(Section::Channels)
                        : elrs_->isRunning()   ? std::optional(Section::Elrs)
                                               : std::nullopt);
@@ -788,7 +909,7 @@ void MainWindow::retranslate() {
     langMenu_->setTitle(tr("&Language"));
     langSystemAct_->setText(tr("&System default"));
     busyText_->setText(
-        backend_ ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
+        rtlVideo() ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
                  : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
     alertText_->setText(backend_ ? tr("No adapter connected") : tr("No ESP32-C5 connected"));
@@ -849,7 +970,7 @@ void MainWindow::updatePlaceholder() {
                                    .arg(connectText()));
         break;
     case Screen::Connecting:
-        video_->setPlaceholder(backend_ ? tr("Connecting to the adapter...") : tr("Connecting to the ESP32-C5..."));
+        video_->setPlaceholder(rtlVideo() ? tr("Connecting to the adapter...") : tr("Connecting to the ESP32-C5..."));
         break;
     case Screen::Ready:
         if (digitalWatch_) {
@@ -870,11 +991,11 @@ void MainWindow::updatePlaceholder() {
                     .arg(p.bwMHz, 0, 'f', 0));
             break;
         }
-        video_->setPlaceholder(backend_ ? tr("Adapter ready. Scan or pick a channel.")
+        video_->setPlaceholder(rtlVideo() ? tr("Adapter ready. Scan or pick a channel.")
                                         : tr("ESP32-C5 ready. Scan or pick a channel."));
         break;
     case Screen::Error:
-        video_->setPlaceholder((backend_ ? tr("Could not open the adapter:\n%1\n\nPlug it in and press \"%2\".")
+        video_->setPlaceholder((rtlVideo() ? tr("Could not open the adapter:\n%1\n\nPlug it in and press \"%2\".")
                                          : tr("Could not open the ESP32-C5:\n%1\n\nPlug it in and press \"%2\"."))
                                    .arg(openError_, connectText()));
         break;
@@ -1142,7 +1263,7 @@ void MainWindow::updateMediaButtons() {
 void MainWindow::applyDeveloperMode(bool on) {
     devMode_ = on;
     devBox_->setVisible(on);
-    recBtn_->setVisible(on);
+    updateRadioControls();
     recDirAct_->setVisible(on);  // carpeta de las grabaciones IQ
     if (!on) {  // valores por defecto: lo que no se ve no puede quedar cambiado
         const bool changed = rate_->currentIndex() != kDefaultRateIndex || gain_->currentIndex() != 0;
@@ -1179,8 +1300,9 @@ void MainWindow::connectAdapter(bool userInitiated) {
     updateConnectButton();
     screen_ = Screen::Connecting;
     updatePlaceholder();
-    emit requestOpen();  // la radio del video (connectBackend)
-    if (c5_ && backend_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);  // y el C5, si lo hay
+    resetRadios(true);
+    chooseVideoRadio();  // la elegida, aunque abra despues que la otra
+    emit requestOpen();  // todas las radios (connectBackend)
 }
 
 void MainWindow::setRate(int rateSel) { rate_->setCurrentIndex(rateSel == 1 ? 0 : 1); }
@@ -1214,7 +1336,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     updateRecordButton();
     updateMediaButtons();
     if (ok) {
-        if (backend_) statusBar()->showMessage(tr("Adapter ready"), 5000);  // el C5 ya lo dice (y con que firmware)
+        if (rtlVideo()) statusBar()->showMessage(tr("Adapter ready"), 5000);  // el C5 ya lo dice (y con que firmware)
         screen_ = Screen::Ready;
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
@@ -1229,7 +1351,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         return;
     }
-    statusBar()->showMessage(backend_ ? tr("Could not open the adapter") : err);
+    statusBar()->showMessage(rtlVideo() ? tr("Could not open the adapter") : err);
     // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: lo dicen el aviso de arriba y, con
     // el motivo, la zona del video.
     openError_ = err;
@@ -1386,7 +1508,7 @@ void MainWindow::onLost(const QString &msg) {
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();
-    statusBar()->showMessage(backend_ ? tr("Adapter disconnected") : msg);
+    statusBar()->showMessage(rtlVideo() ? tr("Adapter disconnected") : msg);
 }
 
 void MainWindow::watchPilot(double mhz) {

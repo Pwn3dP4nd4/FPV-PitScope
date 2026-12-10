@@ -54,7 +54,7 @@ public:
     void setScanChannels(const QVector<double> &) override {}
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
-    void stop() override {}
+    void stop() override { videoStops++; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
         surveys++;
@@ -73,6 +73,7 @@ public:
     }
     QVector<double> watched, watchedHdz;
     int scans = 0;
+    int videoStops = 0;
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
@@ -118,7 +119,7 @@ void rtlAndC5() {
         check(!picker(w.findChild<ChannelAnalyzer *>())->isVisible(), "sin C5: no se elige receptor");
     }
     FakeBackend rtl, c5;
-    MainWindow w(&rtl, &c5);
+    MainWindow w(&rtl, {&c5});
     w.show();
     w.startup(false, 0, false);
     rtl.connectAdapter();
@@ -185,6 +186,45 @@ void rtlAndC5() {
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
 }
 
+// Varias placas C5: cada cosa con una distinta. Viendo video con una, el analizador de 5,8 GHz mide con otra y el
+// video sigue; si se desenchufa la del analisis, se para y el video sigue en la suya
+void severalC5() {
+    FakeBackend a, b;
+    MainWindow w(nullptr, {&a, &b});
+    w.show();
+    w.startup(false, 0, false);
+    a.connectAdapter();
+    b.connectAdapter();
+    check(a.opens == 1 && b.opens == 1, "varias C5: al conectar se abren todas");
+    go(w, "nav:video");
+    drive::find<QPushButton>(&w, "scan")->click();
+    check(a.scans + b.scans == 1, "varias C5: Escanear, con una");
+    FakeBackend &video = a.scans ? a : b, &other = a.scans ? b : a;
+    RadioStatus watching;
+    watching.open = true;
+    watching.mode = QStringLiteral("watch");
+    watching.watchMHz = 5658;
+    emit video.statusChanged(watching);
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::start(*channels);
+    check(channels->isRunning() && other.surveys == 1 && video.surveys == 0 && video.videoStops == 0,
+          "varias C5: viendo video con una, el de 5,8 mide con la otra");
+    check(!drive::find<QWidget>(&w, "busy")->isVisible(), "varias C5: con el analisis en la otra, el video sigue");
+    QImage img(720, 576, QImage::Format_RGBX8888);
+    img.fill(Qt::white);
+    emit other.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(!w.findChild<VideoWidget *>()->hasLiveFrame(), "varias C5: lo que mande la del analisis no se pinta");
+    emit video.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(w.findChild<VideoWidget *>()->hasLiveFrame(), "varias C5: la imagen, de la del video");
+    emit other.statusChanged(RadioStatus{});
+    check(!channels->isRunning() && video.videoStops == 0, "varias C5: se desenchufa la del analisis: se para");
+    drive::start(*channels);
+    check(channels->isRunning() && video.surveys == 1 && drive::find<QWidget>(&w, "busy")->isVisible(),
+          "varias C5: queda una sola: el analisis se la queda (sin video)");
+}
+
 // Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5
 // Pantalla de movil (la version web, solo el C5): a 375 px de ancho y con su letra, todo cabe a lo ancho. Lo que
 // importa en la pista (Empezar y la recomendacion) arriba; los ajustes, un panel plegable; las secciones, en una barra
@@ -205,7 +245,7 @@ void firmwareHelp() {
     QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
     {
         FakeBackend c5;
-        MainWindow w(nullptr, &c5);
+        MainWindow w(nullptr, {&c5});
         auto *act = w.findChild<QAction *>(QStringLiteral("c5Firmware"));
         check(act && act->isVisible() && !act->text().isEmpty(), "Ayuda: con el C5, como instalar su firmware");
         if (act) act->trigger();
@@ -241,7 +281,7 @@ public:
 void touchScroll() {
     QPointingDevice *finger = QTest::createTouchDevice();
     FakeBackend c5;
-    MainWindow w(nullptr, &c5);
+    MainWindow w(nullptr, {&c5});
     w.show();
     w.setWindowState(Qt::WindowNoState);
     w.resize(375, 640);
@@ -300,7 +340,7 @@ void smallScreen() {
     phone.setPointSize(12);
     QApplication::setFont(phone);
     FakeBackend c5;
-    MainWindow w(nullptr, &c5);
+    MainWindow w(nullptr, {&c5});
     w.show();
     w.setWindowState(Qt::WindowNoState);  // offscreen (800 px) la abre maximizada: no obedeceria a resize
     w.resize(375, 800);  // como el navegador de un movil: la ventana, del ancho de la pagina
@@ -360,7 +400,7 @@ void smallScreen() {
 
 void c5Only() {
     FakeBackend c5;
-    MainWindow w(nullptr, &c5);
+    MainWindow w(nullptr, {&c5});
     w.show();
     QCoreApplication::processEvents();
     const auto shown = [&w](const char *name) { return drive::find<QToolButton>(&w, name)->isVisible(); };
@@ -435,7 +475,7 @@ void c5Only() {
 // el aviso encima del video, y Parar desde ahi) y la pantalla completa
 void c5Video() {
     FakeBackend c5;
-    MainWindow w(nullptr, &c5);
+    MainWindow w(nullptr, {&c5});
     w.show();
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
@@ -481,6 +521,66 @@ void c5Video() {
     stop->click();
     QCoreApplication::processEvents();
     check(c5.stops == 1 && !channels->isRunning(), "C5: Parar desde Video para el analizador del C5");
+}
+
+// Con el RTL y un C5: el video, con la radio elegida (Auto: el RTL; si no abre, el C5). Se elige en Video
+void videoReceiver() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.show();
+    go(w, "nav:video");
+    auto *box = drive::find<QWidget>(&w, "videoReceiver");
+    auto *combo = drive::find<QComboBox>(box, "receiver");
+    auto *video = w.findChild<VideoWidget *>();
+    // el RTL no esta enchufado: el video, con el C5, sin dialogo de error
+    drive::find<QPushButton>(&w, "connect")->click();
+    emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
+    c5.connectAdapter();
+    QCoreApplication::processEvents();
+    check(w.findChildren<QMessageBox *>().isEmpty(), "sin RTL y con C5: sin dialogo de error del adaptador");
+    check(video->placeholder().contains(QLatin1String("ESP32-C5")), "sin RTL enchufado: el video, con el C5");
+    check(!box->isVisible(), "solo el C5 abierto: no se elige la radio del video");
+    drive::find<QPushButton>(&w, "scan")->click();
+    check(c5.scans == 1 && rtl.scans == 0, "sin RTL: Escanear, con el C5");
+    // se abre el RTL: en Auto, el video pasa a el
+    rtl.connectAdapter();
+    check(box->isVisible(), "con los dos abiertos: se elige la radio del video");
+    check(video->placeholder().contains(QLatin1String("Adapter")), "Auto con los dos: el video, con el RTL");
+    // elegir el C5: tocar un piloto lo ve con el
+    combo->setCurrentIndex(combo->findText(QStringLiteral("ESP32-C5")));
+    check(appSettings().value("video/receiver").toInt() == int(receivers::Prefer::Esp32c5),
+          "la radio del video se guarda");
+    Pilot p;
+    p.freqMHz = 5658;
+    p.snrDb = 30;
+    emit c5.pilotsChanged({p});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    if (list->count() == 1) emit list->itemClicked(list->item(0));
+    check(c5.watched == QVector<double>{5658} && rtl.watched.isEmpty(), "forzado al C5: un piloto se ve con el C5");
+    RadioStatus st;
+    st.open = true;
+    st.mode = QStringLiteral("watch");
+    st.watchMHz = 5658;
+    emit c5.statusChanged(st);
+    QImage img(720, 576, QImage::Format_RGBX8888);
+    img.fill(Qt::white);
+    emit rtl.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(!video->hasLiveFrame(), "viendo con el C5: lo que mande el RTL no se pinta");
+    emit c5.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(video->hasLiveFrame(), "viendo con el C5: su imagen se ve");
+    // el analizador de 5,8 mide con el RTL y el video del C5 sigue
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::start(*channels);
+    check(rtl.surveys == 1 && c5.surveys == 0 && !drive::find<QWidget>(&w, "busy")->isVisible(),
+          "video con el C5: el analisis, con el RTL, y el video sigue");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    // volver a Auto: el C5 deja de ver y el video pasa al RTL
+    combo->setCurrentIndex(0);
+    check(c5.videoStops == 1 && video->placeholder().contains(QLatin1String("Adapter")),
+          "de vuelta a Auto: el C5 para y el video, con el RTL");
 }
 }  // namespace
 
@@ -863,6 +963,8 @@ int main(int argc, char **argv) {
     rtlAndC5();
     c5Only();
     c5Video();
+    videoReceiver();
+    severalC5();
     firmwareHelp();
     smallScreen();
     touchScroll();
