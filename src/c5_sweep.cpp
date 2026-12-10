@@ -53,6 +53,13 @@ std::string findReply(const std::string &buf, const std::string &key) {
     return {};
 }
 
+std::string fromKey(const std::string &line, const std::vector<std::string> &keys) {
+    size_t at = 0;
+    for (const auto &k : keys)
+        if (const size_t i = line.rfind(k); i != std::string::npos) at = std::max(at, i);
+    return line.substr(at);
+}
+
 std::vector<Sweep> SweepReader::feed(const char *data, size_t n) {
     buf_.append(data, n);
     size_t pos = 0;
@@ -81,7 +88,7 @@ std::vector<Sweep> SweepReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(l);
+        line(fromKey(l, {"SWP ", "END SWEEP", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<Sweep> out;

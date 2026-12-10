@@ -35,6 +35,11 @@ uint32_t crc32(const uint8_t *data, size_t n);  // el de zlib
 // respuesta puede llegar partida (medido: CAPS en dos lecturas): la mitad no vale.
 std::string findReply(const std::string &buf, const std::string &key);
 
+// Una linea desde la ultima de estas palabras que tenga ("SWP ", "VFL "...); entera si ninguna. Lo ultimo de otra
+// orden (los datos de un barrido o del video, sin \n al final) llega pegado delante de la primera cabecera de la
+// siguiente
+std::string fromKey(const std::string &line, const std::vector<std::string> &keys);
+
 struct Step {
     double centreMhz = 0;
     std::vector<float> db;  // nfft puntos, de -fs/2 a +fs/2 (dBFS del firmware)

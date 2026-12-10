@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "c5_sweep.h"  // crc32
+#include "c5_sweep.h"  // crc32, fromKey
 
 namespace c5 {
 namespace {
@@ -77,7 +77,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(l);
+        line(fromKey(l, {"VFL ", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<VideoFrame> out;

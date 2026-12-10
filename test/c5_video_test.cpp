@@ -1,13 +1,14 @@
 // Video FM del ESP32-C5 (src/c5_video.cpp): la orden VFM, la lectura de sus tramas VFL (sinteticas, como las
 // describe docs/espsoup-c5.md del firmware) y el montaje de las imagenes con sus lineas.
 //   c5_video_test        todos los casos; sale con 1 si alguno falla
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
 
-#include "c5_sweep.h"  // c5::crc32
 #include "c5_video.h"
+#include "c5_vfl.h"
 
 using namespace c5;
 
@@ -19,31 +20,8 @@ void check(bool ok, const std::string &what) {
     if (!ok) failures++;
 }
 
-struct Line {
-    int number = 0;     // ITU; 0 = sin sincronismo vertical
-    uint8_t flags = 0;  // 32 = NTSC
-    uint8_t level = 64;  // todos sus pixeles: 0 sincronismo, 64 negro, 213 blanco
-};
-
-constexpr int kPx = 48;
-
-// una trama VFL como la manda el C5: cabecera de texto y nlines x (8 + px) bytes con su CRC32
-std::string vfl(int seq, const std::vector<Line> &lines, unsigned st = 3, bool goodCrc = true) {
-    std::string payload;
-    for (const Line &l : lines) {
-        payload += char(l.number & 0xff);
-        payload += char(l.number >> 8);
-        payload += char(l.flags);
-        payload += char(0);                    // field_count
-        payload += std::string(4, char(0x11));  // t16
-        payload += std::string(kPx, char(l.level));
-    }
-    uint32_t crc = crc32(reinterpret_cast<const uint8_t *>(payload.data()), payload.size());
-    if (!goodCrc) crc ^= 1;
-    char head[128];
-    std::snprintf(head, sizeof head, "VFL %d 123456 %zu %d 0 %08x 2950 2600 %u\n", seq, lines.size(), kPx, crc, st);
-    return head + payload;
-}
+using vfl::Line;
+using vfl::kPx;
 
 std::vector<VideoFrame> feedAll(VideoReader &r, const std::string &bytes, size_t chunk) {
     std::vector<VideoFrame> out;
@@ -63,8 +41,8 @@ void commands() {
 void reader() {
     VideoReader r;
     const std::string bytes = "OK VFM 20000000 2 48 0 0 1 850000 8192\n" +
-                              vfl(1, {{23, 0, 213}, {24, 0, 64}}) + vfl(2, {{336, 0, 100}}, 1, false) +
-                              vfl(3, {{25, 0, 0}}, 7) + "END VFM 3 12 0 0 4 4 0 stop\n";
+                              vfl::frame(1, {{23, 0, 213}, {24, 0, 64}}) + vfl::frame(2, {{336, 0, 100}}, 1, false) +
+                              vfl::frame(3, {{25, 0, 0}}, 7) + "END VFM 3 12 0 0 4 4 0 stop\n";
     const auto frames = feedAll(r, bytes, 7);  // a trozos que parten cabeceras y datos
     check(frames.size() == 2, "las tramas con el CRC bien (2 de 3)");
     check(r.badFrames() == 1, "la del CRC mal se cuenta");
@@ -78,8 +56,11 @@ void reader() {
     e.feed("ERR vfm_busy\n", 13);
     check(e.error() == "vfm_busy", "un ERR se guarda");
     VideoReader g;  // basura antes (lo que quedara de un barrido): no impide leer lo siguiente
-    const std::string junk = std::string(3000, 'x') + "\n" + vfl(1, {{23, 0, 213}});
+    const std::string junk = std::string(3000, 'x') + "\n" + vfl::frame(1, {{23, 0, 213}});
     check(feedAll(g, junk, 512).size() == 1, "tras basura, la siguiente trama se lee");
+    VideoReader t;  // lo ultimo de un barrido (sin \n) pegado delante de la primera trama del video
+    check(feedAll(t, "\x05\xff" "barrido" + vfl::frame(1, {{23, 0, 213}}), 64).size() == 1,
+          "lo que queda de otra cosa delante de una cabecera no la tapa");
 }
 
 std::vector<Gray> addLines(Picture &p, const std::vector<Line> &lines) {
