@@ -1,6 +1,7 @@
 // C5Backend (src/c5_backend.h) con un ESP32-C5 falso (FakeC5) que contesta como el firmware ESPsoup: a INFO, CAPS,
 // FWOPT? y GAIN, sus lineas; a cada SWEEP, el siguiente barrido de una captura real (test/data/c5_sweep_r1.raw: 5
-// barridos 5640..5960 MHz, R1 encendido). Mira lo que veria la ventana: sus signals y lo que se le manda a la placa.
+// barridos 5640..5960 MHz, R1 encendido); a VFM, imagenes PAL sinteticas (test/c5_vfl.h). Mira lo que veria la
+// ventana: sus signals y lo que se le manda a la placa.
 //   c5_backend_test        todos los casos; sale con 1 si alguno falla
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -16,6 +17,7 @@
 #include <utility>
 
 #include "c5_backend.h"
+#include "c5_vfl.h"
 #include "serial_link.h"
 
 namespace {
@@ -44,7 +46,7 @@ class FakeC5 : public SerialLink {
 public:
     bool present = true;  // hay placa
     bool unsupported = false;  // un navegador sin Web Serial
-    QByteArray info = "C5SDR 1 ESP32-C5 rev0.1", caps = "CAPS SPEC SWEEP GAIN", fwopt = "FWOPT espsoup-0.3";
+    QByteArray info = "C5SDR 1 ESP32-C5 rev0.1", caps = "CAPS SPEC SWEEP DEMODFM GAIN", fwopt = "FWOPT espsoup-0.3";
     QList<QByteArray> sweeps = recordedSweeps(KP_TEST_DATA "/c5_sweep_r1.raw");
     int errSweeps = 0;        // los primeros SWEEP contestan ERR
     bool splitReplies = false;  // cada respuesta de texto, en dos lecturas
@@ -52,6 +54,8 @@ public:
     bool sweepsMuted = false;  // los SWEEP no contestan (un barrido que no acaba)
     bool mute = false;         // no contesta a nada (otra cosa en el puerto)
     bool gainOk = true;        // GAIN contesta OK
+    // a VFM: 3 imagenes PAL blancas, enganchado (st 3: lineas y cuadro)
+    QByteArray video = QByteArray::fromStdString(vfl::palPictures(3, 213));
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
@@ -98,6 +102,8 @@ private:
         else if (line.startsWith("GAIN ") && gainOk) reply("OK\n");
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
         else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
+        else if (line.startsWith("FREQ ")) reply("OK\n");
+        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 850000 8192\n" + video);
     }
 
     bool open_ = false;
@@ -113,8 +119,11 @@ struct Seen {
     bool ok = false;
     QString error, message, lost;
     RadioStatus status;
-    int statuses = 0, updates = 0, stopped = 0;
+    int statuses = 0, updates = 0, stopped = 0, frames = 0;
     SurveyData last;
+    QImage frame;
+    QVector<Pilot> pilots;
+    int pilotLists = 0;
 
     explicit Seen(C5Backend &b) {
         QObject::connect(&b, &Backend::opened, [this](bool o, const QString &e) { ++opened, ok = o, error = e; });
@@ -123,6 +132,11 @@ struct Seen {
         QObject::connect(&b, &Backend::statusChanged, [this](const RadioStatus &s) { status = s, ++statuses; });
         QObject::connect(&b, &Backend::surveyUpdated, [this](const SurveyData &d) { last = d, ++updates; });
         QObject::connect(&b, &Backend::surveyStopped, [this] { ++stopped; });
+        QObject::connect(&b, &Backend::frameReady, [this, &b](const QImage &f, qint64) {
+            frame = f, ++frames;
+            b.frameConsumed();  // como la ventana al pintarla
+        });
+        QObject::connect(&b, &Backend::pilotsChanged, [this](const QVector<Pilot> &p) { pilots = p, ++pilotLists; });
     }
 };
 
@@ -371,6 +385,115 @@ void closes() {
     check(!link->isOpen() && !seen.status.open, "cerrar: puerto y estado cerrados");
 }
 
+
+// Lo mandado a la placa desde la orden de indice from: la primera linea que empieza por cada prefijo, en orden
+bool sentInOrder(const QList<QByteArray> &sent, qsizetype from, const QList<QByteArray> &prefixes) {
+    for (const auto &p : prefixes) {
+        while (from < sent.size() && !sent[from].startsWith(p)) ++from;
+        if (from++ >= sent.size()) return false;
+    }
+    return true;
+}
+
+void watches() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 48 0 0 1 850"}),
+          "ver un canal: FREQ 2 MHz por debajo y VFM");
+    check(spinUntil([&] { return seen.frames >= 3; }, 3000), "ver un canal: llegan las imagenes (3)");
+    check(seen.frame.size() == QSize(720, 576) && seen.frame.format() == QImage::Format_RGBX8888,
+          "las imagenes: 720 x 576 (PAL), RGBX8888 como las del RTL8812BU");
+    check(qGray(seen.frame.pixel(360, 288)) == 255, "y lo que manda el C5 (blanco)");
+    spinUntil([&] { return seen.status.locked; }, 1000);
+    check(seen.status.mode == QLatin1String("watch") && seen.status.watchMHz == 5658, "estado: viendo 5658");
+    check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    b.stop();
+    check(link->sent.back() == "STOP", "parar: STOP a la placa");
+    check(seen.status.mode == QLatin1String("idle"), "parar: estado en reposo");
+    const int frames = seen.frames;
+    b.watch(5658);
+    b.stop();  // antes de que llegue nada: lo que llegue (de antes del STOP) no se muestra
+    spinUntil([] { return false; }, 300);
+    check(seen.frames == frames, "parado: no llegan mas imagenes");
+}
+
+void watchStopsSurvey() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.startSurvey(5630, 5970);
+    spinUntil([&] { return seen.updates > 0; }, 3000);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(seen.stopped == 1, "ver un canal midiendo: el analizador se para (surveyStopped)");
+    check(sentInOrder(link->sent, from, {"STOP", "FREQ 5656", "VFM "}), "y STOP antes de sintonizar");
+    check(spinUntil([&] { return seen.frames > 0; }, 3000), "y llega el video");
+    const int sweeps = count(link->sent, "SWEEP ");
+    spinUntil([] { return false; }, 200);
+    check(count(link->sent, "SWEEP ") == sweeps, "y no mas SWEEP");
+}
+
+void surveyStopsVideo() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.watch(5658);
+    spinUntil([&] { return seen.frames > 0; }, 3000);
+    const qsizetype from = link->sent.size();
+    b.startSurvey(5630, 5970);
+    check(sentInOrder(link->sent, from, {"STOP", "SWEEP "}), "analizador viendo video: STOP y SWEEP");
+    check(seen.status.mode == QLatin1String("idle"), "analizador viendo video: el video para");
+    check(spinUntil([&] { return seen.updates > 0; }, 3000), "analizador viendo video: llega el espectro");
+}
+
+void scans() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.startScan();
+    check(seen.status.mode == QLatin1String("scan"), "escanear: estado scan");
+    check(spinUntil([&] { return seen.pilotLists > 0; }, 5000), "escanear: llega la lista de pilotos");
+    const bool r1 = seen.pilots.size() == 1 && seen.pilots[0].name == QLatin1String("R1") &&
+                    std::fabs(seen.pilots[0].freqMHz - 5658) < 2;
+    check(r1, "escanear: R1 en 5658 (el VTX de la captura)");
+    check(link->sent.contains("FREQ 5656") || link->sent.contains("FREQ 5657") || link->sent.contains("FREQ 5655"),
+          "escanear: se pone a ver el mas fuerte");
+    check(spinUntil([&] { return seen.frames > 0; }, 3000) && seen.status.mode == QLatin1String("watch"),
+          "escanear: y llega su video");
+}
+
+void noVideoFirmware() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP GAIN";  // sin DEMODFM (ESPsoup antiguo)
+    C5Backend b(link);
+    Seen seen(b);
+    check(openOk(b, seen), "firmware sin DEMODFM: abre (los analizadores funcionan)");
+    b.watch(5658);
+    check(count(link->sent, "VFM") == 0 && count(link->sent, "FREQ") == 0, "firmware sin DEMODFM: no se pide video");
+    check(seen.message.contains(QLatin1String("video")) &&
+              seen.message.contains(QLatin1String("https://app.espsoup.com/?tab=device")),
+          "firmware sin DEMODFM: lo dice, con donde actualizarlo");
+}
+
+void unpluggedWatching() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.watch(5658);
+    spinUntil([&] { return seen.frames > 0; }, 3000);
+    link->unplug();
+    check(seen.lost.contains(QLatin1String("disconnected")) && !seen.status.open,
+          "desenchufada viendo video: lost() y estado cerrado");
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -393,6 +516,12 @@ int main(int argc, char **argv) {
     watchdog();
     unplugged();
     closes();
+    watches();
+    watchStopsSurvey();
+    surveyStopsVideo();
+    scans();
+    noVideoFirmware();
+    unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);
     return failures ? 1 : 0;
 }

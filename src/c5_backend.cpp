@@ -4,6 +4,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include "c5_firmware.h"
@@ -18,6 +19,18 @@ constexpr int kDrainMs = 300;  // tras el STOP de la apertura, lo que llegue aun
 constexpr int kSweepTimeoutMs = 3000;
 // como el RTL8812BU a 2,4 GHz (RadioBackend::poll): la ventana no necesita mas a menudo
 constexpr int kEmitMs = 250;
+// viendo un canal, el C5 manda una trama cada ~16 ms (4 bloques de 8192 bytes a 20 MS/s, docs/espsoup-c5.md): sin
+// ninguna en este tiempo, no hay senal
+constexpr int kVideoQuietMs = 1000;
+// Escanear: la banda de los canales analogicos (L 5362 .. R8 5917, y algo mas) y cuantos barridos del C5 se miran
+// (con 5, los VTX salen como en el analizador: test/data/c5_sweep_r1.raw)
+constexpr double kScanLoMHz = 5330, kScanHiMHz = 5970;
+constexpr int kScanSweeps = 5;
+
+qint64 nowNs() {  // como perf_now_ns (src/video_widget.h), que va con la ventana
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
 }  // namespace
 
 C5Backend::C5Backend(SerialLink *link, QObject *parent) : Backend(parent), link_(link) {
@@ -30,6 +43,10 @@ void C5Backend::openDevice() {
         watchdog_ = new QTimer(this);
         watchdog_->setSingleShot(true);
         connect(watchdog_, &QTimer::timeout, this, [this] {
+            if (job_ == Job::Video) {  // no llegan lineas: sin senal
+                watch_.st = 0;
+                return emitStatus();
+            }
             KP_LOGW("c5: el barrido no acabo en %d ms, otro", kSweepTimeoutMs);
             sweeping_ = false;
             nextSweep();
@@ -104,6 +121,7 @@ void C5Backend::answered(const QString &reply) {
             return openFailed(tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to "
                                  "install it: %2")
                                   .arg(link_->portName(), c5FirmwareUrl()));
+        video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));
         return ask(Step::Gain);
     case Step::Gain:
         if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
@@ -132,8 +150,9 @@ void C5Backend::finishOpen() {
         else KP_LOGW("c5: no se puede guardar en %s", qPrintable(raw_->fileName()));
     }
     reader_ = c5::SweepReader{};
+    videoReader_ = c5::VideoReader{};
     discard_ = 0;
-    emit message(tr("ESP32-C5 connected (%1, %2): analyzers only, no video").arg(link_->portName(), firmware_));
+    emit message(tr("ESP32-C5 connected (%1, %2)").arg(link_->portName(), firmware_));
     emitStatus();
 }
 
@@ -158,7 +177,7 @@ std::string C5Backend::replyKey(Step step) {
 }
 
 void C5Backend::closeDevice() {
-    endSurvey();
+    endJob();
     if (openTimer_) openTimer_->stop();
     conn_ = Connection{};
     link_->close();
@@ -166,22 +185,79 @@ void C5Backend::closeDevice() {
 }
 
 void C5Backend::emitStatus() {
+    lastStatus_.start();
     RadioStatus s;
     s.open = ready();
     s.chip = QStringLiteral("esp32c5");
-    s.mode = QStringLiteral("idle");
+    s.mode = job_ == Job::Video ? QStringLiteral("watch") : job_ == Job::Scan ? QStringLiteral("scan")
+                                                                              : QStringLiteral("idle");
+    if (job_ == Job::Scan) {
+        s.scanSteps = kScanSweeps;
+        s.scanStep = std::min(kScanSweeps, scanned_);
+    }
+    if (job_ == Job::Video) {
+        s.watchMHz = watch_.mhz;
+        s.locked = watch_.st & c5::kVideoLocked;
+        s.lock = s.locked ? 1 : 0;
+        if (s.locked) s.videoStd = watch_.st & c5::kVideoNtsc ? QStringLiteral("NTSC") : QStringLiteral("PAL");
+        const qint64 ms = watch_.since.isValid() ? watch_.since.elapsed() : 0;
+        if (ms > 0) s.fps = watch_.pictures * 1000.0 / ms;
+    }
     emit statusChanged(s);
 }
 
+bool C5Backend::canWatch() {
+    if (video_) return true;
+    emit message(tr("This ESP32-C5 firmware has no video (DEMODFM): update it from %1").arg(c5FirmwareUrl()));
+    return false;
+}
+
 void C5Backend::startScan() {
-    emit message(tr("The ESP32-C5 has no video: use the analyzers"));
+    if (!ready() || !canWatch()) return emitStatus();
+    // de cada paso se usan +-kStepMhz/2, como en startSurvey
+    startSweeps(Job::Scan, kScanLoMHz, kScanHiMHz, kScanSweeps);
+    scanned_ = 0;
+    survey_.setMemory(1);
+    KP_LOGI("c5: escaneando %.0f-%.0f MHz", kScanLoMHz, kScanHiMHz);
+    emitStatus();
+    nextSweep();
+}
+
+void C5Backend::finishScan() {
+    const auto vtx = c5::findVtx(survey_.spectrum());  // el mas fuerte, primero
+    QVector<Pilot> pilots;
+    for (const auto &v : vtx) {
+        Pilot p;
+        p.freqMHz = v.mhz;
+        p.snrDb = v.snrDb;
+        p.name = QString::fromStdString(v.name);
+        pilots.push_back(p);
+    }
+    KP_LOGI("c5: escaneo: %d VTX", int(pilots.size()));
+    endJob();
+    emit pilotsChanged(pilots);
+    if (pilots.isEmpty()) {
+        emit message(tr("No analog video found"));
+        return emitStatus();
+    }
+    watch(pilots.front().freqMHz);
+}
+
+void C5Backend::watch(double freqMHz) {
+    if (!ready() || !canWatch()) return emitStatus();
+    endJob();
+    job_ = Job::Video;
+    watch_ = Watch{};
+    watch_.mhz = freqMHz;
+    picture_ = c5::Picture{};
+    link_->write(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
+    link_->write(QByteArray::fromStdString(c5::videoCommand()) + '\n');
+    KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
 }
 
-void C5Backend::watch(double) { startScan(); }
-
 void C5Backend::stop() {
-    endSurvey();
+    endJob();
     emitStatus();
 }
 
@@ -196,54 +272,69 @@ void C5Backend::startSurvey(double loMHz, double hiMHz) {
         emit surveyStopped();
         return;
     }
-    // de cada paso se usan +-kStepMhz/2: centros desde lo + 10 hasta hi - 10
-    const int half = int(c5::kStepMhz / 2);
-    f0_ = int(std::lround(loMHz)) + half;
-    f1_ = std::max(f0_, int(std::lround(hiMHz)) - half);
-    const int perSurvey = c5::sweepsPerSurvey(f0_, f1_);
-    // como RadioBackend: 5,8 GHz en la rejilla de siempre (5300..6000 MHz, bins 0); otra banda (2,4 GHz), en la suya
-    const int bins = hiMHz < 3000 ? int(std::ceil((hiMHz - loMHz) * 1e6 / fpv::SurveyGrid::kBin)) : 0;
-    survey_.setMemory(memory_);
-    survey_.reset(loMHz * 1e6, bins, perSurvey);
-    KP_LOGI("c5: analizador %.0f-%.0f MHz, pasos %d..%d, %d barridos del C5 por barrido", loMHz, hiMHz, f0_, f1_,
-            perSurvey);
-    endSurvey();  // un barrido de antes (otra banda) no entra en este
-    surveying_ = true;
+    const bool wasVideo = job_ == Job::Video || job_ == Job::Scan;
+    startSweeps(Job::Survey, loMHz, hiMHz, 0);
+    if (wasVideo) emitStatus();  // el video se ha parado
     lastEmit_.invalidate();
     nextSweep();
 }
 
+// Para lo que hubiera (otra banda del analizador no entra en este) y prepara los barridos: de cada paso se usan
+// +-kStepMhz/2, centros desde lo + 10 hasta hi - 10. perSurvey 0: los de un barrido del analizador
+void C5Backend::startSweeps(Job job, double loMHz, double hiMHz, int perSurvey) {
+    const int half = int(c5::kStepMhz / 2);
+    endJob(job != Job::Survey);  // otra banda del analizador: el analisis sigue
+    f0_ = int(std::lround(loMHz)) + half;
+    f1_ = std::max(f0_, int(std::lround(hiMHz)) - half);
+    if (perSurvey == 0) perSurvey = c5::sweepsPerSurvey(f0_, f1_);
+    // como RadioBackend: 5,8 GHz en la rejilla de siempre (5300..6000 MHz, bins 0); otra banda (2,4 GHz), en la suya
+    const int bins = hiMHz < 3000 ? int(std::ceil((hiMHz - loMHz) * 1e6 / fpv::SurveyGrid::kBin)) : 0;
+    survey_.setMemory(memory_);
+    survey_.reset(loMHz * 1e6, bins, perSurvey);
+    if (job == Job::Survey)
+        KP_LOGI("c5: analizador %.0f-%.0f MHz, pasos %d..%d, %d barridos del C5 por barrido", loMHz, hiMHz, f0_, f1_,
+                perSurvey);
+    job_ = job;
+}
+
 void C5Backend::nextSweep() {
-    if (!surveying_ || sweeping_ || !ready()) return;
+    if ((job_ != Job::Survey && job_ != Job::Scan) || sweeping_ || !ready()) return;
     link_->write(QByteArray::fromStdString(c5::sweepCommand(f0_, f1_)) + '\n');
     sweeping_ = true;
     watchdog_->start(kSweepTimeoutMs);
 }
 
-void C5Backend::endSurvey() {
-    surveying_ = false;
-    if (sweeping_ && ready()) {
-        link_->write("STOP\n");  // cualquier linea para el SWEEP; su END SWEEP llega igual (o ya venia)
-        discard_++;
-    }
+void C5Backend::endJob(bool tellSurvey) {
+    const Job was = std::exchange(job_, Job::Idle);
+    // cualquier linea para el SWEEP o el VFM; el END SWEEP llega igual (o ya venia)
+    if (ready() && (sweeping_ || was == Job::Video)) link_->write("STOP\n");
+    if (sweeping_ && ready()) discard_++;
     if (watchdog_) watchdog_->stop();
     sweeping_ = false;
+    if (was == Job::Survey && tellSurvey) emit surveyStopped();
 }
 
 void C5Backend::stopSurvey() {
-    endSurvey();
+    if (job_ == Job::Survey) return endJob();  // con su surveyStopped
     emit surveyStopped();  // siempre responde, como RadioBackend::stopSurvey
 }
 
 void C5Backend::setSurveyMemory(int sweeps) {
     memory_ = sweeps;
-    survey_.setMemory(sweeps);
+    if (job_ == Job::Survey) survey_.setMemory(sweeps);
 }
 
 void C5Backend::onReadyRead() {
     const QByteArray data = link_->readAll();
     if (!ready()) return openingData(data);
     if (raw_ && raw_->isOpen()) raw_->write(data);
+    // cada lector se salta lo que no es suyo: lo que quede de lo anterior (un barrido parado, el video) no estorba
+    sweepsArrived(data);
+    videoArrived(data);
+    nextSweep();
+}
+
+void C5Backend::sweepsArrived(const QByteArray &data) {
     const auto sweeps = reader_.feed(data.constData(), size_t(data.size()));
     bool merged = false;
     for (const auto &sw : sweeps) {
@@ -253,13 +344,47 @@ void C5Backend::onReadyRead() {
         }
         sweeping_ = false;
         watchdog_->stop();
-        if (!surveying_) continue;
+        if (job_ != Job::Survey && job_ != Job::Scan) continue;
         if (sw.badSteps) KP_LOGW("c5: %d paso(s) con el CRC mal", sw.badSteps);
         survey_.add(sw);
         merged = true;
+        if (job_ == Job::Scan) ++scanned_;
     }
-    if (merged && (!lastEmit_.isValid() || lastEmit_.elapsed() >= kEmitMs)) emitSurvey();
-    nextSweep();
+    if (!merged) return;
+    if (job_ == Job::Scan) return scanned_ >= kScanSweeps ? finishScan() : emitStatus();
+    if (!lastEmit_.isValid() || lastEmit_.elapsed() >= kEmitMs) emitSurvey();
+}
+
+void C5Backend::videoArrived(const QByteArray &data) {
+    const int bad = videoReader_.badFrames();
+    const auto frames = videoReader_.feed(data.constData(), size_t(data.size()));
+    if (videoReader_.badFrames() > bad)
+        KP_LOGW("c5: %d trama(s) de video con el CRC mal", videoReader_.badFrames() - bad);
+    if (job_ != Job::Video || frames.empty()) return;  // nada, o lo que llega tras un STOP
+    const unsigned st = watch_.st;
+    for (const auto &f : frames) {
+        watch_.st = f.st;
+        for (const auto &g : picture_.add(f)) showPicture(g);
+    }
+    watchdog_->start(kVideoQuietMs);
+    if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
+}
+
+// En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888
+void C5Backend::showPicture(const c5::Gray &g) {
+    if (!watch_.since.isValid()) watch_.since.start();
+    else ++watch_.pictures;  // las que llegan desde la primera: imagenes por segundo
+    const bool tap = tapActive();
+    if (!tap && !reserveFrame()) return;
+    const QImage gray(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8);
+    const QImage img = gray.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                           .convertToFormat(QImage::Format_RGBX8888);
+    const qint64 ns = nowNs();
+    if (tap) {
+        tapFrame(img, ns);
+        if (!reserveFrame()) return;
+    }
+    emit frameReady(img, ns);
 }
 
 void C5Backend::emitSurvey() {
@@ -294,8 +419,9 @@ void C5Backend::onLost() {
         return;
     }
     KP_LOGW("c5: puerto perdido: %s", qPrintable(link_->errorString()));
-    const bool was = surveying_;
-    surveying_ = sweeping_ = false;
+    const bool was = job_ == Job::Survey;
+    job_ = Job::Idle;
+    sweeping_ = false;
     conn_ = Connection{};
     discard_ = 0;
     watchdog_->stop();
