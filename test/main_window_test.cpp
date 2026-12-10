@@ -247,6 +247,12 @@ void smallScreen() {
           "pantalla pequena: al abrirlos, a todo el ancho y sin barra horizontal");
     fold->click();  // plegados otra vez: a lo ancho se ven igual
     check(!drive::find<QWidget>(&w, "nav")->isVisible(), "pantalla pequena: sin barra lateral (una sola seccion)");
+    w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() &&
+              !drive::find<QWidget>(&w, "nav")->isVisible(),
+          "movil en horizontal: tambien compacto, con los ajustes plegados encima de la grafica");
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
