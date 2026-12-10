@@ -96,6 +96,12 @@ private:
     void answer(const QByteArray &line) {
         sent << line;
         if (mute) return;
+        // como ESPsoup 0.7.1 (medido): lo que llega justo despues del STOP que para un VFM se pierde; tras 0,1 s, no
+        if (stopped_.isValid() && stopped_.elapsed() < kLostAfterStopMs) return;
+        stopped_.invalidate();
+        if (line == "STOP" && streaming_) stopped_.start();
+        if (line == "STOP") streaming_ = false;
+        if (line.startsWith("VFM ")) streaming_ = true;
         if (line == "INFO") reply(info + '\n');
         else if (line == "CAPS") reply(caps + '\n');
         else if (line == "FWOPT?") reply(fwopt + '\n');
@@ -106,6 +112,9 @@ private:
         else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + video);
     }
 
+    static constexpr int kLostAfterStopMs = 50;
+    QElapsedTimer stopped_;
+    bool streaming_ = false;
     bool open_ = false;
     QString error_;
     QByteArray in_, rx_;
@@ -432,7 +441,15 @@ void watches() {
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
     b.setSharpVideo(false);
-    check(sentInOrder(link->sent, before, {"FREQ 5656", "VFM 2 2 48 0 0 1 900"}), "viendo, fluido: VFM con 48 px");
+    check(link->sent.back() == "STOP", "viendo, fluido: primero STOP, y lo demas espera a que la placa pare");
+    check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM 2 2 48 0 0 1 900"}); },
+                    1000),
+          "viendo, fluido: VFM con 48 px");
+    const int framesBefore = seen.frames;
+    check(spinUntil([&] { return seen.frames >= framesBefore + 3; }, 3000),
+          "viendo, fluido: siguen llegando imagenes (no se pierde la senal)");
+    spinUntil([&] { return seen.status.locked; }, 1000);
+    check(seen.status.mode == QLatin1String("watch") && seen.status.locked, "viendo, fluido: sigue enganchado");
     b.setSharpVideo(true);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
@@ -474,7 +491,8 @@ void surveyStopsVideo() {
     spinUntil([&] { return seen.frames > 0; }, 3000);
     const qsizetype from = link->sent.size();
     b.startSurvey(5630, 5970);
-    check(sentInOrder(link->sent, from, {"STOP", "SWEEP "}), "analizador viendo video: STOP y SWEEP");
+    check(spinUntil([&] { return sentInOrder(link->sent, from, {"STOP", "SWEEP "}); }, 1000),
+          "analizador viendo video: STOP y SWEEP");
     check(seen.status.mode == QLatin1String("idle"), "analizador viendo video: el video para");
     check(spinUntil([&] { return seen.updates > 0; }, 3000), "analizador viendo video: llega el espectro");
 }

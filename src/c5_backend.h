@@ -78,6 +78,8 @@ private:
     void nextSweep();
     // para lo que haga la placa (un SWEEP o el VFM en curso); si era el analizador, surveyStopped (tellSurvey)
     void endJob(bool tellSurvey = true);
+    // una orden a la placa; tras parar el video, cuando la placa ya lo ha parado (holdTimer_)
+    void send(const QByteArray &line);
     void startSweeps(Job job, double loMHz, double hiMHz, int perSurvey);
     bool canWatch();  // el firmware tiene video (DEMODFM); si no, lo dice
     void sweepsArrived(const QByteArray &data);
@@ -91,6 +93,8 @@ private:
     Connection conn_;
     QTimer *openTimer_ = nullptr;  // el plazo del paso de la apertura en curso
     QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
+    QTimer *holdTimer_ = nullptr;  // activo: el video se acaba de parar y las ordenes esperan en held_
+    QByteArray held_;
     QString firmware_;            // FWOPT?
     bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
     bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
