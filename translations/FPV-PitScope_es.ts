@@ -111,6 +111,10 @@
         <translation>Cascada: una fila por barrido, el más reciente arriba</translation>
     </message>
     <message>
+        <source>Bands, pilots and on the air</source>
+        <translation>Bandas, pilotos y en el aire</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>

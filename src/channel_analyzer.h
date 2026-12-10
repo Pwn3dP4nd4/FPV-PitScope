@@ -355,6 +355,7 @@ private:
     Collapsible *waterfallBox_ = nullptr;
     QBoxLayout *body_ = nullptr;  // los ajustes y la columna de la grafica: lado a lado o, en compacto, uno encima
     QWidget *side_ = nullptr;     // los ajustes (buildSide)
+    Collapsible *settings_ = nullptr;  // side_, plegable en compacto (en un movil); a lo ancho, siempre abierto
     QTreeWidget *table_ = nullptr;
     SurveyData last_;
     // por barrido, no por actualizacion: el backend manda el espectro cada segundo y un barrido tarda ~3 s. El

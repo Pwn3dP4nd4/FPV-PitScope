@@ -754,7 +754,11 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     auto *h = body_ = new QHBoxLayout;
     page->addLayout(h, 1);
 
-    h->addWidget(side_ = buildSide());
+    // en un movil (setCompact), plegado al principio: la grafica y la recomendacion se ven sin bajar
+    settings_ = new Collapsible(side_ = buildSide(), QStringLiteral("settings"), QStringLiteral("analyzer/settings"),
+                                Collapsible::Initial::Closed);
+    settings_->setFoldable(false);
+    h->addWidget(settings_);
 
     auto *main = new QVBoxLayout;
     main->addWidget(buildAnswer());
@@ -989,7 +993,8 @@ QWidget *ChannelAnalyzer::buildSide() {
 // En compacto, la columna de la grafica arriba (Empezar y la recomendacion se ven al abrir) y los ajustes debajo, a
 // todo el ancho: BottomToTop pone el primero (los ajustes) abajo
 void ChannelAnalyzer::setCompact(bool on) {
-    body_->setDirection(on ? QBoxLayout::BottomToTop : QBoxLayout::LeftToRight);
+    body_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);  // en compacto, encima
+    settings_->setFoldable(on);
     side_->setMinimumWidth(on ? 0 : kSideWidth);
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
     history_->setCompact(on);
@@ -1256,6 +1261,7 @@ void ChannelAnalyzer::retranslate() {
         legend_->setTitle(tr("Legend"));
         waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));
     }
+    settings_->setTitle(tr("Bands, pilots and on the air"));
     table_->setHeaderLabels({tr("Pin"), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),
                              tr("Notes")});
     table_->headerItem()->setToolTip(0, tr("Tick to pin the channel you have given to a pilot: it stays in every "
