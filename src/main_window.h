@@ -2,7 +2,9 @@
 #include "backend.h"
 #include "nav_bar.h"
 #include "receivers.h"
+#include "survey_link.h"
 #include <QDateTime>
+#include <QHash>
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QStringList>
@@ -38,9 +40,10 @@ class ReceiverPicker;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 (se busca al conectar; en la demo, ninguno).
-    // Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda el analizador de 5,8 GHz
-    explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
+    // backend: el RTL8812BU (o la demo); c5s: un C5Backend por cada placa ESP32-C5 que pueda haber (se buscan al
+    // conectar; en la demo, ninguno). Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda
+    // el analizador de 5,8 GHz
+    explicit MainWindow(Backend *backend, const QList<Backend *> &c5s = {}, QWidget *parent = nullptr);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
     // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
@@ -145,20 +148,24 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
-    Backend *c5_;  // el ESP32-C5 (si esta enchufado); nullptr en la demo
+    QList<Backend *> c5s_;  // las placas ESP32-C5 (abiertas las que esten enchufadas); ninguna en la demo
     // Cada radio, como la ve la ventana: abierta o no, su ultimo estado y por que no se abrio
     struct Radio {
         receivers::RadioState state = receivers::RadioState::Closed;
         RadioStatus status;
         QString error;
     };
-    Radio rtl_, c5r_;
-    Radio &radio(const Backend *b) { return b == c5_ ? c5r_ : rtl_; }
-    receivers::RadioState stateOf(receivers::Receiver r) const;
-    // la radio del video (receivers::videoOn): sus ordenes, su imagen y su estado; de la otra, solo sus avisos
+    QHash<const Backend *, Radio> radios_;  // cada radio, como la ve la ventana
+    Radio &radio(const Backend *b) { return radios_[b]; }
+    receivers::RadioState rtlState() const;
+    receivers::RadioState c5State() const;  // la mejor de las placas: abierta, abriendose, cerrada (None: ninguna)
+    Backend *videoBoard() const;            // la placa C5 para el video (receivers::pickBoard)
+    void resetRadios(bool opening);         // todas cerradas, o abriendose (al conectar)
+    // la radio del video (receivers::videoOn; si es un C5, la placa en videoC5_): sus ordenes, su imagen y su estado;
+    // de las demas, solo sus avisos
     receivers::Receiver videoOn_ = receivers::Receiver::Rtl8812bu;
-    Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? c5_ : backend_; }
-    receivers::Receiver videoRadio() const { return videoOn_; }
+    Backend *videoC5_ = nullptr;
+    Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? videoC5_ : backend_; }
     bool rtlVideo() const { return videoOn_ == receivers::Receiver::Rtl8812bu; }
     ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
     void radioOpened(Backend *b, bool ok, const QString &err);
@@ -203,7 +210,7 @@ private:
     // uno de los dos analizadores ha empezado o parado: el otro deja el barrido; sin video mientras alguno barre
     void analyzerRunning(QObject *who, bool on);
     // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
-    std::vector<receivers::Request> runningBesides(const QObject *who) const;
+    SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra

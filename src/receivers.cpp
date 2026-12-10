@@ -77,6 +77,16 @@ Receiver videoOn(RadioState rtl, RadioState c5, Prefer prefer) {
     return rtl == RadioState::None ? Receiver::Esp32c5 : Receiver::Rtl8812bu;
 }
 
+int pickBoard(const std::vector<Board> &boards, int keep) {
+    const int n = static_cast<int>(boards.size());
+    if (keep >= 0 && keep < n && boards[keep].up && !boards[keep].busy) return keep;
+    for (int i = 0; i < n; ++i)
+        if (boards[i].up && !boards[i].busy) return i;
+    for (int i = 0; i < n; ++i)
+        if (boards[i].up) return i;
+    return -1;
+}
+
 bool canDo(Receiver r, Task t) {
     if (r == Receiver::Rtl8812bu) return true;
     return r == Receiver::Esp32c5 && t != Task::Analyzer24;

@@ -158,23 +158,29 @@ Backend *createBackend(const Options &opt) {
     return new StubBackend;
 }
 
-// El ESP32-C5, junto al RTL8812BU: se busca al conectar y, si esta enchufado, cada analizador elige radio
-// (src/receivers.h); si no, no se dice nada (setOptional). En la demo, ninguno. En el navegador, siempre (es la unica
-// radio), por Web Serial o WebUSB
-Backend *createEsp32c5(const Options &opt) {
+// Las placas ESP32-C5 que se pueden usar a la vez en el escritorio: un C5Backend (y un hilo) por placa, aunque no
+// esten enchufadas (sin placa, se queda cerrado sin decir nada)
+constexpr int kMaxEsp32c5 = 4;
+
+// Los ESP32-C5, junto al RTL8812BU: se buscan al conectar (cada C5Backend abre una placa distinta, src/serial_link.h)
+// y, si hay alguna enchufada, cada analizador elige radio (src/receivers.h); si no, no se dice nada (setOptional). En
+// la demo, ninguno. En el navegador, uno siempre (es la unica radio), por Web Serial o WebUSB
+QList<Backend *> createEsp32c5(const Options &opt) {
 #ifdef Q_OS_WASM
     Q_UNUSED(opt);
-    return new C5Backend(new WebSerialLink);
+    return {new C5Backend(new WebSerialLink)};
 #elif defined(KP_WITH_C5)
-    if (!opt.demo) {
+    QList<Backend *> boards;
+    for (int i = 0; i < kMaxEsp32c5 && !opt.demo; ++i) {
         auto *c5 = new C5Backend(new QtSerialLink);
         c5->setOptional(true);
-        return c5;
+        boards << c5;
     }
+    return boards;
 #else
     Q_UNUSED(opt);
+    return {};
 #endif
-    return nullptr;
 }
 
 // Cada radio, en su propio hilo: los slots bloqueantes de una (abrir el RTL tarda ~5 s) no frenan a la otra. En el
@@ -224,11 +230,12 @@ int main(int argc, char **argv) {
 
     Backend *backend = createBackend(opt);
     QThread *thread = startThread(backend, "backend");
-    Backend *c5 = createEsp32c5(opt);
-    QThread *c5Thread = startThread(c5, "esp32c5");
+    const QList<Backend *> c5s = createEsp32c5(opt);
+    QList<QThread *> c5Threads;
+    for (Backend *c5 : c5s) c5Threads << startThread(c5, "esp32c5");
 
     WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
-    MainWindow w(backend, c5);
+    MainWindow w(backend, c5s);
     w.setWifiScanner(&wifi);
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
@@ -244,7 +251,7 @@ int main(int argc, char **argv) {
 
     const int rc = app.exec();
 
-    stopThread(c5, c5Thread);
+    for (int i = 0; i < c5s.size(); ++i) stopThread(c5s[i], c5Threads[i]);
     stopThread(backend, thread);
     closeLog();
     return rc;

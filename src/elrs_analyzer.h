@@ -102,11 +102,12 @@ public:
     ElrsAnalyzer(Backend *backend, QWidget *parent = nullptr);
     bool isRunning() const { return session_.running(); }
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
-    // con un C5 enchufado: se ve con que radio mide (src/receiver_picker.h); el C5 aun no hace este (receivers::canDo)
+    // una llamada por placa C5: se ve con que radio mide (src/receiver_picker.h); el C5 aun no hace este (canDo)
     void addEsp32c5(Backend *c5);
     // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
-    void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }
+    void setRunningElsewhere(std::function<SurveyLink::Others()> f) { link_->setRunning(std::move(f)); }
     receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
+    const Backend *measuringWith() const { return isRunning() ? link_->radio() : nullptr; }  // la radio (placa)
     // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
     void setWifiScanner(WifiScanner *s);
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend

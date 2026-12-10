@@ -1318,7 +1318,7 @@ void ChannelAnalyzer::changeEvent(QEvent *e) {
     QWidget::changeEvent(e);
 }
 
-void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Receiver::Rtl8812bu, open); }
+void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setRtlOpen(open); }
 
 void ChannelAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
@@ -1327,7 +1327,7 @@ void ChannelAnalyzer::addEsp32c5(Backend *c5) {
 void ChannelAnalyzer::updateOpen() {
     receiver_->setVisible(link_->canChoose());  // el C5 se enchufa y se desenchufa
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
-    const bool open = session_.running() ? link_->isOpen(link_->receiver()) : link_->canStart();
+    const bool open = session_.running() ? link_->radioOpen() : link_->canStart();
     bool lostRun;
     if (!session_.setAdapterOpen(open, &lostRun)) return;
     if (lostRun) {

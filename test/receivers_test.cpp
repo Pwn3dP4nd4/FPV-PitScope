@@ -127,6 +127,19 @@ void videoRadio() {
     const Connected both{true, 1};
     check(startOn(both, a58, {keeping(video, C5)}) == Rtl, "viendo video con el C5: el analisis, con el RTL");
 }
+
+// Varias placas C5: cada tarea con una distinta; la suya mientras siga, y si no hay libre, una ocupada (lo que la
+// usaba se para, como en startOn)
+void boards() {
+    const Board up{true, false}, busy{true, true}, down{false, false};
+    check(pickBoard({up, up}, -1) == 0, "varias C5: la primera libre");
+    check(pickBoard({busy, up}, -1) == 1, "varias C5: la ocupada no, la otra");
+    check(pickBoard({up, up}, 1) == 1, "varias C5: sigue con la suya");
+    check(pickBoard({up, busy}, 1) == 0, "varias C5: la suya la usa otro: otra libre");
+    check(pickBoard({up, down}, 1) == 0, "varias C5: la suya se desenchufa: otra");
+    check(pickBoard({down, busy}, -1) == 1, "varias C5: sin libre, la ocupada");
+    check(pickBoard({down, down}, 0) == -1 && pickBoard({}, -1) == -1, "varias C5: ninguna arriba");
+}
 }  // namespace
 
 int main() {
@@ -139,6 +152,7 @@ int main() {
     shots();
     starting();
     videoRadio();
+    boards();
     std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
     return failures ? 1 : 0;
 }

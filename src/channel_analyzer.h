@@ -138,14 +138,15 @@ class ChannelAnalyzer : public QWidget {
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
-    // con un C5 enchufado: tambien puede medir con un ESP32-C5 (y se elige con cual, src/receiver_picker.h)
+    // tambien puede medir con un ESP32-C5 (se elige con cual, src/receiver_picker.h); una llamada por placa
     void addEsp32c5(Backend *c5);
     // pantalla estrecha (movil): los ajustes debajo de la grafica, a todo el ancho. Lo decide la ventana
     // (MainWindow::kCompactWidth): dentro de su barra de desplazamiento, este no sabe cuanto sitio hay
     void setCompact(bool on);
     // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
-    void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }
+    void setRunningElsewhere(std::function<SurveyLink::Others()> f) { link_->setRunning(std::move(f)); }
     receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
+    const Backend *measuringWith() const { return isRunning() ? link_->radio() : nullptr; }  // la radio (placa)
     // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
     void setWifiScanner(WifiScanner *s);
     bool isRunning() const { return session_.running(); }
