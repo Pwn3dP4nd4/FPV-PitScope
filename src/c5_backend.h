@@ -39,6 +39,7 @@ public slots:
     void setScanChannels(const QVector<double> &) override {}
     void watch(double freqMHz) override;
     void stop() override;
+    void setSharpVideo(bool on) override;  // viendo, se vuelve a pedir el video
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
     void setSurveyMemory(int sweeps) override;
@@ -93,6 +94,7 @@ private:
     QString firmware_;            // FWOPT?
     bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
     bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
+    bool sharp_ = true;           // setSharpVideo
     c5::SweepReader reader_;
     c5::VideoReader videoReader_;
     c5::Picture picture_;

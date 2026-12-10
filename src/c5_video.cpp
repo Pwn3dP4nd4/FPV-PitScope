@@ -47,10 +47,11 @@ uint8_t luma(uint8_t level) {
 
 }  // namespace
 
-std::string videoCommand(bool color) {
+std::string videoCommand(bool color, bool sharp) {
+    const int px = sharp ? kSharpPx : color ? kColorPx : kVideoPx;
     char s[64];
-    if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850 %d 0 2", kColorPx, kColorSeg);
-    else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850", kVideoPx);
+    if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850 %d 0 2", px, kColorSeg);
+    else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850", px);
     return s;
 }
 

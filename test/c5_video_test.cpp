@@ -34,9 +34,12 @@ std::vector<VideoFrame> feedAll(VideoReader &r, const std::string &bytes, size_t
 }
 
 void commands() {
-    check(videoCommand(false) == "VFM 2 2 48 0 0 1 850", "VFM: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 850 kB/s");
-    check(videoCommand(true) == "VFM 2 2 40 0 0 1 850 16 0 2",
-          "VFM con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lineas lo decide el C5");
+    check(videoCommand(false, false) == "VFM 2 2 48 0 0 1 850",
+          "VFM fluido: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 850 kB/s");
+    check(videoCommand(true, false) == "VFM 2 2 40 0 0 1 850 16 0 2",
+          "VFM fluido con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lo decide el C5");
+    check(videoCommand(false, true) == "VFM 2 2 96 0 0 1 850", "VFM nitido: 96 px (la mitad de las lineas)");
+    check(videoCommand(true, true) == "VFM 2 2 96 0 0 1 850 16 0 2", "VFM nitido con color: 96 px");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }

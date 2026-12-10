@@ -23,13 +23,18 @@ namespace c5 {
 constexpr int kVideoPx = 48;
 // Con color, 40: el color se lleva 1/8 del ancho por el USB y con 48 no cabrian todas las lineas (ESPsoup mide con 40)
 constexpr int kColorPx = 40;
-constexpr int kColorSeg = 16;  // pares U/V por linea (3,25 us cada uno): lo que mide ESPsoup por defecto
+constexpr int kColorSeg = 16;
+// Nitido: 96 px por linea. Pasa la mitad de las lineas (medido con la placa y un VTX en R1: 7 060 por segundo con 96,
+// 14 300 con 40); cada fila se renueva una imagen de cada dos (las demas siguen con la anterior), pero el OSD se lee.
+// Con 128, el 37 % de las lineas y mas saltos al moverse, apenas mas nitido
+constexpr int kSharpPx = 96;  // pares U/V por linea (3,25 us cada uno): lo que mide ESPsoup por defecto
 // El LO, por debajo de la portadora: una portadora justo en DC se suprime (docs/espsoup-c5.md)
 constexpr int kVideoLoBelowMhz = 2;
 
 // "VFM 2 2 48 0 0 1 850": 20 MS/s, PAL o NTSC solo, sin las lineas del borrado vertical, 850 kB/s por el USB. Con
-// color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes
-std::string videoCommand(bool color);
+// color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes.
+// sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color)
+std::string videoCommand(bool color, bool sharp);
 // "FREQ 5656" para ver la portadora de 5658 MHz
 std::string tuneCommand(double carrierMhz);
 

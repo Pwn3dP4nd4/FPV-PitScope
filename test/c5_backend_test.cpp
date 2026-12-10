@@ -420,8 +420,8 @@ void watches() {
     openOk(b, seen);
     const qsizetype from = link->sent.size();
     b.watch(5658);
-    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 48 0 0 1 850"}),
-          "ver un canal: FREQ 2 MHz por debajo y VFM");
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 850"}),
+          "ver un canal: FREQ 2 MHz por debajo y VFM (nitido, por defecto)");
     check(spinUntil([&] { return seen.frames >= 3; }, 3000), "ver un canal: llegan las imagenes (3)");
     check(seen.frame.size() == QSize(720, 576) && seen.frame.format() == QImage::Format_RGBX8888,
           "las imagenes: 720 x 576 (PAL), RGBX8888 como las del RTL8812BU");
@@ -429,8 +429,17 @@ void watches() {
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == QLatin1String("watch") && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    // fluido: se pide otra vez el video, con 48 px
+    const qsizetype before = link->sent.size();
+    b.setSharpVideo(false);
+    check(sentInOrder(link->sent, before, {"FREQ 5656", "VFM 2 2 48 0 0 1 850"}), "viendo, fluido: VFM con 48 px");
+    b.setSharpVideo(true);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
+    const qsizetype idle = link->sent.size();
+    b.setSharpVideo(false);
+    check(link->sent.size() == idle, "parado: cambiar la imagen no manda nada");
+    b.setSharpVideo(true);
     check(seen.status.mode == QLatin1String("idle"), "parar: estado en reposo");
     const int frames = seen.frames;
     b.watch(5658);
@@ -500,7 +509,7 @@ void watchesInColor() {
     openOk(b, seen);
     const qsizetype from = link->sent.size();
     b.watch(5658);
-    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 40 0 0 1 850 16 0 2"}), "con VFMCOLOR: VFM con color");
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 850 16 0 2"}), "con VFMCOLOR: VFM con color");
     check(spinUntil([&] { return seen.frames >= 4; }, 3000), "con color: llegan las imagenes");
     const QRgb px = seen.frame.pixel(360, 288);
     check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,

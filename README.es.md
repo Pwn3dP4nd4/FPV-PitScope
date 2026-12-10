@@ -357,8 +357,10 @@ Con ESPsoup 0.7.0 o posterior (`DEMODFM`), la placa también muestra el **vídeo
 negro** (experimental): demodula la FM en el chip y manda las líneas de la imagen por USB, de 48 píxeles cada una (con
 más, el USB no deja pasar todas las líneas), a unas 25-30 imágenes por segundo. Con ESPsoup 0.7.1 (`VFMCOLOR`) es en
 **color**: la placa calcula un color grueso en algunas líneas de cada imagen (16 valores por línea) y la app rellena el
-resto, con 40 píxeles por línea para que el color también quepa por el USB. Basta para reconocer un canal y un dron, no
-para volar con él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace una cosa cada vez: al
+resto, con 40 píxeles por línea para que el color también quepa por el USB. *Imagen* en Vídeo elige **Nítida** (por
+defecto: 96 píxeles por línea, se lee el OSD, pero solo cabe la mitad de las líneas y cada una se renueva una imagen de
+cada dos) o **Fluida** (todas las líneas, de 40-48 píxeles). Basta para reconocer un canal y un dron, no para volar con
+él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace una cosa cada vez: al
 empezar el analizador, el vídeo se para. En la app de escritorio, Vídeo usa el adaptador y, si no está enchufado, la
 placa; con los dos conectados, *Receptor* en Vídeo elige (viendo con la placa, el analizador de 5,8 GHz mide con el
 adaptador sin parar el vídeo).

@@ -55,6 +55,7 @@ public:
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
+    void setSharpVideo(bool on) override { sharp = on ? 1 : 0; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
         surveys++;
@@ -74,6 +75,7 @@ public:
     QVector<double> watched, watchedHdz;
     int scans = 0;
     int videoStops = 0;
+    int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
@@ -223,6 +225,33 @@ void severalC5() {
     drive::start(*channels);
     check(channels->isRunning() && video.surveys == 1 && drive::find<QWidget>(&w, "busy")->isVisible(),
           "varias C5: queda una sola: el analisis se la queda (sin video)");
+}
+
+// Viendo con un C5: la imagen nitida (por defecto) o fluida, guardada; con el RTL no sale
+void c5Picture() {
+    {
+        FakeBackend rtl;
+        MainWindow w(&rtl);
+        w.show();
+        go(w, "nav:video");
+        rtl.connectAdapter();
+        check(!drive::find<QComboBox>(&w, "c5Picture")->isVisible(), "solo el RTL: no se elige la imagen del C5");
+    }
+    appSettings().remove("video/c5Sharp");
+    FakeBackend c5;
+    MainWindow w(nullptr, {&c5});
+    w.show();
+    go(w, "nav:video");
+    auto *picture = drive::find<QComboBox>(&w, "c5Picture");
+    drive::find<QPushButton>(&w, "connect")->click();
+    c5.connectAdapter();
+    check(picture->isVisible() && picture->currentData().toBool(), "viendo con el C5: se elige la imagen, nitida");
+    check(c5.sharp == 1, "al abrir, la imagen elegida va a la placa (nitida)");
+    const int smooth = picture->findData(false);
+    picture->setCurrentIndex(smooth);
+    emit picture->activated(smooth);
+    check(c5.sharp == 0 && !appSettings().value("video/c5Sharp").toBool(), "fluida: a la placa, y se guarda");
+    appSettings().remove("video/c5Sharp");
 }
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5
@@ -965,6 +994,7 @@ int main(int argc, char **argv) {
     c5Video();
     videoReceiver();
     severalC5();
+    c5Picture();
     firmwareHelp();
     smallScreen();
     touchScroll();

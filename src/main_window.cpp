@@ -131,6 +131,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
 
     videoOn_ = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
     videoC5_ = c5s_.value(0);
+    updateRadioControls();
     if (backend_) connectBackend(backend_);
     for (Backend *b : c5s_) connectBackend(b);
     connectRequests();
@@ -286,6 +287,7 @@ QWidget *MainWindow::buildSide() {
     videoPick_->hide();  // con el RTL y un C5 abiertos (chooseVideoRadio)
     connect(videoPick_, &ReceiverPicker::changed, this, [this] { chooseVideoRadio(); });
     left->addWidget(videoPick_);
+    left->addWidget(buildC5Picture());
     auto *scanRow = new QHBoxLayout;
     scanRow->setSpacing(4);
     scanRow->addWidget(scanBtn_, 1);
@@ -330,6 +332,27 @@ QComboBox *MainWindow::buildChannelPicker() {
     for (const auto &c : kp::fpv_channels())
         channels_->addItem(QStringLiteral("%1  %2 MHz").arg(c.name).arg(c.mhz, 0, 'f', 0), c.mhz);
     return channels_;
+}
+
+// viendo con un C5: nitida (96 px por linea, la mitad de las lineas) o fluida (todas las lineas), src/c5_video.h
+QWidget *MainWindow::buildC5Picture() {
+    c5PictureBox_ = new QWidget;
+    auto *row = new QHBoxLayout(c5PictureBox_);
+    row->setContentsMargins(0, 0, 0, 0);
+    c5PictureLabel_ = new QLabel;
+    c5Picture_ = new QComboBox;
+    c5Picture_->setObjectName(QStringLiteral("c5Picture"));
+    c5Picture_->addItem(QString(), true);
+    c5Picture_->addItem(QString(), false);
+    c5Picture_->setCurrentIndex(c5Picture_->findData(appSettings().value("video/c5Sharp", true).toBool()));
+    connect(c5Picture_, &QComboBox::activated, this, [this] {
+        const bool sharp = c5Picture_->currentData().toBool();
+        appSettings().setValue("video/c5Sharp", sharp);
+        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
+    });
+    row->addWidget(c5PictureLabel_);
+    row->addWidget(c5Picture_, 1);
+    return c5PictureBox_;
 }
 
 // modo desarrollador: velocidad de muestreo y ganancia
@@ -505,9 +528,10 @@ bool MainWindow::chooseVideoRadio() {
 }
 
 // lo que solo sirve viendo con el RTL8812BU: la velocidad de muestreo (el C5 va siempre a 20 MS/s), los canales del
-// escaneo (el C5 barre toda la banda) y grabar I/Q
+// escaneo (el C5 barre toda la banda) y grabar I/Q; y con el C5, su imagen
 void MainWindow::updateRadioControls() {
     const bool rtl = rtlVideo();
+    c5PictureBox_->setVisible(!rtl);
     rateLabel_->setVisible(rtl);
     rate_->setVisible(rtl);
     scanCfgBtn_->setVisible(rtl);
@@ -870,6 +894,11 @@ void MainWindow::retranslate() {
     gain_->setItemText(0, tr("AGC"));
     gain_->setToolTip(tr("Receiver gain: automatic (AGC) or fixed."));
     rateLabel_->setText(tr("Sample rate"));
+    c5PictureLabel_->setText(tr("Picture"));
+    c5Picture_->setItemText(c5Picture_->findData(true), tr("Sharp"));
+    c5Picture_->setItemText(c5Picture_->findData(false), tr("Smooth"));
+    c5Picture_->setToolTip(tr("ESP32-C5 video. Sharp: more detail (the OSD can be read), but each line is refreshed "
+                              "every other picture. Smooth: every line, less detail."));
     gainLabel_->setText(tr("Gain"));
 
     fileMenu_->setTitle(tr("&File"));
@@ -1341,6 +1370,8 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
         emit requestGain(gain_->currentData().toDouble());
+        const bool sharp = c5Picture_->currentData().toBool();
+        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
         startPendingVideo();
         return;
     }
