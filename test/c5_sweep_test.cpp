@@ -76,6 +76,10 @@ void protocol() {
     const auto j = feedAll(junk, "SWP 5640 99999 00000000 1\nOK\n" + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
     check(j.size() == 1 && j[0].steps.size() == 1 && j[0].badSteps == 1, "una cabecera imposible no se lee");
 
+    SweepReader tail;  // lo ultimo del video (sin \n) pegado delante del primer paso del barrido siguiente
+    const auto t = feedAll(tail, std::string("\xd5\x11\x01video") + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
+    check(t.size() == 1 && t[0].steps.size() == 1, "lo que queda de otra cosa delante de una cabecera no la tapa");
+
     check(findReply("CAPS SPEC SWEEP FWOPT DDC\n", "CAPS") == "CAPS SPEC SWEEP FWOPT DDC", "una respuesta entera");
     check(findReply("CAPS SPEC FREQK FWOPT", "CAPS").empty(), "a medias (sin \\n), aun no");
     check(findReply("OK\r\nFWOPT DDC SPECDB\nFWOPT 0.7.1 C5\n", "FWOPT") == "FWOPT DDC SPECDB",

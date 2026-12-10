@@ -17,18 +17,19 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
   decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
-**Web version** of the 5.8 GHz analyzer, with an ESP32-C5 board instead of the adapter:
-[pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome or Edge on a computer or in Chrome on
-Android. It fits a phone screen, installs as an app and works offline ([details](#esp32-c5-board-espsoup-firmware)).
+**Web version** of the 5.8 GHz analyzer and of analog video (black and white, low resolution, experimental), with an
+ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome
+or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
+([details](#esp32-c5-board-espsoup-firmware)).
 
 It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
 version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
 is this app's own, derived from kepyur's, and drives the adapter through
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
 
-**For video on a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog and
-HDZero on Android and Meta Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has a
-web version for Chrome and Edge, analog only.
+**For full video on a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog
+and HDZero on Android and Meta Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has
+a web version for Chrome and Edge, analog only.
 
 Adapters: any RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; the V1,
@@ -339,17 +340,24 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 ## ESP32-C5 board (ESPsoup firmware)
 
 The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
-the web version, and the desktop app uses it with `--c5` (a test option, next to the adapter). Any ESP32-C5 board
+the web version, and the desktop app uses it too if it is plugged in when connecting, next to the adapter (each
+analyzer then lets you choose the receiver). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
 the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.com/pit711/espsoup-firmware)
 (GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
 installer) does not have it, and the app then says that the board "does not have a compatible firmware".
 
-The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), measures with the board
-from the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG
-adapter (WebUSB). On a narrow screen, such as a phone, the analyzer is stacked: the chart and the recommendation on
-top, the settings below. It can be installed as an app (the browser's *Install* button) and, once loaded, works
-without a network. The board needs the ESPsoup firmware there too.
+With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog video, in black and white**
+(experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
+the USB cannot carry all the lines), at about 25 pictures per second. Enough to recognise a channel and a quad, not to
+fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a time: starting the
+analyzer stops the video.
+
+The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), measures with the board from
+the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG adapter
+(WebUSB). On a small screen, such as a phone, the sections go in a bar at the bottom, the analyzer's settings are folded
+above the chart, and the video's controls go above the picture. It can be installed as an app (the browser's *Install*
+button) and, once loaded, works without a network. The board needs the ESPsoup firmware there too.
 
 To install it, once, the easy way: in Chrome or Edge on a computer, open the ESPsoup web app on its Device tab,
 [app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (in the app, **Help > Install the ESP32-C5

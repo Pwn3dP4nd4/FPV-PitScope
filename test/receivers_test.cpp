@@ -52,7 +52,8 @@ void rtlAndC5() {
 
 void onlyC5() {
     const Connected c5{false, 1};
-    check(is(assign(c5, {video}, 0), {None}), "solo C5: no hay video");
+    check(is(assign(c5, {video}, 0), {C5}), "solo C5: el video, con el C5 (en blanco y negro)");
+    check(is(assign(c5, {a58, video}, 0), {C5, None}), "solo C5: una cosa a la vez; el analisis va antes");
     check(is(assign(c5, {a58}, 0), {C5}), "solo C5: el analizador mide con el C5");
     check(is(assign(c5, {a24}, 0), {None}), "solo C5: el analizador de 2,4 GHz aun no (va con el RTL)");
     check(is(assign(Connected{}, {video, a58, a24}, 0), {None, None, None}), "nada conectado: nada");
@@ -61,8 +62,8 @@ void onlyC5() {
 void tasks() {
     check(canDo(Rtl, Task::Video) && canDo(Rtl, Task::Analyzer58) && canDo(Rtl, Task::Analyzer24),
           "el RTL hace las tres cosas");
-    check(canDo(C5, Task::Analyzer58), "el C5: el analizador de 5,8 GHz");
-    check(!canDo(C5, Task::Video) && !canDo(C5, Task::Analyzer24), "el C5: ni video ni el analizador de 2,4 GHz");
+    check(canDo(C5, Task::Analyzer58) && canDo(C5, Task::Video), "el C5: el analizador de 5,8 GHz y el video");
+    check(!canDo(C5, Task::Analyzer24), "el C5: el analizador de 2,4 GHz aun no");
     check(!canDo(None, Task::Analyzer58), "sin radio, nada");
 }
 
@@ -81,6 +82,8 @@ void prefer() {
     check(is(assign(both, {preferring(a58, Prefer::Rtl8812bu), video}, 0), {Rtl, None}),
           "forzar el RTL: el video se queda sin el");
     check(is(assign(both, {preferring(video, Prefer::Esp32c5)}, 0), {Rtl}), "el video no usa la preferencia");
+    check(is(assign(both, {keeping(a24, Rtl), video}, 0), {Rtl, None}),
+          "con el RTL, el video siempre con el (aunque haya un C5 libre: la ventana ve el de una sola radio)");
 }
 
 void shots() {
@@ -104,6 +107,7 @@ void starting() {
     check(startOn(both, preferring(a58, Prefer::Rtl8812bu), {video}) == Rtl, "forzado al RTL, aunque pare el video");
     check(startOn(rtl, preferring(a58, Prefer::Esp32c5), {}) == None, "forzado al C5 sin C5: no empieza");
     check(startOn(Connected{}, a58, {}) == None, "nada conectado: no empieza");
+    check(startOn(Connected{false, 1}, a58, {video}) == C5, "solo C5 viendo video: el analisis se lo queda");
 }
 }  // namespace
 

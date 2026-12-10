@@ -426,7 +426,7 @@ QLayout *ElrsAnalyzer::buildControls() {
     row2->addWidget(memory_);
     row2->addSpacing(12);
     receiver_ = new ReceiverPicker(receivers::Task::Analyzer24, "elrs/receiver");
-    receiver_->hide();  // con un C5 (addEsp32c5)
+    receiver_->hide();  // con un C5 enchufado (updateOpen)
     row2->addWidget(receiver_);
     row2->addStretch(1);
     return rows;
@@ -723,10 +723,10 @@ void ElrsAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Receive
 
 void ElrsAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
-    receiver_->setVisible(link_->canChoose());
 }
 
 void ElrsAnalyzer::updateOpen() {
+    receiver_->setVisible(link_->canChoose());  // el C5 se enchufa y se desenchufa
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
     const bool open = session_.running() ? link_->isOpen(link_->receiver()) : link_->canStart();
     bool lostRun;

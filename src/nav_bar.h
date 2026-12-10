@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 
+class QBoxLayout;
 class QLabel;
 class QToolButton;
 
@@ -21,7 +22,10 @@ public:
     void setCurrent(Section s);
     void setMeasuring(std::optional<Section> s);  // la que tiene el barrido (solo puede una): con un punto verde
     void setAdapterOpen(bool open);
-    void hideSection(Section s);  // la que no se puede usar con estas radios (sin RTL8812BU: Video y ELRS)
+    void hideSection(Section s);  // la que no se puede usar con estas radios (sin RTL8812BU: ELRS)
+    // pantalla pequena (movil): las secciones en fila, para ponerla abajo a todo el ancho (la ventana la mueve); al
+    // salir, en columna y como la tenia el usuario (plegada o no)
+    void setCompact(bool on);
 
 signals:
     void chosen(Section s);
@@ -37,9 +41,10 @@ private:
     void updateTips();
     void updateIcons();
 
+    QBoxLayout *layout_;
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
     QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
     std::optional<Section> measuring_;
-    bool collapsed_ = false, adapterOpen_ = false;
+    bool collapsed_ = false, adapterOpen_ = false, compact_ = false;
 };

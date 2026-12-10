@@ -102,7 +102,7 @@ public:
     ElrsAnalyzer(Backend *backend, QWidget *parent = nullptr);
     bool isRunning() const { return session_.running(); }
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
-    // --c5: se ve con que radio mide (src/receiver_picker.h); el ESP32-C5 aun no hace este (receivers::canDo)
+    // con un C5 enchufado: se ve con que radio mide (src/receiver_picker.h); el C5 aun no hace este (receivers::canDo)
     void addEsp32c5(Backend *c5);
     // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
     void setRunningElsewhere(std::function<std::vector<receivers::Request>()> f) { link_->setRunning(std::move(f)); }

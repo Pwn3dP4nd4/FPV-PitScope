@@ -6,16 +6,19 @@
 #include <string>
 
 #include "c5_sweep.h"
+#include "c5_video.h"
 #include "serial_link.h"
 
 class QFile;
 class QTimer;
 
-// Backend de prueba (opcion --c5): un ESP32-C5 con el firmware ESPsoup junto al RTL8812BU. Solo el analizador
-// de 5,8 GHz (el de 2,4 GHz aun no, receivers::canDo): el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces
-// por segundo y c5::Survey lo acumula con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s).
-// Sin video; los pilotos del analizador son los VTX analogicos que se reconocen por su espectro (c5::findVtx), sin
-// comprobar su video.
+// Un ESP32-C5 con el firmware ESPsoup, junto al RTL8812BU si esta enchufado (setOptional), o solo (la web).
+// El analizador de 5,8 GHz
+// (el de 2,4 GHz aun no, receivers::canDo): el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces por segundo y
+// c5::Survey lo acumula con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s). Los pilotos
+// del analizador son los VTX analogicos que se reconocen por su espectro (c5::findVtx), sin comprobar su video.
+// Y el video analogico en blanco y negro (si el firmware tiene DEMODFM): el C5 lo demodula y manda sus lineas (VFM,
+// src/c5_video.h), de 48 pixeles. Escanear es barrer la banda unas veces y ver el VTX mas fuerte.
 // Que radio mide cada analizador lo decide src/receivers.h (SurveyLink, src/survey_link.h).
 // Para reproducir lo que vio: con la variable de entorno KP_C5_RAW=fichero se guarda tal cual lo que manda el C5
 // (lo lee c5::SweepReader, como las capturas de test/data).
@@ -26,6 +29,8 @@ class C5Backend : public Backend {
 public:
     explicit C5Backend(SerialLink *link, QObject *parent = nullptr);  // se queda con link
     QString name() const override { return QStringLiteral("c5"); }
+    // Junto al RTL8812BU: el C5 es opcional y sin placa enchufada no hay nada que avisar (opened sin texto)
+    void setOptional(bool on) { optional_ = on; }
 
 public slots:
     void openDevice() override;
@@ -47,7 +52,17 @@ private:
         std::string buf;  // lo llegado desde la ultima orden
         QString info, caps;
     };
+    bool optional_ = false;
     bool ready() const { return conn_.step == Step::Ready; }
+    // Lo que hace la placa, una cosa cada vez: el analizador, un escaneo o el video
+    enum class Job { Idle, Survey, Scan, Video };
+    // Viendo un canal: su frecuencia, el ultimo estado del C5 (c5::kVideoLocked...) y las imagenes por segundo
+    struct Watch {
+        double mhz = 0;
+        unsigned st = 0;
+        QElapsedTimer since;  // desde la primera imagen
+        int pictures = 0;
+    };
     static QByteArray command(Step step);   // la orden de un paso de la apertura
     static std::string replyKey(Step step);  // la primera palabra de su respuesta
     void onLinkOpened(SerialLink::Open result);
@@ -60,7 +75,14 @@ private:
     void onReadyRead();
     void onLost();
     void nextSweep();
-    void endSurvey();  // deja de barrer (y para el barrido en curso)
+    // para lo que haga la placa (un SWEEP o el VFM en curso); si era el analizador, surveyStopped (tellSurvey)
+    void endJob(bool tellSurvey = true);
+    void startSweeps(Job job, double loMHz, double hiMHz, int perSurvey);
+    bool canWatch();  // el firmware tiene video (DEMODFM); si no, lo dice
+    void sweepsArrived(const QByteArray &data);
+    void finishScan();
+    void videoArrived(const QByteArray &data);
+    void showPicture(const c5::Gray &g);
     void emitStatus();
     void emitSurvey();
 
@@ -69,12 +91,18 @@ private:
     QTimer *openTimer_ = nullptr;  // el plazo del paso de la apertura en curso
     QTimer *watchdog_ = nullptr;  // un barrido que no acaba (ERR, bytes perdidos): se pide otro
     QString firmware_;            // FWOPT?
+    bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
     c5::SweepReader reader_;
+    c5::VideoReader videoReader_;
+    c5::Picture picture_;
+    Watch watch_;
+    QElapsedTimer lastStatus_;
     c5::Survey survey_;
     QElapsedTimer lastEmit_;
     int memory_ = fpv::SurveyGrid::kMemory;
     int f0_ = 0, f1_ = 0;      // centros del primer y el ultimo paso (MHz)
-    bool surveying_ = false;   // el analizador esta en marcha
+    Job job_ = Job::Idle;
+    int scanned_ = 0;          // barridos del escaneo en curso
     bool sweeping_ = false;    // hay un SWEEP en curso en el C5
     int discard_ = 0;          // barridos parados (STOP) cuyo final aun ha de llegar: no se acumulan
     QString air_;              // los VTX del ultimo aviso en el log ("R1 5658"): se avisa cuando cambian

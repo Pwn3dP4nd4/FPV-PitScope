@@ -11,7 +11,7 @@
 #include "receivers.h"
 
 // El barrido de un analizador (src/channel_analyzer.h, src/elrs_analyzer.h) con la radio que le toca: el RTL8812BU
-// y, con --c5, un ESP32-C5 (src/receivers.h). Al empezar elige la radio (receivers::startOn, con lo demas que esta en
+// y un ESP32-C5 si esta enchufado (src/receivers.h). Al empezar elige la radio (receivers::startOn, con lo que esta en
 // marcha y la preferencia del usuario) y le manda las ordenes a esa; de las demas no le llega nada, salvo la respuesta
 // a un stopSurvey que se le mando antes de cambiar de radio (SurveySession la descuenta).
 // Solo decide y reenvia: la ventana muestra y lleva el ciclo del analisis (SurveySession).
@@ -21,10 +21,11 @@ public:
     using Receiver = receivers::Receiver;
     // rtl: nullptr si no hay RTL8812BU (la version web: solo el C5)
     SurveyLink(receivers::Task task, Backend *rtl, QObject *parent = nullptr);
-    void addEsp32c5(Backend *c5);  // --c5 (uno)
+    void addEsp32c5(Backend *c5);  // uno; en el escritorio, siempre (sin placa, cerrado)
     bool hasEsp32c5() const { return c5_ != nullptr; }
     bool hasRtl() const { return rtl_ != nullptr; }
-    bool canChoose() const { return rtl_ && c5_; }  // hay radios entre las que elegir (ReceiverPicker)
+    // hay radios entre las que elegir (ReceiverPicker): el RTL y un C5 enchufado
+    bool canChoose() const { return rtl_ && c5_ && c5Open_; }
 
     void setPrefer(receivers::Prefer p);
     // lo demas que esta en marcha (el otro analizador con su radio, el video), de mas a menos prioridad; sin esto, nada

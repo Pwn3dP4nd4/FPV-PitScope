@@ -220,10 +220,11 @@ else()
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
-# ---- ESP32-C5: opcion --c5 (prueba) con Qt SerialPort; sin el, la app se compila sin esa opcion. En la version web,
+# ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador); sin el, la app se compila sin C5. En la web,
 # solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript, serial_link_web.js, con --pre-js)
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
-set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/serial_link.h)
+set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
+               src/serial_link.h)
 if(NOT EMSCRIPTEN)
   find_package(Qt6 QUIET COMPONENTS SerialPort)
 endif()
@@ -240,7 +241,7 @@ elseif(TARGET Qt6::SerialPort)
   target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
 else()
-  message(STATUS "Sin Qt SerialPort: sin la opcion --c5 (ESP32-C5)")
+  message(STATUS "Sin Qt SerialPort: sin ESP32-C5")
 endif()
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
@@ -413,9 +414,20 @@ if(WIN32)
   target_link_options(c5_sweep_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# Video FM del C5 (orden VFM, tramas VFL sinteticas): cmake --build <dir> --target c5_video_test
+add_executable(c5_video_test EXCLUDE_FROM_ALL test/c5_video_test.cpp src/c5_video.cpp src/c5_video.h src/c5_sweep.cpp
+               src/c5_sweep.h src/radio/survey.cpp src/channel_advisor.cpp)
+target_include_directories(c5_video_test PRIVATE src)
+target_link_libraries(c5_video_test PRIVATE kepyur_dsp)
+target_compile_options(c5_video_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(c5_video_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # C5Backend con un ESP32-C5 falso (contesta como ESPsoup, barridos de una captura real): --target c5_backend_test
 add_executable(c5_backend_test EXCLUDE_FROM_ALL test/c5_backend_test.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
-               src/serial_link.h src/c5_sweep.cpp src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp)
+               src/serial_link.h src/c5_sweep.cpp src/c5_video.cpp src/radio/survey.cpp src/channel_advisor.cpp
+               src/receivers.cpp)
 target_include_directories(c5_backend_test PRIVATE src)
 target_link_libraries(c5_backend_test PRIVATE Qt6::Gui kepyur_dsp)
 target_compile_definitions(c5_backend_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")

@@ -20,12 +20,16 @@
         <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
-        <source>ESP32-C5 connected (%1, %2): analyzers only, no video</source>
-        <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
+        <source>ESP32-C5 connected (%1, %2)</source>
+        <translation>ESP32-C5 conectado (%1, %2)</translation>
     </message>
     <message>
-        <source>The ESP32-C5 has no video: use the analyzers</source>
-        <translation>El ESP32-C5 no da vídeo: usa los analizadores</translation>
+        <source>This ESP32-C5 firmware has no video (DEMODFM): update it from %1</source>
+        <translation>Este firmware del ESP32-C5 no tiene vídeo (DEMODFM): actualízalo desde %1</translation>
+    </message>
+    <message>
+        <source>No analog video found</source>
+        <translation>No se ha encontrado vídeo analógico</translation>
     </message>
     <message>
         <source>The ESP32-C5 does not do the 2.4 GHz analyzer yet: it needs the adapter</source>
@@ -1249,16 +1253,6 @@
         <translation>Parar el análisis</translation>
     </message>
     <message>
-        <source>Press &quot;Connect adapter&quot; and then &quot;Scan&quot;.
-
-F / double-click: full screen   O: OSD   Esc: leave full screen
-S: snapshot   R: record video</source>
-        <translation>Pulsa &quot;Conectar adaptador&quot; y luego &quot;Escanear&quot;.
-
-F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
-S: captura   R: grabar vídeo</translation>
-    </message>
-    <message>
         <source>HDZero on %1: looking for the picture...
 
 It needs 40 MS/s on a USB 3 port. If no picture comes, move the drone further away or lower its power: too strong a signal also loses it.</source>
@@ -1459,6 +1453,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>Idioma del &amp;sistema</translation>
     </message>
     <message>
+        <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
+        <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
         <source>No adapter connected</source>
         <translation>No hay ningún adaptador conectado</translation>
     </message>
@@ -1519,16 +1517,6 @@ En el modo desarrollador (menú Opciones), «Grabar IQ» guarda la señal sin pr
     <message>
         <source>Adapter ready. Scan or pick a channel.</source>
         <translation>Adaptador listo. Escanea o elige un canal.</translation>
-    </message>
-    <message>
-        <source>Could not open the adapter:
-%1
-
-Plug it in and press &quot;Connect adapter&quot;.</source>
-        <translation>No se pudo abrir el adaptador:
-%1
-
-Conéctalo y pulsa &quot;Conectar adaptador&quot;.</translation>
     </message>
     <message>
         <source>The driver installer (driver\windows-driver.ps1) was not found.</source>
@@ -1759,6 +1747,44 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Analyzer stopped</source>
         <translation>Analizador parado</translation>
+    </message>
+    <message>
+        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.
+
+F / double-click: full screen   O: OSD   Esc: leave full screen
+S: snapshot   R: record video</source>
+        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.
+
+F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
+S: captura   R: grabar vídeo</translation>
+    </message>
+    <message>
+        <source>Connecting to the ESP32-C5...</source>
+        <translation>Conectando con el ESP32-C5...</translation>
+    </message>
+    <message>
+        <source>ESP32-C5 ready. Scan or pick a channel.</source>
+        <translation>ESP32-C5 listo. Escanea o elige un canal.</translation>
+    </message>
+    <message>
+        <source>Could not open the adapter:
+%1
+
+Plug it in and press &quot;%2&quot;.</source>
+        <translation>No se pudo abrir el adaptador:
+%1
+
+Conéctalo y pulsa &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Could not open the ESP32-C5:
+%1
+
+Plug it in and press &quot;%2&quot;.</source>
+        <translation>No se pudo abrir el ESP32-C5:
+%1
+
+Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>
@@ -2673,10 +2699,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Interface language: en, es or system (saved)</source>
         <translation>Idioma de la interfaz: en, es o system (se guarda)</translation>
-    </message>
-    <message>
-        <source>Test: also use an ESP32-C5 with the ESPsoup firmware for the analyzers, next to the adapter</source>
-        <translation>Prueba: usar también un ESP32-C5 con el firmware ESPsoup para los analizadores, junto al adaptador</translation>
     </message>
 </context>
 </TS>

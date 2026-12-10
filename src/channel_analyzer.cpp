@@ -978,7 +978,7 @@ QWidget *ChannelAnalyzer::buildSide() {
         side->addLayout(row);
     }
     receiver_ = new ReceiverPicker(receivers::Task::Analyzer58, "analyzer/receiver");
-    receiver_->hide();  // con un C5 (addEsp32c5)
+    receiver_->hide();  // con un C5 enchufado (updateOpen)
     side->addWidget(receiver_);
     hint_ = new QLabel;
     hint_->setWordWrap(true);
@@ -1322,10 +1322,10 @@ void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setOpen(receivers::Rece
 
 void ChannelAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
-    receiver_->setVisible(link_->canChoose());
 }
 
 void ChannelAnalyzer::updateOpen() {
+    receiver_->setVisible(link_->canChoose());  // el C5 se enchufa y se desenchufa
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
     const bool open = session_.running() ? link_->isOpen(link_->receiver()) : link_->canStart();
     bool lostRun;

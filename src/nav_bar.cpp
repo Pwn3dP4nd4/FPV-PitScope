@@ -33,7 +33,7 @@ QToolButton:checked { background: palette(highlight); color: palette(highlighted
 NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("nav"));
     setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
-    auto *v = new QVBoxLayout(this);
+    auto *v = layout_ = new QVBoxLayout(this);
     v->setContentsMargins(6, 6, 6, 6);
     v->setSpacing(2);
     const auto addButton = [this, v](const char *name) {
@@ -104,16 +104,35 @@ void NavBar::hideSection(Section s) {
 
 void NavBar::setAdapterOpen(bool open) {
     adapterOpen_ = open;
-    adapterIcon_->setVisible(open);
-    adapterText_->setVisible(open && !collapsed_);
+    adapterIcon_->setVisible(open && !compact_);  // en fila, en un movil, no cabe: lo dice la ventana
+    adapterText_->setVisible(open && !collapsed_ && !compact_);
+}
+
+void NavBar::setCompact(bool on) {
+    if (on == compact_) return;
+    compact_ = on;
+    layout_->setDirection(on ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    toggle_->setVisible(!on);
+    if (on) {
+        setMinimumWidth(0);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+        setFixedHeight(kButtonHeight + 12);  // los botones y los margenes
+    } else {
+        setMinimumHeight(0);
+        setMaximumHeight(QWIDGETSIZE_MAX);
+    }
+    setCollapsed(collapsed_);
 }
 
 void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
-    setFixedWidth(on ? kNarrow : kWide);
-    for (QToolButton *b : buttons_) b->setToolButtonStyle(on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    analyseTitle_->setVisible(!on);
-    receiveTitle_->setVisible(!on && !button(Section::Video)->isHidden());  // su grupo es solo Video
+    if (!compact_) setFixedWidth(on ? kNarrow : kWide);
+    // en fila, con su nombre: hay ancho (son dos o tres) y en un movil no hay ayuda al pasar el raton
+    const bool icons = on && !compact_;
+    for (QToolButton *b : buttons_)
+        b->setToolButtonStyle(icons ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    analyseTitle_->setVisible(!on && !compact_);
+    receiveTitle_->setVisible(!on && !compact_ && !button(Section::Video)->isHidden());  // su grupo es solo Video
     setAdapterOpen(adapterOpen_);
     updateTips();
     updateIcons();
@@ -166,6 +185,7 @@ void NavBar::changeEvent(QEvent *e) {
 void NavBar::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setPen(palette().color(QPalette::Mid));
+    if (compact_) return p.drawLine(0, 0, width(), 0);  // abajo: la pagina, encima
     p.drawLine(width() - 1, 0, width() - 1, height());
     const int y = toggle_->geometry().bottom() + kToggleGap;
     p.drawLine(toggle_->x(), y, width() - 1 - toggle_->x(), y);

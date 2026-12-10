@@ -2,7 +2,8 @@
 // firmware ESPsoup). Sin Qt: la ventana pregunta y muestra.
 //
 // La regla:
-//   - el video, solo con el RTL8812BU (el C5 manda el video demodulado en el chip, sin calidad para verlo);
+//   - el video, con el RTL8812BU; sin el, con un C5 (manda el video demodulado en el chip: en blanco y negro y de 48
+//     pixeles por linea, src/c5_video.h). La ventana ve el de una sola radio: con el RTL, siempre el suyo;
 //   - los analizadores (5,8 y 2,4 GHz), con el RTL8812BU si esta libre (mira el aire mas tiempo y reconoce el
 //     digital) y si no con un C5; el usuario puede forzar uno (Prefer);
 //   - el de 2,4 GHz, de momento solo con el RTL8812BU (canDo): el C5 ve la banda (las redes WiFi en sus canales, ELRS

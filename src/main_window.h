@@ -11,6 +11,9 @@
 #include <vector>
 
 class QAction;
+class QBoxLayout;
+class QHBoxLayout;
+class QVBoxLayout;
 class QActionGroup;
 class QListWidget;
 class QListWidgetItem;
@@ -33,7 +36,7 @@ class VideoRecorder;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 para los analizadores (--c5), o ninguno.
+    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 (se busca al conectar; en la demo, ninguno).
     // Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda el analizador de 5,8 GHz
     explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
     ~MainWindow() override;
@@ -91,6 +94,7 @@ private:
     void retranslate();  // todos los textos visibles; se llama al crear y al cambiar de idioma
     void updatePlaceholder();
     void updateConnectButton();
+    QString connectText() const;
     void connectAdapter(bool userInitiated);
     void onOpened(bool ok, const QString &err);
     void onLost(const QString &msg);
@@ -137,13 +141,22 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
-    Backend *c5_;  // --c5: el ESP32-C5 de los analizadores; nullptr sin el
+    Backend *c5_;  // el ESP32-C5 de los analizadores (si esta enchufado); nullptr en la demo
+    // la radio del video: el RTL8812BU; sin el, el C5 (receivers.h)
+    Backend *videoBackend() const { return backend_ ? backend_ : c5_; }
+    receivers::Receiver videoRadio() const {
+        return backend_ ? receivers::Receiver::Rtl8812bu : receivers::Receiver::Esp32c5;
+    }
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;
     QPushButton *alertBtn_;
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
+    QBoxLayout *videoBody_;
+    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (compacta) la barra
+    QHBoxLayout *navRow_;  // la barra (salvo compacta) y las paginas
+    bool compact_ = false;  // setCompact  // los controles y la imagen: lado a lado, o uno encima de otra (setCompact)
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
     ActionButton *busyStopBtn_;
