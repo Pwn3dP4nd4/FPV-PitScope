@@ -266,6 +266,14 @@ void noBoardOptional() {
     check(!openOk(b, seen) && seen.error.isEmpty(), "opcional, sin placa: opened(false) sin aviso");
 }
 
+// Varias placas: cada C5Backend abre la suya (la ultima que no tenga otro), y sin placa libre, ninguna
+void severalBoards() {
+    const QStringList ports{QStringLiteral("ttyACM0"), QStringLiteral("ttyACM1")};
+    check(freeBoard(ports, {}) == QLatin1String("ttyACM1"), "varias placas: la ultima, como con una");
+    check(freeBoard(ports, {QStringLiteral("ttyACM1")}) == QLatin1String("ttyACM0"), "varias placas: la libre");
+    check(freeBoard(ports, ports).isEmpty() && freeBoard({}, {}).isEmpty(), "varias placas: sin placa libre, ninguna");
+}
+
 void noWebSerial() {
     auto *link = new FakeC5;
     link->unsupported = true;
@@ -517,6 +525,7 @@ int main(int argc, char **argv) {
     closeWhileOpening();
     noBoard();
     noBoardOptional();
+    severalBoards();
     noWebSerial();
     splitReplies();
     noSweepFirmware();
