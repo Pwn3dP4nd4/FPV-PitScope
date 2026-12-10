@@ -109,6 +109,50 @@ std::vector<int> rgbAt(const Image &g, int row, int col) {
     return {g.rgb[i], g.rgb[i + 1], g.rgb[i + 2]};
 }
 
+// Las lineas de un campo PAL (1: 23-310, filas pares; 2: 336-623, impares), todas de un gris
+std::vector<Line> field(int which, uint8_t level) {
+    std::vector<Line> v;
+    for (int l = which == 1 ? 23 : 336; l <= (which == 1 ? 310 : 623); ++l) v.push_back({l, 0, level});
+    return v;
+}
+
+// Una imagen con esas lineas; la devuelve al empezar la siguiente
+Image picture(Picture &p, std::vector<Line> lines) {
+    addLines(p, lines);
+    const auto done = addLines(p, {{1, 0, lines.empty() ? uint8_t(64) : lines[0].level}});
+    return done.empty() ? Image{} : done[0];
+}
+std::vector<Line> both(uint8_t one, uint8_t two) {
+    auto v = field(1, one);
+    const auto t = field(2, two);
+    v.insert(v.end(), t.begin(), t.end());
+    return v;
+}
+int px(const Image &g, int row) { return g.px.empty() ? -1 : int(g.px[size_t(row) * g.width + kPx / 2]); }
+
+// Nitida: llega solo una parte de las lineas. Las filas que no llegaron: con la escena quieta, siguen como estaban;
+// si se mueve, salen de sus vecinas de esta imagen (sin los cortes de mezclar dos imagenes)
+void missingRows() {
+    Picture p;
+    const Image first = picture(p, both(64, 120));
+    const Image still = picture(p, field(1, 64));
+    check(std::abs(px(still, 1) - px(first, 1)) <= 2, "faltan filas, escena quieta: siguen como estaban");
+    const Image moved = picture(p, field(1, 213));
+    check(px(moved, 0) > 240 && px(moved, 1) > 200, "faltan filas, la escena se mueve: de sus vecinas (sin cortes)");
+}
+
+// El brillo trae ruido (medido: 6-8 pasos): donde la escena esta quieta se promedia con la imagen anterior; un cambio
+// grande pasa entero
+void denoise() {
+    Picture p;
+    const Image a = picture(p, both(120, 120));
+    const Image b = picture(p, both(126, 126));
+    check(px(b, 0) > px(a, 0) && px(b, 0) < (126 - 64) * 255 / 149,
+          "temblor pequeno, quieta: suavizado con la anterior");
+    const Image c = picture(p, both(213, 213));
+    check(px(c, 0) == 255 && px(c, 1) == 255, "un cambio grande pasa entero (sin estela)");
+}
+
 void color() {
     Picture gray;
     check(palWith(gray, 139, {}).rgb.empty(), "sin lineas de color: en grises (como antes)");
@@ -167,6 +211,8 @@ int main() {
     reader();
     picture();
     color();
+    missingRows();
+    denoise();
     std::printf(failures ? "\n%d FALLOS\n" : "\nTODO OK\n", failures);
     return failures ? 1 : 0;
 }

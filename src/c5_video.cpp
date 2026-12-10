@@ -26,6 +26,10 @@ constexpr int kColorRows = 15;
 constexpr float kColorNew = 0.5f;
 // Control de color (como el de un televisor): U/V a la rafaga nominal. Medido: un VTX llega con ~42, no 32
 constexpr int kBurstNominal = 32, kBurstMin = 8;
+// Cuanto cambia un pixel de una imagen a otra (0-255): hasta kStill es el ruido (medido: 6-8 pasos de 149, ~12),
+// desde kMoving la escena se mueve; entre medias, a medias
+constexpr int kStill = 12, kMoving = 36;
+constexpr int kReach = 4;  // filas que se miran arriba y abajo para rellenar una que no llego
 
 // Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 283-524 (484)
 struct Fields {
@@ -146,6 +150,8 @@ void Picture::start(int width, bool ntsc) {
     cur_.px.assign(size_t(cur_.width) * cur_.height, 0);
     written_.assign(size_t(cur_.height), false);
     uv_.assign(size_t(cur_.height), {});
+    fresh_.assign(size_t(cur_.height), false);
+    prev_.clear();
     any_ = false;
 }
 
@@ -172,6 +178,9 @@ Image Picture::finish() {
             const auto src = g.px.begin() + ptrdiff_t(from) * g.width;
             std::copy_n(src, g.width, g.px.begin() + ptrdiff_t(r) * g.width);
         }
+    if (prev_.size() == g.px.size()) settle(g);
+    prev_ = g.px;
+    fresh_.assign(fresh_.size(), false);
     if (colorFor_ > 0) {
         colorFor_--;
         paint(g);
@@ -227,6 +236,54 @@ void rgbRow(const uint8_t *y, const float *uv, int seg, int width, uint8_t *out)
 
 }  // namespace
 
+namespace {
+
+// 1 si un cambio de d (0-255) es ruido, 0 si es movimiento, y entre medias
+float stillness(int d) { return std::clamp(float(kMoving - d) / float(kMoving - kStill), 0.f, 1.f); }
+
+// la fila que llego mas cerca de r, hacia arriba (step -1) o abajo (+1); -1 si no hay en kReach filas
+int nearestFresh(const std::vector<bool> &fresh, int r, int step) {
+    for (int k = 1; k <= kReach; ++k) {
+        const int i = r + step * k;
+        if (i >= 0 && i < int(fresh.size()) && fresh[size_t(i)]) return i;
+    }
+    return -1;
+}
+
+}  // namespace
+
+void Picture::settle(Image &img) const {
+    const int w = img.width;
+    const auto at = [w](const std::vector<uint8_t> &v, int r, int x) { return int(v[size_t(r) * w + x]); };
+    std::vector<uint8_t> out = img.px;
+    for (int r = 0; r < img.height; ++r) {  // las que llegaron: el ruido, promediado con la anterior si esta quieta
+        if (!fresh_[size_t(r)]) continue;
+        for (int x = 0; x < w; ++x) {
+            const int now = at(img.px, r, x), before = at(prev_, r, x);
+            const float keep = 0.5f * stillness(std::abs(now - before));
+            out[size_t(r) * w + x] = uint8_t(std::lround(now + keep * float(before - now)));
+        }
+    }
+    for (int r = 0; r < img.height; ++r) {  // las que no llegaron: como estaban o, si se mueve, de sus vecinas
+        if (fresh_[size_t(r)] || !written_[size_t(r)]) continue;
+        const int up = nearestFresh(fresh_, r, -1), down = nearestFresh(fresh_, r, 1);
+        if (up < 0 && down < 0) {
+            std::copy_n(prev_.begin() + ptrdiff_t(r) * w, w, out.begin() + ptrdiff_t(r) * w);
+            continue;
+        }
+        const int a = up < 0 ? down : up, b = down < 0 ? up : down;
+        const float t = a == b ? 0.f : float(r - a) / float(b - a);
+        for (int x = 0; x < w; ++x) {
+            const int moved =
+                (std::abs(at(img.px, a, x) - at(prev_, a, x)) + std::abs(at(img.px, b, x) - at(prev_, b, x))) / 2;
+            const float between = (1 - t) * float(at(out, a, x)) + t * float(at(out, b, x));
+            const float s = stillness(moved);
+            out[size_t(r) * w + x] = uint8_t(std::lround(s * float(at(prev_, r, x)) + (1 - s) * between));
+        }
+    }
+    img.px = std::move(out);
+}
+
 void Picture::paint(Image &img) const {
     size_t n = 0;  // valores U/V por fila (2 x cseg): los de la ultima fila con color
     for (const auto &uv : uv_)
@@ -250,7 +307,7 @@ std::vector<Image> Picture::add(const VideoFrame &frame) {
         const int row = rowOf(l.line, ntsc ? kNtsc : kPal);
         if (row < 0) continue;
         std::transform(l.px.begin(), l.px.end(), cur_.px.begin() + ptrdiff_t(row) * cur_.width, luma);
-        written_[size_t(row)] = any_ = true;
+        written_[size_t(row)] = fresh_[size_t(row)] = any_ = true;
     }
     for (const ColorLine &c : frame.color) addColor(c);
     return out;

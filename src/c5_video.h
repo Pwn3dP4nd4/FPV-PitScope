@@ -91,7 +91,9 @@ struct Image {
 
 // Monta las imagenes con las lineas que llegan: cada una en su fila por su numero. Una imagen se da al volver a
 // empezar la numeracion; las filas que no llegaron siguen con lo de la imagen anterior (o, si nunca llegaron, como la
-// de encima). El color de cada fila es el ultimo que llego para ella (de esta imagen o de otra: el C5 manda el de unas
+// de encima). Con la imagen anterior (settle): las filas que llegaron, sin el temblor del ruido donde la escena esta
+// quieta; las que no (en nitido llega la mitad), como estaban si esta quieta o, si se mueve, de sus vecinas de esta.
+// El color de cada fila es el ultimo que llego para ella (de esta imagen o de otra: el C5 manda el de unas
 // pocas lineas por imagen); las filas sin el suyo, entre las de encima y debajo. Sin color reciente, en grises.
 class Picture {
 public:
@@ -102,10 +104,13 @@ private:
     void addColor(const ColorLine &c);
     Image finish();
     void paint(Image &img) const;
+    void settle(Image &img) const;
     Image cur_;
     std::vector<std::vector<float>> uv_;  // por fila, su color (vacio: aun ninguno)
     int colorFor_ = 0;                     // imagenes que aun se pintan en color sin que llegue mas
     std::vector<bool> written_;
+    std::vector<bool> fresh_;    // filas que llegaron en esta imagen
+    std::vector<uint8_t> prev_;  // el brillo de la imagen anterior, como se dio (vacio: ninguna)
     bool ntsc_ = false;
     int last_ = 0;  // numero de la ultima linea
     bool any_ = false;  // alguna linea en esta imagen
