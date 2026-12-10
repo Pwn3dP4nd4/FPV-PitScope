@@ -17,8 +17,15 @@ constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
 constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
 // Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
 constexpr int kColorHold = 50;
-// El color, suavizado en vertical sobre tantas filas: cada linea de color tiene su ruido (ESPsoup: ~6 filas)
-constexpr int kColorRows = 7;
+// El C5 calcula el color de una sola linea y trae casi tanto ruido como color (medido con un VTX en R1: la misma linea
+// cambia 10 pasos de una vez a otra, con el color en +-15): sin mas, franjas de colores. Se suaviza en vertical sobre
+// tantas filas y el color nuevo de una fila pesa esto frente al que ya tenia. Elegido con esa grabacion: con 7 filas y
+// sin mezclar, las franjas; con 15 y la mitad, casi limpio; mas (21 filas, una cuarta parte) apenas mejora y el color
+// tarda mas en seguir al movimiento
+constexpr int kColorRows = 15;
+constexpr float kColorNew = 0.5f;
+// Control de color (como el de un televisor): U/V a la rafaga nominal. Medido: un VTX llega con ~42, no 32
+constexpr int kBurstNominal = 32, kBurstMin = 8;
 
 // Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 283-524 (484)
 struct Fields {
@@ -93,7 +100,7 @@ VideoFrame VideoReader::payload(const uint8_t *p) const {
         const int number = p[0] | p[1] << 8;
         const uint8_t *data = p + kRecord;
         if (color_)
-            f.color.push_back(ColorLine{number, p[2], std::vector<int8_t>(data + kColorHead, data + px_)});
+            f.color.push_back(ColorLine{number, p[2], p[3], std::vector<int8_t>(data + kColorHead, data + px_)});
         else
             f.lines.push_back(VideoLine{number, p[2], std::vector<uint8_t>(data, data + px_)});
     }
@@ -145,7 +152,13 @@ void Picture::addColor(const ColorLine &c) {
     if (c.line <= 0 || (c.flags & kColorWeak) || c.uv.empty() || bool(c.flags & kLineNtsc) != ntsc_) return;
     const int row = rowOf(c.line, ntsc_ ? kNtsc : kPal);
     if (row < 0 || row >= int(uv_.size())) return;
-    uv_[size_t(row)] = c.uv;
+    const float gain = float(kBurstNominal) / float(std::max(c.burst, kBurstMin));
+    auto &uv = uv_[size_t(row)];
+    if (uv.size() != c.uv.size()) uv.clear();  // otro numero de U/V: se empieza de nuevo
+    const bool fresh = uv.empty();
+    uv.resize(c.uv.size());
+    for (size_t j = 0; j < c.uv.size(); ++j)
+        uv[j] = fresh ? gain * c.uv[j] : (1 - kColorNew) * uv[j] + kColorNew * gain * c.uv[j];
     colorFor_ = kColorHold;
 }
 
@@ -169,7 +182,7 @@ namespace {
 
 // El color de cada fila: el suyo o, sin el, entre los de encima y debajo (antes de la primera o tras la ultima, como
 // ella), suavizado en vertical. n valores U/V por fila; filas sin n valores: sin color propio
-std::vector<float> rowColors(const std::vector<std::vector<int8_t>> &uv, size_t n) {
+std::vector<float> rowColors(const std::vector<std::vector<float>> &uv, size_t n) {
     const int h = int(uv.size());
     std::vector<float> rows(size_t(h) * n);
     int prev = -1;

@@ -46,6 +46,7 @@ constexpr uint8_t kColorWeak = 4;  // flags de una linea de color: sin rafaga (c
 struct ColorLine {
     int line = 0;  // ITU; 0 = sin sincronismo vertical
     uint8_t flags = 0;
+    int burst = 0;           // amplitud de la rafaga, en pasos de luma (la nominal, 0,15 V: ~32)
     std::vector<int8_t> uv;  // U, V, U, V... (cseg pares)
 };
 struct VideoFrame {
@@ -97,7 +98,7 @@ private:
     Image finish();
     void paint(Image &img) const;
     Image cur_;
-    std::vector<std::vector<int8_t>> uv_;  // por fila, el ultimo color (vacio: aun ninguno)
+    std::vector<std::vector<float>> uv_;  // por fila, su color (vacio: aun ninguno)
     int colorFor_ = 0;                     // imagenes que aun se pintan en color sin que llegue mas
     std::vector<bool> written_;
     bool ntsc_ = false;

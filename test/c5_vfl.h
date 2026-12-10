@@ -41,6 +41,7 @@ struct Color {
     int number = 0;
     uint8_t flags = 0;  // 4 = rafaga debil (sin color), 32 = NTSC
     int8_t u = 0, v = 0;
+    uint8_t burst = 32;  // amplitud de la rafaga (la nominal)
 };
 
 constexpr int kCseg = 16;
@@ -52,7 +53,7 @@ inline std::string colorFrame(int seq, const std::vector<Color> &lines, bool goo
         payload += char(c.number & 0xff);
         payload += char(c.number >> 8);
         payload += char(c.flags);
-        payload += char(32);                    // amplitud de la rafaga
+        payload += char(c.burst);
         payload += std::string(4, char(0x11));  // t16
         payload += char(0);                     // fase de la rafaga
         payload += char(0);                     // fase de referencia

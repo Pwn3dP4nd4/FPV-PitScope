@@ -82,7 +82,7 @@ std::vector<Image> addLines(Picture &p, const std::vector<Line> &lines, const st
     VideoFrame f;
     for (const Line &l : lines) f.lines.push_back(VideoLine{l.number, l.flags, std::vector<uint8_t>(kPx, l.level)});
     for (const vfl::Color &c : color) {
-        ColorLine cl{c.number, c.flags, {}};
+        ColorLine cl{c.number, c.flags, c.burst, {}};
         for (int i = 0; i < vfl::kCseg; ++i) cl.uv.insert(cl.uv.end(), {c.u, c.v});
         f.color.push_back(cl);
     }
@@ -124,6 +124,10 @@ void color() {
     // el color se guarda de una imagen a otra (cada imagen trae color en unas pocas filas)
     const Image again = palWith(red, 139, {});
     check(!again.rgb.empty() && rgbAt(again, 300, 10)[0] > 150, "la imagen siguiente sigue con el color guardado");
+    // control de color: con el doble de rafaga (el VTX llega con mas), la mitad de color
+    Picture strong;
+    const auto s = rgbAt(palWith(strong, 139, {{50, 0, 0, 40, 64}, {360, 0, 0, 40, 64}}), 200, 10);
+    check(std::abs((s[0] - s[1]) - (mid[0] - mid[1]) / 2) < 10, "rafaga doble: la mitad de color (control de color)");
     // rafaga debil (camara en blanco y negro): sin color
     Picture weak;
     check(palWith(weak, 139, {{23, 4, 0, 40}, {336, 4, 0, 40}}).rgb.empty(), "rafaga debil: en grises");
