@@ -16,6 +16,8 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QStandardItemModel>
+#include <QScroller>
+#include <QTest>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -212,6 +214,78 @@ void firmwareHelp() {
     QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
 }
 
+// Cuenta los clics (boton izquierdo) que le llegan a un control
+class ClickCounter : public QObject {
+public:
+    int presses = 0, releases = 0;
+    bool eventFilter(QObject *, QEvent *e) override {
+        const auto *m = dynamic_cast<QMouseEvent *>(e);
+        if (m && m->button() == Qt::LeftButton) {
+            presses += e->type() == QEvent::MouseButtonPress;
+            releases += e->type() == QEvent::MouseButtonRelease;
+        }
+        return false;
+    }
+};
+
+// Movil (pantalla tactil): arrastrar el dedo hacia arriba baja la pagina del analizador, empiece donde empiece (en el
+// fondo o sobre la grafica, que es casi toda la pantalla); y tocar sin arrastrar sigue siendo un clic
+void touchScroll() {
+    QPointingDevice *finger = QTest::createTouchDevice();
+    FakeBackend c5;
+    MainWindow w(nullptr, &c5);
+    w.show();
+    w.setWindowState(Qt::WindowNoState);
+    w.resize(375, 640);
+    QCoreApplication::processEvents();
+    QScrollArea *scroll = nullptr;
+    for (QScrollArea *a : w.findChildren<QScrollArea *>())
+        if (a->widget() && a->widget()->isVisible()) scroll = a;
+    QScrollBar *bar = scroll->verticalScrollBar();
+    // tras soltar, la pagina sigue deslizandose un rato (inercia): se espera a que pare
+    const auto settle = [&] {
+        QTest::qWaitFor([&] { return QScroller::scroller(scroll->viewport())->state() == QScroller::Inactive; }, 5000);
+    };
+    const auto drag = [&](QWidget *on, const QString &what) {
+        bar->setValue(0);
+        const QPoint from = on->mapTo(&w, on->rect().center());
+        QTest::touchEvent(&w, finger).press(0, from, &w);
+        for (int i = 1; i <= 12; i++) {
+            QTest::qWait(16);
+            QTest::touchEvent(&w, finger).move(0, from - QPoint(0, 20 * i), &w);
+        }
+        QTest::touchEvent(&w, finger).release(0, from - QPoint(0, 240), &w);
+        settle();
+        check(bar->value() > 100, qPrintable(QStringLiteral("tactil: arrastrar hacia arriba %1 baja la pagina (%2)")
+                                                 .arg(what)
+                                                 .arg(bar->value())));
+    };
+    check(bar->maximum() > 300, "tactil: la pagina del analizador no cabe (hay que bajar)");
+    drag(drive::find<QWidget>(&w, "headline"), QStringLiteral("en el fondo"));
+    drag(drive::view(*w.findChild<ChannelAnalyzer *>()), QStringLiteral("sobre la grafica"));
+    bar->setValue(0);
+    settle();
+    auto *fold = drive::find<QToolButton>(&w, "settingsToggle");
+    const QPoint tap = fold->mapTo(&w, QPoint(20, fold->height() / 2));
+    const bool before = drive::find<QWidget>(&w, "onTheAir")->isVisible();
+    QTest::touchEvent(&w, finger).press(0, tap, &w);
+    QTest::touchEvent(&w, finger).release(0, tap, &w);
+    QTest::qWait(400);
+    check(drive::find<QWidget>(&w, "onTheAir")->isVisible() != before,
+          "tactil: un toque sin arrastrar abre los ajustes");
+    // sobre la grafica, un toque le llega como un clic (pulsar y soltar con el boton izquierdo): fijar un canal
+    QWidget *view = drive::view(*w.findChild<ChannelAnalyzer *>());
+    scroll->ensureWidgetVisible(view, 0, 0);  // los ajustes abiertos la han bajado fuera de la pantalla
+    settle();
+    ClickCounter clicks;
+    view->installEventFilter(&clicks);
+    const QPoint onView = view->mapTo(&w, view->rect().center());
+    QTest::touchEvent(&w, finger).press(0, onView, &w);
+    QTest::touchEvent(&w, finger).release(0, onView, &w);
+    QTest::qWait(400);
+    check(clicks.presses == 1 && clicks.releases == 1, "tactil: un toque en la grafica es un clic en ella");
+}
+
 void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
@@ -247,6 +321,12 @@ void smallScreen() {
           "pantalla pequena: al abrirlos, a todo el ancho y sin barra horizontal");
     fold->click();  // plegados otra vez: a lo ancho se ven igual
     check(!drive::find<QWidget>(&w, "nav")->isVisible(), "pantalla pequena: sin barra lateral (una sola seccion)");
+    w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() &&
+              !drive::find<QWidget>(&w, "nav")->isVisible(),
+          "movil en horizontal: tambien compacto, con los ajustes plegados encima de la grafica");
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
@@ -714,6 +794,7 @@ int main(int argc, char **argv) {
     c5Only();
     firmwareHelp();
     smallScreen();
+    touchScroll();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

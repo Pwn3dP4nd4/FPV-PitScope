@@ -43,6 +43,7 @@
 #include <QScreen>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScroller>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -75,6 +76,10 @@ constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 // mas estrecha que esto, compacta (setCompact): un movil en vertical (360-430 px). Por encima cabe el panel de ajustes
 // al lado de la grafica
 constexpr int kCompactWidth = 600;
+// o mas baja que esto: un movil en horizontal (~350-430 px de alto con la barra del navegador). Al lado, los ajustes
+// (mas de 700 px de alto) obligaban a bajar para todo; plegados encima, la grafica se ve al abrir. Una tablet en
+// horizontal (768) sigue como un ordenador
+constexpr int kCompactHeight = 500;
 }  // namespace
 
 namespace {
@@ -196,6 +201,9 @@ void MainWindow::buildPages() {
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
         scroll->setWidget(w);
+        // con el dedo (movil): arrastrar desplaza la pagina; sin esto solo se podia con la barra, finisima. Solo con
+        // toques: el raton sigue igual (medir anchos arrastrando sobre la grafica)
+        QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
         pages_->addWidget(scroll);
     }
     pages_->addWidget(buildVideoPage());
@@ -659,11 +667,11 @@ void MainWindow::hidePlatformOnly() {
 
 void MainWindow::resizeEvent(QResizeEvent *e) {
     QMainWindow::resizeEvent(e);
-    setCompact(width() < kCompactWidth);
+    setCompact(width() < kCompactWidth || height() < kCompactHeight);
 }
 
-// Movil: el analizador, con los ajustes debajo (ChannelAnalyzer::setCompact); con solo el C5 (una seccion) la barra
-// lateral no aporta nada y quita ancho
+// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); con solo el C5 (una seccion)
+// la barra lateral no aporta nada y quita ancho
 void MainWindow::setCompact(bool on) {
     analyzer_->setCompact(on);
     if (!backend_) nav_->setVisible(!on);
