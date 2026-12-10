@@ -23,6 +23,10 @@ constexpr int kColorHold = 50;
 // sin mezclar, las franjas; con 15 y la mitad, casi limpio; mas (21 filas, una cuarta parte) apenas mejora y el color
 // tarda mas en seguir al movimiento
 constexpr int kColorRows = 15;
+// kB/s por el USB (Full Speed, ~930 de verdad). Medido con un VTX en R1, 96 px: 850 -> 7150 lineas/s, 900 -> 7570,
+// 930 -> 7800, sin errores de CRC; se deja margen para un ordenador lento o el movil por WebUSB. Con 40 px da igual:
+// ya llegan todas las lineas (~14500/s)
+constexpr int kUsbKBs = 900;
 constexpr float kColorNew = 0.5f;
 // Control de color (como el de un televisor): U/V a la rafaga nominal. Medido: un VTX llega con ~42, no 32
 constexpr int kBurstNominal = 32, kBurstMin = 8;
@@ -54,8 +58,8 @@ uint8_t luma(uint8_t level) {
 std::string videoCommand(bool color, bool sharp) {
     const int px = sharp ? kSharpPx : color ? kColorPx : kVideoPx;
     char s[64];
-    if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850 %d 0 2", px, kColorSeg);
-    else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 850", px);
+    if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d %d 0 2", px, kUsbKBs, kColorSeg);
+    else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d", px, kUsbKBs);
     return s;
 }
 

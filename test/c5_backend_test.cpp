@@ -103,7 +103,7 @@ private:
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
         else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
         else if (line.startsWith("FREQ ")) reply("OK\n");
-        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 850000 8192\n" + video);
+        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + video);
     }
 
     bool open_ = false;
@@ -420,7 +420,7 @@ void watches() {
     openOk(b, seen);
     const qsizetype from = link->sent.size();
     b.watch(5658);
-    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 850"}),
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 900"}),
           "ver un canal: FREQ 2 MHz por debajo y VFM (nitido, por defecto)");
     check(spinUntil([&] { return seen.frames >= 3; }, 3000), "ver un canal: llegan las imagenes (3)");
     check(seen.frame.size() == QSize(720, 576) && seen.frame.format() == QImage::Format_RGBX8888,
@@ -432,7 +432,7 @@ void watches() {
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
     b.setSharpVideo(false);
-    check(sentInOrder(link->sent, before, {"FREQ 5656", "VFM 2 2 48 0 0 1 850"}), "viendo, fluido: VFM con 48 px");
+    check(sentInOrder(link->sent, before, {"FREQ 5656", "VFM 2 2 48 0 0 1 900"}), "viendo, fluido: VFM con 48 px");
     b.setSharpVideo(true);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
@@ -509,7 +509,7 @@ void watchesInColor() {
     openOk(b, seen);
     const qsizetype from = link->sent.size();
     b.watch(5658);
-    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 850 16 0 2"}), "con VFMCOLOR: VFM con color");
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 900 16 0 2"}), "con VFMCOLOR: VFM con color");
     check(spinUntil([&] { return seen.frames >= 4; }, 3000), "con color: llegan las imagenes");
     const QRgb px = seen.frame.pixel(360, 288);
     check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,

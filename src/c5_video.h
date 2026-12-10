@@ -31,7 +31,7 @@ constexpr int kSharpPx = 96;  // pares U/V por linea (3,25 us cada uno): lo que 
 // El LO, por debajo de la portadora: una portadora justo en DC se suprime (docs/espsoup-c5.md)
 constexpr int kVideoLoBelowMhz = 2;
 
-// "VFM 2 2 48 0 0 1 850": 20 MS/s, PAL o NTSC solo, sin las lineas del borrado vertical, 850 kB/s por el USB. Con
+// "VFM 2 2 48 0 0 1 900": 20 MS/s, PAL o NTSC solo, sin las lineas del borrado vertical, 900 kB/s por el USB. Con
 // color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes.
 // sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color)
 std::string videoCommand(bool color, bool sharp);

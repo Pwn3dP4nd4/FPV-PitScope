@@ -34,19 +34,19 @@ std::vector<VideoFrame> feedAll(VideoReader &r, const std::string &bytes, size_t
 }
 
 void commands() {
-    check(videoCommand(false, false) == "VFM 2 2 48 0 0 1 850",
-          "VFM fluido: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 850 kB/s");
-    check(videoCommand(true, false) == "VFM 2 2 40 0 0 1 850 16 0 2",
+    check(videoCommand(false, false) == "VFM 2 2 48 0 0 1 900",
+          "VFM fluido: 20 MS/s, 48 px, PAL/NTSC solo, sin VBI, 900 kB/s");
+    check(videoCommand(true, false) == "VFM 2 2 40 0 0 1 900 16 0 2",
           "VFM fluido con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lo decide el C5");
-    check(videoCommand(false, true) == "VFM 2 2 96 0 0 1 850", "VFM nitido: 96 px (la mitad de las lineas)");
-    check(videoCommand(true, true) == "VFM 2 2 96 0 0 1 850 16 0 2", "VFM nitido con color: 96 px");
+    check(videoCommand(false, true) == "VFM 2 2 96 0 0 1 900", "VFM nitido: 96 px (la mitad de las lineas)");
+    check(videoCommand(true, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "VFM nitido con color: 96 px");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }
 
 void reader() {
     VideoReader r;
-    const std::string bytes = "OK VFM 20000000 2 48 0 0 1 850000 8192\n" +
+    const std::string bytes = "OK VFM 20000000 2 48 0 0 1 900000 8192\n" +
                               vfl::frame(1, {{23, 0, 213}, {24, 0, 64}}) + vfl::frame(2, {{336, 0, 100}}, 1, false) +
                               vfl::frame(3, {{25, 0, 0}}, 7) + "END VFM 3 12 0 0 4 4 0 stop\n";
     const auto frames = feedAll(r, bytes, 7);  // a trozos que parten cabeceras y datos
