@@ -220,7 +220,7 @@ else()
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
-# ---- ESP32-C5: opcion --c5 (prueba) con Qt SerialPort; sin el, la app se compila sin esa opcion. En la version web,
+# ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador); sin el, la app se compila sin C5. En la web,
 # solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript, serial_link_web.js, con --pre-js)
 # (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
@@ -241,7 +241,7 @@ elseif(TARGET Qt6::SerialPort)
   target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
 else()
-  message(STATUS "Sin Qt SerialPort: sin la opcion --c5 (ESP32-C5)")
+  message(STATUS "Sin Qt SerialPort: sin ESP32-C5")
 endif()
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------

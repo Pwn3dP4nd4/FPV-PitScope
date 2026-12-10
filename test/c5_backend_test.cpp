@@ -256,6 +256,16 @@ void noBoard() {
     check(link->sent.isEmpty(), "sin placa: no se manda nada");
 }
 
+// Junto al RTL8812BU el C5 es opcional: sin placa enchufada no hay nada que avisar (opened sin texto)
+void noBoardOptional() {
+    auto *link = new FakeC5;
+    link->present = false;
+    C5Backend b(link);
+    b.setOptional(true);
+    Seen seen(b);
+    check(!openOk(b, seen) && seen.error.isEmpty(), "opcional, sin placa: opened(false) sin aviso");
+}
+
 void noWebSerial() {
     auto *link = new FakeC5;
     link->unsupported = true;
@@ -506,6 +516,7 @@ int main(int argc, char **argv) {
     surveyWhileOpening();
     closeWhileOpening();
     noBoard();
+    noBoardOptional();
     noWebSerial();
     splitReplies();
     noSweepFirmware();

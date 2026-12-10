@@ -38,7 +38,7 @@ jobs:
       - run: scripts/build.sh && scripts/package-linux.sh
       - name: Comprobar grabacion de video (FFmpeg enlazado)
         run: ldd build/release/FPV-PitScope | grep -q libavcodec
-      - name: Comprobar ESP32-C5 (opcion --c5, Qt SerialPort enlazado)
+      - name: Comprobar ESP32-C5 (Qt SerialPort enlazado)
         run: ldd build/release/FPV-PitScope | grep -q libQt6SerialPort
       - name: Tests (senales sinteticas, sin adaptador)
         run: bash scripts/run-tests.sh

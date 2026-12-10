@@ -73,6 +73,7 @@ void C5Backend::onLinkOpened(SerialLink::Open result) {
         if (result == SerialLink::Open::Ok) link_->close();
         return;
     }
+    if (result == SerialLink::Open::NotFound && optional_) return openFailed(QString());
     if (result == SerialLink::Open::NotFound)
         return openFailed(tr("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge)."));
     if (result == SerialLink::Open::Unsupported)

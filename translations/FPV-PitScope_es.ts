@@ -2700,9 +2700,5 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <source>Interface language: en, es or system (saved)</source>
         <translation>Idioma de la interfaz: en, es o system (se guarda)</translation>
     </message>
-    <message>
-        <source>Test: also use an ESP32-C5 with the ESPsoup firmware for the analyzers, next to the adapter</source>
-        <translation>Prueba: usar también un ESP32-C5 con el firmware ESPsoup para los analizadores, junto al adaptador</translation>
-    </message>
 </context>
 </TS>

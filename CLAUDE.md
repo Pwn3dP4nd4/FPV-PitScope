@@ -84,6 +84,6 @@ Una prueba nueva se añade a `CMakeLists.txt` (`EXCLUDE_FROM_ALL`, con `check(..
   Tras cambiar textos: `cmake --build build/msys2 --target update_translations`. Si se mueve código con `tr()` a
   otra clase, el contexto cambia: copiar antes los mensajes del contexto viejo al nuevo en el `.ts` y pasar
   `update_translations`, para no perder traducciones (0 `unfinished` al acabar). Sin Qt SerialPort no se compila
-  el ESP32-C5 (`--c5`) y `update_translations` daria sus textos por obsoletos: instalarlo antes
+  el ESP32-C5 y `update_translations` daria sus textos por obsoletos: instalarlo antes
   (`scripts/build.sh --deps`).
 - Líneas de hasta 120 columnas en lo nuevo.

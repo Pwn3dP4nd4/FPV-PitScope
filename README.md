@@ -340,7 +340,8 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 ## ESP32-C5 board (ESPsoup firmware)
 
 The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
-the web version, and the desktop app uses it with `--c5` (a test option, next to the adapter). Any ESP32-C5 board
+the web version, and the desktop app uses it too if it is plugged in when connecting, next to the adapter (each
+analyzer then lets you choose the receiver). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
 the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.com/pit711/espsoup-firmware)
 (GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser

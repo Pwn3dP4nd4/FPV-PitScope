@@ -138,7 +138,7 @@ class ChannelAnalyzer : public QWidget {
 public:
     ChannelAnalyzer(Backend *backend, QWidget *parent = nullptr);
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
-    // --c5: tambien puede medir con un ESP32-C5 (y se elige con cual, src/receiver_picker.h)
+    // con un C5 enchufado: tambien puede medir con un ESP32-C5 (y se elige con cual, src/receiver_picker.h)
     void addEsp32c5(Backend *c5);
     // pantalla estrecha (movil): los ajustes debajo de la grafica, a todo el ancho. Lo decide la ventana
     // (MainWindow::kCompactWidth): dentro de su barra de desplazamiento, este no sabe cuanto sitio hay

@@ -630,14 +630,14 @@ std::vector<receivers::Request> MainWindow::runningBesides(const QObject *who) c
     return r;
 }
 
-// el ESP32-C5 (--c5): se conecta con el adaptador; sus avisos, en la barra de estado (sin el, todo sigue con el RTL)
+// el ESP32-C5, si esta enchufado: se conecta con el adaptador; sus avisos, en la barra de estado (sin el, el RTL)
 void MainWindow::connectEsp32c5() {
     if (!c5_) return;
     if (!backend_) return;  // solo el C5: es la radio del video y lo que se conecta (connectBackend)
     connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::lost, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::opened, this, [this](bool ok, const QString &err) {
-        if (!ok) statusBar()->showMessage(err, 8000);
+        if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // sin placa: sin aviso (setOptional)
     });
 }
 
@@ -1180,7 +1180,7 @@ void MainWindow::connectAdapter(bool userInitiated) {
     screen_ = Screen::Connecting;
     updatePlaceholder();
     emit requestOpen();  // la radio del video (connectBackend)
-    if (c5_ && backend_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);  // y el C5 de los analizadores
+    if (c5_ && backend_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);  // y el C5, si lo hay
 }
 
 void MainWindow::setRate(int rateSel) { rate_->setCurrentIndex(rateSel == 1 ? 0 : 1); }

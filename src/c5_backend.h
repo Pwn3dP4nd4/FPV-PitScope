@@ -12,7 +12,8 @@
 class QFile;
 class QTimer;
 
-// Backend de prueba (opcion --c5): un ESP32-C5 con el firmware ESPsoup junto al RTL8812BU. El analizador de 5,8 GHz
+// Un ESP32-C5 con el firmware ESPsoup, junto al RTL8812BU si esta enchufado (setOptional), o solo (la web).
+// El analizador de 5,8 GHz
 // (el de 2,4 GHz aun no, receivers::canDo): el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces por segundo y
 // c5::Survey lo acumula con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s). Los pilotos
 // del analizador son los VTX analogicos que se reconocen por su espectro (c5::findVtx), sin comprobar su video.
@@ -28,6 +29,8 @@ class C5Backend : public Backend {
 public:
     explicit C5Backend(SerialLink *link, QObject *parent = nullptr);  // se queda con link
     QString name() const override { return QStringLiteral("c5"); }
+    // Junto al RTL8812BU: el C5 es opcional y sin placa enchufada no hay nada que avisar (opened sin texto)
+    void setOptional(bool on) { optional_ = on; }
 
 public slots:
     void openDevice() override;
@@ -49,6 +52,7 @@ private:
         std::string buf;  // lo llegado desde la ultima orden
         QString info, caps;
     };
+    bool optional_ = false;
     bool ready() const { return conn_.step == Step::Ready; }
     // Lo que hace la placa, una cosa cada vez: el analizador, un escaneo o el video
     enum class Job { Idle, Survey, Scan, Video };

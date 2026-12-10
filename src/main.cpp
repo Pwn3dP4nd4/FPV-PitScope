@@ -62,7 +62,6 @@ void setupApplication() {
 // la linea de comandos
 struct Options {
     bool demo = false, autoConnect = false, noConnect = false, verbose = false, fullscreen = false;
-    bool c5 = false;  // --c5: tambien un ESP32-C5 (ESPsoup) para los analizadores (prueba, src/receivers.h)
     QString rate;     // "40" o "20"; vacio = el guardado
     double watchMHz = 0;
 };
@@ -87,11 +86,6 @@ Options parseOptions(const QApplication &app) {
     QCommandLineOption langOpt(QStringLiteral("lang"), QCoreApplication::translate("main", "Interface language: en, es or system (saved)"),
                                QStringLiteral("lang"));
     cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt});
-#ifdef KP_WITH_C5
-    QCommandLineOption c5Opt(QStringLiteral("c5"), QCoreApplication::translate(
-        "main", "Test: also use an ESP32-C5 with the ESPsoup firmware for the analyzers, next to the adapter"));
-    cli.addOption(c5Opt);
-#endif
     cli.process(app);
     if (cli.isSet(langOpt)) {
         const QString l = cli.value(langOpt).toLower();
@@ -99,9 +93,6 @@ Options parseOptions(const QApplication &app) {
     }
     Options o;
     o.demo = cli.isSet(demo);
-#ifdef KP_WITH_C5
-    o.c5 = cli.isSet(c5Opt);
-#endif
     o.autoConnect = cli.isSet(autoOpt);
     o.noConnect = cli.isSet(noAuto);
     o.verbose = cli.isSet(verbose);
@@ -167,14 +158,19 @@ Backend *createBackend(const Options &opt) {
     return new StubBackend;
 }
 
-// --c5: el ESP32-C5, junto al RTL8812BU (cada analizador elige radio, src/receivers.h); sin el, ninguno. En el
-// navegador, siempre (es la unica radio), por Web Serial
+// El ESP32-C5, junto al RTL8812BU: se busca al conectar y, si esta enchufado, cada analizador elige radio
+// (src/receivers.h); si no, no se dice nada (setOptional). En la demo, ninguno. En el navegador, siempre (es la unica
+// radio), por Web Serial o WebUSB
 Backend *createEsp32c5(const Options &opt) {
 #ifdef Q_OS_WASM
     Q_UNUSED(opt);
     return new C5Backend(new WebSerialLink);
 #elif defined(KP_WITH_C5)
-    if (opt.c5 && !opt.demo) return new C5Backend(new QtSerialLink);
+    if (!opt.demo) {
+        auto *c5 = new C5Backend(new QtSerialLink);
+        c5->setOptional(true);
+        return c5;
+    }
 #else
     Q_UNUSED(opt);
 #endif

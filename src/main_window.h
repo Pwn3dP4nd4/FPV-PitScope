@@ -36,7 +36,7 @@ class VideoRecorder;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 para los analizadores (--c5), o ninguno.
+    // backend: el RTL8812BU (o la demo); c5: un ESP32-C5 (se busca al conectar; en la demo, ninguno).
     // Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda el analizador de 5,8 GHz
     explicit MainWindow(Backend *backend, Backend *c5 = nullptr, QWidget *parent = nullptr);
     ~MainWindow() override;
@@ -141,7 +141,7 @@ private:
     void writeSigmfMeta(const QJsonObject &rec);  // PREFIX.sigmf-meta junto al .cs16 (inspectrum, GNU Radio, URH)
 
     Backend *backend_;
-    Backend *c5_;  // --c5: el ESP32-C5 de los analizadores; nullptr sin el
+    Backend *c5_;  // el ESP32-C5 de los analizadores (si esta enchufado); nullptr en la demo
     // la radio del video: el RTL8812BU; sin el, el C5 (receivers.h)
     Backend *videoBackend() const { return backend_ ? backend_ : c5_; }
     receivers::Receiver videoRadio() const {

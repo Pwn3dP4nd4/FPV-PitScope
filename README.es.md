@@ -344,7 +344,8 @@ separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (ban
 ## Placa ESP32-C5 (firmware ESPsoup)
 
 El analizador de 5,8 GHz también puede medir con una placa **ESP32-C5** en lugar del adaptador: es el único receptor
-de la versión web, y la app de escritorio la usa con `--c5` (una opción de prueba, junto al adaptador). Sirve
+de la versión web, y la app de escritorio también la usa si está enchufada al conectar, junto al adaptador (cada
+analizador deja entonces elegir el receptor). Sirve
 cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
 ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
 [firmware ESPsoup](https://github.com/pit711/espsoup-firmware) (GPL-3.0), que añade la orden `SWEEP` que usa la app;

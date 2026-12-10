@@ -15,6 +15,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QStatusBar>
 #include <QStandardItemModel>
 #include <QScroller>
 #include <QTest>
@@ -98,7 +99,8 @@ bool enabled(const MainWindow &w, Qt::Key k) {
     std::fprintf(stderr, "main_window_test: no hay atajo\n");
     std::abort();
 }
-// El RTL8812BU y un ESP32-C5 a la vez (--c5): cada analizador con su radio (receivers::startOn), elegible
+// El RTL8812BU y un ESP32-C5 a la vez (el C5 se busca siempre junto al RTL): cada analizador con su radio
+// (receivers::startOn), elegible
 void rtlAndC5() {
     const auto picker = [](QWidget *w) { return drive::find<QComboBox>(w, "receiver"); };
     // cada analizador, en su seccion: se ve su desplegable de receptor
@@ -120,6 +122,10 @@ void rtlAndC5() {
     w.show();
     w.startup(false, 0, false);
     rtl.connectAdapter();
+    check(!pickersShown(w), "RTL+C5 sin placa enchufada: no se elige receptor");
+    w.statusBar()->showMessage(QStringLiteral("antes"));
+    emit c5.opened(false, QString());
+    check(w.statusBar()->currentMessage() == QLatin1String("antes"), "sin placa C5 (sin aviso): la barra no cambia");
     c5.connectAdapter();
     auto *channels = w.findChild<ChannelAnalyzer *>();
     auto *elrs = w.findChild<ElrsAnalyzer *>();
@@ -162,12 +168,14 @@ void rtlAndC5() {
     check(rtl.surveys == 2 && c5.surveys == 1, "forzado al RTL: mide con el RTL");
     drive::stop(*channels);
     QCoreApplication::processEvents();
-    // forzar el C5 sin C5: no se puede empezar
+    // forzado al C5 y se desenchufa: ya no hay entre que elegir, mide con el RTL
     picker(channels)->setCurrentIndex(picker(channels)->findText(QStringLiteral("ESP32-C5")));
     emit c5.statusChanged(RadioStatus{});
-    check(!drive::find<QPushButton>(channels, "start")->isEnabled(), "forzado al C5 desconectado: no se puede empezar");
+    check(!picker(channels)->isVisibleTo(channels) && drive::find<QPushButton>(channels, "start")->isEnabled(),
+          "forzado al C5 y desenchufado: sin desplegable, y se puede empezar con el RTL");
+    c5.connectAdapter();
+    check(picker(channels)->isVisibleTo(channels), "se vuelve a enchufar: se elige otra vez");
     picker(channels)->setCurrentIndex(0);
-    check(drive::find<QPushButton>(channels, "start")->isEnabled(), "en Auto, con el RTL: si");
     // se desenchufa el C5 midiendo: el analisis se acaba (no pasa al RTL a mitad) y se puede volver a empezar
     c5.connectAdapter();
     drive::start(*channels);
