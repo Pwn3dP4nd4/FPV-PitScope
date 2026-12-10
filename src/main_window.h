@@ -94,6 +94,7 @@ private:
     void retranslate();  // todos los textos visibles; se llama al crear y al cambiar de idioma
     void updatePlaceholder();
     void updateConnectButton();
+    QString connectText() const;
     void connectAdapter(bool userInitiated);
     void onOpened(bool ok, const QString &err);
     void onLost(const QString &msg);

@@ -1253,16 +1253,6 @@
         <translation>Parar el análisis</translation>
     </message>
     <message>
-        <source>Press &quot;Connect adapter&quot; and then &quot;Scan&quot;.
-
-F / double-click: full screen   O: OSD   Esc: leave full screen
-S: snapshot   R: record video</source>
-        <translation>Pulsa &quot;Conectar adaptador&quot; y luego &quot;Escanear&quot;.
-
-F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
-S: captura   R: grabar vídeo</translation>
-    </message>
-    <message>
         <source>HDZero on %1: looking for the picture...
 
 It needs 40 MS/s on a USB 3 port. If no picture comes, move the drone further away or lower its power: too strong a signal also loses it.</source>
@@ -1529,16 +1519,6 @@ En el modo desarrollador (menú Opciones), «Grabar IQ» guarda la señal sin pr
         <translation>Adaptador listo. Escanea o elige un canal.</translation>
     </message>
     <message>
-        <source>Could not open the adapter:
-%1
-
-Plug it in and press &quot;Connect adapter&quot;.</source>
-        <translation>No se pudo abrir el adaptador:
-%1
-
-Conéctalo y pulsa &quot;Conectar adaptador&quot;.</translation>
-    </message>
-    <message>
         <source>The driver installer (driver\windows-driver.ps1) was not found.</source>
         <translation>No se encuentra el instalador del driver (driver\windows-driver.ps1).</translation>
     </message>
@@ -1767,6 +1747,44 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Analyzer stopped</source>
         <translation>Analizador parado</translation>
+    </message>
+    <message>
+        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.
+
+F / double-click: full screen   O: OSD   Esc: leave full screen
+S: snapshot   R: record video</source>
+        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.
+
+F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
+S: captura   R: grabar vídeo</translation>
+    </message>
+    <message>
+        <source>Connecting to the ESP32-C5...</source>
+        <translation>Conectando con el ESP32-C5...</translation>
+    </message>
+    <message>
+        <source>ESP32-C5 ready. Scan or pick a channel.</source>
+        <translation>ESP32-C5 listo. Escanea o elige un canal.</translation>
+    </message>
+    <message>
+        <source>Could not open the adapter:
+%1
+
+Plug it in and press &quot;%2&quot;.</source>
+        <translation>No se pudo abrir el adaptador:
+%1
+
+Conéctalo y pulsa &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Could not open the ESP32-C5:
+%1
+
+Plug it in and press &quot;%2&quot;.</source>
+        <translation>No se pudo abrir el ESP32-C5:
+%1
+
+Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>

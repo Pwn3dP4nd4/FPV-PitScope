@@ -268,6 +268,7 @@ QWidget *MainWindow::buildSide() {
     left->setContentsMargins(0, 0, 0, 0);
 
     connectBtn_ = new QPushButton;
+    connectBtn_->setObjectName(QStringLiteral("connect"));
     scanBtn_ = new QPushButton;
     stopBtn_ = new QPushButton;
     recBtn_ = new QPushButton;
@@ -791,7 +792,7 @@ void MainWindow::retranslate() {
                  : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
     alertText_->setText(backend_ ? tr("No adapter connected") : tr("No ESP32-C5 connected"));
-    alertBtn_->setText(backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"));
+    alertBtn_->setText(connectText());
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
     c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (ESPsoup)"));
@@ -826,10 +827,13 @@ QIcon MainWindow::dvrIcon() const {
     return dvr_->isRecording() ? icons::make(icons::Kind::Stop, Qt::white) : icons::make(icons::Kind::Record, kBadColour);
 }
 
+// lo que se conecta: el adaptador (RTL8812BU) o, sin el, el C5
+QString MainWindow::connectText() const { return backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"); }
+
 void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);
     updateAlert();
-    connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : tr("Connect adapter"));
+    connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
 }
 
 void MainWindow::updatePlaceholder() {
@@ -839,12 +843,13 @@ void MainWindow::updatePlaceholder() {
     }
     switch (screen_) {
     case Screen::Idle:
-        video_->setPlaceholder(tr("Press \"Connect adapter\" and then \"Scan\".\n\n"
+        video_->setPlaceholder(tr("Press \"%1\" and then \"Scan\".\n\n"
                                   "F / double-click: full screen   O: OSD   Esc: leave full screen\n"
-                                  "S: snapshot   R: record video"));
+                                  "S: snapshot   R: record video")
+                                   .arg(connectText()));
         break;
     case Screen::Connecting:
-        video_->setPlaceholder(tr("Connecting to the adapter..."));
+        video_->setPlaceholder(backend_ ? tr("Connecting to the adapter...") : tr("Connecting to the ESP32-C5..."));
         break;
     case Screen::Ready:
         if (digitalWatch_) {
@@ -865,10 +870,13 @@ void MainWindow::updatePlaceholder() {
                     .arg(p.bwMHz, 0, 'f', 0));
             break;
         }
-        video_->setPlaceholder(tr("Adapter ready. Scan or pick a channel."));
+        video_->setPlaceholder(backend_ ? tr("Adapter ready. Scan or pick a channel.")
+                                        : tr("ESP32-C5 ready. Scan or pick a channel."));
         break;
     case Screen::Error:
-        video_->setPlaceholder(tr("Could not open the adapter:\n%1\n\nPlug it in and press \"Connect adapter\".").arg(openError_));
+        video_->setPlaceholder((backend_ ? tr("Could not open the adapter:\n%1\n\nPlug it in and press \"%2\".")
+                                         : tr("Could not open the ESP32-C5:\n%1\n\nPlug it in and press \"%2\"."))
+                                   .arg(openError_, connectText()));
         break;
     case Screen::Lost:
         video_->setPlaceholder(openError_);

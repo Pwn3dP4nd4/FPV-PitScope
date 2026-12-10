@@ -19,6 +19,7 @@ public:
     void setOsdVisible(bool on) { osdOn_ = on; update(); }
     bool osdVisible() const { return osdOn_; }
     void setPlaceholder(const QString &text) { placeholder_ = text; update(); }
+    const QString &placeholder() const { return placeholder_; }  // el texto que se ve sin imagen
     void setLogo(const QPixmap &logo) { logo_ = logo; update(); }
     void clear();
     enum class Aspect { R4x3, R16x9, Fill };  // Fill: estirar a todo el widget

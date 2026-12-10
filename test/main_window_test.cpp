@@ -429,10 +429,14 @@ void c5Video() {
     FakeBackend c5;
     MainWindow w(nullptr, &c5);
     w.show();
-    c5.connectAdapter();
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
     auto *video = w.findChild<VideoWidget *>();
+    check(drive::find<QPushButton>(&w, "connect")->text().contains(QLatin1String("ESP32-C5")) &&
+              video->placeholder().contains(QLatin1String("ESP32-C5")),
+          "C5, Video: sin conectar, pide conectar el ESP32-C5 (no el adaptador)");
+    c5.connectAdapter();
+    check(video->placeholder().contains(QLatin1String("ESP32-C5")), "C5, Video: conectado, el ESP32-C5 esta listo");
     check(video->isVisible(), "C5, Video: se ve la seccion");
     check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
     const int scans = c5.scans;
