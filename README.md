@@ -17,7 +17,7 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
   decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
-**Web version** of the 5.8 GHz analyzer and of analog video (black and white, low resolution, experimental), with an
+**Web version** of the 5.8 GHz analyzer and of analog video (low resolution, coarse colour, experimental), with an
 ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome
 or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
 ([details](#esp32-c5-board-espsoup-firmware)).
@@ -350,8 +350,13 @@ installer) does not have it, and the app then says that the board "does not have
 
 With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog video, in black and white**
 (experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
-the USB cannot carry all the lines), at about 25 pictures per second. Enough to recognise a channel and a quad, not to
-fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a time: starting the
+the USB cannot carry all the lines), at about 25-30 pictures per second. With ESPsoup 0.7.1 (`VFMCOLOR`) it is in
+**colour**: the board works out a coarse colour on some lines of each picture (16 values per line) and the app fills
+in the rest, with 40 pixels per line so that the colour fits through the USB too. The gear on the picture (as on
+YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read, but only half of the lines fit, so
+each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels). Enough to recognise a channel
+and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
+time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
 connected, *Receiver* in Video chooses (watching with the board, the 5.8 GHz analyzer measures with the adapter
 without stopping the video).

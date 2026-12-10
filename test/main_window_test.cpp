@@ -55,6 +55,7 @@ public:
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
+    void setSharpVideo(bool on) override { sharp = on ? 1 : 0; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
         surveys++;
@@ -74,6 +75,7 @@ public:
     QVector<double> watched, watchedHdz;
     int scans = 0;
     int videoStops = 0;
+    int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
@@ -223,6 +225,39 @@ void severalC5() {
     drive::start(*channels);
     check(channels->isRunning() && video.surveys == 1 && drive::find<QWidget>(&w, "busy")->isVisible(),
           "varias C5: queda una sola: el analisis se la queda (sin video)");
+}
+
+// Viendo con un C5: el engranaje sobre la imagen (como el de YouTube) elige nitida (por defecto) o fluida, guardada;
+// con el RTL no sale
+void c5Picture() {
+    {
+        FakeBackend rtl;
+        MainWindow w(&rtl);
+        w.show();
+        go(w, "nav:video");
+        rtl.connectAdapter();
+        check(!drive::find<QToolButton>(&w, "videoSettings")->isVisible(), "solo el RTL: sin engranaje en la imagen");
+    }
+    appSettings().remove("video/c5Sharp");
+    FakeBackend c5;
+    MainWindow w(nullptr, {&c5});
+    w.show();
+    go(w, "nav:video");
+    auto *gear = drive::find<QToolButton>(&w, "videoSettings");
+    drive::find<QPushButton>(&w, "connect")->click();
+    c5.connectAdapter();
+    auto *sharp = drive::find<QAction>(&w, "c5Sharp");
+    auto *smooth = drive::find<QAction>(&w, "c5Smooth");
+    check(gear->isVisible() && gear->parentWidget() == w.findChild<VideoWidget *>(),
+          "viendo con el C5: el engranaje, sobre la imagen");
+    check(sharp->isChecked() && !smooth->isChecked() && gear->menu()->actions().contains(sharp),
+          "en su menu, nitida (por defecto)");
+    check(c5.sharp == 1, "al abrir, la imagen elegida va a la placa (nitida)");
+    smooth->trigger();
+    check(smooth->isChecked() && !sharp->isChecked(), "fluida: marcada (una sola)");
+    check(c5.sharp == 0 && !appSettings().value("video/c5Sharp").toBool(), "fluida: a la placa, y se guarda");
+    check(!w.findChild<QComboBox *>(QStringLiteral("c5Picture")), "ya no hay desplegable en el lateral");
+    appSettings().remove("video/c5Sharp");
 }
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5
@@ -965,6 +1000,7 @@ int main(int argc, char **argv) {
     c5Video();
     videoReceiver();
     severalC5();
+    c5Picture();
     firmwareHelp();
     smallScreen();
     touchScroll();

@@ -15,6 +15,9 @@ namespace {
 constexpr int kGainDb = 60;    // ganancia fija: con la automatica cada paso iria a otra escala
 constexpr int kAskMs = 1500;   // plazo de cada respuesta de la apertura
 constexpr int kDrainMs = 300;  // tras el STOP de la apertura, lo que llegue aun es de antes
+// ESPsoup 0.7.1 pierde la orden que llega justo despues del STOP que para el video (medido: STOP y VFM seguidos, el
+// VFM no arranca; con 0,1 s entre ellos, si): las siguientes esperan esto
+constexpr int kAfterVideoStopMs = 150;
 // un barrido de 5,8 GHz tarda ~95 ms (medido: 17 pasos): si en este tiempo no acaba, algo se perdio
 constexpr int kSweepTimeoutMs = 3000;
 // como el RTL8812BU a 2,4 GHz (RadioBackend::poll): la ventana no necesita mas a menudo
@@ -50,6 +53,12 @@ void C5Backend::openDevice() {
             KP_LOGW("c5: el barrido no acabo en %d ms, otro", kSweepTimeoutMs);
             sweeping_ = false;
             nextSweep();
+        });
+        holdTimer_ = new QTimer(this);
+        holdTimer_->setSingleShot(true);
+        connect(holdTimer_, &QTimer::timeout, this, [this] {
+            if (ready()) link_->write(held_);
+            held_.clear();
         });
         openTimer_ = new QTimer(this);
         openTimer_->setSingleShot(true);
@@ -123,6 +132,7 @@ void C5Backend::answered(const QString &reply) {
                                  "install it: %2")
                                   .arg(link_->portName(), c5FirmwareUrl()));
         video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));
+        color_ = conn_.caps.split(' ').contains(QStringLiteral("VFMCOLOR"));
         return ask(Step::Gain);
     case Step::Gain:
         if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
@@ -251,10 +261,16 @@ void C5Backend::watch(double freqMHz) {
     watch_ = Watch{};
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
-    link_->write(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
-    link_->write(QByteArray::fromStdString(c5::videoCommand()) + '\n');
+    send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
+    send(QByteArray::fromStdString(c5::videoCommand(color_, sharp_)) + '\n');
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
+}
+
+void C5Backend::setSharpVideo(bool on) {
+    if (sharp_ == on) return;
+    sharp_ = on;
+    if (job_ == Job::Video) watch(watch_.mhz);
 }
 
 void C5Backend::stop() {
@@ -300,7 +316,7 @@ void C5Backend::startSweeps(Job job, double loMHz, double hiMHz, int perSurvey) 
 
 void C5Backend::nextSweep() {
     if ((job_ != Job::Survey && job_ != Job::Scan) || sweeping_ || !ready()) return;
-    link_->write(QByteArray::fromStdString(c5::sweepCommand(f0_, f1_)) + '\n');
+    send(QByteArray::fromStdString(c5::sweepCommand(f0_, f1_)) + '\n');
     sweeping_ = true;
     watchdog_->start(kSweepTimeoutMs);
 }
@@ -309,10 +325,17 @@ void C5Backend::endJob(bool tellSurvey) {
     const Job was = std::exchange(job_, Job::Idle);
     // cualquier linea para el SWEEP o el VFM; el END SWEEP llega igual (o ya venia)
     if (ready() && (sweeping_ || was == Job::Video)) link_->write("STOP\n");
+    held_.clear();  // lo que esperaba era para lo que se acaba de parar
+    if (ready() && was == Job::Video && holdTimer_) holdTimer_->start(kAfterVideoStopMs);
     if (sweeping_ && ready()) discard_++;
     if (watchdog_) watchdog_->stop();
     sweeping_ = false;
     if (was == Job::Survey && tellSurvey) emit surveyStopped();
+}
+
+void C5Backend::send(const QByteArray &line) {
+    if (holdTimer_ && holdTimer_->isActive()) held_ += line;
+    else link_->write(line);
 }
 
 void C5Backend::stopSurvey() {
@@ -371,14 +394,16 @@ void C5Backend::videoArrived(const QByteArray &data) {
     if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
 }
 
-// En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888
-void C5Backend::showPicture(const c5::Gray &g) {
+// En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888; en color si llega
+void C5Backend::showPicture(const c5::Image &g) {
     if (!watch_.since.isValid()) watch_.since.start();
     else ++watch_.pictures;  // las que llegan desde la primera: imagenes por segundo
     const bool tap = tapActive();
     if (!tap && !reserveFrame()) return;
-    const QImage gray(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8);
-    const QImage img = gray.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+    const QImage small = g.rgb.empty()
+                             ? QImage(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8)
+                             : QImage(g.rgb.data(), g.width, g.height, g.width * 3, QImage::Format_RGB888);
+    const QImage img = small.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                            .convertToFormat(QImage::Format_RGBX8888);
     const qint64 ns = nowNs();
     if (tap) {

@@ -33,6 +33,9 @@ public:
     QImage snapshot() const;
     // Indicador de grabacion arriba a la derecha (punto rojo que parpadea + texto); vacio = ninguno
     void setRecIndicator(const QString &text) { rec_ = text; update(); }
+    // Un control encima de la imagen, abajo a la derecha (el engranaje de los ajustes del video, como en YouTube): se
+    // queda en esa esquina al cambiar de tamano
+    void setCornerWidget(QWidget *w);
 
 public slots:
     // producedNs: reloj monotono (perf_now_ns()) cuando el backend tuvo el fotograma; 0 = desconocido
@@ -44,6 +47,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent *) override;
     void mouseDoubleClickEvent(QMouseEvent *) override;
+    void resizeEvent(QResizeEvent *) override;
 
 private:
     QImage frame_;
@@ -56,6 +60,8 @@ private:
     void drawOsd(QPainter &p);
     void drawRecording(QPainter &p);
     QPixmap logo_;
+    QWidget *corner_ = nullptr;
+    void placeCorner();
     bool osdOn_ = true;
     // Senal perdida: el decodificador deja de emitir fotogramas y el ultimo se quedaria congelado como si
     // fuera en directo. Pasado kStaleMs sin fotograma nuevo se oscurece y se avisa.

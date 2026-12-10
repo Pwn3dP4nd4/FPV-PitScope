@@ -1,6 +1,7 @@
 // El video del ESP32-C5 de verdad, sin la ventana (como radio_live con el adaptador): abre la placa con C5Backend,
 // escanea (o ve --watch MHz), y guarda unas imagenes en PNG. Solo la placa: no abre el RTL8812BU ni toca el .ini.
-//   c5_live DIR [--watch MHz] [--seconds N]
+//   c5_live DIR [--watch MHz] [--seconds N] [--switch N]
+// --switch N: cada N s, de nitido a fluido y al reves (como el engranaje)
 // Lo que manda la placa, tal cual: con KP_C5_RAW=fichero (C5Backend), para reproducirlo despues en las pruebas.
 #include <QDir>
 #include <QGuiApplication>
@@ -17,6 +18,7 @@ struct Args {
     QString dir;
     double watchMHz = 0;
     int seconds = 20;
+    int switchS = 0;
 };
 
 Args parse(const QStringList &a) {
@@ -24,6 +26,7 @@ Args parse(const QStringList &a) {
     for (int i = 1; i < a.size(); ++i) {
         if (a[i] == QLatin1String("--watch") && i + 1 < a.size()) r.watchMHz = a[++i].toDouble();
         else if (a[i] == QLatin1String("--seconds") && i + 1 < a.size()) r.seconds = a[++i].toInt();
+        else if (a[i] == QLatin1String("--switch") && i + 1 < a.size()) r.switchS = a[++i].toInt();
         else r.dir = a[i];
     }
     return r;
@@ -42,7 +45,7 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     const Args args = parse(app.arguments());
     if (args.dir.isEmpty()) {
-        std::fprintf(stderr, "uso: c5_live DIR [--watch MHz] [--seconds N]\n");
+        std::fprintf(stderr, "uso: c5_live DIR [--watch MHz] [--seconds N] [--switch N]\n");
         return 2;
     }
     QDir().mkpath(args.dir);
@@ -99,6 +102,14 @@ int main(int argc, char **argv) {
         }
         c5.frameConsumed();
     });
+    bool sharp = true;
+    QTimer switcher;
+    QObject::connect(&switcher, &QTimer::timeout, [&] {
+        sharp = !sharp;
+        say(QStringLiteral("cambio a %1 (%2 imagenes hasta ahora)").arg(sharp ? "nitido" : "fluido").arg(seen.frames));
+        c5.setSharpVideo(sharp);
+    });
+    if (args.switchS > 0) switcher.start(args.switchS * 1000);
     QTimer::singleShot(args.seconds * 1000, &app, [&] {
         const double perS = seen.frames / double(args.seconds);
         say(QStringLiteral("fin: %1 imagenes, %2 por segundo").arg(seen.frames).arg(perS, 0, 'f', 1));

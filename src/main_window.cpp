@@ -131,6 +131,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
 
     videoOn_ = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
     videoC5_ = c5s_.value(0);
+    updateRadioControls();
     if (backend_) connectBackend(backend_);
     for (Backend *b : c5s_) connectBackend(b);
     connectRequests();
@@ -332,6 +333,42 @@ QComboBox *MainWindow::buildChannelPicker() {
     return channels_;
 }
 
+// El engranaje sobre la imagen (como el de YouTube), viendo con un C5: nitida (96 px por linea, la mitad de las
+// lineas) o fluida (todas las lineas), src/c5_video.h
+void MainWindow::buildVideoSettings() {
+    videoSettings_ = new QToolButton;
+    videoSettings_->setObjectName(QStringLiteral("videoSettings"));
+    videoSettings_->setText(QString(QChar(0x2699)));  // engranaje
+    videoSettings_->setPopupMode(QToolButton::InstantPopup);
+    videoSettings_->setAutoRaise(true);
+    // sobre el video (casi siempre oscuro): claro sobre un circulo translucido, se ve en cualquier tema
+    videoSettings_->setStyleSheet(QStringLiteral(
+        "QToolButton { color: white; background: rgba(0,0,0,140); border: 1px solid rgba(255,255,255,90);"
+        " border-radius: 18px; min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; }"
+        "QToolButton:hover { background: rgba(0,0,0,190); } QToolButton::menu-indicator { image: none; }"));
+    QFont f = videoSettings_->font();
+    f.setPixelSize(22);
+    videoSettings_->setFont(f);
+    auto *menu = new QMenu(videoSettings_);
+    auto *group = new QActionGroup(menu);
+    c5Sharp_ = menu->addAction(QString());
+    c5Smooth_ = menu->addAction(QString());
+    c5Sharp_->setObjectName(QStringLiteral("c5Sharp"));
+    c5Smooth_->setObjectName(QStringLiteral("c5Smooth"));
+    for (QAction *a : {c5Sharp_, c5Smooth_}) {
+        a->setCheckable(true);
+        group->addAction(a);
+    }
+    (appSettings().value("video/c5Sharp", true).toBool() ? c5Sharp_ : c5Smooth_)->setChecked(true);
+    connect(group, &QActionGroup::triggered, this, [this] {
+        const bool sharp = c5Sharp_->isChecked();
+        appSettings().setValue("video/c5Sharp", sharp);
+        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
+    });
+    videoSettings_->setMenu(menu);
+    video_->setCornerWidget(videoSettings_);
+}
+
 // modo desarrollador: velocidad de muestreo y ganancia
 QWidget *MainWindow::buildDevBox() {
     devBox_ = new QWidget;
@@ -358,6 +395,7 @@ QWidget *MainWindow::buildDevBox() {
 void MainWindow::setupVideo() {
     video_ = new VideoWidget;
     video_->setLogo(QPixmap(QStringLiteral(":/icons/app-128.png")));
+    buildVideoSettings();
     dvr_ = new VideoRecorder(this);
     dvrTick_ = new QTimer(this);
     dvrTick_->setInterval(250);
@@ -505,9 +543,10 @@ bool MainWindow::chooseVideoRadio() {
 }
 
 // lo que solo sirve viendo con el RTL8812BU: la velocidad de muestreo (el C5 va siempre a 20 MS/s), los canales del
-// escaneo (el C5 barre toda la banda) y grabar I/Q
+// escaneo (el C5 barre toda la banda) y grabar I/Q; y con el C5, su imagen
 void MainWindow::updateRadioControls() {
     const bool rtl = rtlVideo();
+    videoSettings_->setVisible(!rtl);
     rateLabel_->setVisible(rtl);
     rate_->setVisible(rtl);
     scanCfgBtn_->setVisible(rtl);
@@ -870,6 +909,10 @@ void MainWindow::retranslate() {
     gain_->setItemText(0, tr("AGC"));
     gain_->setToolTip(tr("Receiver gain: automatic (AGC) or fixed."));
     rateLabel_->setText(tr("Sample rate"));
+    videoSettings_->setToolTip(tr("Picture: Sharp has more detail (the OSD can be read), but each line is refreshed "
+                                  "every other picture; Smooth has every line, with less detail."));
+    c5Sharp_->setText(tr("Sharp"));
+    c5Smooth_->setText(tr("Smooth"));
     gainLabel_->setText(tr("Gain"));
 
     fileMenu_->setTitle(tr("&File"));
@@ -1341,6 +1384,8 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
         emit requestGain(gain_->currentData().toDouble());
+        const bool sharp = c5Sharp_->isChecked();
+        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
         startPendingVideo();
         return;
     }

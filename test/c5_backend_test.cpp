@@ -96,6 +96,12 @@ private:
     void answer(const QByteArray &line) {
         sent << line;
         if (mute) return;
+        // como ESPsoup 0.7.1 (medido): lo que llega justo despues del STOP que para un VFM se pierde; tras 0,1 s, no
+        if (stopped_.isValid() && stopped_.elapsed() < kLostAfterStopMs) return;
+        stopped_.invalidate();
+        if (line == "STOP" && streaming_) stopped_.start();
+        if (line == "STOP") streaming_ = false;
+        if (line.startsWith("VFM ")) streaming_ = true;
         if (line == "INFO") reply(info + '\n');
         else if (line == "CAPS") reply(caps + '\n');
         else if (line == "FWOPT?") reply(fwopt + '\n');
@@ -103,9 +109,12 @@ private:
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
         else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
         else if (line.startsWith("FREQ ")) reply("OK\n");
-        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 850000 8192\n" + video);
+        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + video);
     }
 
+    static constexpr int kLostAfterStopMs = 50;
+    QElapsedTimer stopped_;
+    bool streaming_ = false;
     bool open_ = false;
     QString error_;
     QByteArray in_, rx_;
@@ -420,8 +429,8 @@ void watches() {
     openOk(b, seen);
     const qsizetype from = link->sent.size();
     b.watch(5658);
-    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 48 0 0 1 850"}),
-          "ver un canal: FREQ 2 MHz por debajo y VFM");
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 900"}),
+          "ver un canal: FREQ 2 MHz por debajo y VFM (nitido, por defecto)");
     check(spinUntil([&] { return seen.frames >= 3; }, 3000), "ver un canal: llegan las imagenes (3)");
     check(seen.frame.size() == QSize(720, 576) && seen.frame.format() == QImage::Format_RGBX8888,
           "las imagenes: 720 x 576 (PAL), RGBX8888 como las del RTL8812BU");
@@ -429,8 +438,25 @@ void watches() {
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == QLatin1String("watch") && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    // fluido: se pide otra vez el video, con 48 px
+    const qsizetype before = link->sent.size();
+    b.setSharpVideo(false);
+    check(link->sent.back() == "STOP", "viendo, fluido: primero STOP, y lo demas espera a que la placa pare");
+    check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM 2 2 48 0 0 1 900"}); },
+                    1000),
+          "viendo, fluido: VFM con 48 px");
+    const int framesBefore = seen.frames;
+    check(spinUntil([&] { return seen.frames >= framesBefore + 3; }, 3000),
+          "viendo, fluido: siguen llegando imagenes (no se pierde la senal)");
+    spinUntil([&] { return seen.status.locked; }, 1000);
+    check(seen.status.mode == QLatin1String("watch") && seen.status.locked, "viendo, fluido: sigue enganchado");
+    b.setSharpVideo(true);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
+    const qsizetype idle = link->sent.size();
+    b.setSharpVideo(false);
+    check(link->sent.size() == idle, "parado: cambiar la imagen no manda nada");
+    b.setSharpVideo(true);
     check(seen.status.mode == QLatin1String("idle"), "parar: estado en reposo");
     const int frames = seen.frames;
     b.watch(5658);
@@ -465,7 +491,8 @@ void surveyStopsVideo() {
     spinUntil([&] { return seen.frames > 0; }, 3000);
     const qsizetype from = link->sent.size();
     b.startSurvey(5630, 5970);
-    check(sentInOrder(link->sent, from, {"STOP", "SWEEP "}), "analizador viendo video: STOP y SWEEP");
+    check(spinUntil([&] { return sentInOrder(link->sent, from, {"STOP", "SWEEP "}); }, 1000),
+          "analizador viendo video: STOP y SWEEP");
     check(seen.status.mode == QLatin1String("idle"), "analizador viendo video: el video para");
     check(spinUntil([&] { return seen.updates > 0; }, 3000), "analizador viendo video: llega el espectro");
 }
@@ -485,6 +512,26 @@ void scans() {
           "escanear: se pone a ver el mas fuerte");
     check(spinUntil([&] { return seen.frames > 0; }, 3000) && seen.status.mode == QLatin1String("watch"),
           "escanear: y llega su video");
+}
+
+// ESPsoup con color (VFMCOLOR): se pide (40 px y 16 U/V por linea) y las imagenes salen en color
+void watchesInColor() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR";
+    // el color, entre las lineas (tras la primera imagen, como llega: intercalado con el brillo)
+    link->video = QByteArray::fromStdString(vfl::palPictures(1, 139) +
+                                            vfl::colorFrame(1, {{100, 0, 0, 40}, {400, 0, 0, 40}}) +
+                                            vfl::palPictures(3, 139));
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFM 2 2 96 0 0 1 900 16 0 2"}), "con VFMCOLOR: VFM con color");
+    check(spinUntil([&] { return seen.frames >= 4; }, 3000), "con color: llegan las imagenes");
+    const QRgb px = seen.frame.pixel(360, 288);
+    check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,
+          "con color: 720 x 576, y del color que manda el C5 (V > 0: rojo)");
 }
 
 void noVideoFirmware() {
@@ -540,6 +587,7 @@ int main(int argc, char **argv) {
     watchStopsSurvey();
     surveyStopsVideo();
     scans();
+    watchesInColor();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);
