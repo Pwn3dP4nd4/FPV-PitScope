@@ -1,0 +1,84 @@
+// Video FM de un ESP32-C5 con el firmware ESPsoup (pit711/espsoup-firmware, docs/espsoup-c5.md, orden VFM): el C5
+// demodula el video en el chip y manda sus lineas ya muestreadas (por su USB, ~0,94 MB/s, no caben las muestras de
+// radio). Aqui, la orden, la lectura de lo que llega y el montaje de las imagenes. Sin Qt: el puerto lo abre quien
+// lo use (C5Backend).
+//
+// Por el cable: "VFL <seq> <t_us> <nlines> <px> <gap_in> <crc32 hex> <tip_khz> <blank_khz> <st>\n" y nlines x
+// (8 + px) bytes con su CRC32 (zlib). Cada linea: u16 numero ITU (PAL 1-625, NTSC 1-525; 0 = sin sincronismo
+// vertical), u8 flags (32 = NTSC), u8 campo, u32 t16, y px niveles (0 sincronismo, 64 negro, 213 blanco).
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace c5 {
+
+// Pixeles por linea: con 48 llegan todas (15 625 lineas/s en PAL); con 128, el USB solo deja pasar ~6 250 y cada
+// imagen sale al 73 % (medido por ESPsoup, docs/espsoup-c5.md)
+constexpr int kVideoPx = 48;
+// El LO, por debajo de la portadora: una portadora justo en DC se suprime (docs/espsoup-c5.md)
+constexpr int kVideoLoBelowMhz = 2;
+
+// "VFM 2 2 48 0 0 1 850": 20 MS/s, PAL o NTSC solo, sin las lineas del borrado vertical, 850 kB/s por el USB
+std::string videoCommand();
+// "FREQ 5656" para ver la portadora de 5658 MHz
+std::string tuneCommand(double carrierMhz);
+
+// bits de st en cada trama
+constexpr unsigned kVideoLocked = 1, kVideoVLocked = 2, kVideoNtsc = 4;
+constexpr uint8_t kLineNtsc = 32;  // flags de una linea
+
+struct VideoLine {
+    int line = 0;  // ITU; 0 = sin sincronismo vertical
+    uint8_t flags = 0;
+    std::vector<uint8_t> px;
+};
+struct VideoFrame {
+    unsigned st = 0;
+    std::vector<VideoLine> lines;
+};
+
+// Lee lo que llega del puerto, a trozos de cualquier tamano. Lo que no es VFL se salta; con el CRC mal, se tira.
+class VideoReader {
+public:
+    std::vector<VideoFrame> feed(const char *data, size_t n);  // las tramas completas con estos bytes
+    int badFrames() const { return bad_; }
+    const std::string &error() const { return error_; }  // el ultimo "ERR ..." (sin "ERR ")
+
+private:
+    void line(const std::string &l);
+    std::string buf_;
+    std::vector<VideoFrame> done_;
+    std::string error_;
+    int bad_ = 0;
+    // la cabecera VFL leida, esperando sus datos
+    bool wantPayload_ = false;
+    size_t lines_ = 0, px_ = 0;
+    uint32_t crc_ = 0;
+    unsigned st_ = 0;
+};
+
+// Una imagen en grises (0 negro, 255 blanco), fila a fila; los dos campos entrelazados
+struct Gray {
+    int width = 0, height = 0;  // px x 576 (PAL) / 484 (NTSC)
+    std::vector<uint8_t> px;
+};
+
+// Monta las imagenes con las lineas que llegan: cada una en su fila por su numero. Una imagen se da al volver a
+// empezar la numeracion; las filas que no llegaron siguen con lo de la imagen anterior (o, si nunca llegaron, como la
+// de encima).
+class Picture {
+public:
+    std::vector<Gray> add(const VideoFrame &frame);  // las imagenes que se completaron
+
+private:
+    void start(int width, bool ntsc);
+    Gray cur_;
+    std::vector<bool> written_;
+    bool ntsc_ = false;
+    int last_ = 0;  // numero de la ultima linea
+    bool any_ = false;  // alguna linea en esta imagen
+};
+
+}  // namespace c5
