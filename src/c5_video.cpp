@@ -49,8 +49,14 @@ int rowOf(int line, const Fields &f) {
     return -1;
 }
 
+// El C5 da la vuelta a 256 con lo mas blanco: las letras del OSD llegan con 0..20 en vez de pasar de 255 (medido con un
+// VTX en R1: ningun nivel entre 240 y 255, y los de debajo de 24 en las columnas del OSD, junto al borde negro de las
+// letras). El negro es 64 y su ruido no baja de ~48: por debajo de esto, blanco que dio la vuelta
+constexpr int kWrapped = 40;
+
 uint8_t luma(uint8_t level) {
-    return uint8_t(std::clamp((int(level) - kBlank) * 255 / (kWhite - kBlank), 0, 255));
+    const int l = level < kWrapped ? level + 256 : level;
+    return uint8_t(std::clamp((l - kBlank) * 255 / (kWhite - kBlank), 0, 255));
 }
 
 }  // namespace

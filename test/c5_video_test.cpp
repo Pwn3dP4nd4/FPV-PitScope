@@ -194,6 +194,13 @@ void picture() {
     check(at(2) > 90 && at(2) < 100, "linea 24: la tercera, gris ((120-64)*255/149)");
     check(at(3) == at(2) && at(575) == at(2), "las que no llegaron, como la de encima");
 
+    // el C5 da la vuelta a 256 con lo mas blanco (medido: las letras del OSD llegan con 0..20, la pared con 140)
+    Picture w;
+    addLines(w, {{23, 0, 5}, {336, 0, 50}});
+    const auto wrapped = addLines(w, {{1, 0, 64}});
+    check(wrapped.size() == 1 && wrapped[0].px[3] == 255, "nivel 5 (blanco que dio la vuelta): blanco");
+    check(wrapped.size() == 1 && wrapped[0].px[size_t(kPx) + 3] == 0, "nivel 50 (un poco bajo el negro): negro");
+
     Picture n;
     addLines(n, {{21, 32, 213}, {283, 32, 213}});
     const auto ntsc = addLines(n, {{1, 32, 64}});
