@@ -177,8 +177,8 @@ void rtlAndC5() {
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): solo el analizador de 5,8 GHz, y lo que se conecta es el C5
 // Pantalla de movil (la version web, solo el C5): a 375 px de ancho y con su letra, todo cabe a lo ancho. Lo que
-// importa en la pista (Empezar y la recomendacion) arriba; los ajustes debajo; sin la barra lateral (una sola
-// seccion). A lo ancho, como siempre
+// importa en la pista (Empezar y la recomendacion) arriba; los ajustes, un panel plegable; sin la barra lateral (una
+// sola seccion). A lo ancho, como siempre
 // Abrir una URL, sin navegador: la apunta (QDesktopServices::setUrlHandler)
 class UrlCatcher : public QObject {
     Q_OBJECT
@@ -226,7 +226,6 @@ void smallScreen() {
     QCoreApplication::processEvents();
     const auto *air = drive::find<QListWidget>(&w, "onTheAir");
     const auto *headline = drive::find<QLabel>(&w, "headline");
-    const auto *tabs = drive::find<QWidget>(&w, "tabs");  // lo ultimo de la columna de la grafica
     QScrollArea *scroll = nullptr;  // la del analizador
     for (QScrollArea *a : w.findChildren<QScrollArea *>())
         if (a->widget() && a->widget()->isAncestorOf(air)) scroll = a;
@@ -236,14 +235,24 @@ void smallScreen() {
     check(scroll && !scroll->horizontalScrollBar()->isVisible() &&
               scroll->widget()->width() <= scroll->viewport()->width(),
           "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
-    check(at(air).y() > at(tabs).y() && at(air).x() <= at(headline).x() + 4,
-          "pantalla pequena: los ajustes, debajo de la grafica y las pestanas");
+    // los ajustes (bandas, pilotos, en el aire): un panel plegado sobre la grafica, que se abre con su cabecera
+    auto *fold = drive::find<QToolButton>(&w, "settingsToggle");
+    check(fold->isVisible() && at(fold).y() < at(headline).y() && !air->isVisible(),
+          "pantalla pequena: los ajustes, plegados encima de la grafica");
+    fold->click();
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    check(air->isVisible() && at(air).y() < at(headline).y() && at(air).x() <= at(headline).x() + 4 &&
+              !scroll->horizontalScrollBar()->isVisible(),
+          "pantalla pequena: al abrirlos, a todo el ancho y sin barra horizontal");
+    fold->click();  // plegados otra vez: a lo ancho se ven igual
     check(!drive::find<QWidget>(&w, "nav")->isVisible(), "pantalla pequena: sin barra lateral (una sola seccion)");
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
-    check(at(air).x() < at(headline).x() && drive::find<QWidget>(&w, "nav")->isVisible(),
-          "a lo ancho: los ajustes a la izquierda y la barra lateral, como siempre");
+    check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() &&
+              drive::find<QWidget>(&w, "nav")->isVisible(),
+          "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
     QApplication::setFont(before);
 }
 

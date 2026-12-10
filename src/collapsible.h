@@ -13,6 +13,9 @@ public:
     enum class Initial { Open, Closed };
     Collapsible(QWidget *body, const QString &name, const QString &settingsKey, Initial initial = Initial::Open);
     void setTitle(const QString &title);
+    // false: siempre abierto y sin cabecera (los ajustes del analizador a lo ancho: solo se pliegan en un movil);
+    // true: otra vez plegable, como estaba
+    void setFoldable(bool on);
 
 private:
     void setOpen(bool open);
@@ -21,4 +24,5 @@ private:
     QWidget *body_;
     QString key_;
     bool open_ = true;
+    bool foldable_ = true;
 };

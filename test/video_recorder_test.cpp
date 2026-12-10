@@ -3,6 +3,7 @@
 //   video_recorder_test        todos los casos; sale con 1 si alguno falla (sin codificador: no hay nada que probar)
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QImage>
@@ -10,6 +11,7 @@
 #include <QTimer>
 
 #include <cstdio>
+#include <optional>
 #include <string>
 
 #include "video_recorder.h"
@@ -22,16 +24,22 @@ void check(bool ok, const std::string &what) {
     if (!ok) failures++;
 }
 
-// graba los fotogramas que da frames(i) (720x480, cada 1/59,94 s mas los huecos de gapAt) y espera a finished()
-VideoRecorder::Result record(const QString &path, int n, int gapAt = -1) {
+// Lo mas que se espera a finished(). Medido en el runner de Windows de la CI: Media Foundation tardo 17,3 s en un
+// fotograma (al arrancar en frio) y la grabacion acabo bien pasados los 20 s que se esperaban antes. Solo es un
+// tope: en cuanto llega finished() se sigue
+constexpr int kWaitMs = 120000;
+
+// graba los fotogramas que da frames(i) (720x480, cada 1/59,94 s mas los huecos de gapAt) y espera a finished();
+// sin valor si no llega en kWaitMs
+std::optional<VideoRecorder::Result> record(const QString &path, int n, int gapAt = -1) {
     VideoRecorder rec;
-    VideoRecorder::Result out;
+    std::optional<VideoRecorder::Result> out;
     QEventLoop loop;
     QObject::connect(&rec, &VideoRecorder::finished, &loop, [&](const VideoRecorder::Result &r) {
         out = r;
         loop.quit();
     });
-    if (!rec.start(path, 4.0 / 3)) return out;
+    if (!rec.start(path, 4.0 / 3)) return VideoRecorder::Result{};
     const qint64 frameNs = 1001000000LL / 60;
     qint64 ns = 1;
     for (int i = 0; i < n; i++) {
@@ -41,9 +49,14 @@ VideoRecorder::Result record(const QString &path, int n, int gapAt = -1) {
         rec.push(img, ns);
         ns += frameNs;
     }
+    QElapsedTimer t;
+    t.start();
     rec.stop();
-    QTimer::singleShot(20000, &loop, &QEventLoop::quit);  // no deberia tardar tanto
-    loop.exec();
+    if (!out) {
+        QTimer::singleShot(kWaitMs, &loop, &QEventLoop::quit);
+        loop.exec();
+    }
+    std::printf("  (%d fotogramas: %.1f s hasta finished%s)\n", n, t.elapsed() / 1000.0, out ? "" : ", NO LLEGO");
     return out;
 }
 }  // namespace
@@ -58,7 +71,9 @@ int main(int argc, char **argv) {
     QTemporaryDir dir;
     {
         const QString path = dir.filePath(QStringLiteral("rec.mp4"));
-        const auto r = record(path, 90, 45);
+        const auto rec = record(path, 90, 45);
+        check(rec.has_value(), "90 fotogramas: la grabacion acaba (finished)");
+        const auto r = rec.value_or(VideoRecorder::Result{});
         check(r.ok && r.error.isEmpty(), "90 fotogramas: sin error");
         check(r.frames == 90, "90 fotogramas: los 90 escritos");
         check(r.seconds > 1.4 && r.seconds < 1.6, "el segundo sin senal se salta: ~1,5 s de video");
@@ -66,7 +81,9 @@ int main(int argc, char **argv) {
     }
     {
         const QString path = dir.filePath(QStringLiteral("empty.mp4"));
-        const auto r = record(path, 0);
+        const auto rec = record(path, 0);
+        check(rec.has_value(), "sin fotogramas: la grabacion acaba (finished)");
+        const auto r = rec.value_or(VideoRecorder::Result{});
         check(r.noPicture && r.frames == 0 && r.error.isEmpty(), "sin fotogramas: noPicture, sin error");
         check(!QFileInfo::exists(path), "sin fotogramas: no queda archivo");
     }

@@ -30,5 +30,11 @@ void Collapsible::setTitle(const QString &title) { toggle_->setText(title); }
 void Collapsible::setOpen(bool open) {
     open_ = open;
     toggle_->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-    body_->setVisible(open);
+    body_->setVisible(open || !foldable_);
+}
+
+void Collapsible::setFoldable(bool on) {
+    foldable_ = on;
+    toggle_->setVisible(on);
+    setOpen(open_);
 }
