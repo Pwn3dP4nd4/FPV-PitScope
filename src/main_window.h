@@ -11,6 +11,9 @@
 #include <vector>
 
 class QAction;
+class QBoxLayout;
+class QHBoxLayout;
+class QVBoxLayout;
 class QActionGroup;
 class QListWidget;
 class QListWidgetItem;
@@ -138,12 +141,21 @@ private:
 
     Backend *backend_;
     Backend *c5_;  // --c5: el ESP32-C5 de los analizadores; nullptr sin el
+    // la radio del video: el RTL8812BU; sin el, el C5 (receivers.h)
+    Backend *videoBackend() const { return backend_ ? backend_ : c5_; }
+    receivers::Receiver videoRadio() const {
+        return backend_ ? receivers::Receiver::Rtl8812bu : receivers::Receiver::Esp32c5;
+    }
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;
     QPushButton *alertBtn_;
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
+    QBoxLayout *videoBody_;
+    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (compacta) la barra
+    QHBoxLayout *navRow_;  // la barra (salvo compacta) y las paginas
+    bool compact_ = false;  // setCompact  // los controles y la imagen: lado a lado, o uno encima de otra (setCompact)
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
     ActionButton *busyStopBtn_;

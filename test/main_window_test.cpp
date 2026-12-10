@@ -177,10 +177,10 @@ void rtlAndC5() {
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
 }
 
-// Solo un ESP32-C5, sin RTL8812BU (la version web): solo el analizador de 5,8 GHz, y lo que se conecta es el C5
+// Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5
 // Pantalla de movil (la version web, solo el C5): a 375 px de ancho y con su letra, todo cabe a lo ancho. Lo que
-// importa en la pista (Empezar y la recomendacion) arriba; los ajustes, un panel plegable; sin la barra lateral (una
-// sola seccion). A lo ancho, como siempre
+// importa en la pista (Empezar y la recomendacion) arriba; los ajustes, un panel plegable; las secciones, en una barra
+// abajo (como en las apps de movil), que deja todo el ancho. A lo ancho, como siempre
 // Abrir una URL, sin navegador: la apunta (QDesktopServices::setUrlHandler)
 class UrlCatcher : public QObject {
     Q_OBJECT
@@ -320,19 +320,33 @@ void smallScreen() {
               !scroll->horizontalScrollBar()->isVisible(),
           "pantalla pequena: al abrirlos, a todo el ancho y sin barra horizontal");
     fold->click();  // plegados otra vez: a lo ancho se ven igual
-    check(!drive::find<QWidget>(&w, "nav")->isVisible(), "pantalla pequena: sin barra lateral (una sola seccion)");
+    const auto *nav = drive::find<QWidget>(&w, "nav");
+    const auto inCentral = [&] { return nav->mapTo(w.centralWidget(), QPoint(0, 0)); };  // sin el menu
+    const auto atBottom = [&] {
+        return nav->isVisible() && inCentral().x() == 0 && nav->width() == w.centralWidget()->width() &&
+               inCentral().y() + nav->height() == w.centralWidget()->height() &&
+               !drive::find<QToolButton>(&w, "navToggle")->isVisible();
+    };
+    check(atBottom(), "pantalla pequena: las secciones, en una barra abajo, a todo el ancho");
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
-    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() &&
-              !drive::find<QWidget>(&w, "nav")->isVisible(),
+    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() && atBottom(),
           "movil en horizontal: tambien compacto, con los ajustes plegados encima de la grafica");
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
-    check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() &&
-              drive::find<QWidget>(&w, "nav")->isVisible(),
+    check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() && inCentral().x() == 0 &&
+              nav->height() > nav->width() && drive::find<QToolButton>(&w, "navToggle")->isVisible(),
           "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
+    w.resize(375, 800);  // Video en el movil: la imagen debajo de sus controles, y todo cabe a lo ancho
+    QCoreApplication::processEvents();
+    drive::find<QToolButton>(&w, "nav:video")->click();
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *video = w.findChild<VideoWidget *>();
+    check(video->isVisible() && w.width() <= 375 && at(video).y() > at(drive::find<QWidget>(&w, "pilots")).y(),
+          qPrintable(QStringLiteral("pantalla pequena, Video: la imagen debajo, en 375 px (%1)").arg(w.width())));
     QApplication::setFont(before);
 }
 
@@ -342,7 +356,7 @@ void c5Only() {
     w.show();
     QCoreApplication::processEvents();
     const auto shown = [&w](const char *name) { return drive::find<QToolButton>(&w, name)->isVisible(); };
-    check(shown("nav:channels") && !shown("nav:elrs") && !shown("nav:video"), "solo C5: solo la seccion de 5,8 GHz");
+    check(shown("nav:channels") && !shown("nav:elrs") && shown("nav:video"), "solo C5: 5,8 GHz y Video (sin ELRS)");
     auto *channels = w.findChild<ChannelAnalyzer *>();
     check(channels->isVisible(), "solo C5: se abre en el analizador");
     auto *alert = drive::find<QWidget>(&w, "noAdapter");
@@ -389,28 +403,72 @@ void c5Only() {
     emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));  // el aviso se recalcula con la ventana ya asi
     check(alert->isVisible() && drive::find<QWidget>(&w, "nav")->isVisible(),
           "solo C5, ventana a pantalla completa (navegador): aviso y barra lateral");
-    check(!enabled(w, Qt::Key_F), "solo C5: sin la pantalla completa del video (F)");
     w.showNormal();
-    // del video y del adaptador no queda nada en los menus
-    bool rtlMenus = false;
+    // del adaptador no queda nada en los menus; las del video, si
+    bool rtlMenus = false, videoMenus = false;
     for (const QAction *a : w.findChildren<QAction *>()) {
         const QString t = a->text();
-        const bool rtlOnly = t.contains(QLatin1String("snapshot")) || t.contains(QLatin1String("recordings")) ||
-                             t.contains(QLatin1String("driver")) || t.contains(QLatin1String("Picture shape")) ||
-                             t.contains(QLatin1String("Crop")) || t.contains(QLatin1String("When Video")) ||
-                             t.contains(QLatin1String("last channel")) || t.contains(QLatin1String("Scan the bands"));
-        if (rtlOnly && a->isVisible()) rtlMenus = true;
+        if (t.contains(QLatin1String("driver")) && a->isVisible()) rtlMenus = true;
+        if (t.contains(QLatin1String("Picture shape")) && a->isVisible()) videoMenus = true;
     }
-    check(!rtlMenus, "solo C5: sin las opciones del video ni del adaptador");
+    check(!rtlMenus && videoMenus, "solo C5: sin el driver del adaptador, con las opciones del video");
     check(!w.windowTitle().isEmpty(), "solo C5: titulo de la ventana");
     QAction *about = nullptr;
     for (QAction *a : w.findChildren<QAction *>())
         if (a->text().contains(QLatin1String("About"))) about = a;
     check(about && !blocks([about] { about->trigger(); }), "Acerca de: no bloquea (sin exec)");
     QCoreApplication::processEvents();
-    w.startup(true, 0, true);  // como --auto: sin RTL, ni Video ni escanear
+    w.startup(true, 0, true);  // como --auto: a Video, como con el RTL
     QCoreApplication::processEvents();
-    check(channels->isVisible() && c5.scans == 0, "solo C5: arrancar con --auto no lleva a Video");
+    check(w.findChild<VideoWidget *>()->isVisible(), "solo C5: arrancar con --auto lleva a Video");
+}
+
+// Video con solo el C5: escanear, la lista de pilotos, ver uno y sus imagenes; el analizador se queda la placa (con
+// el aviso encima del video, y Parar desde ahi) y la pantalla completa
+void c5Video() {
+    FakeBackend c5;
+    MainWindow w(nullptr, &c5);
+    w.show();
+    c5.connectAdapter();
+    drive::find<QToolButton>(&w, "nav:video")->click();
+    QCoreApplication::processEvents();
+    auto *video = w.findChild<VideoWidget *>();
+    check(video->isVisible(), "C5, Video: se ve la seccion");
+    check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
+    const int scans = c5.scans;
+    drive::find<QPushButton>(&w, "scan")->click();
+    check(c5.scans == scans + 1, "C5, Video: Escanear se lo pide al C5");
+    Pilot p;
+    p.freqMHz = 5658;
+    p.snrDb = 30;
+    p.name = QStringLiteral("R1");
+    emit c5.pilotsChanged({p});
+    QCoreApplication::processEvents();
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    check(list->count() == 1, "C5, Video: el piloto que encontro");
+    if (list->count() == 1) emit list->itemClicked(list->item(0));
+    check(c5.watched == QVector<double>{5658}, "C5, Video: tocarlo lo ve con el C5");
+    RadioStatus st;
+    st.open = true;
+    st.mode = QStringLiteral("watch");
+    st.watchMHz = 5658;
+    st.locked = true;
+    emit c5.statusChanged(st);
+    QImage img(720, 576, QImage::Format_RGBX8888);
+    img.fill(Qt::white);
+    emit c5.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(video->hasLiveFrame(), "C5, Video: su imagen se ve");
+    check(enabled(w, Qt::Key_F), "C5, Video: con pantalla completa (F)");
+    // el analizador con el C5 viendo video: se queda la placa; encima del video, el aviso con Parar
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::start(*channels);
+    check(channels->isRunning() && c5.surveys == 1, "C5 viendo video: el analizador mide con el C5");
+    auto *stop = drive::find<QPushButton>(&w, "stopAnalysis");
+    check(stop->isVisible() && !video->hasLiveFrame(), "C5 viendo video: el aviso del analisis en lugar del video");
+    stop->click();
+    QCoreApplication::processEvents();
+    check(c5.stops == 1 && !channels->isRunning(), "C5: Parar desde Video para el analizador del C5");
 }
 }  // namespace
 
@@ -792,6 +850,7 @@ int main(int argc, char **argv) {
     }
     rtlAndC5();
     c5Only();
+    c5Video();
     firmwareHelp();
     smallScreen();
     touchScroll();

@@ -13,6 +13,7 @@ class QTimer;
 class VideoWidget : public QWidget {
     Q_OBJECT
 public:
+    static constexpr QSize kMinSize{360, 270};
     explicit VideoWidget(QWidget *parent = nullptr);
     void setOsd(const QString &text) { osd_ = text; update(); }
     void setOsdVisible(bool on) { osdOn_ = on; update(); }

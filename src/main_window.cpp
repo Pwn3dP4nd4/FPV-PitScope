@@ -80,6 +80,9 @@ constexpr int kCompactWidth = 600;
 // (mas de 700 px de alto) obligaban a bajar para todo; plegados encima, la grafica se ve al abrir. Una tablet en
 // horizontal (768) sigue como un ordenador
 constexpr int kCompactHeight = 500;
+constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
+// compacta, la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
+constexpr int kCompactVideoHeight = 180;
 }  // namespace
 
 namespace {
@@ -109,11 +112,11 @@ MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
 
     auto *central = new QWidget;
-    auto *v = new QVBoxLayout(central);
+    auto *v = column_ = new QVBoxLayout(central);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     v->addWidget(buildAlert());
-    auto *h = new QHBoxLayout;
+    auto *h = navRow_ = new QHBoxLayout;
     v->addLayout(h, 1);
     nav_ = new NavBar;
     h->addWidget(nav_);
@@ -125,7 +128,7 @@ MainWindow::MainWindow(Backend *backend, Backend *c5, QWidget *parent)
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
     showSection(Section::Channels);
 
-    if (backend_) connectBackend(backend_);
+    if (videoBackend()) connectBackend(videoBackend());
     connectEsp32c5();
     if (!backend_) hideRtlOnly();
     hidePlatformOnly();
@@ -212,7 +215,7 @@ void MainWindow::buildPages() {
 // Video: el panel de pilotos y la imagen; encima de ella, el aviso mientras un analizador mide
 QWidget *MainWindow::buildVideoPage() {
     auto *page = new QWidget;
-    auto *h = new QHBoxLayout(page);
+    auto *h = videoBody_ = new QBoxLayout(QBoxLayout::LeftToRight, page);
     h->setContentsMargins(6, 6, 6, 6);
     h->addWidget(buildSide());
     setupVideo();
@@ -226,9 +229,9 @@ QWidget *MainWindow::buildVideoPage() {
     busyStopBtn_ = new ActionButton(ActionButton::Action::Stop);
     busyStopBtn_->setObjectName(QStringLiteral("stopAnalysis"));
     connect(busyStopBtn_, &QPushButton::clicked, this, [this] {
-        // el que mide con el RTL (el que quita el video); el que mida con un C5 sigue
-        if (analyzer_->measuringOn() == receivers::Receiver::Rtl8812bu) analyzer_->stop();
-        if (elrs_->measuringOn() == receivers::Receiver::Rtl8812bu) elrs_->stop();
+        // el que mide con la radio del video (el que lo quita); el que mida con otra sigue
+        if (analyzer_->measuringOn() == videoRadio()) analyzer_->stop();
+        if (elrs_->measuringOn() == videoRadio()) elrs_->stop();
     });
     row->addWidget(busyText_, 1);
     row->addWidget(busyStopBtn_);
@@ -240,7 +243,7 @@ QWidget *MainWindow::buildVideoPage() {
 }
 
 void MainWindow::showSection(Section s) {
-    if (!backend_ && s != Section::Channels) return;  // sin RTL8812BU solo esta (hideRtlOnly)
+    if (!backend_ && s == Section::Elrs) return;  // sin RTL8812BU, ELRS no (hideRtlOnly)
     pages_->setCurrentIndex(static_cast<int>(s));
     nav_->setCurrent(s);
     for (QAction *a : videoShortcuts_) a->setEnabled(s == Section::Video);
@@ -260,7 +263,7 @@ void MainWindow::startPendingVideo() {
 // panel de la izquierda: conectar, escanear, pilotos, canal manual, ajustes de desarrollador y la grabacion
 QWidget *MainWindow::buildSide() {
     side_ = new QWidget;
-    side_->setFixedWidth(260);
+    side_->setFixedWidth(kVideoSideWidth);
     auto *left = new QVBoxLayout(side_);
     left->setContentsMargins(0, 0, 0, 0);
 
@@ -270,6 +273,7 @@ QWidget *MainWindow::buildSide() {
     recBtn_ = new QPushButton;
     snapBtn_ = new QPushButton;
     dvrBtn_ = new QPushButton;
+    scanBtn_->setObjectName(QStringLiteral("scan"));
     scanBtn_->setProperty("primary", true);  // la accion principal: resaltada en los temas propios (src/theme.cpp)
     left->addWidget(connectBtn_);
     auto *scanRow = new QHBoxLayout;
@@ -374,7 +378,7 @@ void MainWindow::connectBackend(Backend *backend) {
         // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero si:
         // sus imagenes llegan antes de que el estado (cada 250 ms) diga que engancha
         if (!digitalWatch_ || lastStatus_.hdzero) video_->setFrame(img, producedNs);
-        backend_->frameConsumed();
+        videoBackend()->frameConsumed();
     });
     connect(backend, &Backend::opened, this, &MainWindow::onOpened);
     connect(backend, &Backend::lost, this, &MainWindow::onLost);
@@ -628,13 +632,7 @@ std::vector<receivers::Request> MainWindow::runningBesides(const QObject *who) c
 // el ESP32-C5 (--c5): se conecta con el adaptador; sus avisos, en la barra de estado (sin el, todo sigue con el RTL)
 void MainWindow::connectEsp32c5() {
     if (!c5_) return;
-    if (!backend_) {  // solo el C5: es lo que se conecta (aviso de arriba, barra lateral)
-        connect(this, &MainWindow::requestClose, c5_, &Backend::closeDevice);
-        connect(c5_, &Backend::opened, this, &MainWindow::onOpened);
-        connect(c5_, &Backend::lost, this, &MainWindow::onLost);
-        connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
-        return;
-    }
+    if (!backend_) return;  // solo el C5: es la radio del video y lo que se conecta (connectBackend)
     connect(c5_, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::lost, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
     connect(c5_, &Backend::opened, this, [this](bool ok, const QString &err) {
@@ -642,15 +640,19 @@ void MainWindow::connectEsp32c5() {
     });
 }
 
+// Solo el C5: el analizador de 2,4 GHz aun no (receivers::canDo); del video, lo que es del RTL8812BU: el driver, la
+// velocidad de muestreo (el C5 va siempre a 20 MS/s) y los canales del escaneo (el C5 barre toda la banda)
 void MainWindow::hideRtlOnly() {
-    nav_->hideSection(Section::Elrs);  // el C5 aun no hace el de 2,4 GHz (receivers::canDo)
-    nav_->hideSection(Section::Video);
-    // y su pagina no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px)
-    pages_->widget(static_cast<int>(Section::Video))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    for (QAction *a : {snapAct_, dvrAct_, snapDirMenu_->menuAction(), videoDirMenu_->menuAction(), recDirAct_,
-                       driverAct_, aspectSection_, cropAct_, aspectActs_[0], aspectActs_[1], aspectActs_[2],
-                       fullScreenAct_, onConnectSection_, resumeLastAct_, scanAct_})
+    nav_->hideSection(Section::Elrs);
+    // Video no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px), o en un movil
+    // no bajaria del ancho de un ordenador y no se pondria compacta (setCompact, que la hace caber)
+    for (Section s : {Section::Elrs, Section::Video})
+        pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    for (QAction *a : {driverAct_, recDirAct_})
         if (a) a->setVisible(false);
+    for (QWidget *x : {static_cast<QWidget *>(rateLabel_), static_cast<QWidget *>(rate_),
+                       static_cast<QWidget *>(scanCfgBtn_), static_cast<QWidget *>(recBtn_)})
+        x->hide();
 }
 
 // Lo que no tiene sentido en el navegador: no hay carpetas que abrir (el log va a la consola) y la app se cierra
@@ -670,23 +672,33 @@ void MainWindow::resizeEvent(QResizeEvent *e) {
     setCompact(width() < kCompactWidth || height() < kCompactHeight);
 }
 
-// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); con solo el C5 (una seccion)
-// la barra lateral no aporta nada y quita ancho
+// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); las secciones, en una barra
+// abajo (a la izquierda quitaban el ancho que le falta al analizador)
 void MainWindow::setCompact(bool on) {
+    if (on == compact_) return;
+    compact_ = on;
     analyzer_->setCompact(on);
-    if (!backend_) nav_->setVisible(!on);
+    nav_->setCompact(on);
+    navRow_->removeWidget(nav_);
+    column_->removeWidget(nav_);
+    if (on) column_->addWidget(nav_);
+    else navRow_->insertWidget(0, nav_);
+    // Video: sus controles encima de la imagen, a todo el ancho
+    videoBody_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    side_->setMinimumWidth(on ? 0 : kVideoSideWidth);
+    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kVideoSideWidth);
+    video_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : VideoWidget::kMinSize);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
     // cada radio, una cosa: el que empieza se queda la suya; el otro, si la usaba, para sin pedir nada (el
     // startSurvey nuevo ya cambia la banda). Con radios distintas (src/receivers.h) siguen los dos
-    using receivers::Receiver;
     if (on && who == analyzer_ && elrs_->measuringOn() == analyzer_->measuringOn())
         elrs_->abandon(tr("Stopped: the 5.8 GHz analyzer (video) is using the adapter."));
     if (on && who == elrs_ && analyzer_->measuringOn() == elrs_->measuringOn())
         analyzer_->abandon(tr("Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter."));
-    // sin video solo si un analizador mide con el RTL
-    const bool any = analyzer_->measuringOn() == Receiver::Rtl8812bu || elrs_->measuringOn() == Receiver::Rtl8812bu;
+    // sin video solo si un analizador mide con su radio
+    const bool any = analyzer_->measuringOn() == videoRadio() || elrs_->measuringOn() == videoRadio();
     nav_->setMeasuring(analyzer_->isRunning() ? std::optional(Section::Channels)
                        : elrs_->isRunning()   ? std::optional(Section::Elrs)
                                               : std::nullopt);
@@ -774,7 +786,9 @@ void MainWindow::retranslate() {
     scanAct_->setText(tr("&Scan the bands"));
     langMenu_->setTitle(tr("&Language"));
     langSystemAct_->setText(tr("&System default"));
-    busyText_->setText(tr("An analyzer is using the adapter to measure: there is no video until it stops."));
+    busyText_->setText(
+        backend_ ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
+                 : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
     alertText_->setText(backend_ ? tr("No adapter connected") : tr("No ESP32-C5 connected"));
     alertBtn_->setText(backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"));
@@ -1015,7 +1029,7 @@ void MainWindow::takeSnapshot() {
 
 void MainWindow::toggleVideoRecording() {
     if (dvr_->isRecording()) {
-        backend_->setFrameTap({});
+        videoBackend()->setFrameTap({});
         dvr_->stop();  // termina el archivo en su hilo; luego onVideoRecorded()
         statusBar()->showMessage(tr("Finishing the video..."));
         return;
@@ -1037,7 +1051,7 @@ void MainWindow::toggleVideoRecording() {
     const QString path = mediaFileName(dir, QStringLiteral(".mp4"));
     if (!dvr_->start(path, aspect)) return;
     VideoRecorder *rec = dvr_;
-    backend_->setFrameTap([rec](const QImage &img, qint64 ns) { rec->push(img, ns); });
+    videoBackend()->setFrameTap([rec](const QImage &img, qint64 ns) { rec->push(img, ns); });
     statusBar()->showMessage(tr("Recording video to %1").arg(QDir::toNativeSeparators(path)), 8000);
     dvrTick_->start();
     dvrSpace_->start();
@@ -1056,7 +1070,7 @@ void MainWindow::checkVideoSpace() {
 void MainWindow::onVideoRecorded(const QString &path, bool ok, bool noPicture, const QString &error, int frames,
                                  int dropped, double seconds) {
     // Puede terminar por si solo (error al codificar o escribir): dejar de enviarle fotogramas
-    backend_->setFrameTap({});
+    videoBackend()->setFrameTap({});
     dvrTick_->stop();
     dvrSpace_->stop();
     updateMediaButtons();
@@ -1157,8 +1171,8 @@ void MainWindow::connectAdapter(bool userInitiated) {
     updateConnectButton();
     screen_ = Screen::Connecting;
     updatePlaceholder();
-    emit requestOpen();
-    if (c5_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);
+    emit requestOpen();  // la radio del video (connectBackend)
+    if (c5_ && backend_) QMetaObject::invokeMethod(c5_, &Backend::openDevice);  // y el C5 de los analizadores
 }
 
 void MainWindow::setRate(int rateSel) { rate_->setCurrentIndex(rateSel == 1 ? 0 : 1); }
@@ -1516,7 +1530,6 @@ void MainWindow::onStatus(const RadioStatus &s) {
 }
 
 void MainWindow::toggleFullScreen() {
-    if (!backend_) return;  // sin RTL8812BU no hay video
     const bool fs = videoFullScreen_ = !videoFullScreen_;
     if (fs) showSection(Section::Video);
     nav_->setVisible(!fs);
@@ -1531,7 +1544,7 @@ void MainWindow::toggleFullScreen() {
 void MainWindow::closeEvent(QCloseEvent *e) {
     if (videoFullScreen_) toggleFullScreen();
     if (dvr_->isRecording()) {  // terminar el MP4 (sin su indice no se podria abrir); el backend aun existe aqui
-        backend_->setFrameTap({});
+        videoBackend()->setFrameTap({});
         dvr_->waitFinished();
     }
     snapPool_.waitForDone();  // capturas PNG a medio guardar: terminarlas antes de destruir la ventana

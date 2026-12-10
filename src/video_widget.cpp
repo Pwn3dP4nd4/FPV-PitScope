@@ -16,7 +16,7 @@ qint64 perf_now_ns() {
 }
 
 VideoWidget::VideoWidget(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(360, 270);
+    setMinimumSize(kMinSize);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     staleCheck_ = new QTimer(this);

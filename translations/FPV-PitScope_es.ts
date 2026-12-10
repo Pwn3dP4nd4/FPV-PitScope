@@ -20,12 +20,16 @@
         <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
-        <source>ESP32-C5 connected (%1, %2): analyzers only, no video</source>
-        <translation>ESP32-C5 conectado (%1, %2): solo los analizadores, sin vídeo</translation>
+        <source>ESP32-C5 connected (%1, %2)</source>
+        <translation>ESP32-C5 conectado (%1, %2)</translation>
     </message>
     <message>
-        <source>The ESP32-C5 has no video: use the analyzers</source>
-        <translation>El ESP32-C5 no da vídeo: usa los analizadores</translation>
+        <source>This ESP32-C5 firmware has no video (DEMODFM): update it from %1</source>
+        <translation>Este firmware del ESP32-C5 no tiene vídeo (DEMODFM): actualízalo desde %1</translation>
+    </message>
+    <message>
+        <source>No analog video found</source>
+        <translation>No se ha encontrado vídeo analógico</translation>
     </message>
     <message>
         <source>The ESP32-C5 does not do the 2.4 GHz analyzer yet: it needs the adapter</source>
@@ -1457,6 +1461,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>&amp;System default</source>
         <translation>Idioma del &amp;sistema</translation>
+    </message>
+    <message>
+        <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
+        <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
     </message>
     <message>
         <source>No adapter connected</source>
