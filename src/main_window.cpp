@@ -43,6 +43,7 @@
 #include <QScreen>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScroller>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -200,6 +201,9 @@ void MainWindow::buildPages() {
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
         scroll->setWidget(w);
+        // con el dedo (movil): arrastrar desplaza la pagina; sin esto solo se podia con la barra, finisima. Solo con
+        // toques: el raton sigue igual (medir anchos arrastrando sobre la grafica)
+        QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
         pages_->addWidget(scroll);
     }
     pages_->addWidget(buildVideoPage());
