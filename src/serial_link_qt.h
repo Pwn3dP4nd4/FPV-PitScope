@@ -16,6 +16,7 @@ public:
     QString errorString() const override;
     void write(const QByteArray &data) override;
     QByteArray readAll() override;
+    void resetBoard() override;
 
 private:
     void release();  // deja libre el puerto apartado

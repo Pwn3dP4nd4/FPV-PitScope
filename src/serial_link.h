@@ -35,6 +35,9 @@ public:
     virtual QString errorString() const = 0;
     virtual void write(const QByteArray &data) = 0;
     virtual QByteArray readAll() = 0;  // nada espera a que llegue: se avisa con readyRead
+    // Reinicia la placa en modo normal (RTS con DTR bajo, como el instalador de ESPsoup; nunca DTR alto al soltar RTS,
+    // que la dejaria esperando firmware). El USB sigue enumerado y el puerto abierto
+    virtual void resetBoard() = 0;
 
 signals:
     void openFinished(SerialLink::Open result);
