@@ -39,9 +39,10 @@ constexpr int kVideoLoBelowMhz = 2;
 // color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes.
 // sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color)
 std::string videoCommand(bool color, bool sharp);
-// Antes del VFM, si el firmware lo tiene (CAPS VFMZ): las lineas comprimidas (VFZ). Medido por el firmware con 128 px en
-// NTSC: llegan ~14 400 de ~14 500 lineas/s, contra ~5 200 sin comprimir (con VFMSRC 2; con el discriminador de la CPU,
-// que es el de siempre, aun sin medir). Se queda puesto en la placa hasta reiniciarla
+// Antes del VFM, si el firmware lo tiene (CAPS VFMZ): las lineas comprimidas (VFZ). Se queda puesto en la placa hasta
+// reiniciarla. Medido con la placa y un VTX NTSC en R1, nitido (96 px) y con color: sin comprimir, 7 170 lineas/s; con
+// VFMZ y el discriminador de la CPU, igual (la CPU del C5 no da para mas: q 1 y el USB a medias); con VFMZ y el del
+// BitScrambler (pitscope-c5, VFMBS), 13 800-13 900, q 6-7, casi todas seguidas: en nitido llegan tantas como en fluido
 constexpr char kCompressedVideo[] = "VFMZ 1";
 // "FREQ 5656" para ver la portadora de 5658 MHz
 std::string tuneCommand(double carrierMhz);
