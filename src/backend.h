@@ -145,6 +145,8 @@ public slots:
     virtual void setGain(double db) { Q_UNUSED(db); }             // < 0 = AGC
     // Solo el ESP32-C5: nitido (mas pixeles por linea, la mitad de las lineas) o fluido (todas); por defecto, nitido
     virtual void setSharpVideo(bool on) { Q_UNUSED(on); }
+    // Solo el ESP32-C5: en color, si su firmware lo tiene (VFMCOLOR), o en blanco y negro; por defecto, en color
+    virtual void setColorVideo(bool on) { Q_UNUSED(on); }
     virtual void record(double seconds, const QString &prefix) { Q_UNUSED(seconds); Q_UNUSED(prefix); }
     // Analizador de canales: barrer lo..hi MHz sin parar (sin ver video) hasta stopSurvey(); surveyUpdated() cada s
     virtual void startSurvey(double loMHz, double hiMHz) { Q_UNUSED(loMHz); Q_UNUSED(hiMHz); }

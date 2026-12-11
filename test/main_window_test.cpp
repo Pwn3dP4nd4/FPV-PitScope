@@ -56,6 +56,7 @@ public:
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
     void setSharpVideo(bool on) override { sharp = on ? 1 : 0; }
+    void setColorVideo(bool on) override { color = on ? 1 : 0; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
         surveys++;
@@ -76,6 +77,7 @@ public:
     int scans = 0;
     int videoStops = 0;
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
+    int color = -1;  // lo ultimo de setColorVideo (-1: nada)
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
 };
 
@@ -239,6 +241,7 @@ void c5Picture() {
         check(!drive::find<QToolButton>(&w, "videoSettings")->isVisible(), "solo el RTL: sin engranaje en la imagen");
     }
     appSettings().remove("video/c5Sharp");
+    appSettings().remove("video/c5Color");
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
     w.show();
@@ -257,7 +260,19 @@ void c5Picture() {
     check(smooth->isChecked() && !sharp->isChecked(), "fluida: marcada (una sola)");
     check(c5.sharp == 0 && !appSettings().value("video/c5Sharp").toBool(), "fluida: a la placa, y se guarda");
     check(!w.findChild<QComboBox *>(QStringLiteral("c5Picture")), "ya no hay desplegable en el lateral");
+    // y en color (por defecto) o en blanco y negro, aparte de nitida o fluida
+    auto *color = drive::find<QAction>(&w, "c5Color");
+    auto *mono = drive::find<QAction>(&w, "c5Mono");
+    check(color->isChecked() && !mono->isChecked() && gear->menu()->actions().contains(mono),
+          "en su menu, en color (por defecto)");
+    check(c5.color == 1, "al abrir, el color elegido va a la placa (en color)");
+    mono->trigger();
+    check(mono->isChecked() && !color->isChecked() && smooth->isChecked(),
+          "blanco y negro: marcado (uno solo), y sigue fluida");
+    check(c5.color == 0 && !appSettings().value("video/c5Color").toBool() && c5.sharp == 0,
+          "blanco y negro: a la placa, y se guarda");
     appSettings().remove("video/c5Sharp");
+    appSettings().remove("video/c5Color");
 }
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5

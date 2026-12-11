@@ -168,9 +168,12 @@ private:
     Backend *videoBackend() const { return videoOn_ == receivers::Receiver::Esp32c5 ? videoC5_ : backend_; }
     bool rtlVideo() const { return videoOn_ == receivers::Receiver::Rtl8812bu; }
     ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
-    // viendo con un C5: el engranaje sobre la imagen, nitida o fluida (Backend::setSharpVideo), en el .ini
+    // viendo con un C5: el engranaje sobre la imagen, nitida o fluida (Backend::setSharpVideo) y en color o en
+    // blanco y negro (Backend::setColorVideo), en el .ini
     QToolButton *videoSettings_ = nullptr;
     QAction *c5Sharp_ = nullptr, *c5Smooth_ = nullptr;
+    QAction *c5Color_ = nullptr, *c5Mono_ = nullptr;
+    void sendVideoSettings();  // las dos elecciones, a la radio del video
     void buildVideoSettings();
     void radioOpened(Backend *b, bool ok, const QString &err);
     void radioLost(Backend *b, const QString &msg);

@@ -40,6 +40,7 @@ public slots:
     void watch(double freqMHz) override;
     void stop() override;
     void setSharpVideo(bool on) override;  // viendo, se vuelve a pedir el video
+    void setColorVideo(bool on) override;  // igual, si cambia lo que se pide (sin VFMCOLOR, siempre sin color)
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
     void setSurveyMemory(int sweeps) override;
@@ -102,6 +103,8 @@ private:
     bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
     bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
     bool sharp_ = true;           // setSharpVideo
+    bool colorWanted_ = true;     // setColorVideo
+    bool colorVideo() const { return color_ && colorWanted_; }  // lo que se pide en el VFM
     c5::SweepReader reader_;
     c5::VideoReader videoReader_;
     c5::Picture picture_;
