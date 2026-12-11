@@ -276,7 +276,7 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
-    send(QByteArray::fromStdString(c5::videoCommand(color_, sharp_)) + '\n');
+    send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), sharp_)) + '\n');
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
 }
@@ -285,6 +285,12 @@ void C5Backend::setSharpVideo(bool on) {
     if (sharp_ == on) return;
     sharp_ = on;
     if (job_ == Job::Video) watch(watch_.mhz);
+}
+
+void C5Backend::setColorVideo(bool on) {
+    const bool was = colorVideo();
+    colorWanted_ = on;
+    if (colorVideo() != was && job_ == Job::Video) watch(watch_.mhz);
 }
 
 void C5Backend::stop() {

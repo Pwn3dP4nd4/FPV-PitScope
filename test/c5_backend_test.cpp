@@ -569,6 +569,32 @@ void watchesInColor() {
     const QRgb px = seen.frame.pixel(360, 288);
     check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,
           "con color: 720 x 576, y del color que manda el C5 (V > 0: rojo)");
+    // en blanco y negro, aunque la placa tenga color: se pide otra vez el video, sin el color
+    const qsizetype before = link->sent.size();
+    b.setColorVideo(false);
+    check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM "}); }, 1000) &&
+              link->sent.back() == "VFM 2 2 96 0 0 1 900",
+          "viendo, en blanco y negro: VFM sin color");
+    b.setSharpVideo(false);
+    check(spinUntil([&] { return link->sent.back() == "VFM 2 2 48 0 0 1 900"; }, 1000),
+          "en blanco y negro y fluido: 48 px (los 40 son para que quepa el color)");
+    b.setColorVideo(true);
+    check(spinUntil([&] { return link->sent.back() == "VFM 2 2 40 0 0 1 900 16 0 2"; }, 1000),
+          "otra vez en color: VFM con color");
+}
+
+// Sin VFMCOLOR, pedir color no cambia nada: el video sigue en blanco y negro, sin volver a pedirlo
+void colorWithoutVfmColor() {
+    auto *link = new FakeC5;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.setColorVideo(false);
+    b.watch(5658);
+    const qsizetype from = link->sent.size();
+    b.setColorVideo(true);
+    check(link->sent.size() == from && link->sent.back() == "VFM 2 2 96 0 0 1 900",
+          "firmware sin VFMCOLOR: el color no se pide ni se vuelve a pedir el video");
 }
 
 void noVideoFirmware() {
@@ -626,6 +652,7 @@ int main(int argc, char **argv) {
     surveyStopsVideo();
     scans();
     watchesInColor();
+    colorWithoutVfmColor();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);
