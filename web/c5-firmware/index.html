@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Instalador del firmware pitscope-c5 (web/c5-firmware/installer.js), parte de la version web: scripts/package-web.sh
+     lo copia a dist/web/c5-firmware con el firmware de la release fijada y esptool-js. Funciona sin red (sw.js de la
+     web lo guarda con todo lo demas). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FPV-PitScope: ESP32-C5 firmware</title>
+  <meta name="theme-color" content="#1e2128">
+  <link rel="icon" type="image/png" href="../icons/app-64.png">
+  <style>
+    html, body { margin: 0; background: #1e2128; color: #e6e8ec; font: 15px/1.45 system-ui, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+    header { display: flex; align-items: center; gap: 12px; }
+    header img { width: 48px; height: 48px; }
+    h1 { font-size: 20px; margin: 0; }
+    p { margin: 12px 0; }
+    label { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0; }
+    button { font: inherit; font-weight: bold; color: #1e2128; background: #7cc4ff; border: 0; border-radius: 6px;
+             padding: 10px 18px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    progress { width: 100%; height: 14px; margin-top: 12px; }
+    #status { min-height: 1.5em; white-space: pre-wrap; }
+    .error { color: #ff8f8f; }
+    .ok { color: #8fe3a0; }
+    footer { margin-top: 32px; font-size: 13px; opacity: 0.8; display: flex; gap: 16px; flex-wrap: wrap; }
+    a { color: #7cc4ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="../icons/app-256.png" alt=""><h1 id="title"></h1></header>
+    <p id="intro"></p>
+    <p id="version"></p>
+    <label><input type="checkbox" id="backup"> <span id="backupText"></span></label>
+    <button id="install" disabled></button>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <p id="status"></p>
+    <footer>
+      <a id="back" href="../"></a>
+      <a id="source" href="https://github.com/Pwn3dP4nd4/pitscope-c5-firmware/releases"></a>
+    </footer>
+  </main>
+  <script type="module">
+    import {ESPLoader, Transport} from './esptool.js';
+    import {kChip, kEspressifVid, texts, readManifest, loadImages, md5BySize, backupName} from './installer.js';
+
+    const t = texts(navigator.language);
+    const $ = (id) => document.getElementById(id);
+    for (const [id, key] of [['title', 'title'], ['intro', 'intro'], ['backupText', 'backup'], ['install', 'install'],
+                             ['back', 'back'], ['source', 'source']])
+      $(id).textContent = t(key);
+    document.documentElement.lang = navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
+    const status = (text, cls = '') => { $('status').textContent = text; $('status').className = cls; };
+    const progress = (p) => { $('progress').hidden = p < 0; $('progress').value = Math.max(0, p); };
+
+    const fetchBytes = async (name) => {
+      const r = await fetch('fw/' + name);
+      if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+      return new Uint8Array(await r.arrayBuffer());
+    };
+
+    let release = null;
+    try {
+      release = readManifest(await (await fetch('fw/manifest.json')).json());
+      $('version').textContent = t('version', {v: release.version});
+    } catch (e) {
+      status(t('badManifest', {e: e.message}), 'error');
+    }
+    if (!('serial' in navigator)) status(t('noSerial'), 'error');
+    else if (release) $('install').disabled = false;
+
+    // Guarda los bytes como un fichero descargado
+    function save(bytes, name) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'}));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+
+    async function install() {
+      let port;
+      try {
+        port = await navigator.serial.requestPort({filters: [{usbVendorId: kEspressifVid}]});
+      } catch (e) {
+        return status(t('cancelled'));
+      }
+      $('install').disabled = true;
+      const transport = new Transport(port);
+      try {
+        // las imagenes, comprobadas antes de tocar la placa
+        const files = await loadImages(release.parts, fetchBytes);
+        status(t('connecting'));
+        const loader = new ESPLoader({transport, baudrate: 921600});
+        const chip = await loader.main();
+        if (loader.chip.CHIP_NAME !== kChip) throw new Error(t('wrongChip', {c: loader.chip.CHIP_NAME}));
+        status(t('chip', {c: chip}));
+        if ($('backup').checked) {
+          const size = loader.flashSizeBytes(await loader.detectFlashSize());
+          if (size <= 0) throw new Error('flash size not detected');
+          const name = backupName();
+          const data = await loader.readFlash(0, size, (_, got, total) => {
+            const p = Math.floor((100 * got) / total);
+            progress(p);
+            status(t('reading', {p}));
+          });
+          save(data, name);
+          status(t('saved', {f: name}));
+        }
+        await loader.writeFlash({
+          fileArray: files, flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true,
+          calculateMD5Hash: md5BySize(release.parts),
+          reportProgress: (i, written, total) => {
+            const p = Math.floor((100 * written) / total);
+            progress(p);
+            status(t('writing', {f: release.parts[i].name, p}));
+          },
+        });
+        await loader.after('hard_reset');
+        progress(-1);
+        status(t('done', {v: release.version}), 'ok');
+      } catch (e) {
+        console.error(e);
+        progress(-1);
+        status(t('failed', {e: e.message || e}), 'error');
+      } finally {
+        try { await transport.disconnect(); } catch (e) {}
+        $('install').disabled = false;
+      }
+    }
+    $('install').addEventListener('click', install);
+  </script>
+</body>
+</html>
