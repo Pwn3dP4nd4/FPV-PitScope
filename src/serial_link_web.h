@@ -21,6 +21,7 @@ public:
     QString errorString() const override { return error_; }
     void write(const QByteArray &data) override;
     QByteArray readAll() override;
+    void resetBoard() override;
 
     // Lo que llega del JavaScript (por su id): solo para serial_link_web.cpp
     enum class Event { Opened, Data, Lost };

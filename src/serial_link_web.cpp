@@ -49,6 +49,8 @@ EM_JS(void, kp_serial_write_js, (int id, const char *p, int n), { kpSerial.write
 
 EM_JS(void, kp_serial_close_js, (int id), { kpSerial.close(id); });
 
+EM_JS(void, kp_serial_reset_js, (int id), { kpSerial.reset(id); });
+
 WebSerialLink::WebSerialLink(QObject *parent) : SerialLink(parent), id_(nextId++) { links().insert(id_, this); }
 
 WebSerialLink::~WebSerialLink() {
@@ -74,6 +76,10 @@ void WebSerialLink::write(const QByteArray &data) {
 }
 
 QByteArray WebSerialLink::readAll() { return std::exchange(rx_, {}); }
+
+void WebSerialLink::resetBoard() {
+    if (state_ == State::Open) kp_serial_reset_js(id_);
+}
 
 void WebSerialLink::onEvent(Event e, int result, int usbId, const QByteArray &bytes) {
     switch (e) {

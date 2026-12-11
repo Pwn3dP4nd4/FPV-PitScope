@@ -33,6 +33,7 @@ var kpSerial = (() => {
         return done ? null : value;
       },
       write(bytes) { return writer.write(bytes); },  // en orden: el writer los encola
+      setLines(dtr, rts) { return port.setSignals({dataTerminalReady: dtr, requestToSend: rts}); },
       async close() {  // lo escrito sale antes (writer.close espera), luego el puerto
         try { await reader.cancel(); } catch (e) {}
         try { reader.releaseLock(); } catch (e) {}
@@ -72,6 +73,11 @@ var kpSerial = (() => {
         if (cdc.control !== null)
           await device.controlTransferOut({requestType: 'class', recipient: 'interface', request: 0x22,
                                            value: 0x01, index: cdc.control});
+      },
+      setLines(dtr, rts) {  // SET_CONTROL_LINE_STATE: bit 0 DTR, bit 1 RTS
+        if (cdc.control === null) return Promise.resolve();
+        return device.controlTransferOut({requestType: 'class', recipient: 'interface', request: 0x22,
+                                          value: (dtr ? 1 : 0) | (rts ? 2 : 0), index: cdc.control});
       },
       async read() {
         for (;;) {
@@ -155,6 +161,18 @@ var kpSerial = (() => {
     if (st) st.t.write(bytes).catch(() => {});
   }
 
+  // Reiniciar la placa en modo normal (SerialLink::resetBoard): DTR bajo, RTS 100 ms y suelto. Nunca DTR alto al
+  // soltar RTS: el C5 se quedaria esperando firmware
+  async function reset(id) {
+    const st = live[id];
+    if (!st) return;
+    try {
+      await st.t.setLines(false, true);
+      await new Promise((r) => setTimeout(r, 100));
+      await st.t.setLines(false, false);
+    } catch (e) {}
+  }
+
   function close(id) {  // sin esperar
     const st = live[id];
     if (!st) return;
@@ -163,5 +181,5 @@ var kpSerial = (() => {
     st.t.close();
   }
 
-  return {open, write, close, cdcInterfaces};
+  return {open, write, close, reset, cdcInterfaces};
 })();

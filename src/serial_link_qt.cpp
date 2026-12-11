@@ -3,6 +3,7 @@
 #include <QMutex>
 #include <QSerialPort>
 #include <QSerialPortInfo>
+#include <QTimer>
 
 namespace {
 // Los puertos que tiene abiertos algun QtSerialLink, de todos los hilos (cada C5Backend va en el suyo)
@@ -56,3 +57,11 @@ QString QtSerialLink::portName() const { return port_ ? port_->portName() : QStr
 QString QtSerialLink::errorString() const { return port_ ? port_->errorString() : QString(); }
 void QtSerialLink::write(const QByteArray &data) { port_->write(data); }
 QByteArray QtSerialLink::readAll() { return port_->readAll(); }
+// DTR bajo antes de soltar RTS: el C5 arranca su programa (con DTR alto se quedaria esperando firmware). Desde la
+// apertura (los dos altos), bajar DTR ya lo reinicia; RTS alto 100 ms y suelto, como el instalador de ESPsoup
+void QtSerialLink::resetBoard() {
+    if (!isOpen()) return;
+    port_->setDataTerminalReady(false);
+    port_->setRequestToSend(true);
+    QTimer::singleShot(100, port_, [p = port_] { p->setRequestToSend(false); });
+}

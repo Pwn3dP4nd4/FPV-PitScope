@@ -53,6 +53,9 @@ public:
     QList<QByteArray> sent;   // las lineas que le llegaron
     bool sweepsMuted = false;  // los SWEEP no contestan (un barrido que no acaba)
     bool mute = false;         // no contesta a nada (otra cosa en el puerto)
+    // como el C5 con ESPsoup tras enchufarlo (medido): no contesta hasta reiniciarlo por el USB (resetBoard)
+    bool silentUntilReset = false;
+    int resets = 0;
     bool gainOk = true;        // GAIN contesta OK
     // a VFM: 3 imagenes PAL blancas, enganchado (st 3: lineas y cuadro)
     QByteArray video = QByteArray::fromStdString(vfl::palPictures(3, 213));
@@ -72,6 +75,11 @@ public:
         for (qsizetype nl; (nl = in_.indexOf('\n')) >= 0; in_.remove(0, nl + 1)) answer(in_.left(nl));
     }
     QByteArray readAll() override { return std::exchange(rx_, {}); }
+    void resetBoard() override {
+        ++resets;
+        silentUntilReset = false;
+        reply("ESP-ROM:esp32c5-eco2-20250121\nI (200) main_task: Calling app_main()\nC5SDR 6 burst 16380\n");
+    }
     void unplug() {
         open_ = present = false;
         error_ = QStringLiteral("unplugged");
@@ -95,7 +103,7 @@ private:
     }
     void answer(const QByteArray &line) {
         sent << line;
-        if (mute) return;
+        if (mute || silentUntilReset) return;
         // como ESPsoup 0.7.1 (medido): lo que llega justo despues del STOP que para un VFM se pierde; tras 0,1 s, no
         if (stopped_.isValid() && stopped_.elapsed() < kLostAfterStopMs) return;
         stopped_.invalidate();
@@ -206,10 +214,36 @@ void silentBoard() {
     t.start();
     b.openDevice();
     check(t.elapsed() < 100, "placa muda: abrir vuelve enseguida");
-    check(spinUntil([&] { return seen.opened > 0; }, 8000) && !seen.ok &&
+    check(spinUntil([&] { return seen.opened > 0; }, 12000) && !seen.ok &&
               seen.error.contains(QLatin1String("compatible firmware")),
           "placa muda: al acabar los plazos, opened(false)");
     check(!link->isOpen(), "placa muda: puerto cerrado");
+}
+
+void silentUntilReset() {
+    auto *link = new FakeC5;
+    link->silentUntilReset = true;
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    check(spinUntil([&] { return seen.opened > 0; }, 8000) && seen.ok,
+          "muda tras enchufarla: se reinicia por el USB y se abre");
+    check(link->resets == 1, "muda tras enchufarla: un reinicio");
+    check(count(link->sent, "INFO") == 2 && link->sent.contains("GAIN MANUAL 60"),
+          "muda tras enchufarla: INFO otra vez tras el reinicio, y lo demas");
+
+    auto *normal = new FakeC5;
+    C5Backend nb(normal);
+    Seen ns(nb);
+    check(openOk(nb, ns) && normal->resets == 0, "la que contesta no se reinicia");
+
+    auto *dead = new FakeC5;
+    dead->mute = true;
+    C5Backend db(dead);
+    Seen ds(db);
+    db.openDevice();
+    check(spinUntil([&] { return ds.opened > 0; }, 12000) && !ds.ok && dead->resets == 1,
+          "la que no contesta ni tras reiniciarla: un solo reinicio y opened(false)");
 }
 
 void noGainOk() {
@@ -322,7 +356,10 @@ void otherBoard() {
     link->info = "hola";  // no contesta C5SDR
     C5Backend b(link);
     Seen seen(b);
-    check(!openOk(b, seen) && seen.error.contains(QLatin1String("compatible firmware")), "otra placa: opened(false)");
+    b.openDevice();  // sin C5SDR: se reinicia una vez (como una muda) y luego se rinde
+    check(spinUntil([&] { return seen.opened > 0; }, 12000) && !seen.ok &&
+              seen.error.contains(QLatin1String("compatible firmware")),
+          "otra placa: opened(false)");
     check(!link->isOpen(), "otra placa: puerto cerrado");
 }
 
@@ -566,6 +603,7 @@ int main(int argc, char **argv) {
     opens();
     opensWithoutWaiting();
     silentBoard();
+    silentUntilReset();
     noGainOk();
     unpluggedWhileOpening();
     surveyWhileOpening();

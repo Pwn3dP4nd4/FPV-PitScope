@@ -15,6 +15,10 @@ namespace {
 constexpr int kGainDb = 60;    // ganancia fija: con la automatica cada paso iria a otra escala
 constexpr int kAskMs = 1500;   // plazo de cada respuesta de la apertura
 constexpr int kDrainMs = 300;  // tras el STOP de la apertura, lo que llegue aun es de antes
+// ESPsoup 0.7.1 a veces no contesta tras enchufar la placa, hasta reiniciarla por el USB (medido: desenchufar y
+// enchufar, muda; el boton RESET tampoco; reiniciada por RTS, arranca y contesta). Tras reiniciarla, lo que tarda en
+// arrancar (medido: app_main a los ~0,2 s), con margen
+constexpr int kBootMs = 1500;
 // ESPsoup 0.7.1 pierde la orden que llega justo despues del STOP que para el video (medido: STOP y VFM seguidos, el
 // VFM no arranca; con 0,1 s entre ellos, si): las siguientes esperan esto
 constexpr int kAfterVideoStopMs = 150;
@@ -104,14 +108,15 @@ void C5Backend::ask(Step step) {
 }
 
 void C5Backend::openingData(const QByteArray &data) {
-    if (conn_.step == Step::Finding || conn_.step == Step::Draining) return;  // lo de antes del STOP: se tira
+    // lo de antes del STOP, o lo que imprime al arrancar: se tira
+    if (conn_.step == Step::Finding || conn_.step == Step::Draining || conn_.step == Step::Booting) return;
     conn_.buf += data.toStdString();
     const std::string l = c5::findReply(conn_.buf, replyKey(conn_.step));  // linea completa
     if (!l.empty()) answered(QString::fromStdString(l));
 }
 
 void C5Backend::openingTimeout() {
-    if (conn_.step == Step::Draining) ask(Step::Info);
+    if (conn_.step == Step::Draining || conn_.step == Step::Booting) ask(Step::Info);
     else answered({});
 }
 
@@ -119,6 +124,7 @@ void C5Backend::answered(const QString &reply) {
     openTimer_->stop();
     switch (conn_.step) {
     case Step::Info:
+        if (reply.isEmpty() && !conn_.reset) return resetBoard();
         conn_.info = reply;
         return ask(Step::Caps);
     case Step::Caps:
@@ -140,6 +146,14 @@ void C5Backend::answered(const QString &reply) {
     default:
         return;
     }
+}
+
+void C5Backend::resetBoard() {
+    KP_LOGW("c5: %s no contesta: se reinicia por el USB", qPrintable(link_->portName()));
+    conn_.reset = true;
+    conn_.step = Step::Booting;
+    link_->resetBoard();
+    openTimer_->start(kBootMs);
 }
 
 void C5Backend::openFailed(const QString &error) {
