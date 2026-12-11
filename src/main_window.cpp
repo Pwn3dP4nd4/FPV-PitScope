@@ -977,7 +977,7 @@ void MainWindow::retranslate() {
     alertBtn_->setText(connectText());
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
-    c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (ESPsoup)"));
+    c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (pitscope-c5)"));
     aboutAct_->setText(tr("&About %1").arg(kAppName));
 
     updatePlaceholder();

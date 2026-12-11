@@ -134,7 +134,7 @@ void C5Backend::answered(const QString &reply) {
         firmware_ = reply.mid(6);
         KP_LOGI("c5: %s, %s, %s", qPrintable(link_->portName()), qPrintable(conn_.info), qPrintable(firmware_));
         if (conn_.info.isEmpty() || !conn_.caps.split(' ').contains(QStringLiteral("SWEEP")))
-            return openFailed(tr("The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to "
+            return openFailed(tr("The board on %1 does not have a compatible firmware (pitscope-c5, or ESPsoup with SWEEP). How to "
                                  "install it: %2")
                                   .arg(link_->portName(), c5FirmwareUrl()));
         video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));

@@ -18,11 +18,37 @@ cp "$BUILD"/FPV-PitScope.js "$BUILD"/FPV-PitScope.wasm "$BUILD"/qtloader.js "$OU
 cp "$ROOT"/web/index.html "$ROOT"/web/manifest.webmanifest "$OUT/"
 cp "$ROOT"/assets/icons/app-{64,256,512}.png "$OUT/icons/"
 
+# El instalador del firmware del C5 (web/c5-firmware): su pagina, esptool-js y la release fijada en
+# scripts/c5-firmware.env, bajada una vez a build/c5-firmware/<etiqueta> y comprobada (su SHA256SUMS con el hash fijado,
+# cada fichero con SHA256SUMS). Asi la web lo tiene sin red y sin depender de las cabeceras CORS de GitHub
+. "$ROOT/scripts/c5-firmware.env"
+FW="$ROOT/build/c5-firmware/$C5_FIRMWARE_TAG"
+pinned() { (cd "$FW" 2>/dev/null && echo "$C5_FIRMWARE_SUMS_SHA256  SHA256SUMS" | sha256sum -c --quiet - 2>/dev/null); }
+if ! (pinned && cd "$FW" && sha256sum -c --quiet SHA256SUMS 2>/dev/null); then
+    rm -rf "$FW" && mkdir -p "$FW"
+    base="https://github.com/$C5_FIRMWARE_REPO/releases/download/$C5_FIRMWARE_TAG"
+    curl -fsSL -o "$FW/SHA256SUMS" "$base/SHA256SUMS"
+    pinned || { echo "SHA256SUMS de $C5_FIRMWARE_TAG no es el fijado en scripts/c5-firmware.env" >&2; exit 1; }
+    for f in $(awk '{print $2}' "$FW/SHA256SUMS"); do curl -fsSL -o "$FW/$f" "$base/$f"; done
+    (cd "$FW" && sha256sum -c --quiet SHA256SUMS)
+fi
+mkdir -p "$OUT/c5-firmware/fw"
+cp "$ROOT"/web/c5-firmware/index.html "$ROOT"/web/c5-firmware/installer.js "$OUT/c5-firmware/"
+cp "$ROOT"/third_party/esptool-js/esptool.js "$OUT/c5-firmware/"
+cp "$ROOT"/third_party/esptool-js/LICENSE "$OUT/c5-firmware/esptool-js-LICENSE.txt"
+# lo que lee el instalador (manifest.json y las imagenes) y lo que dice de donde sale (README.md, con el commit
+# del codigo, y SHA256SUMS); flash_args sobra
+cp "$FW"/manifest.json "$FW"/SHA256SUMS "$FW"/README.md "$FW"/*.bin "$OUT/c5-firmware/fw/"
+
 # La version: un resumen de todos los ficheros. Cambia con cualquier cambio (tambien sin commit), y asi el service
 # worker es otro, se instala y guarda los nuevos en su propia cache
 cd "$OUT"
 FILES=$(find . -type f | sed 's|^\./||' | LC_ALL=C sort)
 BUILD_ID=$(sha256sum $FILES | sha256sum | cut -c1-12)
-LIST=$(printf '"./"'; for f in $FILES; do printf ', "%s"' "$f"; done)
+# y cada carpeta con index.html por su nombre ("./", "c5-firmware/"): es lo que pide el navegador al abrirla
+LIST=$(printf '"./"'; for f in $FILES; do
+    printf ', "%s"' "$f"
+    case $f in */index.html) printf ', "%s/"' "${f%/index.html}" ;; esac
+done)
 sed -e "s|__BUILD__|$BUILD_ID|" -e "s|__FILES__|[$LIST]|" "$ROOT/web/sw.js" > sw.js
 echo "dist/web: version $BUILD_ID, $(du -sh . | cut -f1)"

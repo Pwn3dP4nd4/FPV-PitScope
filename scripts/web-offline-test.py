@@ -102,9 +102,54 @@ STATE = '''(async () => { const sw = navigator.serviceWorker;
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
 
+# El instalador del firmware del C5 (web/c5-firmware), sin red: sale de la cache, lee la release (la version en la
+# pagina, las imagenes con su SHA256) y rechaza un manifiesto o una imagen que no son los suyos. Sin placa: el
+# flasheo con esptool-js se prueba a mano con el adaptador
+INSTALLER = '''(async () => {
+  const m = await import('./installer.js'), out = {};
+  out.version = document.getElementById('version').textContent;
+  out.status = document.getElementById('status').textContent;
+  const man = await (await fetch('fw/manifest.json')).json(), rel = m.readManifest(man);
+  const get = async (n) => new Uint8Array(await (await fetch('fw/' + n)).arrayBuffer());
+  const files = await m.loadImages(rel.parts, get);
+  out.images = files.map((f) => f.address + ':' + f.data.length);
+  out.md5 = m.md5BySize(rel.parts)(files[0].data) === rel.parts[0].md5;
+  const bad = async (f) => { try { await f(); return 'aceptado'; } catch (e) { return e.message; } };
+  const other = JSON.parse(JSON.stringify(man)); other.variants.esp32c5.chip = 'ESP32-C6';
+  out.chip = await bad(() => m.readManifest(other));
+  const overlap = JSON.parse(JSON.stringify(man)); overlap.variants.esp32c5.parts[1].offset = 8200;
+  out.overlap = await bad(() => m.readManifest(overlap));
+  const flip = async (n) => { const d = await get(n); d[100] ^= 1; return d; };
+  out.damaged = await bad(() => m.loadImages(rel.parts, flip));
+  out.es = m.texts('es-ES')('version', {v: '1'});
+  return JSON.stringify(out); })()'''
+
+
+def c5_installer(ws, url):
+    ws.send('Page.navigate', {'url': url + 'c5-firmware/'})
+    shown = '''(async () => JSON.stringify({version: (document.getElementById('version') || {}).textContent}))()'''
+    v = until(ws, shown, lambda v: bool(v.get('version')), 20)
+    r = evaluate(ws, INSTALLER) if v.get('version') else v
+    want = os.path.join(DIST, 'c5-firmware', 'fw', 'manifest.json')
+    with open(want) as f:
+        man = json.load(f)['variants']['esp32c5']
+    check(r.get('version') == 'Firmware ' + man['version'],
+          'instalador sin red: sale de la cache con la version de la release', r)
+    check(r.get('images') == [f"{p['offset']}:{p['size']}" for p in man['parts']] and r.get('md5'),
+          'instalador: las imagenes de la release, con su SHA256 y su MD5', r)
+    check(r.get('chip') == 'no ESP32-C5 variant' and r.get('overlap') == 'overlapping images' and
+          'SHA256 does not match' in r.get('damaged', ''),
+          'instalador: rechaza otro chip, solapes e imagenes danadas', r)
+    check(r.get('es') == 'Firmware 1', 'instalador: textos en espanol', r)
+    ws.send('Page.navigate', {'url': url})
+    until(ws, STATE, lambda s: s['app'] == 'block')
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
-files = sum(len(f) for _, _, f in os.walk(DIST)) - 1  # todo menos sw.js, y "./"
+# lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
+# cuenta aparte, en las comprobaciones: files + 1)
+files = sum(len(f) - ('sw.js' in f) + ('index.html' in f) for _, _, f in os.walk(DIST)) - 1
 work = tempfile.mkdtemp()
 profile, newer = os.path.join(work, 'perfil'), os.path.join(work, 'nueva')
 # la version nueva: la misma, con otro nombre de version en sw.js (basta para que el navegador la instale)
@@ -152,6 +197,7 @@ try:
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['app'] == 'block')
     check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
+    c5_installer(ws, url)
 
     server = serve(newer)
     ws.send('Page.reload', {})

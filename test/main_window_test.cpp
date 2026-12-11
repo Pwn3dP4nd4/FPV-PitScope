@@ -300,8 +300,8 @@ void firmwareHelp() {
         check(act && act->isVisible() && !act->text().isEmpty(), "Ayuda: con el C5, como instalar su firmware");
         if (act) act->trigger();
         check(urls.opened.size() == 1 &&
-                  urls.opened.value(0) == QUrl(QStringLiteral("https://app.espsoup.com/?tab=device")),
-              "Ayuda: abre el instalador de ESPsoup (su app web, pestana Device)");
+                  urls.opened.value(0) == QUrl(QStringLiteral("https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/")),
+              "Ayuda: abre el instalador de pitscope-c5 (en la version web)");
     }
     {
         FakeBackend rtl;

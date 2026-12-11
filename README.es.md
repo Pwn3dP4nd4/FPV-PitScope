@@ -20,7 +20,7 @@ de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
 **Versión web** del analizador de 5,8 GHz y del vídeo analógico (de poca resolución y color grueso, experimental),
 con una placa ESP32-C5 en lugar del adaptador: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en
 Chrome o Edge en un ordenador o en Chrome en Android. Cabe en la pantalla de un móvil, se instala como una app y
-funciona sin red ([detalles](#placa-esp32-c5-firmware-espsoup)).
+funciona sin red ([detalles](#placa-esp32-c5-firmware-pitscope-c5)).
 
 Es una app Qt 6 independiente basada en [kepyur](https://github.com/gilankpam/kepyur) (de gilankpam), no su versión de
 escritorio. El decodificador de vídeo analógico es el de kepyur, en la versión fijada en `third_party/kepyur`; la
@@ -341,7 +341,7 @@ los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la 
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
 separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (banco: `channel_advisor_test`).
 
-## Placa ESP32-C5 (firmware ESPsoup)
+## Placa ESP32-C5 (firmware pitscope-c5)
 
 El analizador de 5,8 GHz también puede medir con una placa **ESP32-C5** en lugar del adaptador: es el único receptor
 de la versión web, y la app de escritorio también la usa si está enchufada al conectar, junto al adaptador (cada
@@ -349,8 +349,9 @@ analizador deja entonces elegir el receptor). En el escritorio se pueden enchufa
 cada tarea usa una distinta (por ejemplo, el vídeo con una y el analizador de 5,8 GHz con otra). Sirve
 cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
 ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
-[firmware ESPsoup](https://github.com/pit711/espsoup-firmware) (GPL-3.0), que añade la orden `SWEEP` que usa la app;
-el firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
+[firmware pitscope-c5](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), el fork de esta app del
+[firmware ESPsoup](https://github.com/pit711/espsoup-firmware); ESPsoup también sirve, con la orden `SWEEP` que usa la
+app. El firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
 tiene un firmware compatible".
 
 Con ESPsoup 0.7.0 o posterior (`DEMODFM`), la placa también muestra el **vídeo analógico de un piloto, en blanco y
@@ -373,19 +374,19 @@ La **versión web**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-Pi
 navegador: Chrome o Edge en un ordenador (Web Serial), o Chrome en Android con la placa en un adaptador USB-C OTG
 (WebUSB). En una pantalla pequeña, como la de un móvil, las secciones van en una barra abajo, los ajustes del analizador
 se pliegan encima de la gráfica y los controles del vídeo van encima de la imagen. Se puede instalar como una app (el
-botón *Instalar* del navegador) y, una vez cargada, funciona sin red. Ahí la placa también necesita el firmware ESPsoup.
+botón *Instalar* del navegador) y, una vez cargada, funciona sin red. Ahí la placa también necesita el mismo firmware.
 
-Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre la app web de ESPsoup en su pestaña
-Device, [app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (en la app, **Ayuda > Instalar el
-firmware del ESP32-C5**), conecta la placa por su USB nativo y usa **Firmware**: antes guarda una copia de la placa y
-comprueba lo que escribe. Luego, el paso 3. Ese instalador necesita Web Serial, así que no funciona en Chrome en
-Android: flashea la placa desde un ordenador (basta una vez) o con la
-[app de ESPsoup para Android](https://espsoup.com/).
+Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre el instalador de la versión web,
+[pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (en la app, **Ayuda >
+Instalar el firmware del ESP32-C5**), conecta la placa por su USB nativo y pulsa **Conectar e instalar**: puede
+descargar antes una copia de toda la flash, comprueba las imágenes antes de escribir y la placa verifica lo escrito.
+Luego, el paso 3. El instalador necesita Web Serial, así que no funciona en Chrome en Android: flashea la placa desde
+un ordenador (basta una vez).
 
 O con esptool:
 
-1. Descarga los ficheros de la [última versión](https://github.com/pit711/espsoup-firmware/releases/latest)
-   (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
+1. Descarga los ficheros de la [última versión](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware/releases/latest)
+   (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
 2. Conecta la placa por su USB nativo (no por el puente UART), instala esptool (`pip install esptool`) y, en esa
    carpeta, guarda una copia de lo que tiene la placa y escribe el firmware (`PUERTO`: `/dev/ttyACM0` en Linux,
    `COM5` o similar en Windows):

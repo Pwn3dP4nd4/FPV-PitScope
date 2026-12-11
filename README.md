@@ -20,7 +20,7 @@ receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
 **Web version** of the 5.8 GHz analyzer and of analog video (low resolution, coarse colour, experimental), with an
 ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome
 or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
-([details](#esp32-c5-board-espsoup-firmware)).
+([details](#esp32-c5-board-pitscope-c5-firmware)).
 
 It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
 version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
@@ -337,16 +337,18 @@ on another chosen channel, HDZero too) and, with a
 clean band, spreads them as far as possible (4 pilots on Raceband: R1, R3, R6, R8). If they don't fit with safe
 spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `channel_advisor_test`).
 
-## ESP32-C5 board (ESPsoup firmware)
+## ESP32-C5 board (pitscope-c5 firmware)
 
 The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
 the web version, and the desktop app uses it too if it is plugged in when connecting, next to the adapter (each
 analyzer then lets you choose the receiver). On the desktop up to four boards can be plugged in at once, and each
 task takes a different one (for example, the video with one and the 5.8 GHz analyzer with another). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
-the Seeed Studio XIAO ESP32-C5). It needs the [ESPsoup firmware](https://github.com/pit711/espsoup-firmware)
-(GPL-3.0), which adds the `SWEEP` command that the app uses; the stock ESP-SDR firmware (the ESPARGOS browser
-installer) does not have it, and the app then says that the board "does not have a compatible firmware".
+the Seeed Studio XIAO ESP32-C5). It needs the
+[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), this app's fork of the
+[ESPsoup firmware](https://github.com/pit711/espsoup-firmware); ESPsoup works too, with the `SWEEP` command that the
+app uses. The stock ESP-SDR firmware (the ESPARGOS browser installer) does not have it, and the app then says that the
+board "does not have a compatible firmware".
 
 With ESPsoup 0.7.0 or later (`DEMODFM`), the board also shows a pilot's **analog video, in black and white**
 (experimental): it demodulates the FM on the chip and sends the picture lines over USB, 48 pixels per line (with more
@@ -368,18 +370,19 @@ The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-Pi
 the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG adapter
 (WebUSB). On a small screen, such as a phone, the sections go in a bar at the bottom, the analyzer's settings are folded
 above the chart, and the video's controls go above the picture. It can be installed as an app (the browser's *Install*
-button) and, once loaded, works without a network. The board needs the ESPsoup firmware there too.
+button) and, once loaded, works without a network. The board needs the same firmware there too.
 
-To install it, once, the easy way: in Chrome or Edge on a computer, open the ESPsoup web app on its Device tab,
-[app.espsoup.com/?tab=device](https://app.espsoup.com/?tab=device) (in the app, **Help > Install the ESP32-C5
-firmware**), connect the board by its native USB port and use **Firmware**: it backs the board up first and verifies
-what it writes. Then go to step 3. That installer needs Web Serial, so it does not work in Chrome on Android: flash
-the board from a computer (once is enough), or with the [ESPsoup Android app](https://espsoup.com/).
+To install it, once, the easy way: in Chrome or Edge on a computer, open the installer of the web version,
+[pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (in the app, **Help >
+Install the ESP32-C5 firmware**), connect the board by its native USB port and press **Connect and install**: it can
+download a backup of the whole flash first, checks the images before writing and has the board verify what it wrote.
+Then go to step 3. The installer needs Web Serial, so it does not work in Chrome on Android: flash the board from a
+computer (once is enough).
 
 Or with esptool:
 
-1. Download the files of the [latest release](https://github.com/pit711/espsoup-firmware/releases/latest)
-   (`bootloader.bin`, `partition-table.bin`, `espsoup-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
+1. Download the files of the [latest release](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware/releases/latest)
+   (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
 2. Connect the board by its native USB port (not the UART bridge), install esptool (`pip install esptool`) and, in
    that folder, back up what the board has and write the firmware (`PORT`: `/dev/ttyACM0` on Linux, `COM5` or the
    like on Windows):
