@@ -16,8 +16,8 @@
         <translation>No se puede abrir %1: %2</translation>
     </message>
     <message>
-        <source>The board on %1 does not have a compatible firmware (ESPsoup, with SWEEP). How to install it: %2</source>
-        <translation>La placa de %1 no tiene un firmware compatible (ESPsoup, con SWEEP). Cómo instalarlo: %2</translation>
+        <source>The board on %1 does not have a compatible firmware (pitscope-c5, or ESPsoup with SWEEP). How to install it: %2</source>
+        <translation>La placa de %1 no tiene un firmware compatible (pitscope-c5, o ESPsoup con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
         <source>ESP32-C5 connected (%1, %2)</source>
@@ -1481,6 +1481,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>No hay ningún ESP32-C5 conectado</translation>
     </message>
     <message>
+        <source>Install the ESP32-C5 &amp;firmware (pitscope-c5)</source>
+        <translation>Instalar el &amp;firmware del ESP32-C5 (pitscope-c5)</translation>
+    </message>
+    <message>
         <source>Connect ESP32-C5</source>
         <translation>Conectar ESP32-C5</translation>
     </message>
@@ -1491,10 +1495,6 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>&amp;Manual and source code (GitHub)</source>
         <translation>&amp;Manual y código (GitHub)</translation>
-    </message>
-    <message>
-        <source>Install the ESP32-C5 &amp;firmware (ESPsoup)</source>
-        <translation>Instalar el &amp;firmware del ESP32-C5 (ESPsoup)</translation>
     </message>
     <message>
         <source>&amp;About %1</source>

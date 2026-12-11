@@ -349,8 +349,8 @@ void noSweepFirmware() {
     check(!openOk(b, seen) && seen.opened == 1, "firmware sin SWEEP: opened(false)");
     check(seen.error.contains(QLatin1String("compatible firmware")) && seen.error.contains(QLatin1String("fake0")),
           "firmware sin SWEEP: el error lo dice, con el puerto");
-    check(seen.error.contains(QLatin1String("https://app.espsoup.com/?tab=device")),
-          "firmware sin SWEEP: y donde instalarlo (el instalador de ESPsoup)");
+    check(seen.error.contains(QLatin1String("https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/")),
+          "firmware sin SWEEP: y donde instalarlo (el instalador de pitscope-c5)");
     check(!link->isOpen(), "firmware sin SWEEP: puerto cerrado");
     check(count(link->sent, "GAIN") == 0, "firmware sin SWEEP: no se toca la ganancia");
 }
@@ -644,7 +644,7 @@ void noVideoFirmware() {
     b.watch(5658);
     check(count(link->sent, "VFM") == 0 && count(link->sent, "FREQ") == 0, "firmware sin DEMODFM: no se pide video");
     check(seen.message.contains(QLatin1String("video")) &&
-              seen.message.contains(QLatin1String("https://app.espsoup.com/?tab=device")),
+              seen.message.contains(QLatin1String("https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/")),
           "firmware sin DEMODFM: lo dice, con donde actualizarlo");
 }
 
