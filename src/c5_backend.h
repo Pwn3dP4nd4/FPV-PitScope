@@ -102,6 +102,7 @@ private:
     QString firmware_;            // FWOPT?
     bool video_ = false;          // el firmware tiene DEMODFM (CAPS)
     bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
+    bool compressed_ = false;     // y VFMZ: las lineas comprimidas (pitscope-c5)
     bool sharp_ = true;           // setSharpVideo
     bool colorWanted_ = true;     // setColorVideo
     bool colorVideo() const { return color_ && colorWanted_; }  // lo que se pide en el VFM

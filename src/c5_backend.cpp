@@ -139,6 +139,7 @@ void C5Backend::answered(const QString &reply) {
                                   .arg(link_->portName(), c5FirmwareUrl()));
         video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));
         color_ = conn_.caps.split(' ').contains(QStringLiteral("VFMCOLOR"));
+        compressed_ = conn_.caps.split(' ').contains(QStringLiteral("VFMZ"));
         return ask(Step::Gain);
     case Step::Gain:
         if (reply.isEmpty()) KP_LOGW("c5: GAIN sin OK");
@@ -276,6 +277,7 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
+    if (compressed_) send(QByteArray(c5::kCompressedVideo) + '\n');
     send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), sharp_)) + '\n');
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
