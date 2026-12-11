@@ -10,6 +10,10 @@
 // n x (10 + 2*cseg) bytes: u16 linea, u8 flags (4 = rafaga debil, 32 = NTSC), u8 amplitud de la rafaga, u32 t16, u8
 // fase de la rafaga, u8 fase de referencia y cseg pares (i8 U, i8 V) en pasos de luma (149 = blanco), ya girados con
 // la rafaga. El C5 calcula el color de una linea de cada ~16-29 (rotando: en ~1 s todas las filas tienen el suyo).
+// Comprimidas (firmware pitscope-c5, VFMZ: orden "VFMZ 1"), en lugar de VFL: "VFZ <seq> <t_us> <nlines> <px> <gap_in>
+// <sum hex> <tip_khz> <blank_khz> <st> <bytes>\n" y bytes. Cada linea: u16 numero, u8 flags, u8 campo, u16 t16, u8 len
+// y len bytes: u8 q, u8 k y los px niveles, cada uno predicho del anterior en pasos de q con un codigo Rice de k bits
+// (docs/espsoup-c5.md del firmware). sum: una suma de palabras de 32 bits, no el CRC32 (al C5 le cuesta menos).
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -27,14 +31,24 @@ constexpr int kColorSeg = 16;
 // Nitido: 96 px por linea. Pasa la mitad de las lineas (medido con la placa y un VTX en R1: 7 060 por segundo con 96,
 // 14 300 con 40); cada fila se renueva una imagen de cada dos (las demas siguen con la anterior), pero el OSD se lee.
 // Con 128, el 37 % de las lineas y mas saltos al moverse, apenas mas nitido
-constexpr int kSharpPx = 96;  // pares U/V por linea (3,25 us cada uno): lo que mide ESPsoup por defecto
+constexpr int kSharpPx = 96;
+// Con pitscope-c5 (VFMZ y VFMBS) el C5 da para mas (medido igual, NTSC con color): con 96 px llegan 13 800-13 900
+// lineas/s, casi todas, y es el fluido; con 112, 11 400; con 128, 9 100 (la CPU del C5 descarta un tercio, el USB va
+// sobrado) pero el OSD sale algo mas nitido, y es el nitido
+constexpr int kFastSharpPx = 128, kFastSmoothPx = 96;
 // El LO, por debajo de la portadora: una portadora justo en DC se suprime (docs/espsoup-c5.md)
 constexpr int kVideoLoBelowMhz = 2;
 
 // "VFM 2 2 48 0 0 1 900": 20 MS/s, PAL o NTSC solo, sin las lineas del borrado vertical, 900 kB/s por el USB. Con
 // color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes.
-// sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color)
-std::string videoCommand(bool color, bool sharp);
+// sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color). fast: el firmware
+// tiene VFMZ y VFMBS (pitscope-c5): kFastSharpPx o kFastSmoothPx, con color o sin el
+std::string videoCommand(bool color, bool sharp, bool fast = false);
+// Antes del VFM, si el firmware lo tiene (CAPS VFMZ): las lineas comprimidas (VFZ). Se queda puesto en la placa hasta
+// reiniciarla. Medido con la placa y un VTX NTSC en R1, nitido (96 px) y con color: sin comprimir, 7 170 lineas/s; con
+// VFMZ y el discriminador de la CPU, igual (la CPU del C5 no da para mas: q 1 y el USB a medias); con VFMZ y el del
+// BitScrambler (pitscope-c5, VFMBS), 13 800-13 900, q 6-7, casi todas seguidas: en nitido llegan tantas como en fluido
+constexpr char kCompressedVideo[] = "VFMZ 1";
 // "FREQ 5656" para ver la portadora de 5658 MHz
 std::string tuneCommand(double carrierMhz);
 
@@ -73,11 +87,14 @@ private:
     std::vector<VideoFrame> done_;
     std::string error_;
     int bad_ = 0;
-    // la cabecera VFL leida, esperando sus datos
+    // la cabecera leida, esperando sus datos (need_ bytes)
+    enum class Kind { Luma, Color, Compressed };  // VFL, VFC, VFZ
     VideoFrame payload(const uint8_t *p) const;
+    bool unpack(const uint8_t *p, VideoFrame &f) const;  // VFZ: false si algun registro esta roto
     bool wantPayload_ = false;
-    bool color_ = false;  // lo que se espera es de una trama VFC
-    size_t lines_ = 0, px_ = 0;  // px_: bytes de cada linea tras sus 8 primeros
+    Kind kind_ = Kind::Luma;
+    size_t need_ = 0;
+    size_t lines_ = 0, px_ = 0;  // px_: VFL/VFC, bytes de cada linea tras sus 8 primeros; VFZ, pixeles de cada linea
     uint32_t crc_ = 0;
     unsigned st_ = 0;
 };

@@ -334,7 +334,8 @@ QComboBox *MainWindow::buildChannelPicker() {
 }
 
 // El engranaje sobre la imagen (como el de YouTube), viendo con un C5: nitida (96 px por linea, la mitad de las
-// lineas) o fluida (todas las lineas), y en color o en blanco y negro (src/c5_video.h). Cada eleccion, un grupo
+// lineas; con pitscope-c5, 128 px y dos tercios) o fluida (casi todas: 40-48 px; con pitscope-c5, 96), y en color o en
+// blanco y negro (src/c5_video.h). Cada eleccion, un grupo
 void MainWindow::buildVideoSettings() {
     videoSettings_ = new QToolButton;
     videoSettings_->setObjectName(QStringLiteral("videoSettings"));
@@ -923,9 +924,9 @@ void MainWindow::retranslate() {
     gain_->setItemText(0, tr("AGC"));
     gain_->setToolTip(tr("Receiver gain: automatic (AGC) or fixed."));
     rateLabel_->setText(tr("Sample rate"));
-    videoSettings_->setToolTip(tr("Picture: Sharp has more detail (the OSD can be read), but each line is refreshed "
-                                  "every other picture; Smooth has every line, with less detail. Black and white "
-                                  "leaves out the board's colour (in Smooth, with a little more detail)."));
+    videoSettings_->setToolTip(tr("Picture: Sharp has more detail (the OSD can be read), but not every line is "
+                                  "refreshed in each picture; Smooth refreshes almost every line, with less detail. "
+                                  "Black and white leaves out the board's colour."));
     c5Sharp_->setText(tr("Sharp"));
     c5Smooth_->setText(tr("Smooth"));
     c5Color_->setText(tr("Colour"));

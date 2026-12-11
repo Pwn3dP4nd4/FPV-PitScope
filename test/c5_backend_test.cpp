@@ -59,6 +59,8 @@ public:
     bool gainOk = true;        // GAIN contesta OK
     // a VFM: 3 imagenes PAL blancas, enganchado (st 3: lineas y cuadro)
     QByteArray video = QByteArray::fromStdString(vfl::palPictures(3, 213));
+    // tras "VFMZ 1" (firmware pitscope-c5, CAPS VFMZ): las mismas imagenes, comprimidas
+    QByteArray zvideo = QByteArray::fromStdString(vfl::zPalPictures(3, 213));
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
@@ -117,12 +119,14 @@ private:
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
         else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
         else if (line.startsWith("FREQ ")) reply("OK\n");
-        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + video);
+        else if (line == "VFMZ 1") compressed_ = true, reply("OK\n");
+        else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + (compressed_ ? zvideo : video));
     }
 
     static constexpr int kLostAfterStopMs = 50;
     QElapsedTimer stopped_;
     bool streaming_ = false;
+    bool compressed_ = false;  // recibio VFMZ 1
     bool open_ = false;
     QString error_;
     QByteArray in_, rx_;
@@ -475,6 +479,7 @@ void watches() {
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == QLatin1String("watch") && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    check(count(link->sent, "VFMZ") == 0, "sin VFMZ en CAPS (ESPsoup): no se pide comprimido");
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
     b.setSharpVideo(false);
@@ -583,6 +588,39 @@ void watchesInColor() {
           "otra vez en color: VFM con color");
 }
 
+// pitscope-c5 (VFMZ): las lineas se piden comprimidas (VFMZ 1 antes del VFM) y se ven igual
+void watchesCompressed() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ";
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    check(count(link->sent, "VFMZ") == 0, "VFMZ: nada al abrir (solo al ver)");
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFMZ 1", "VFM 2 2 96 0 0 1 900 16 0 2"}),
+          "con VFMZ: VFMZ 1 y luego el VFM de siempre");
+    check(spinUntil([&] { return seen.frames >= 3; }, 3000), "con VFMZ: llegan las imagenes (VFZ)");
+    check(seen.frame.size() == QSize(720, 576) && qGray(seen.frame.pixel(360, 288)) == 255,
+          "con VFMZ: 720 x 576 y lo que manda el C5 (blanco)");
+}
+
+// pitscope-c5 con el discriminador del BitScrambler (VFMZ y VFMBS): nitido a 128 px y fluido a 96
+void watchesFast() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ VFMBS";
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFMZ 1", "VFM 2 2 128 0 0 1 900 16 0 2"}),
+          "con VFMBS: nitido a 128 px");
+    b.setSharpVideo(false);
+    check(spinUntil([&] { return link->sent.back() == "VFM 2 2 96 0 0 1 900 16 0 2"; }, 1000),
+          "con VFMBS: fluido a 96 px");
+}
+
 // Sin VFMCOLOR, pedir color no cambia nada: el video sigue en blanco y negro, sin volver a pedirlo
 void colorWithoutVfmColor() {
     auto *link = new FakeC5;
@@ -653,6 +691,8 @@ int main(int argc, char **argv) {
     scans();
     watchesInColor();
     colorWithoutVfmColor();
+    watchesCompressed();
+    watchesFast();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);

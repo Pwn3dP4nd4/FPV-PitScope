@@ -15,6 +15,9 @@ constexpr size_t kMaxPx = 256;      // lo mas que manda el firmware
 constexpr size_t kRecord = 8;       // bytes de cada linea antes de sus pixeles
 constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
 constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
+constexpr size_t kZRecord = 7;            // bytes de cada linea comprimida antes de los suyos (len, el ultimo)
+constexpr size_t kZMaxLen = 255;          // len es un byte
+constexpr unsigned kZMaxK = 9, kZEscape = 20, kZEscapeBits = 10;
 // Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
 constexpr int kColorHold = 50;
 // El C5 calcula el color de una sola linea y trae casi tanto ruido como color (medido con un VTX en R1: la misma linea
@@ -59,10 +62,83 @@ uint8_t luma(uint8_t level) {
     return uint8_t(std::clamp((l - kBlank) * 255 / (kWhite - kBlank), 0, 255));
 }
 
+// La comprobacion de una trama VFZ: palabras de 32 bits little endian (la ultima con ceros), a = su suma, b = la suma
+// de las a sucesivas; a ^ (b girado 16 bits)
+uint32_t frameSum(const uint8_t *p, size_t n) {
+    uint32_t a = 0, b = 0;
+    for (size_t i = 0; i < n; i += 4) {
+        uint32_t w = 0;
+        for (size_t j = 0; j < 4 && i + j < n; ++j) w |= uint32_t(p[i + j]) << (8 * j);
+        a += w;
+        b += a;
+    }
+    return a ^ (b << 16 | b >> 16);
+}
+
+// Los bits de un registro VFZ, el mas bajo de cada byte primero; leer pasado el final es un registro roto
+class Bits {
+public:
+    Bits(const uint8_t *p, size_t n) : p_(p), n_(n * 8) {}
+    bool get(unsigned &bit) {
+        if (pos_ >= n_) return false;
+        bit = (p_[pos_ >> 3] >> (pos_ & 7)) & 1u;
+        pos_++;
+        return true;
+    }
+    bool get(unsigned bits, unsigned &v) {  // bits bits, el mas bajo primero
+        v = 0;
+        for (unsigned i = 0, b = 0; i < bits; ++i) {
+            if (!get(b)) return false;
+            v |= b << i;
+        }
+        return true;
+    }
+
+private:
+    const uint8_t *p_;
+    size_t n_, pos_ = 0;
+};
+
+// Un codigo: u >> k unos, un cero y los k bits bajos; veinte unos: u en 10 bits
+bool riceCode(Bits &b, unsigned k, unsigned &u) {
+    unsigned ones = 0, bit = 0;
+    while (ones < kZEscape) {
+        if (!b.get(bit)) return false;
+        if (!bit) break;
+        ones++;
+    }
+    if (ones == kZEscape) return b.get(kZEscapeBits, u);
+    unsigned low = 0;
+    if (!b.get(k, low)) return false;
+    u = ones << k | low;
+    return true;
+}
+
+// Los px pixeles de un registro VFZ (q, k y sus bits); false si esta roto
+bool unpackLine(const uint8_t *o, size_t len, size_t px, std::vector<uint8_t> &x) {
+    if (len < 3 || o[0] == 0 || o[1] > kZMaxK) return false;
+    const int q = o[0];
+    const unsigned k = o[1];
+    Bits b(o + 2, len - 2);
+    unsigned first = 0;
+    if (!b.get(8, first)) return false;
+    x.resize(px);
+    int pred = int(first);
+    x[0] = uint8_t(first);
+    for (size_t i = 1; i < px; ++i) {
+        unsigned u = 0;
+        if (!riceCode(b, k, u)) return false;
+        const int r = int((u + 1) >> 1);
+        pred += (u & 1u) ? -r * q : r * q;  // la prediccion no se recorta: el pixel, si
+        x[i] = uint8_t(std::clamp(pred, 0, 255));
+    }
+    return true;
+}
+
 }  // namespace
 
-std::string videoCommand(bool color, bool sharp) {
-    const int px = sharp ? kSharpPx : color ? kColorPx : kVideoPx;
+std::string videoCommand(bool color, bool sharp, bool fast) {
+    const int px = fast ? (sharp ? kFastSharpPx : kFastSmoothPx) : sharp ? kSharpPx : color ? kColorPx : kVideoPx;
     char s[64];
     if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d %d 0 2", px, kUsbKBs, kColorSeg);
     else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d", px, kUsbKBs);
@@ -80,16 +156,18 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
     size_t pos = 0;
     for (;;) {
         if (wantPayload_) {
-            const size_t need = lines_ * (kRecord + px_);
-            if (buf_.size() - pos < need) break;
+            if (buf_.size() - pos < need_) break;
             const auto *p = reinterpret_cast<const uint8_t *>(buf_.data() + pos);
-            pos += need;
+            pos += need_;
             wantPayload_ = false;
-            if (crc32(p, need) != crc_) {
+            VideoFrame f{st_, {}, {}};
+            const bool ok = kind_ == Kind::Compressed ? frameSum(p, need_) == crc_ && unpack(p, f)
+                                                      : crc32(p, need_) == crc_;
+            if (!ok) {
                 bad_++;
                 continue;
             }
-            done_.push_back(payload(p));
+            done_.push_back(kind_ == Kind::Compressed ? std::move(f) : payload(p));
             continue;
         }
         const size_t nl = buf_.find('\n', pos);
@@ -100,7 +178,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(fromKey(l, {"VFL ", "VFC ", "ERR "}));
+        line(fromKey(l, {"VFL ", "VFC ", "VFZ ", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<VideoFrame> out;
@@ -114,7 +192,7 @@ VideoFrame VideoReader::payload(const uint8_t *p) const {
     for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
         const int number = p[0] | p[1] << 8;
         const uint8_t *data = p + kRecord;
-        if (color_)
+        if (kind_ == Kind::Color)
             f.color.push_back(ColorLine{number, p[2], p[3], std::vector<int8_t>(data + kColorHead, data + px_)});
         else
             f.lines.push_back(VideoLine{number, p[2], std::vector<uint8_t>(data, data + px_)});
@@ -122,14 +200,30 @@ VideoFrame VideoReader::payload(const uint8_t *p) const {
     return f;
 }
 
+// Las lineas de una trama VFZ ya comprobada (su suma), una tras otra; justas para sus bytes
+bool VideoReader::unpack(const uint8_t *p, VideoFrame &f) const {
+    size_t off = 0;
+    for (size_t i = 0; i < lines_; ++i) {
+        if (need_ - off < kZRecord || need_ - off - kZRecord < p[off + 6]) return false;
+        const uint8_t *r = p + off;
+        VideoLine l{r[0] | r[1] << 8, r[2], {}};
+        if (!unpackLine(r + kZRecord, r[6], px_, l.px)) return false;
+        f.lines.push_back(std::move(l));
+        off += kZRecord + r[6];
+    }
+    return off == need_;
+}
+
 void VideoReader::line(const std::string &l) {
     if (l.rfind("VFC ", 0) == 0) {
         unsigned seq = 0, us = 0, n = 0, rec = 0, every = 0, crc = 0, step = 0;
         if (std::sscanf(l.c_str(), "VFC %u %u %u %u %u %x %u", &seq, &us, &n, &rec, &every, &crc, &step) == 7 &&
             n <= kMaxLines && rec > kColorHead && rec <= kMaxPx && (rec - kColorHead) % 2 == 0) {
-            wantPayload_ = color_ = true;
+            wantPayload_ = true;
+            kind_ = Kind::Color;
             lines_ = n;
             px_ = rec;
+            need_ = n * (kRecord + rec);
             crc_ = crc;
         } else {
             bad_++;
@@ -141,13 +235,30 @@ void VideoReader::line(const std::string &l) {
                         &st) == 9 &&
             nlines <= kMaxLines && px > 0 && px <= kMaxPx) {
             wantPayload_ = true;
-            color_ = false;
+            kind_ = Kind::Luma;
             lines_ = nlines;
             px_ = px;
+            need_ = nlines * (kRecord + px);
             crc_ = crc;
             st_ = st;
         } else {
             bad_++;  // sin saber cuantos datos trae: lo que siga se salta hasta la siguiente linea valida
+        }
+    } else if (l.rfind("VFZ ", 0) == 0) {
+        unsigned seq = 0, us = 0, nlines = 0, px = 0, gap = 0, sum = 0, st = 0, bytes = 0;
+        int tip = 0, blank = 0;
+        if (std::sscanf(l.c_str(), "VFZ %u %u %u %u %u %x %d %d %u %u", &seq, &us, &nlines, &px, &gap, &sum, &tip,
+                        &blank, &st, &bytes) == 10 &&
+            nlines <= kMaxLines && px > 0 && px <= kMaxPx && bytes <= nlines * (kZRecord + kZMaxLen)) {
+            wantPayload_ = true;
+            kind_ = Kind::Compressed;
+            lines_ = nlines;
+            px_ = px;
+            need_ = bytes;
+            crc_ = sum;
+            st_ = st;
+        } else {
+            bad_++;
         }
     } else if (l.rfind("ERR ", 0) == 0) {
         error_ = l.substr(4);

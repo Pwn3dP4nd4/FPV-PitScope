@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -78,6 +79,97 @@ inline std::string palPictures(int n, uint8_t level, unsigned st = 3) {
     std::string out;
     for (size_t i = 0, seq = 1; i < all.size(); i += 64, ++seq)
         out += frame(int(seq), std::vector<Line>(all.begin() + i, all.begin() + std::min(all.size(), i + 64)), st);
+    return out;
+}
+
+// Lineas comprimidas (VFZ, orden VFMZ 1 del firmware pitscope-c5): el codificador como lo describe el firmware
+// (vfz_enc en demod_dsp.h, docs/espsoup-c5.md), escrito aparte, sin su tabla. Pixel i: d = x - pred, r = |d|/q
+// redondeado (medios hacia arriba) con el signo de d, pred += r*q; u = 2r (r >= 0) o -2r - 1; Rice con k: u >> k unos,
+// un cero y los k bits bajos de u; si u >> k >= 20, veinte unos y u en 10 bits. Los bits, el mas bajo primero
+inline std::string zBits(const std::vector<uint8_t> &x, unsigned q, unsigned k) {
+    std::string out;
+    uint32_t acc = 0;
+    unsigned used = 0;
+    const auto put = [&](uint32_t code, unsigned len) {
+        for (unsigned i = 0; i < len; ++i) {
+            acc |= ((code >> i) & 1u) << used;
+            if (++used == 8) out += char(acc), acc = 0, used = 0;
+        }
+    };
+    put(x[0], 8);
+    int pred = x[0];
+    for (size_t i = 1; i < x.size(); ++i) {
+        const int d = int(x[i]) - pred, a = d < 0 ? -d : d;
+        const int r = (2 * a + int(q)) / (2 * int(q));
+        pred += d < 0 ? -r * int(q) : r * int(q);
+        const uint32_t u = r == 0 ? 0 : d < 0 ? 2 * r - 1 : 2 * r;
+        if ((u >> k) < 20) {
+            put((1u << (u >> k)) - 1u, u >> k);
+            put(0, 1);
+            put(u, k);
+        } else {
+            put((1u << 20) - 1u, 20);
+            put(u, 10);
+        }
+    }
+    if (used) out += char(acc);
+    return out;
+}
+
+// La comprobacion de una trama VFZ (en lugar del CRC32): palabras de 32 bits little endian, la ultima con ceros;
+// a = su suma, b = la suma de las a sucesivas; a ^ (b girado 16 bits)
+inline uint32_t zSum(const std::string &p) {
+    uint32_t a = 0, b = 0;
+    for (size_t i = 0; i < p.size(); i += 4) {
+        uint32_t w = 0;
+        for (size_t j = 0; j < 4 && i + j < p.size(); ++j) w |= uint32_t(uint8_t(p[i + j])) << (8 * j);
+        a += w;
+        b += a;
+    }
+    return a ^ (b << 16 | b >> 16);
+}
+
+struct ZLine {
+    int number = 0;
+    uint8_t flags = 0;
+    std::vector<uint8_t> px;
+    unsigned q = 1, k = 0;
+};
+
+// un registro: u16 linea, u8 flags, u8 campo, u16 t16, u8 len y len bytes (q, k y los bits). El firmware sube q hasta
+// que len cabe en su byte: una prueba con una linea que no cabe esta mal hecha
+inline std::string zRecord(const ZLine &l) {
+    const std::string body = std::string{char(l.q), char(l.k)} + zBits(l.px, l.q, l.k);
+    if (body.size() > 255) throw std::length_error("VFZ: la linea no cabe en un registro (len > 255)");
+    return std::string{char(l.number & 0xff), char(l.number >> 8), char(l.flags), char(0), char(0x11), char(0x11),
+                       char(body.size())} +
+           body;
+}
+
+// una trama: "VFZ seq t_us nlines px gap sum tip blank st bytes" y sus bytes
+inline std::string zFrame(int seq, const std::vector<ZLine> &lines, unsigned st = 3, bool goodSum = true) {
+    std::string payload;
+    for (const ZLine &l : lines) payload += zRecord(l);
+    uint32_t sum = zSum(payload);
+    if (!goodSum) sum ^= 1;
+    char head[128];
+    std::snprintf(head, sizeof head, "VFZ %d 123456 %zu %zu 0 %08x 2950 2600 %u %zu\n", seq, lines.size(),
+                  lines.empty() ? size_t(kPx) : lines[0].px.size(), sum, st, payload.size());
+    return head + payload;
+}
+
+// como palPictures, comprimidas (q 1: sin perdidas)
+inline std::string zPalPictures(int n, uint8_t level, unsigned st = 3) {
+    std::vector<ZLine> all;
+    const std::vector<uint8_t> px(kPx, level);
+    for (int i = 0; i < n; ++i) {
+        for (int l = 23; l <= 310; ++l) all.push_back({l, 0, px});
+        for (int l = 336; l <= 623; ++l) all.push_back({l, 0, px});
+    }
+    all.push_back({1, 0, px});
+    std::string out;
+    for (size_t i = 0, seq = 1; i < all.size(); i += 64, ++seq)
+        out += zFrame(int(seq), std::vector<ZLine>(all.begin() + i, all.begin() + std::min(all.size(), i + 64)), st);
     return out;
 }
 

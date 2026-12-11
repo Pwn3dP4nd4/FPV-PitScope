@@ -40,6 +40,11 @@ void commands() {
           "VFM fluido con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lo decide el C5");
     check(videoCommand(false, true) == "VFM 2 2 96 0 0 1 900", "VFM nitido: 96 px (la mitad de las lineas)");
     check(videoCommand(true, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "VFM nitido con color: 96 px");
+    // pitscope-c5 (VFMZ + VFMBS): con 96 px llegan casi todas las lineas, asi que fluido es 96 y nitido 128
+    check(videoCommand(false, true, true) == "VFM 2 2 128 0 0 1 900", "pitscope-c5, nitido: 128 px");
+    check(videoCommand(true, true, true) == "VFM 2 2 128 0 0 1 900 16 0 2", "pitscope-c5, nitido con color: 128 px");
+    check(videoCommand(false, false, true) == "VFM 2 2 96 0 0 1 900", "pitscope-c5, fluido: 96 px");
+    check(videoCommand(true, false, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "pitscope-c5, fluido con color: 96 px");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }
@@ -79,6 +84,62 @@ void reader() {
     VideoReader t;  // lo ultimo de un barrido (sin \n) pegado delante de la primera trama del video
     check(feedAll(t, "\x05\xff" "barrido" + vfl::frame(1, {{23, 0, 213}}), 64).size() == 1,
           "lo que queda de otra cosa delante de una cabecera no la tapa");
+}
+
+// Lineas comprimidas (VFZ, VFMZ 1): se leen como las VFL. Las tramas llegan a trozos y con las de color en medio; con
+// la suma mal o un registro roto, se tiran y se cuentan
+void compressed() {
+    // calculado a mano con la descripcion del firmware: la linea 100, 4 px (10 11 9 9), q 1, k 0. Bits tras el primer
+    // pixel (0x0a): +1 -> u 2 -> 110; -2 -> u 3 -> 1110; 0 -> 0: 0x3b. Suma de las palabras 0x00000064 0x01041111
+    // 0x003b0a00: a 0x013f1b75, b 0x02432d4e, a ^ (b girado 16) = 0x2c711936
+    const std::string hand = std::string("VFZ 1 5 1 4 0 2c711936 2950 2600 3 11\n") +
+                             std::string("\x64\x00\x00\x00\x11\x11\x04\x01\x00\x0a\x3b", 11);
+    check(vfl::zRecord({100, 0, {10, 11, 9, 9}}) == hand.substr(hand.find('\n') + 1),
+          "el codificador de las pruebas da lo mismo que a mano");
+    VideoReader h;
+    const auto one = h.feed(hand.data(), hand.size());
+    check(one.size() == 1 && h.badFrames() == 0, "VFZ a mano: se lee, con su suma");
+    if (one.size() == 1)
+        check(one[0].st == 3 && one[0].lines.size() == 1 && one[0].lines[0].line == 100 &&
+                  one[0].lines[0].px == std::vector<uint8_t>({10, 11, 9, 9}),
+              "VFZ a mano: su linea, su estado y sus 4 pixeles");
+
+    // ida y vuelta: cambios suaves, saltos (con k 0, codigos de escape) y los extremos; sin perdidas (q 1) y con q 6
+    std::vector<uint8_t> ramp, jumps;
+    for (int i = 0; i < 96; ++i) ramp.push_back(uint8_t(64 + i));
+    for (int i = 0; i < 96; ++i) jumps.push_back(i % 16 == 5 ? 0 : i % 16 == 13 ? 255 : 120);  // len cabe en un byte
+    const std::string bytes = vfl::zFrame(1, {{23, 0, ramp, 1, 1}, {24, 0, jumps, 1, 0}}) +
+                              vfl::colorFrame(2, {{23, 0, 40, -20}}) + vfl::zFrame(3, {{25, 0, ramp, 6, 2}}, 1, false) +
+                              vfl::zFrame(4, {{336, 32, jumps, 6, 3}, {337, 32, ramp, 6, 1}}, 7);
+    VideoReader r;
+    const auto frames = feedAll(r, bytes, 7);
+    check(frames.size() == 3 && r.badFrames() == 1, "VFZ: las tramas con la suma bien (3 de 4, una de color)");
+    if (frames.size() != 3) return;
+    check(frames[0].lines.size() == 2 && frames[0].lines[0].px == ramp && frames[0].lines[1].px == jumps,
+          "VFZ con q 1: los pixeles tal cual (tambien con saltos de 0 a 255)");
+    check(frames[1].color.size() == 1 && frames[1].lines.empty(), "VFZ: el color, entre medias, en su trama");
+    const auto &lossy = frames[2].lines;
+    bool near = lossy.size() == 2 && lossy[0].line == 336 && lossy[0].flags == 32 && frames[2].st == 7;
+    for (size_t l = 0; near && l < 2; ++l)
+        for (size_t i = 0; i < 96; ++i)
+            near = near && std::abs(int(lossy[l].px[i]) - int((l ? ramp : jumps)[i])) <= 3;
+    check(near, "VFZ con q 6: cada pixel a menos de q/2 del original, con su numero y flags");
+
+    // registros rotos con la suma bien (no deberian llegar, pero no se fia): se tiran sin leer de mas
+    std::string shortRec = vfl::zRecord({30, 0, ramp, 1, 0});
+    shortRec[6] = char(5);  // len: menos bytes que los 96 pixeles
+    shortRec.resize(7 + 5);
+    std::string badK = vfl::zRecord({31, 0, ramp, 1, 0});
+    badK[8] = char(10);  // k > 9
+    VideoReader b;
+    for (const std::string &rec : {shortRec, badK}) {
+        char head[128];
+        std::snprintf(head, sizeof head, "VFZ 9 5 1 96 0 %08x 2950 2600 3 %zu\n", vfl::zSum(rec), rec.size());
+        const std::string f = head + rec + vfl::zFrame(10, {{32, 0, ramp, 1, 0}});
+        const auto got = b.feed(f.data(), f.size());
+        check(got.size() == 1 && got[0].lines[0].line == 32, "VFZ con un registro roto: se tira, y la siguiente se lee");
+    }
+    check(b.badFrames() == 2, "y se cuentan");
 }
 
 std::vector<Image> addLines(Picture &p, const std::vector<Line> &lines, const std::vector<vfl::Color> &color = {}) {
@@ -216,6 +277,7 @@ void picture() {
 int main() {
     commands();
     reader();
+    compressed();
     picture();
     color();
     missingRows();
