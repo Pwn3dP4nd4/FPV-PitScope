@@ -334,7 +334,7 @@ QComboBox *MainWindow::buildChannelPicker() {
 }
 
 // El engranaje sobre la imagen (como el de YouTube), viendo con un C5: nitida (96 px por linea, la mitad de las
-// lineas) o fluida (todas las lineas), src/c5_video.h
+// lineas) o fluida (todas las lineas), y en color o en blanco y negro (src/c5_video.h). Cada eleccion, un grupo
 void MainWindow::buildVideoSettings() {
     videoSettings_ = new QToolButton;
     videoSettings_->setObjectName(QStringLiteral("videoSettings"));
@@ -350,23 +350,37 @@ void MainWindow::buildVideoSettings() {
     f.setPixelSize(22);
     videoSettings_->setFont(f);
     auto *menu = new QMenu(videoSettings_);
-    auto *group = new QActionGroup(menu);
-    c5Sharp_ = menu->addAction(QString());
-    c5Smooth_ = menu->addAction(QString());
-    c5Sharp_->setObjectName(QStringLiteral("c5Sharp"));
-    c5Smooth_->setObjectName(QStringLiteral("c5Smooth"));
-    for (QAction *a : {c5Sharp_, c5Smooth_}) {
-        a->setCheckable(true);
-        group->addAction(a);
-    }
-    (appSettings().value("video/c5Sharp", true).toBool() ? c5Sharp_ : c5Smooth_)->setChecked(true);
-    connect(group, &QActionGroup::triggered, this, [this] {
-        const bool sharp = c5Sharp_->isChecked();
-        appSettings().setValue("video/c5Sharp", sharp);
-        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
-    });
+    // dos opciones que se excluyen, marcada la primera si el .ini dice true; al elegir, se guarda y va a la radio
+    const auto choice = [this, menu](const char *key, QAction *&on, QAction *&off, const char *onName,
+                                     const char *offName) {
+        auto *group = new QActionGroup(menu);
+        on = menu->addAction(QString());
+        off = menu->addAction(QString());
+        on->setObjectName(QLatin1String(onName));
+        off->setObjectName(QLatin1String(offName));
+        for (QAction *a : {on, off}) {
+            a->setCheckable(true);
+            group->addAction(a);
+        }
+        (appSettings().value(key, true).toBool() ? on : off)->setChecked(true);
+        connect(group, &QActionGroup::triggered, this, [this, key, a = on] {
+            appSettings().setValue(key, a->isChecked());
+            sendVideoSettings();
+        });
+    };
+    choice("video/c5Sharp", c5Sharp_, c5Smooth_, "c5Sharp", "c5Smooth");
+    menu->addSeparator();
+    choice("video/c5Color", c5Color_, c5Mono_, "c5Color", "c5Mono");
     videoSettings_->setMenu(menu);
     video_->setCornerWidget(videoSettings_);
+}
+
+void MainWindow::sendVideoSettings() {
+    const bool sharp = c5Sharp_->isChecked(), color = c5Color_->isChecked();
+    toVideo([sharp, color](Backend *b) {
+        b->setSharpVideo(sharp);
+        b->setColorVideo(color);
+    });
 }
 
 // modo desarrollador: velocidad de muestreo y ganancia
@@ -910,9 +924,12 @@ void MainWindow::retranslate() {
     gain_->setToolTip(tr("Receiver gain: automatic (AGC) or fixed."));
     rateLabel_->setText(tr("Sample rate"));
     videoSettings_->setToolTip(tr("Picture: Sharp has more detail (the OSD can be read), but each line is refreshed "
-                                  "every other picture; Smooth has every line, with less detail."));
+                                  "every other picture; Smooth has every line, with less detail. Black and white "
+                                  "leaves out the board's colour (in Smooth, with a little more detail)."));
     c5Sharp_->setText(tr("Sharp"));
     c5Smooth_->setText(tr("Smooth"));
+    c5Color_->setText(tr("Colour"));
+    c5Mono_->setText(tr("Black and white"));
     gainLabel_->setText(tr("Gain"));
 
     fileMenu_->setTitle(tr("&File"));
@@ -1384,8 +1401,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         emit requestWatchRate(rate_->currentData().toInt());
         emit requestGain(gain_->currentData().toDouble());
-        const bool sharp = c5Sharp_->isChecked();
-        toVideo([sharp](Backend *b) { b->setSharpVideo(sharp); });
+        sendVideoSettings();
         startPendingVideo();
         return;
     }
