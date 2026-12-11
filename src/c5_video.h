@@ -10,6 +10,10 @@
 // n x (10 + 2*cseg) bytes: u16 linea, u8 flags (4 = rafaga debil, 32 = NTSC), u8 amplitud de la rafaga, u32 t16, u8
 // fase de la rafaga, u8 fase de referencia y cseg pares (i8 U, i8 V) en pasos de luma (149 = blanco), ya girados con
 // la rafaga. El C5 calcula el color de una linea de cada ~16-29 (rotando: en ~1 s todas las filas tienen el suyo).
+// Comprimidas (firmware pitscope-c5, VFMZ: orden "VFMZ 1"), en lugar de VFL: "VFZ <seq> <t_us> <nlines> <px> <gap_in>
+// <sum hex> <tip_khz> <blank_khz> <st> <bytes>\n" y bytes. Cada linea: u16 numero, u8 flags, u8 campo, u16 t16, u8 len
+// y len bytes: u8 q, u8 k y los px niveles, cada uno predicho del anterior en pasos de q con un codigo Rice de k bits
+// (docs/espsoup-c5.md del firmware). sum: una suma de palabras de 32 bits, no el CRC32 (al C5 le cuesta menos).
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +39,10 @@ constexpr int kVideoLoBelowMhz = 2;
 // color, "... 16 0 2": 16 U/V por linea, cada cuantas lineas lo decide el C5 (segun su carga), fase cada 2 bytes.
 // sharp: kSharpPx por linea; si no (fluido), todas las lineas (kVideoPx, o kColorPx con color)
 std::string videoCommand(bool color, bool sharp);
+// Antes del VFM, si el firmware lo tiene (CAPS VFMZ): las lineas comprimidas (VFZ). Medido por el firmware con 128 px en
+// NTSC: llegan ~14 400 de ~14 500 lineas/s, contra ~5 200 sin comprimir (con VFMSRC 2; con el discriminador de la CPU,
+// que es el de siempre, aun sin medir). Se queda puesto en la placa hasta reiniciarla
+constexpr char kCompressedVideo[] = "VFMZ 1";
 // "FREQ 5656" para ver la portadora de 5658 MHz
 std::string tuneCommand(double carrierMhz);
 
@@ -73,11 +81,14 @@ private:
     std::vector<VideoFrame> done_;
     std::string error_;
     int bad_ = 0;
-    // la cabecera VFL leida, esperando sus datos
+    // la cabecera leida, esperando sus datos (need_ bytes)
+    enum class Kind { Luma, Color, Compressed };  // VFL, VFC, VFZ
     VideoFrame payload(const uint8_t *p) const;
+    bool unpack(const uint8_t *p, VideoFrame &f) const;  // VFZ: false si algun registro esta roto
     bool wantPayload_ = false;
-    bool color_ = false;  // lo que se espera es de una trama VFC
-    size_t lines_ = 0, px_ = 0;  // px_: bytes de cada linea tras sus 8 primeros
+    Kind kind_ = Kind::Luma;
+    size_t need_ = 0;
+    size_t lines_ = 0, px_ = 0;  // px_: VFL/VFC, bytes de cada linea tras sus 8 primeros; VFZ, pixeles de cada linea
     uint32_t crc_ = 0;
     unsigned st_ = 0;
 };
