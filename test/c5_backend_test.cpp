@@ -605,6 +605,22 @@ void watchesCompressed() {
           "con VFMZ: 720 x 576 y lo que manda el C5 (blanco)");
 }
 
+// pitscope-c5 con el discriminador del BitScrambler (VFMZ y VFMBS): nitido a 128 px y fluido a 96
+void watchesFast() {
+    auto *link = new FakeC5;
+    link->caps = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ VFMBS";
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFMZ 1", "VFM 2 2 128 0 0 1 900 16 0 2"}),
+          "con VFMBS: nitido a 128 px");
+    b.setSharpVideo(false);
+    check(spinUntil([&] { return link->sent.back() == "VFM 2 2 96 0 0 1 900 16 0 2"; }, 1000),
+          "con VFMBS: fluido a 96 px");
+}
+
 // Sin VFMCOLOR, pedir color no cambia nada: el video sigue en blanco y negro, sin volver a pedirlo
 void colorWithoutVfmColor() {
     auto *link = new FakeC5;
@@ -676,6 +692,7 @@ int main(int argc, char **argv) {
     watchesInColor();
     colorWithoutVfmColor();
     watchesCompressed();
+    watchesFast();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);

@@ -354,7 +354,10 @@ the USB cannot carry all the lines), at about 25-30 pictures per second. With ES
 **colour**: the board works out a coarse colour on some lines of each picture (16 values per line) and the app fills
 in the rest, with 40 pixels per line so that the colour fits through the USB too. The gear on the picture (as on
 YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read, but only half of the lines fit, so
-each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels), and **Colour** (the default) or **Black and white**. Enough to recognise a channel
+each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels), and **Colour** (the default) or **Black and white**. With the
+[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (this app's fork of ESPsoup) the lines
+arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels per line with almost every line,
+Sharp 128 with about two thirds of them. Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
 time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both

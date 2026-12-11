@@ -40,6 +40,11 @@ void commands() {
           "VFM fluido con color: 40 px (caben todas las lineas), 16 U/V por linea, cada cuantas lo decide el C5");
     check(videoCommand(false, true) == "VFM 2 2 96 0 0 1 900", "VFM nitido: 96 px (la mitad de las lineas)");
     check(videoCommand(true, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "VFM nitido con color: 96 px");
+    // pitscope-c5 (VFMZ + VFMBS): con 96 px llegan casi todas las lineas, asi que fluido es 96 y nitido 128
+    check(videoCommand(false, true, true) == "VFM 2 2 128 0 0 1 900", "pitscope-c5, nitido: 128 px");
+    check(videoCommand(true, true, true) == "VFM 2 2 128 0 0 1 900 16 0 2", "pitscope-c5, nitido con color: 128 px");
+    check(videoCommand(false, false, true) == "VFM 2 2 96 0 0 1 900", "pitscope-c5, fluido: 96 px");
+    check(videoCommand(true, false, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "pitscope-c5, fluido con color: 96 px");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }

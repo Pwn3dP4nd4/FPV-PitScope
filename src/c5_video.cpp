@@ -137,8 +137,8 @@ bool unpackLine(const uint8_t *o, size_t len, size_t px, std::vector<uint8_t> &x
 
 }  // namespace
 
-std::string videoCommand(bool color, bool sharp) {
-    const int px = sharp ? kSharpPx : color ? kColorPx : kVideoPx;
+std::string videoCommand(bool color, bool sharp, bool fast) {
+    const int px = fast ? (sharp ? kFastSharpPx : kFastSmoothPx) : sharp ? kSharpPx : color ? kColorPx : kVideoPx;
     char s[64];
     if (color) std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d %d 0 2", px, kUsbKBs, kColorSeg);
     else std::snprintf(s, sizeof s, "VFM 2 2 %d 0 0 1 %d", px, kUsbKBs);
