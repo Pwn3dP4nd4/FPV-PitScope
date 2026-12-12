@@ -24,7 +24,10 @@ var kpSerial = (() => {
     return {
       usbId: usbIdOf(info.usbVendorId, info.usbProductId),
       async open() {
-        await port.open({baudRate: 115200});  // CDC: la velocidad no cuenta
+        // CDC: la velocidad no cuenta. bufferSize: Chrome lee como mucho eso de cada vez, y por defecto son 255
+        // bytes; con el video comprimido del C5 (~770 kB/s) serian ~3000 lecturas por segundo, cada una un aviso a la
+        // app, y la web no daba abasto (imagen rota y con poco detalle). 1 MiB: mas de 1 s de video de margen
+        await port.open({baudRate: 115200, bufferSize: 1 << 20});
         reader = port.readable.getReader();
         writer = port.writable.getWriter();
       },
