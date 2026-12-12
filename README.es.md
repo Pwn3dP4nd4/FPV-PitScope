@@ -346,7 +346,10 @@ separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (ban
 El analizador de 5,8 GHz también puede medir con una placa **ESP32-C5** en lugar del adaptador: es el único receptor
 de la versión web, y la app de escritorio también la usa si está enchufada al conectar, junto al adaptador (cada
 analizador deja entonces elegir el receptor). En el escritorio se pueden enchufar hasta cuatro placas a la vez, y
-cada tarea usa una distinta (por ejemplo, el vídeo con una y el analizador de 5,8 GHz con otra). Sirve
+cada tarea usa una distinta (por ejemplo, el vídeo con una y el analizador de 5,8 GHz con otra). Con
+**Ver → Mosaico** (tecla `M`) se ve a la vez el vídeo de cada receptor libre: pantalla dividida con dos, mosaico con
+más. El panel de la izquierda controla la imagen resaltada; tocar otra pasa a controlarla (las demás siguen viendo su
+canal). Sirve
 cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
 ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
 [firmware pitscope-c5](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), el fork de esta app del

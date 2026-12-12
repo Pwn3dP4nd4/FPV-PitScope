@@ -36,6 +36,7 @@ class QJsonObject;
 class VideoWidget;
 class VideoRecorder;
 class ReceiverPicker;
+class VideoMosaic;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -159,7 +160,8 @@ private:
     Radio &radio(const Backend *b) { return radios_[b]; }
     receivers::RadioState rtlState() const;
     receivers::RadioState c5State() const;  // la mejor de las placas: abierta, abriendose, cerrada (None: ninguna)
-    Backend *videoBoard() const;            // la placa C5 para el video (receivers::pickBoard)
+    // la placa C5 para el video (receivers::pickBoard): la de keep si puede (sin keep, la de ahora)
+    Backend *videoBoard(const Backend *keep = nullptr) const;
     void resetRadios(bool opening);         // todas cerradas, o abriendose (al conectar)
     // la radio del video (receivers::videoOn; si es un C5, la placa en videoC5_): sus ordenes, su imagen y su estado;
     // de las demas, solo sus avisos
@@ -177,7 +179,23 @@ private:
     void buildVideoSettings();
     void radioOpened(Backend *b, bool ok, const QString &err);
     void radioLost(Backend *b, const QString &msg);
-    bool chooseVideoRadio();     // cambia a la radio que toca, si es otra (true)
+    // cambia a la radio que toca, si es otra (true); board: en el mosaico, la placa C5 cuya imagen se toco
+    bool chooseVideoRadio(Backend *board = nullptr);
+    // Ver > Mosaico: la imagen de cada radio abierta y libre a la vez (src/video_mosaic.h). La radio del video (la que
+    // manda el panel) se ve en video_, resaltada; las demas, cada una en la suya (tiles_), en el orden de las radios
+    // (el RTL y las placas C5): no cambian de sitio al tocarlas. Tocar una pasa a controlarla, sin parar la otra
+    VideoMosaic *mosaic_ = nullptr;
+    QAction *mosaicAct_ = nullptr;
+    QHash<Backend *, VideoWidget *> tiles_;
+    bool mosaicOn() const;
+    QList<Backend *> allRadios() const;  // el RTL (si lo hay) y las placas C5, en ese orden
+    bool showsTile(const Backend *b) const;  // abierta y sin analizador
+    QString radioName(const Backend *b) const;
+    VideoWidget *newTile(Backend *b);
+    void updateMosaic();
+    void controlRadio(Backend *b);
+    void setMosaic(bool on);
+    QList<VideoWidget *> views() const;  // video_ y las del mosaico
     void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     QLabel *alertText_;

@@ -45,6 +45,8 @@ ReceiverPicker::ReceiverPicker(receivers::Task task, const char *settingsKey, QW
 
 Prefer ReceiverPicker::prefer() const { return static_cast<Prefer>(combo_->currentData().toInt()); }
 
+void ReceiverPicker::setPrefer(Prefer p) { combo_->setCurrentIndex(combo_->findData(int(p))); }
+
 namespace {
 QString nameOf(Receiver r) { return r == Receiver::Esp32c5 ? QStringLiteral("ESP32-C5") : QStringLiteral("RTL8812BU"); }
 }  // namespace

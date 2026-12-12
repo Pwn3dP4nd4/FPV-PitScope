@@ -173,7 +173,8 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
   src/main_window.cpp src/main_window.h src/c5_firmware.h
-  src/video_widget.cpp src/video_widget.h
+  src/video_widget.cpp src/video_widget.h src/video_mosaic.cpp src/video_mosaic.h
+  src/mosaic_layout.cpp src/mosaic_layout.h
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
   src/scan_plan.cpp src/scan_plan.h
@@ -393,6 +394,13 @@ target_compile_options(channel_advisor_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(channel_advisor_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
+
+# Reparto de la zona del video en el mosaico: cmake --build <dir> --target mosaic_layout_test
+add_executable(mosaic_layout_test EXCLUDE_FROM_ALL test/mosaic_layout_test.cpp src/mosaic_layout.cpp
+               src/mosaic_layout.h)
+target_include_directories(mosaic_layout_test PRIVATE src)
+target_compile_options(mosaic_layout_test PRIVATE -Wall -Wextra)
+target_link_libraries(mosaic_layout_test PRIVATE Qt6::Core)
 
 # Reparto de receptores (RTL8812BU y ESP32-C5): cmake --build <dir> --target receivers_test
 add_executable(receivers_test EXCLUDE_FROM_ALL test/receivers_test.cpp src/receivers.cpp src/receivers.h)

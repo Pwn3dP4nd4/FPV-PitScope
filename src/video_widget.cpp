@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QFontMetrics>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
@@ -76,6 +77,11 @@ QImage VideoWidget::snapshot() const {
 
 void VideoWidget::mouseDoubleClickEvent(QMouseEvent *) { emit doubleClicked(); }
 
+void VideoWidget::mouseReleaseEvent(QMouseEvent *e) {
+    if (e->button() == Qt::LeftButton && rect().contains(e->position().toPoint())) emit clicked();
+    QWidget::mouseReleaseEvent(e);
+}
+
 void VideoWidget::setCornerWidget(QWidget *w) {
     corner_ = w;
     w->setParent(this);
@@ -104,14 +110,18 @@ void VideoWidget::paintEvent(QPaintEvent *) {
     }
     if (osdOn_ && !osd_.isEmpty()) drawOsd(p);
     if (!rec_.isEmpty()) drawRecording(p);  // grabando: tambien en pantalla completa y sin senal
+    if (selected_) drawSelection(p);
     p.end();
     if (!frame_.isNull() && pendingProducedNs_) perfPainted(perf_now_ns() - t0);
 }
 
-// sin imagen: el logo (si cabe) y el texto de placeholder_ debajo
+// sin imagen: el logo (si cabe) y el texto de placeholder_ debajo; sin logo, el texto en medio (arriba lo tapaba el
+// OSD: en el mosaico, una radio que ve un canal sin senal)
 void VideoWidget::drawPlaceholder(QPainter &p) {
     QRect textRect = rect().adjusted(20, 20, -20, -20);
+    Qt::Alignment v = Qt::AlignVCenter;
     if (!logo_.isNull() && height() > 300) {
+        v = Qt::AlignTop;
         const QSize ls = logo_.size() / logo_.devicePixelRatio();
         const QRect lr(QPoint((width() - ls.width()) / 2, height() / 2 - ls.height() - 10), ls);
         p.setOpacity(0.9);
@@ -121,7 +131,7 @@ void VideoWidget::drawPlaceholder(QPainter &p) {
     }
     if (!placeholder_.isEmpty()) {
         p.setPen(QColor(180, 180, 180));
-        p.drawText(textRect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, placeholder_);
+        p.drawText(textRect, Qt::AlignHCenter | v | Qt::TextWordWrap, placeholder_);
     }
 }
 
@@ -186,6 +196,14 @@ void VideoWidget::drawOsd(QPainter &p) {
 }
 
 // grabando: pastilla arriba a la derecha (a la altura del OSD) con un punto rojo que parpadea y rec_
+// por dentro del borde: en el mosaico las imagenes van separadas por pocos pixeles
+void VideoWidget::drawSelection(QPainter &p) {
+    constexpr int kWidth = 3;
+    p.setPen(QPen(palette().color(QPalette::Highlight), kWidth));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(QRectF(rect()).adjusted(kWidth / 2.0, kWidth / 2.0, -kWidth / 2.0, -kWidth / 2.0));
+}
+
 void VideoWidget::drawRecording(QPainter &p) {
     QFont f = font();
     f.setPointSizeF(f.pointSizeF() * 1.1);
