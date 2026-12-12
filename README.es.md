@@ -363,7 +363,7 @@ YouTube) elige **Nítida** (por defecto: 96 píxeles por línea, se lee el OSD, 
 cada una se renueva una imagen de cada dos) o **Fluida** (todas las líneas, de 40-48 píxeles), y **Color** (por defecto) o **Blanco y negro**. Con el
 [firmware pitscope-c5](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (el fork de ESPsoup de esta app) las
 líneas llegan comprimidas y la placa da para más píxeles: Fluida tiene 96 píxeles por línea y casi todas las
-líneas, Nítida 128 y unos dos tercios de ellas. Basta para reconocer
+líneas, Nítida 128 y unas cuatro quintas partes de ellas. Basta para reconocer
 un canal y un dron, no para volar con él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace
 una cosa cada vez: al
 empezar el analizador, el vídeo se para. En la app de escritorio, Vídeo usa el adaptador y, si no está enchufado, la
