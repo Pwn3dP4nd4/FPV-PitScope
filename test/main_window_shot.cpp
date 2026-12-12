@@ -2,10 +2,11 @@
 // escanea y se queda viendo el piloto de demo, como al abrir la app con --demo.
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
-//                    [--no-adapter] [--c5-only]
+//                    [--no-adapter] [--c5-only] [--mosaic N]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
 // --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
-// ESP32-C5 (como la version web: solo el analizador de 5,8 GHz).
+// ESP32-C5 (como la version web: solo el analizador de 5,8 GHz); --mosaic N: Ver > Mosaico con N radios de demo (la
+// primera hace de RTL8812BU y las demas de placas ESP32-C5, cada una viendo un canal).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
@@ -17,6 +18,7 @@
 #include <cstdio>
 
 #include "analyzer_driver.h"
+#include "app_settings.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
 #include "stub_backend.h"
@@ -36,6 +38,7 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
     bool measure = false, collapsed = false, why = false, connect = true, c5Only = false;
+    int mosaic = 1;
     QSize size(1280, 760);
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
@@ -48,6 +51,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--why")) why = true;
         else if (a == QLatin1String("--no-adapter")) connect = false;
         else if (a == QLatin1String("--c5-only")) c5Only = true;
+        else if (a == QLatin1String("--mosaic")) mosaic = qBound(1, next.toInt(), 5);
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);
         else if (a == QLatin1String("--size"))
             size = QSize(next.section(QLatin1Char('x'), 0, 0).toInt(), next.section(QLatin1Char('x'), 1, 1).toInt());
@@ -61,9 +65,21 @@ int main(int argc, char **argv) {
     QThread th;
     backend->moveToThread(&th);
     th.start();
+    // las radios de mas del mosaico, cada una en su hilo como en la app
+    QList<Backend *> extra;
+    QList<QThread *> extraThreads;
+    for (int i = 1; i < mosaic; ++i) {
+        auto *b = new StubBackend;
+        auto *t = new QThread;
+        b->moveToThread(t);
+        t->start();
+        extra << b;
+        extraThreads << t;
+    }
+    if (mosaic > 1) appSettings().setValue("video/mosaic", true);
     int rc = 0;
     {
-        MainWindow w(c5Only ? nullptr : backend, c5Only ? QList<Backend *>{backend} : QList<Backend *>{});
+        MainWindow w(c5Only ? nullptr : backend, c5Only ? QList<Backend *>{backend} : extra);
         w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen (800x800) se abre maximizada
         w.resize(size);
         w.show();
@@ -78,6 +94,12 @@ int main(int argc, char **argv) {
             if (section == QLatin1String("channels")) drive::start(*w.findChild<ChannelAnalyzer *>());
             else drive::start(*w.findChild<ElrsAnalyzer *>());
         });
+        QTimer::singleShot(1500, &w, [&extra] {  // ya abiertas: cada una, un canal (en la demo, la misma imagen)
+            for (int i = 0; i < extra.size(); ++i) {
+                Backend *b = extra[i];
+                QMetaObject::invokeMethod(b, [b, i] { b->watch(5695 + 37 * i); });
+            }
+        });
         QTimer::singleShot(secs * 1000, &w, [&] {
             if (!w.grab().save(out)) rc = 1;
             w.close();
@@ -91,5 +113,15 @@ int main(int argc, char **argv) {
     }, Qt::BlockingQueuedConnection);
     th.quit();
     th.wait();
+    for (int i = 0; i < extra.size(); ++i) {
+        Backend *b = extra[i];
+        QMetaObject::invokeMethod(b, [b] {
+            b->closeDevice();
+            delete b;
+        }, Qt::BlockingQueuedConnection);
+        extraThreads[i]->quit();
+        extraThreads[i]->wait();
+        delete extraThreads[i];
+    }
     return rc;
 }

@@ -64,6 +64,7 @@
 #include "scan_channels_dialog.h"
 #include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "video_recorder.h"
+#include "video_mosaic.h"
 #include "video_widget.h"
 
 namespace {
@@ -242,7 +243,7 @@ QWidget *MainWindow::buildVideoPage() {
     row->addWidget(busyStopBtn_);
     busy_->hide();
     v->addWidget(busy_);
-    v->addWidget(video_, 1);
+    v->addWidget(mosaic_, 1);
     h->addLayout(v, 1);
     return page;
 }
@@ -409,7 +410,11 @@ QWidget *MainWindow::buildDevBox() {
 // el video y su grabacion (DVR)
 void MainWindow::setupVideo() {
     video_ = new VideoWidget;
+    video_->setObjectName(QStringLiteral("video"));
     video_->setLogo(QPixmap(QStringLiteral(":/icons/app-128.png")));
+    mosaic_ = new VideoMosaic;
+    mosaic_->setMinimumSize(VideoWidget::kMinSize);
+    mosaic_->setViews({video_});
     buildVideoSettings();
     dvr_ = new VideoRecorder(this);
     dvrTick_ = new QTimer(this);
@@ -430,7 +435,11 @@ void MainWindow::connectBackend(Backend *b) {
     connect(b, &Backend::frameReady, this, [this, b](const QImage &img, qint64 producedNs) {
         // senal digital: el decodificador analogico no tiene nada que mostrar (si saliera algo, seria ruido). HDZero
         // si: sus imagenes llegan antes de que el estado (cada 250 ms) diga que engancha
-        if (b == videoBackend() && (!digitalWatch_ || lastStatus_.hdzero)) video_->setFrame(img, producedNs);
+        if (b == videoBackend()) {
+            if (!digitalWatch_ || lastStatus_.hdzero) video_->setFrame(img, producedNs);
+        } else if (VideoWidget *tile = tiles_.value(b)) {
+            tile->setFrame(img, producedNs);
+        }
         b->frameConsumed();
     });
     connect(b, &Backend::opened, this, [this, b](bool ok, const QString &err) { radioOpened(b, ok, err); });
@@ -441,6 +450,7 @@ void MainWindow::connectBackend(Backend *b) {
     connect(b, &Backend::statusChanged, this, [this, b](const RadioStatus &s) {
         radio(b).status = s;
         if (b == videoBackend()) onStatus(s);
+        else if (VideoWidget *tile = tiles_.value(b)) tile->setOsd(statustext::osd(s, nullptr));
     });
     connect(b, &Backend::message, this, [this](const QString &s) { statusBar()->showMessage(s, 8000); });
 }
@@ -486,7 +496,7 @@ receivers::RadioState MainWindow::c5State() const {
 
 // la placa del video: la de ahora mientras siga arriba y sin analizador; si no, otra (receivers::pickBoard). Sin
 // ninguna arriba, la de ahora (lo que se conecta)
-Backend *MainWindow::videoBoard() const {
+Backend *MainWindow::videoBoard(const Backend *keep) const {
     using receivers::RadioState;
     std::vector<receivers::Board> boards;
     for (const Backend *b : c5s_) {
@@ -494,7 +504,7 @@ Backend *MainWindow::videoBoard() const {
         const bool busy = b == analyzer_->measuringWith() || b == elrs_->measuringWith();
         boards.push_back({s == RadioState::Open || s == RadioState::Opening, busy});
     }
-    const int i = receivers::pickBoard(boards, static_cast<int>(c5s_.indexOf(videoC5_)));
+    const int i = receivers::pickBoard(boards, static_cast<int>(c5s_.indexOf(keep ? keep : videoC5_)));
     return i < 0 ? videoC5_ : c5s_[i];
 }
 
@@ -510,8 +520,9 @@ void MainWindow::radioOpened(Backend *b, bool ok, const QString &err) {
     Radio &r = radio(b);
     r.state = ok ? receivers::RadioState::Open : receivers::RadioState::Closed;
     r.error = err;
-    if (!chooseVideoRadio() && b == videoBackend()) return onOpened(ok, err);
-    if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // la otra (sin placa C5: sin aviso)
+    if (!chooseVideoRadio() && b == videoBackend()) onOpened(ok, err);
+    else if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // la otra (sin placa C5: sin aviso)
+    updateMosaic();
 }
 
 void MainWindow::radioLost(Backend *b, const QString &msg) {
@@ -522,20 +533,23 @@ void MainWindow::radioLost(Backend *b, const QString &msg) {
     if (b == videoBackend()) onLost(msg);
     else statusBar()->showMessage(msg, 8000);
     chooseVideoRadio();  // si queda otra abierta, el video sigue con ella
+    updateMosaic();
 }
 
 // La radio del video que toca (receivers::videoOn). Si es otra: la de antes deja de ver y la pagina pasa a la nueva,
 // con su estado (conectando, lista, error)
-bool MainWindow::chooseVideoRadio() {
+bool MainWindow::chooseVideoRadio(Backend *wantBoard) {
     using receivers::RadioState;
-    videoPick_->setVisible(rtlState() == RadioState::Open && c5State() == RadioState::Open);
+    // en el mosaico se elige tocando la imagen
+    videoPick_->setVisible(rtlState() == RadioState::Open && c5State() == RadioState::Open && !mosaicOn());
     const receivers::Receiver want = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
-    Backend *board = want == receivers::Receiver::Esp32c5 ? videoBoard() : videoC5_;
+    Backend *board = want == receivers::Receiver::Esp32c5 ? videoBoard(wantBoard) : videoC5_;
     if (want == videoOn_ && board == videoC5_) return false;
     if (dvr_->isRecording()) toggleVideoRecording();  // la grabacion es de la imagen de esa radio
+    // la de antes deja de ver; en el mosaico sigue en su imagen (el escaneo si se para: sus pilotos son del panel)
     const Radio &old = radio(videoBackend());
-    if (old.state == RadioState::Open &&
-        (old.status.mode == QLatin1String("watch") || old.status.mode == QLatin1String("scan")))
+    if (old.state == RadioState::Open && (old.status.mode == QLatin1String("scan") ||
+                                          (old.status.mode == QLatin1String("watch") && !mosaicOn())))
         toVideo([](Backend *b) { b->stop(); });
     videoOn_ = want;
     videoC5_ = board;
@@ -554,6 +568,7 @@ bool MainWindow::chooseVideoRadio() {
     onStatus(now.status);
     analyzerRunning(nullptr, false);  // el aviso de encima del video: si un analizador mide con esta
     retranslate();
+    updateMosaic();
     return true;
 }
 
@@ -568,6 +583,85 @@ void MainWindow::updateRadioControls() {
     recBtn_->setVisible(rtl && devMode_);
 }
 
+bool MainWindow::mosaicOn() const { return mosaicAct_ && mosaicAct_->isChecked(); }
+
+QList<Backend *> MainWindow::allRadios() const {
+    QList<Backend *> all;
+    if (backend_) all << backend_;
+    return all + c5s_;
+}
+
+bool MainWindow::showsTile(const Backend *b) const {
+    return radios_.value(b).state == receivers::RadioState::Open && b != analyzer_->measuringWith() &&
+           b != elrs_->measuringWith();
+}
+
+// los nombres de las radios no se traducen; con varias placas, su numero
+QString MainWindow::radioName(const Backend *b) const {
+    if (b == backend_) return QStringLiteral("RTL8812BU");
+    if (c5s_.size() < 2) return QStringLiteral("ESP32-C5");
+    return QStringLiteral("ESP32-C5 %1").arg(c5s_.indexOf(b) + 1);
+}
+
+// la imagen de una radio que no se controla: como video_ (forma, recorte, OSD), y tocarla pasa a controlarla
+VideoWidget *MainWindow::newTile(Backend *b) {
+    auto *tile = new VideoWidget;
+    tile->setObjectName(QStringLiteral("videoTile"));
+    tile->setAspect(video_->aspect());
+    tile->setCropOverscan(cropAct_->isChecked());
+    tile->setOsdVisible(video_->osdVisible());
+    tile->setPlaceholder(tr("%1\n\nClick to control it").arg(radioName(b)));
+    tile->setOsd(statustext::osd(radio(b).status, nullptr));
+    connect(tile, &VideoWidget::clicked, this, [this, b] { controlRadio(b); });
+    connect(tile, &VideoWidget::doubleClicked, this, &MainWindow::toggleFullScreen);
+    return tile;
+}
+
+QList<VideoWidget *> MainWindow::views() const { return QList<VideoWidget *>{video_} + tiles_.values(); }
+
+// Las imagenes que tocan ahora: sin mosaico, solo la del video; con el, tambien cada radio abierta y libre
+void MainWindow::updateMosaic() {
+    if (!mosaic_) return;
+    QList<QWidget *> shown;
+    QHash<Backend *, VideoWidget *> kept;
+    const Backend *video = videoBackend();
+    for (Backend *b : allRadios()) {
+        if (b == video) {
+            shown << video_;
+        } else if (mosaicOn() && showsTile(b)) {
+            VideoWidget *tile = tiles_.take(b);
+            kept[b] = tile ? tile : newTile(b);
+            shown << kept[b];
+        }
+    }
+    if (!shown.contains(video_)) shown.prepend(video_);
+    // la que se toco aun esta en su clicked(): se borra despues
+    for (VideoWidget *gone : std::as_const(tiles_)) gone->deleteLater();
+    tiles_ = kept;
+    video_->setSelected(shown.size() > 1);
+    mosaic_->setViews(shown);
+}
+
+// tocar una imagen del mosaico: su radio pasa a ser la del video (se guarda como la elegida; la de antes sigue viendo)
+void MainWindow::controlRadio(Backend *b) {
+    const QSignalBlocker quiet(videoPick_);  // el cambio, con su placa (chooseVideoRadio)
+    videoPick_->setPrefer(b == backend_ ? receivers::Prefer::Rtl8812bu : receivers::Prefer::Esp32c5);
+    chooseVideoRadio(b);
+}
+
+// Sin mosaico sigue la radio que se controlaba; las demas dejan de ver (su imagen ya no esta)
+void MainWindow::setMosaic(bool on) {
+    appSettings().setValue("video/mosaic", on);
+    const QList<Backend *> wereShown = tiles_.keys();
+    chooseVideoRadio();
+    updateMosaic();
+    for (Backend *b : wereShown) {
+        const QString &mode = radio(b).status.mode;
+        if (on || b == videoBackend() || (mode != QLatin1String("watch") && mode != QLatin1String("scan"))) continue;
+        QMetaObject::invokeMethod(b, [b] { b->stop(); });
+    }
+}
+
 // los botones y la lista de pilotos
 void MainWindow::connectControls() {
     connect(connectBtn_, &QPushButton::clicked, this, [this] {
@@ -575,6 +669,7 @@ void MainWindow::connectControls() {
         if (open_) {
             emit requestClose();
             resetRadios(false);
+            updateMosaic();
             open_ = false;
             video_->clear();
             list_->clear();
@@ -700,9 +795,12 @@ void MainWindow::buildViewMenu() {
     const int asp = qBound(0, appSettings().value("aspect", 0).toInt(), 2);
     aspectActs_[asp]->setChecked(true);
     video_->setAspect(static_cast<VideoWidget::Aspect>(asp));
+    mosaic_->setAspect(asp == int(VideoWidget::Aspect::R16x9) ? 16.0 / 9.0 : 4.0 / 3.0);
     connect(aspGrp, &QActionGroup::triggered, this, [this](QAction *a) {
         appSettings().setValue("aspect", a->data().toInt());
-        video_->setAspect(static_cast<VideoWidget::Aspect>(a->data().toInt()));
+        const auto aspect = static_cast<VideoWidget::Aspect>(a->data().toInt());
+        for (VideoWidget *v : views()) v->setAspect(aspect);
+        mosaic_->setAspect(aspect == VideoWidget::Aspect::R16x9 ? 16.0 / 9.0 : 4.0 / 3.0);
     });
     viewMenu_->addSeparator();
     cropAct_ = viewMenu_->addAction(QString());
@@ -711,8 +809,15 @@ void MainWindow::buildViewMenu() {
     video_->setCropOverscan(cropAct_->isChecked());
     connect(cropAct_, &QAction::toggled, this, [this](bool on) {
         appSettings().setValue("cropOverscan", on);
-        video_->setCropOverscan(on);
+        for (VideoWidget *v : views()) v->setCropOverscan(on);
     });
+    // con una sola radio posible (solo el RTL, la demo) no hay mosaico
+    mosaicAct_ = viewMenu_->addAction(QString());
+    mosaicAct_->setObjectName(QStringLiteral("mosaic"));
+    mosaicAct_->setCheckable(true);
+    mosaicAct_->setChecked(appSettings().value("video/mosaic", false).toBool());
+    mosaicAct_->setVisible(c5s_.size() + (backend_ ? 1 : 0) > 1);
+    connect(mosaicAct_, &QAction::toggled, this, &MainWindow::setMosaic);
     viewMenu_->addSeparator();
     buildThemeMenu();
     viewMenu_->addSeparator();
@@ -815,6 +920,7 @@ SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
         add(receivers::Task::Video, videoOn_, videoBackend());
     else if (videoBackend())
         r.radios.push_back(videoBackend());  // sin ver: no la pide, pero con otra placa libre, el analisis va a esa
+    for (auto it = tiles_.cbegin(); it != tiles_.cend(); ++it) r.radios.push_back(it.key());  // y las del mosaico
     return r;
 }
 
@@ -862,7 +968,7 @@ void MainWindow::setCompact(bool on) {
     videoBody_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     side_->setMinimumWidth(on ? 0 : kVideoSideWidth);
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kVideoSideWidth);
-    video_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : VideoWidget::kMinSize);
+    mosaic_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : VideoWidget::kMinSize);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -878,6 +984,7 @@ void MainWindow::analyzerRunning(QObject *who, bool on) {
     nav_->setMeasuring(analyzer_->isRunning() ? std::optional(Section::Channels)
                        : elrs_->isRunning()   ? std::optional(Section::Elrs)
                                               : std::nullopt);
+    updateMosaic();  // la radio que mide no tiene imagen en el mosaico
     if (any == analyzing_) return;
     analyzing_ = any;
     busy_->setVisible(any);
@@ -951,6 +1058,12 @@ void MainWindow::retranslate() {
     aspectActs_[2]->setText(tr("Stretch to the window"));
     cropAct_->setText(tr("Crop the borders (overscan)"));
     cropAct_->setToolTip(tr("Hide the dirty edges of the analog picture, as a TV does (3 % per side)"));
+    mosaicAct_->setText(tr("&Mosaic: every receiver at once") + QStringLiteral("\tM"));
+    mosaicAct_->setToolTip(tr("With several receivers (the adapter and ESP32-C5 boards), the picture of each one "
+                              "side by side. The panel on the left controls the highlighted one: click another "
+                              "picture to control it."));
+    for (auto it = tiles_.cbegin(); it != tiles_.cend(); ++it)
+        it.value()->setPlaceholder(tr("%1\n\nClick to control it").arg(radioName(it.key())));
     themeMenu_->setTitle(tr("&Theme"));
     themeActs_[0]->setText(tr("System"));
     themeActs_[1]->setText(tr("Light"));
@@ -1760,7 +1873,13 @@ void MainWindow::setupShortcuts() {
     };
     add({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)}, [this] { toggleFullScreen(); });
     add({QKeySequence(Qt::Key_Escape)}, [this] { if (videoFullScreen_) toggleFullScreen(); });
-    add({QKeySequence(Qt::Key_O)}, [this] { video_->setOsdVisible(!video_->osdVisible()); });
+    add({QKeySequence(Qt::Key_O)}, [this] {
+        const bool on = !video_->osdVisible();
+        for (VideoWidget *v : views()) v->setOsdVisible(on);
+    });
+    add({QKeySequence(Qt::Key_M)}, [this] {
+        if (mosaicAct_->isVisible()) mosaicAct_->toggle();
+    });
     add({QKeySequence(Qt::Key_S)}, [this] { takeSnapshot(); });
     add({QKeySequence(Qt::Key_R)}, [this] { toggleVideoRecording(); });
 }

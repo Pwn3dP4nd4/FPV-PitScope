@@ -342,7 +342,10 @@ spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `cha
 The 5.8 GHz analyzer can also measure with an **ESP32-C5** board instead of the adapter: it is the only receiver of
 the web version, and the desktop app uses it too if it is plugged in when connecting, next to the adapter (each
 analyzer then lets you choose the receiver). On the desktop up to four boards can be plugged in at once, and each
-task takes a different one (for example, the video with one and the 5.8 GHz analyzer with another). Any ESP32-C5 board
+task takes a different one (for example, the video with one and the 5.8 GHz analyzer with another). With
+**View → Mosaic** (key `M`) the video of every free receiver is shown at once: split screen with two, a mosaic with
+more. The panel on the left controls the highlighted picture; click another one to control it (the others keep
+watching their channel). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
 the Seeed Studio XIAO ESP32-C5). It needs the
 [pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), this app's fork of the

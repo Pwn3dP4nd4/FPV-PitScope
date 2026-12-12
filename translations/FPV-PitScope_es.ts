@@ -1277,6 +1277,14 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>Pilotos encontrados (clic = ver):</translation>
     </message>
     <message>
+        <source>%1
+
+Click to control it</source>
+        <translation>%1
+
+Toca para controlarla</translation>
+    </message>
+    <message>
         <source>Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter.</source>
         <translation>Parado: el analizador de 2,4 GHz (ELRS) está usando el adaptador.</translation>
     </message>
@@ -1411,6 +1419,14 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>Hide the dirty edges of the analog picture, as a TV does (3 % per side)</source>
         <translation>Oculta los bordes sucios de la imagen analógica, como hace un televisor (3 % por lado)</translation>
+    </message>
+    <message>
+        <source>&amp;Mosaic: every receiver at once</source>
+        <translation>&amp;Mosaico: todos los receptores a la vez</translation>
+    </message>
+    <message>
+        <source>With several receivers (the adapter and ESP32-C5 boards), the picture of each one side by side. The panel on the left controls the highlighted one: click another picture to control it.</source>
+        <translation>Con varios receptores (el adaptador y placas ESP32-C5), la imagen de cada uno a la vez. El panel de la izquierda controla la resaltada: toca otra imagen para controlarla.</translation>
     </message>
     <message>
         <source>&amp;Theme</source>

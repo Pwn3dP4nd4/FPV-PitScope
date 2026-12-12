@@ -173,7 +173,8 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
   src/main_window.cpp src/main_window.h src/c5_firmware.h
-  src/video_widget.cpp src/video_widget.h
+  src/video_widget.cpp src/video_widget.h src/video_mosaic.cpp src/video_mosaic.h
+  src/mosaic_layout.cpp src/mosaic_layout.h
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
   src/scan_plan.cpp src/scan_plan.h

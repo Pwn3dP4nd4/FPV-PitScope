@@ -16,6 +16,7 @@ class ReceiverPicker : public QWidget {
 public:
     ReceiverPicker(receivers::Task task, const char *settingsKey, QWidget *parent = nullptr);
     receivers::Prefer prefer() const;
+    void setPrefer(receivers::Prefer p);  // como si lo eligiera el usuario: se guarda y avisa (changed)
     // midiendo con esa radio (None: parado): no se cambia a mitad de un analisis y se dice con cual mide
     void setMeasuring(receivers::Receiver r);
 

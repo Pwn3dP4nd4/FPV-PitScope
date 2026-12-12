@@ -632,6 +632,96 @@ void videoReceiver() {
     check(c5.videoStops == 1 && video->placeholder().contains(QLatin1String("Adapter")),
           "de vuelta a Auto: el C5 para y el video, con el RTL");
 }
+
+// Varias radios abiertas y Ver > Mosaico: la imagen de cada una a la vez (con dos, lado a lado). El panel de la
+// izquierda manda en la que se toca (resaltada); las demas siguen con lo suyo
+void mosaic() {
+    appSettings().remove("video/mosaic");
+    appSettings().remove("video/receiver");
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.resize(1280, 760);
+    w.show();
+    go(w, "nav:video");
+    rtl.connectAdapter();
+    c5.connectAdapter();
+    const auto views = [&w] {
+        QCoreApplication::processEvents();
+        w.grab();  // coloca las imagenes
+        QList<VideoWidget *> shown;
+        for (VideoWidget *v : w.findChildren<VideoWidget *>())
+            if (v->isVisible()) shown << v;
+        // en orden de lectura
+        std::sort(shown.begin(), shown.end(), [](VideoWidget *a, VideoWidget *b) {
+            const QPoint pa = a->mapToGlobal(QPoint()), pb = b->mapToGlobal(QPoint());
+            return pa.y() != pb.y() ? pa.y() < pb.y() : pa.x() < pb.x();
+        });
+        return shown;
+    };
+    auto *main = drive::find<VideoWidget>(&w, "video");
+    check(views().size() == 1, "mosaico: por defecto, una sola imagen");
+    auto *act = drive::find<QAction>(&w, "mosaic");
+    act->trigger();
+    check(appSettings().value("video/mosaic").toBool(), "mosaico: se guarda");
+    auto shown = views();
+    // lado a lado o una encima de otra segun la forma de la zona (mosaic_layout_test); aqui, la pantalla offscreen
+    // no deja pasar de ~800 px de ancho
+    check(shown.size() == 2 && shown[0]->size() == shown[1]->size() &&
+              !QRect(shown[0]->mapToGlobal(QPoint()), shown[0]->size())
+                   .intersects(QRect(shown[1]->mapToGlobal(QPoint()), shown[1]->size())),
+          "mosaico con el RTL y un C5: dos imagenes iguales, sin pisarse");
+    check(shown.size() == 2 && shown[0] == main, "mosaico: la radio que se controla (Auto: el RTL), en su sitio");
+    check(!drive::find<QWidget>(&w, "videoReceiver")->isVisible(),
+          "mosaico: la radio no se elige en el lateral (se toca su imagen)");
+    Pilot r1, f4;
+    r1.freqMHz = 5658;
+    r1.snrDb = 30;
+    f4.freqMHz = 5800;
+    f4.snrDb = 25;
+    emit rtl.pilotsChanged({r1, f4});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    if (list->count() == 2) emit list->itemClicked(list->item(0));
+    check(rtl.watched == QVector<double>{5658} && c5.watched.isEmpty(), "mosaico: un piloto, con la que se controla");
+    RadioStatus st;
+    st.open = true;
+    st.mode = QStringLiteral("watch");
+    st.watchMHz = 5658;
+    emit rtl.statusChanged(st);
+    QImage img(720, 576, QImage::Format_RGBX8888);
+    img.fill(Qt::white);
+    if (shown.size() < 2) return;
+    VideoWidget *tile = shown[1];
+    emit c5.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(tile->hasLiveFrame() && !main->hasLiveFrame(), "mosaico: la imagen del C5, en la suya");
+    emit rtl.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(main->hasLiveFrame(), "mosaico: la del RTL, en la suya");
+    QTest::mouseClick(tile, Qt::LeftButton);
+    shown = views();
+    check(rtl.videoStops == 0, "mosaico: tocar la otra imagen no para lo que se veia");
+    check(shown.size() == 2 && shown[1] == main, "mosaico: la tocada pasa a controlarse, sin moverse de sitio");
+    if (list->count() == 2) emit list->itemClicked(list->item(1));
+    check(c5.watched == QVector<double>{5800} && rtl.watched == QVector<double>{5658},
+          "mosaico: el piloto siguiente, con la tocada (el C5)");
+    if (shown.size() < 2) return;
+    emit rtl.frameReady(img, 0);
+    QCoreApplication::processEvents();
+    check(shown[0]->hasLiveFrame() && shown[0] != main, "mosaico: el RTL sigue viendose, en su sitio");
+    // un analisis toma la radio que no se controla: su imagen se va y vuelve al parar
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::start(*channels);
+    check(rtl.surveys == 1 && c5.surveys == 0 && c5.videoStops == 0 && views().size() == 1,
+          "mosaico: el analisis, con la que no se controla; su imagen se quita");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    check(views().size() == 2, "mosaico: al parar el analisis, vuelve su imagen");
+    act->trigger();
+    check(views().size() == 1 && rtl.videoStops == 1 && c5.videoStops == 0,
+          "sin mosaico: una imagen; la radio que no se controla deja de ver");
+    appSettings().remove("video/mosaic");
+    appSettings().remove("video/receiver");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -1014,6 +1104,7 @@ int main(int argc, char **argv) {
     c5Only();
     c5Video();
     videoReceiver();
+    mosaic();
     severalC5();
     c5Picture();
     firmwareHelp();
