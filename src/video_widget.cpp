@@ -137,7 +137,12 @@ QRect VideoWidget::drawFrame(QPainter &p) {
     }
     // Sobrebarrido: como un televisor, fuera los bordes (inicio/fin de linea, medias lineas arriba/abajo)
     const QRectF src = sourceRect();
+    // En el navegador, sin suavizar: alli Qt escala por software y sin SIMD, y suavizando cada imagen costaba 27-44 ms
+    // (medido: 919x867, ESP32-C5 a 30 imagenes/s): se pintaban 11-24 de 30 y la lectura del puerto se paraba hasta
+    // 150 ms. Sin suavizar, ~9 ms y se pintan todas. Las imagenes del C5 ya llegan ampliadas suavizando (720 de ancho)
+#ifndef Q_OS_WASM
     p.setRenderHint(QPainter::SmoothPixmapTransform);
+#endif
     p.drawImage(QRectF(r), frame_, src);
     return r;
 }
