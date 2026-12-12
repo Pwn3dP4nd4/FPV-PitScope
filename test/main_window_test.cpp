@@ -665,8 +665,12 @@ void mosaic() {
     check(appSettings().value("video/mosaic").toBool(), "mosaico: se guarda");
     auto shown = views();
     // lado a lado o una encima de otra segun la forma de la zona (mosaic_layout_test); aqui, la pantalla offscreen
-    // no deja pasar de ~800 px de ancho
-    check(shown.size() == 2 && shown[0]->size() == shown[1]->size() &&
+    // no deja pasar de ~800 px de ancho. Con un lado impar, una sale 1 px mayor (no se pierden pixeles; en la CI la
+    // zona mide 741 de alto: 368 y 369)
+    const auto alike = [](QSize a, QSize b) {
+        return qAbs(a.width() - b.width()) <= 1 && qAbs(a.height() - b.height()) <= 1;
+    };
+    check(shown.size() == 2 && alike(shown[0]->size(), shown[1]->size()) &&
               !QRect(shown[0]->mapToGlobal(QPoint()), shown[0]->size())
                    .intersects(QRect(shown[1]->mapToGlobal(QPoint()), shown[1]->size())),
           "mosaico con el RTL y un C5: dos imagenes iguales, sin pisarse");

@@ -41,6 +41,11 @@ int main() {
               tall[0].bottom() < tall[1].top(),
           "dos en una zona alta (movil): una encima de otra");
 
+    // con un lado impar no se pierde el pixel: una sale 1 px mayor
+    const auto odd = mosaic::cells(2, {360, 741}, k4x3, 4);
+    check(odd.size() == 2 && odd[1].bottom() == 740 && qAbs(odd[0].height() - odd[1].height()) == 1,
+          "dos con alto impar: hasta el ultimo pixel, 1 px de diferencia");
+
     const auto four = mosaic::cells(4, {1200, 900}, k4x3, 4);
     check(four.size() == 4 && tidy(four, {1200, 900}) && four[0].top() == four[1].top() &&
               four[2].top() == four[3].top() && four[0].top() < four[2].top(),
