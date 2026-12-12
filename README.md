@@ -359,7 +359,7 @@ YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read
 each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels), and **Colour** (the default) or **Black and white**. With the
 [pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (this app's fork of ESPsoup) the lines
 arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels per line with almost every line,
-Sharp 128 with about two thirds of them. Enough to recognise a channel
+Sharp 128 with about four fifths of them. Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
 time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
