@@ -11,6 +11,9 @@
 #include <QLocale>
 #include <QTimer>
 #include <QTreeWidget>
+#include <QListWidget>
+#include <QScrollBar>
+#include <QTabWidget>
 
 #include <algorithm>
 #include <cstdio>
@@ -234,6 +237,37 @@ int main(int argc, char **argv) {
               "orden: Empezar, la recomendacion y la grafica");
         drive::setCounts(w, 8, 8);
         check(summary->text().contains(QStringLiteral("Not enough room")), "si no caben, lo avisa debajo");
+    }
+    {
+        // bajo la grafica, primero las pestanas (fijar, la carrera, el historial: lo que se usa) y al final la leyenda,
+        // que se consulta. Con la ventana baja la pagina se desplaza, pero las tablas no se quedan en dos filas
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        w.resize(1000, 600);
+        auto *tabs = drive::find<QTabWidget>(&w, "tabs");
+        const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+        w.grab();
+        check(top(drive::view(w)) < top(tabs) && top(tabs) < top(drive::find<QWidget>(&w, "legend")),
+              "orden: la grafica, las pestanas y la leyenda");
+        // filas que caben a la vista en una tabla (las de una sola linea de texto)
+        const auto rows = [](const QTreeWidget *t) {
+            return (t->viewport()->height()) / (t->fontMetrics().height() + 4);
+        };
+        const struct {
+            int tab;
+            const char *table;
+            int want;
+        } tables[] = {{0, "advice", 8}, {1, "raceTable", 8}, {2, "historyPilots", 6}, {2, "historyEvents", 6}};
+        for (const auto &t : tables) {
+            tabs->setCurrentIndex(t.tab);
+            w.grab();
+            const auto *tree = drive::find<QTreeWidget>(&w, t.table);
+            check(rows(tree) >= t.want, qPrintable(QStringLiteral("con la ventana baja, %1 deja ver %2 filas o mas (%3)")
+                                                       .arg(QLatin1String(t.table))
+                                                       .arg(t.want)
+                                                       .arg(rows(tree))));
+        }
     }
     {
         // parar y volver a empezar antes de que llegue la respuesta del backend: sigue en marcha

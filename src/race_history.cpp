@@ -1,5 +1,6 @@
 #include "race_history.h"
 #include "analyzer_style.h"
+#include "table_rows.h"
 #include "icons.h"
 #include "app_settings.h"
 #include "log.h"
@@ -130,6 +131,7 @@ QWidget *RaceHistory::buildPilotView() {
     pilotTable_->setRootIsDecorated(false);
     pilotTable_->setColumnCount(7);
     pilotTable_->header()->setStretchLastSection(false);
+    showRows(pilotTable_, 6);
     // rebuildPilotView bloquea las senales: lo que llega aqui lo ha elegido el usuario
     connect(pilotTable_, &QTreeWidget::currentItemChanged, this, [this] {
         pilotPicked_ = true;
@@ -148,6 +150,7 @@ QWidget *RaceHistory::buildPilotView() {
     pilotEvents_->setObjectName(QStringLiteral("historyEvents"));
     pilotEvents_->setColumnCount(3);
     pilotEvents_->header()->setStretchLastSection(true);
+    showRows(pilotEvents_, 6);
     pilotEvents_->setWordWrap(true);
     pilotEvents_->setIconSize(kThumb);  // la imagen de un video flojo (solo esas filas son mas altas)
     connect(pilotEvents_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *it) {
@@ -168,6 +171,7 @@ QWidget *RaceHistory::buildTimeline() {
     histTable_->setRootIsDecorated(false);
     histTable_->setColumnCount(5);
     histTable_->header()->setStretchLastSection(true);
+    showRows(histTable_, 6);
     histTable_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     histTable_->setWordWrap(true);
     histTable_->setIconSize(kThumb);
