@@ -35,11 +35,17 @@ struct Pilot {
 };
 
 // Resumen de fpv::Radio::status_json() para la GUI.
+// Lo que hace la radio ("mode" de fpv::Radio::status_json; el C5 lo da igual). Unknown: un modo que esta app no
+// conoce (se lee en radio::parseStatus)
+enum class RadioMode { Idle, Scan, Watch, Test, Unknown };
+// recibe el flujo del adaptador (y puede atascarse): viendo un canal o escaneando
+inline bool streaming(RadioMode m) { return m == RadioMode::Watch || m == RadioMode::Scan; }
+
 struct RadioStatus {
     bool open = false;
     bool usb3 = false;
     QString chip;
-    QString mode;      // idle / scan / watch / test
+    RadioMode mode = RadioMode::Idle;
     QString rxState, rxError;
     double watchMHz = 0;
     double msps = 0;

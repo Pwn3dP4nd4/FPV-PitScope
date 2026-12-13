@@ -548,8 +548,8 @@ bool MainWindow::chooseVideoRadio(Backend *wantBoard) {
     if (dvr_->isRecording()) toggleVideoRecording();  // la grabacion es de la imagen de esa radio
     // la de antes deja de ver; en el mosaico sigue en su imagen (el escaneo si se para: sus pilotos son del panel)
     const Radio &old = radio(videoBackend());
-    if (old.state == RadioState::Open && (old.status.mode == QLatin1String("scan") ||
-                                          (old.status.mode == QLatin1String("watch") && !mosaicOn())))
+    if (old.state == RadioState::Open &&
+        (old.status.mode == RadioMode::Scan || (old.status.mode == RadioMode::Watch && !mosaicOn())))
         toVideo([](Backend *b) { b->stop(); });
     videoOn_ = want;
     videoC5_ = board;
@@ -656,8 +656,7 @@ void MainWindow::setMosaic(bool on) {
     chooseVideoRadio();
     updateMosaic();
     for (Backend *b : wereShown) {
-        const QString &mode = radio(b).status.mode;
-        if (on || b == videoBackend() || (mode != QLatin1String("watch") && mode != QLatin1String("scan"))) continue;
+        if (on || b == videoBackend() || !streaming(radio(b).status.mode)) continue;
         QMetaObject::invokeMethod(b, [b] { b->stop(); });
     }
 }
@@ -915,8 +914,7 @@ SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
         add(receivers::Task::Analyzer58, analyzer_->measuringOn(), analyzer_->measuringWith());
     if (who == analyzer_ && elrs_->isRunning())
         add(receivers::Task::Analyzer24, elrs_->measuringOn(), elrs_->measuringWith());
-    const QString &mode = lastStatus_.mode;
-    if (open_ && (mode == QLatin1String("watch") || mode == QLatin1String("scan")))
+    if (open_ && streaming(lastStatus_.mode))
         add(receivers::Task::Video, videoOn_, videoBackend());
     else if (videoBackend())
         r.radios.push_back(videoBackend());  // sin ver: no la pide, pero con otra placa libre, el analisis va a esa
@@ -1397,7 +1395,7 @@ void MainWindow::onVideoRecorded(const QString &path, bool ok, bool noPicture, c
 }
 
 void MainWindow::updateMediaButtons() {
-    const bool watchingNow = open_ && lastStatus_.open && lastStatus_.mode == QLatin1String("watch");
+    const bool watchingNow = open_ && lastStatus_.open && lastStatus_.mode == RadioMode::Watch;
     snapBtn_->setText(tr("Snapshot"));
     snapBtn_->setEnabled(watchingNow);
     snapBtn_->setToolTip(tr("Save the current picture as PNG (S). Folder: %1").arg(QDir::toNativeSeparators(snapshotsDir())));
@@ -1542,7 +1540,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
 
 void MainWindow::updateRecordButton() {
     // kepyur solo graba la senal que se esta viendo: sin canal sintonizado no haria nada
-    const bool watchingNow = open_ && lastStatus_.open && lastStatus_.mode == QLatin1String("watch") && lastStatus_.msps > 0;
+    const bool watchingNow = open_ && lastStatus_.open && lastStatus_.mode == RadioMode::Watch && lastStatus_.msps > 0;
     recBtn_->setEnabled(watchingNow && recPrefix_.isEmpty());
     if (!recPrefix_.isEmpty()) {
         recBtn_->setText(tr("Recording..."));
@@ -1809,7 +1807,7 @@ void MainWindow::choosePilotChannel(double mhz, const QPoint &at) {
 
 void MainWindow::onStatus(const RadioStatus &s) {
     lastStatus_ = s;
-    watching_ = s.mode == QLatin1String("watch") ? s.watchMHz : 0;
+    watching_ = s.mode == RadioMode::Watch ? s.watchMHz : 0;
     // Viendo una senal digital de la lista: sin imagen (no se decodifica), con un aviso en su lugar. Si el
     // decodificador analogico engancha, ahora hay video analogico en ese canal (la lista es de un escaneo anterior).
     const Pilot *dp = watching_ > 0 && !s.locked ? digitalPilotAt(watching_) : nullptr;

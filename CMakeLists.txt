@@ -448,7 +448,7 @@ endif()
 if(TARGET Qt6::SerialPort)
   add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
                  src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h src/c5_sweep.cpp src/c5_video.cpp
-                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp)
+                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp)
   target_include_directories(c5_live PRIVATE src)
   target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort kepyur_dsp)
   target_compile_options(c5_live PRIVATE -Wall -Wextra)

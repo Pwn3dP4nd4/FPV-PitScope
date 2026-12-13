@@ -110,8 +110,8 @@ void RadioBackend::openDevice() {
     if (err.isEmpty()) poll();
 }
 
-void RadioBackend::adapterLost(const QString &mode, double watchMHz, const QString &why) {
-    KP_LOGW("adaptador perdido (%s %.0f MHz): esperando a que vuelva", qPrintable(mode), watchMHz);
+void RadioBackend::adapterLost(RadioMode mode, double watchMHz, const QString &why) {
+    KP_LOGW("adaptador perdido (%s %.0f MHz): esperando a que vuelva", radio::modeKey(mode), watchMHz);
     poll_->stop();
     radio_->close();
     lastPilotsKey_.clear();
@@ -122,7 +122,7 @@ void RadioBackend::adapterLost(const QString &mode, double watchMHz, const QStri
     // aqui. Si no, al reconectar seguiria barriendo sin ventana que lo muestre ni lista de pilotos (poll()).
     if (!surveyPlan_.empty()) {
         stopSurvey();
-        resumeMode_.clear();  // al volver, en reposo como tras parar el analizador
+        resumeMode_ = RadioMode::Idle;  // al volver, en reposo como tras parar el analizador
     }
     emit lost(why.isEmpty() ? tr("The adapter was disconnected. Plug it back in: it will reconnect by itself.") : why);
     reconnect_->setInterval(why.isEmpty() ? 2000 : 5000);
@@ -143,14 +143,14 @@ void RadioBackend::tryReconnect() {
     }
     reconnect_->setInterval(2000);
     emit opened(true, {});
-    if (resumeMode_ == QLatin1String("watch") && resumeMHz_ > 0) radioWatch(resumeMHz_);
-    else if (resumeMode_ == QLatin1String("scan")) radio_->scan();
+    if (resumeMode_ == RadioMode::Watch && resumeMHz_ > 0) radioWatch(resumeMHz_);
+    else if (resumeMode_ == RadioMode::Scan) radio_->scan();
     emit message(tr("Adapter reconnected"));
     poll();
 }
 
-void RadioBackend::recover(const QString &mode, double watchMHz) {
-    KP_LOGW("receptor en error (%s): reabriendo el adaptador", qPrintable(mode));
+void RadioBackend::recover(RadioMode mode, double watchMHz) {
+    KP_LOGW("receptor en error (%s): reabriendo el adaptador", radio::modeKey(mode));
     emit message(tr("Receiver stuck: reopening the adapter..."));
     poll_->stop();
     radio_->close();
@@ -172,8 +172,8 @@ void RadioBackend::recover(const QString &mode, double watchMHz) {
         return;
     }
     if (!surveyPlan_.empty()) radioSurvey();
-    else if (mode == QLatin1String("watch") && watchMHz > 0) radioWatch(watchMHz);
-    else if (mode == QLatin1String("scan")) radio_->scan();
+    else if (mode == RadioMode::Watch && watchMHz > 0) radioWatch(watchMHz);
+    else if (mode == RadioMode::Scan) radio_->scan();
     poll_->start();
     emit message(tr("Adapter recovered"));
 }
@@ -345,10 +345,10 @@ bool RadioBackend::handleFailure(const RadioStatus &s) {
     // Desenchufado (o caido del bus): wifi-sdr lo marca como "lost" y ya no vuelve solo
     const radio::RxFailure failure = radio::rxFailure(s);
     if (failure == radio::RxFailure::Unplugged) {
-        adapterLost(s.mode, s.mode == QLatin1String("watch") ? s.watchMHz : lastWatchMHz_);
+        adapterLost(s.mode, s.mode == RadioMode::Watch ? s.watchMHz : lastWatchMHz_);
         return true;
     }
-    if (s.mode == QLatin1String("watch") && s.watchMHz > 0) lastWatchMHz_ = s.watchMHz;
+    if (s.mode == RadioMode::Watch && s.watchMHz > 0) lastWatchMHz_ = s.watchMHz;
     // Atascado. Antes de llegar aqui, en cada fallo por tiempo se reinicia el RX DMA (parche rxdma) y wifi-sdr reabre
     // el adaptador tras el 2.o y el 4.o fallo seguido. Si no puede reabrirlo, o se rinde al 5.o, esto queda de ultimo
     // recurso: cerrarlo y reabrirlo desde aqui (~10 s). Como mucho una vez cada 15 s.

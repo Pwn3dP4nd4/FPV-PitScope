@@ -42,15 +42,15 @@ private:
     void ensureObjects();
     QString openRadio();  // cambio a USB 3 + apertura; "" si fue bien, si no el error con la ayuda
     void poll();
-    void recover(const QString &mode, double watchMHz);
+    void recover(RadioMode mode, double watchMHz);
     // Cierra y espera a que vuelva (tryReconnect); why: el texto para la GUI (vacio = desenchufado)
-    void adapterLost(const QString &mode, double watchMHz, const QString &why = {});
+    void adapterLost(RadioMode mode, double watchMHz, const QString &why = {});
     void tryReconnect();
     void onFrame(const kp::Frame &f);  // hilo decodificador de fpv::Radio
     std::unique_ptr<fpv::Radio> radio_;
     QTimer *poll_ = nullptr;
     QTimer *reconnect_ = nullptr;  // tras desenchufar: comprobar cada 2 s si el adaptador ha vuelto
-    QString resumeMode_;           // lo que se hacia al perderlo, para retomarlo
+    RadioMode resumeMode_ = RadioMode::Idle;  // lo que se hacia al perderlo, para retomarlo
     double resumeMHz_ = 0, lastWatchMHz_ = 0;
     // la ultima orden de ver era HDZero (watchHdzero): reabrir o reconectar la repite igual (radioWatch)
     bool watchHdz_ = false;

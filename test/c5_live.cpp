@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "c5_backend.h"
+#include "radio_status.h"
 #include "serial_link_qt.h"
 
 namespace {
@@ -83,7 +84,7 @@ int main(int argc, char **argv) {
     });
     QObject::connect(&c5, &Backend::statusChanged, [&](const RadioStatus &s) {
         const QString line = QStringLiteral("%1 %2 MHz %3 %4 %5 fps")
-                                 .arg(s.mode)
+                                 .arg(QLatin1String(radio::modeKey(s.mode)))
                                  .arg(s.watchMHz, 0, 'f', 0)
                                  .arg(s.locked ? QStringLiteral("enganchado") : QStringLiteral("sin enganche"))
                                  .arg(s.videoStd)

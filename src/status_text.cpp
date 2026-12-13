@@ -12,7 +12,6 @@ struct T {
     Q_DECLARE_TR_FUNCTIONS(MainWindow)
 };
 
-bool is(const RadioStatus &s, const char *mode) { return s.mode == QLatin1String(mode); }
 
 QString watchOsd(const RadioStatus &s, const Pilot *digital) {
     const auto system = s.hdzero ? VideoSystem::HDZero : digital ? digital->system() : VideoSystem::Analog;
@@ -27,18 +26,21 @@ QString watchOsd(const RadioStatus &s, const Pilot *digital) {
 }
 
 QString modeName(const RadioStatus &s) {
-    if (is(s, "idle")) return T::tr("idle");
-    if (is(s, "scan")) return T::tr("scan");
-    if (is(s, "watch")) return T::tr("watch");
-    if (is(s, "test")) return T::tr("test");
-    return s.mode;
+    switch (s.mode) {
+    case RadioMode::Idle: return T::tr("idle");
+    case RadioMode::Scan: return T::tr("scan");
+    case RadioMode::Watch: return T::tr("watch");
+    case RadioMode::Test: return T::tr("test");
+    case RadioMode::Unknown: break;
+    }
+    return T::tr("unknown");
 }
 
 QString devInfo(const RadioStatus &s) {
     QString t = QStringLiteral("chip: %1  USB %2\n").arg(s.chip, s.usb3 ? "3" : "2");
     t += T::tr("mode: %1  rx: %2").arg(modeName(s), s.rxState) + QLatin1Char('\n');
     // Al escanear, cada cambio de frecuencia reinicia el stream: el contador solo dice algo al ver un canal.
-    if (!is(s, "watch")) return t + T::tr("dropped: %1").arg(s.dropped);
+    if (s.mode != RadioMode::Watch) return t + T::tr("dropped: %1").arg(s.dropped);
     t += T::tr("%1 MS/s%2  lock %3%  %4 fps")
              .arg(s.msps, 0, 'f', 0)
              .arg(s.fallback ? T::tr(" (fallback)") : QString())
@@ -62,8 +64,8 @@ QString digitalKind(const Pilot &p) {
 }
 
 QString osd(const RadioStatus &s, const Pilot *digital) {
-    if (is(s, "scan")) return T::tr("Scanning %1/%2").arg(s.scanStep + 1).arg(qMax(1, s.scanSteps));
-    if (is(s, "watch")) return watchOsd(s, digital);
+    if (s.mode == RadioMode::Scan) return T::tr("Scanning %1/%2").arg(s.scanStep + 1).arg(qMax(1, s.scanSteps));
+    if (s.mode == RadioMode::Watch) return watchOsd(s, digital);
     return QString();
 }
 

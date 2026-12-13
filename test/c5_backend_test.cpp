@@ -189,7 +189,7 @@ void opens() {
     check(seen.error.isEmpty(), "apertura: sin error");
     check(link->sent == QList<QByteArray>({"STOP", "INFO", "CAPS", "FWOPT?", "GAIN MANUAL 60"}),
           "apertura: STOP, INFO, CAPS, FWOPT?, GAIN MANUAL 60");
-    check(seen.status.open && seen.status.chip == QLatin1String("esp32c5") && seen.status.mode == QLatin1String("idle"),
+    check(seen.status.open && seen.status.chip == QLatin1String("esp32c5") && seen.status.mode == RadioMode::Idle,
           "apertura: estado abierto, esp32c5, idle");
     check(seen.message.contains(QLatin1String("fake0")) && seen.message.contains(QLatin1String("espsoup-0.3")),
           "apertura: el aviso dice el puerto y el firmware");
@@ -477,7 +477,7 @@ void watches() {
           "las imagenes: 720 x 576 (PAL), RGBX8888 como las del RTL8812BU");
     check(qGray(seen.frame.pixel(360, 288)) == 255, "y lo que manda el C5 (blanco)");
     spinUntil([&] { return seen.status.locked; }, 1000);
-    check(seen.status.mode == QLatin1String("watch") && seen.status.watchMHz == 5658, "estado: viendo 5658");
+    check(seen.status.mode == RadioMode::Watch && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
     check(count(link->sent, "VFMZ") == 0, "sin VFMZ en CAPS (ESPsoup): no se pide comprimido");
     // fluido: se pide otra vez el video, con 48 px
@@ -491,7 +491,7 @@ void watches() {
     check(spinUntil([&] { return seen.frames >= framesBefore + 3; }, 3000),
           "viendo, fluido: siguen llegando imagenes (no se pierde la senal)");
     spinUntil([&] { return seen.status.locked; }, 1000);
-    check(seen.status.mode == QLatin1String("watch") && seen.status.locked, "viendo, fluido: sigue enganchado");
+    check(seen.status.mode == RadioMode::Watch && seen.status.locked, "viendo, fluido: sigue enganchado");
     b.setSharpVideo(true);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
@@ -499,7 +499,7 @@ void watches() {
     b.setSharpVideo(false);
     check(link->sent.size() == idle, "parado: cambiar la imagen no manda nada");
     b.setSharpVideo(true);
-    check(seen.status.mode == QLatin1String("idle"), "parar: estado en reposo");
+    check(seen.status.mode == RadioMode::Idle, "parar: estado en reposo");
     const int frames = seen.frames;
     b.watch(5658);
     b.stop();  // antes de que llegue nada: lo que llegue (de antes del STOP) no se muestra
@@ -535,7 +535,7 @@ void surveyStopsVideo() {
     b.startSurvey(5630, 5970);
     check(spinUntil([&] { return sentInOrder(link->sent, from, {"STOP", "SWEEP "}); }, 1000),
           "analizador viendo video: STOP y SWEEP");
-    check(seen.status.mode == QLatin1String("idle"), "analizador viendo video: el video para");
+    check(seen.status.mode == RadioMode::Idle, "analizador viendo video: el video para");
     check(spinUntil([&] { return seen.updates > 0; }, 3000), "analizador viendo video: llega el espectro");
 }
 
@@ -545,14 +545,14 @@ void scans() {
     Seen seen(b);
     openOk(b, seen);
     b.startScan();
-    check(seen.status.mode == QLatin1String("scan"), "escanear: estado scan");
+    check(seen.status.mode == RadioMode::Scan, "escanear: estado scan");
     check(spinUntil([&] { return seen.pilotLists > 0; }, 5000), "escanear: llega la lista de pilotos");
     const bool r1 = seen.pilots.size() == 1 && seen.pilots[0].name == QLatin1String("R1") &&
                     std::fabs(seen.pilots[0].freqMHz - 5658) < 2;
     check(r1, "escanear: R1 en 5658 (el VTX de la captura)");
     check(link->sent.contains("FREQ 5656") || link->sent.contains("FREQ 5657") || link->sent.contains("FREQ 5655"),
           "escanear: se pone a ver el mas fuerte");
-    check(spinUntil([&] { return seen.frames > 0; }, 3000) && seen.status.mode == QLatin1String("watch"),
+    check(spinUntil([&] { return seen.frames > 0; }, 3000) && seen.status.mode == RadioMode::Watch,
           "escanear: y llega su video");
 }
 

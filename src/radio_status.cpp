@@ -4,12 +4,32 @@
 
 namespace radio {
 
+namespace {
+constexpr struct {
+    RadioMode mode;
+    const char *key;
+} kModes[] = {
+    {RadioMode::Idle, "idle"}, {RadioMode::Scan, "scan"}, {RadioMode::Watch, "watch"}, {RadioMode::Test, "test"}};
+
+RadioMode parseMode(const QString &s) {
+    for (const auto &m : kModes)
+        if (s == QLatin1String(m.key)) return m.mode;
+    return RadioMode::Unknown;
+}
+}  // namespace
+
+const char *modeKey(RadioMode mode) {
+    for (const auto &m : kModes)
+        if (m.mode == mode) return m.key;
+    return "?";
+}
+
 RadioStatus parseStatus(const QJsonObject &o) {
     RadioStatus s;
     s.open = o.value("open").toBool();
     s.usb3 = o.value("usb3").toBool();
     s.chip = o.value("chip").toString();
-    s.mode = o.value("mode").toString();
+    s.mode = parseMode(o.value("mode").toString());
     s.rxState = o.value("rx_state").toString();
     s.rxError = o.value("rx_error").toString();
     s.watchMHz = o.value("watch_hz").toDouble() / 1e6;
@@ -35,15 +55,14 @@ RadioStatus parseStatus(const QJsonObject &o) {
 
 RxFailure rxFailure(const RadioStatus &s) {
     if (!s.open) return RxFailure::None;
-    const bool streaming = s.mode == QLatin1String("watch") || s.mode == QLatin1String("scan");
     if (s.rxState == QLatin1String("lost")) {
         // wifi-sdr reabre el adaptador tras el 2.o y el 4.o fallo seguido y, si al buscarlo no esta, tambien dice
         // "lost" (Receiver::worker): puede faltar solo un momento y no es un desenchufado. Solo lo dice el texto.
         // En reposo no se reabre (no hay nada que retomar): se espera, como si se hubiera desenchufado
         const bool reopen = s.rxError.startsWith(QLatin1String("re-open after stream faults failed"));
-        return reopen && streaming ? RxFailure::Stuck : RxFailure::Unplugged;
+        return reopen && streaming(s.mode) ? RxFailure::Stuck : RxFailure::Unplugged;
     }
-    return s.rxState == QLatin1String("error") && streaming ? RxFailure::Stuck : RxFailure::None;
+    return s.rxState == QLatin1String("error") && streaming(s.mode) ? RxFailure::Stuck : RxFailure::None;
 }
 
 QVector<Pilot> parsePilots(const QJsonObject &o) {
