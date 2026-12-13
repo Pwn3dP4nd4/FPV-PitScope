@@ -98,6 +98,53 @@ struct Move {
 // su fin automatico (ya no queda ninguno)
 int present(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now);
 
+// Inicio y fin automaticos de la carrera, y en que fase esta: sin carrera, armada (esperando a que salgan los pilotos)
+// o en marcha. La ventana le pasa lo que hay en el aire (y el reloj del analisis, s) en cada actualizacion y hace lo
+// que devuelve: empezar, parar o avisar.
+class AutoRun {
+   public:
+    enum class Phase { Idle, Armed, Running };
+    // Fin automatico: ningun piloto en su canal fijado durante esto (s, contados desde que dejan de estar en lo que se
+    // pasa al seguimiento, que ya los guarda ~30 s: en total ~1,5 min sin verlos)
+    static constexpr double kLandedS = 60;
+
+    Phase phase() const { return phase_; }
+    bool armed() const { return phase_ == Phase::Armed; }
+    bool running() const { return phase_ == Phase::Running; }
+
+    void arm();     // sin carrera: esperar a los pilotos (en marcha, nada)
+    void disarm();  // armada: dejar de esperar
+    void start(double t);  // en marcha desde t (a mano o sola); lo de la carrera anterior se olvida
+    void stop();
+    void pinsChanged();    // otros fijados: lo de cada uno (cuando se le vio) vuelve a empezar
+
+    // Armada: cuantos fijados tienen a su piloto en now (present); true si son want o mas: hay que empezar
+    bool waiting(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now, int want);
+    int present() const { return present_; }  // los de la ultima vez (armada)
+
+    // En marcha, en cada actualizacion
+    struct Flight {
+        bool stop = false;  // ya ha salido alguno y no queda ninguno desde hace kLandedS (con autoStop)
+        // una sola vez por carrera, con autoStop: los fijados que siguen en el aire (indices en pinned) cuando los
+        // demas ya han aterrizado. Cualquier senal del mismo sistema junto a un fijado cuenta como su piloto: un VTX
+        // ajeno (o encendido en la mesa) impide que pare sola, y hay que decirlo
+        std::vector<int> lingering;
+    };
+    Flight flying(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now, double t,
+                  bool autoStop);
+
+   private:
+    struct Run {                     // lo de una carrera: se reinicia entero al empezar otra
+        double lastPresentT = 0;     // la ultima vez que se vio a alguno
+        bool seenAny = false;        // en esta carrera se ha visto ya a alguno (si no, no se para sola)
+        std::vector<double> pinLastT;  // por fijado, la ultima vez que se le vio (-1: aun no)
+        bool lingerWarned = false;
+    };
+    Phase phase_ = Phase::Idle;
+    int present_ = 0;
+    Run run_;
+};
+
 // Mis pilotos (marcados en el analizador, sin canal fijado) que ya estan en un canal recomendado: por cada pick (en su
 // orden), los indices de mine que estan en el (mismo sistema, a menos de kMatchMhz). Los fijados no cuentan: su
 // piloto ya es suyo. Los que no salen en ninguno tienen que cambiar de canal
