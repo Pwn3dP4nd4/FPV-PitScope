@@ -1297,6 +1297,10 @@ Click to control it</source>
 Toca para controlarla</translation>
     </message>
     <message>
+        <source>%1 was opened again: this is its window.</source>
+        <translation>Se ha vuelto a abrir %1: esta es su ventana.</translation>
+    </message>
+    <message>
         <source>Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter.</source>
         <translation>Parado: el analizador de 2,4 GHz (ELRS) está usando el adaptador.</translation>
     </message>
