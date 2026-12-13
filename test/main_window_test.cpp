@@ -213,6 +213,26 @@ void keyboard() {
     check(int(b.watched.size()) == watched, "Av Pag fuera de Video: no cambia de piloto");
 }
 
+// Otra copia de la app pide que se muestre esta (src/instance_link.h): la ventana vuelve aunque estuviera minimizada,
+// sin salir de pantalla completa, y dice por que ha aparecido
+void broughtToFront() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    w.showMinimized();
+    QCoreApplication::processEvents();
+    w.bringToFront();
+    QCoreApplication::processEvents();
+    check(w.isVisible() && !w.isMinimized(), "abierta otra vez: la ventana vuelve, aunque estuviera minimizada");
+    check(w.statusBar()->currentMessage().contains(QStringLiteral("opened again")), "abierta otra vez: dice por que");
+    w.toggleFullScreen();
+    w.showMinimized();
+    QCoreApplication::processEvents();
+    w.bringToFront();
+    QCoreApplication::processEvents();
+    check(!w.isMinimized() && w.isFullScreen(), "abierta otra vez: en pantalla completa, sigue en pantalla completa");
+}
+
 // El RTL8812BU y un ESP32-C5 a la vez (el C5 se busca siempre junto al RTL): cada analizador con su radio
 // (receivers::startOn), elegible
 void rtlAndC5() {
@@ -1225,6 +1245,7 @@ int main(int argc, char **argv) {
     firmwareHelp();
     colourBlindOption();
     keyboard();
+    broughtToFront();
     smallScreen();
     touchScroll();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");

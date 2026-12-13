@@ -830,6 +830,15 @@ void MainWindow::buildViewMenu() {
     fullScreenAct_->setShortcutVisibleInContextMenu(true);
 }
 
+void MainWindow::bringToFront() {
+    setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+    show();
+    raise();
+    activateWindow();
+    QApplication::alert(this);  // si el escritorio no la deja ponerse delante: que pida atencion en la barra
+    statusBar()->showMessage(tr("%1 was opened again: this is its window.").arg(QLatin1String(kAppName)), 8000);
+}
+
 // Ver > Colores para daltonicos (src/analyzer_style.h): se guarda y se ve al momento en todas las secciones
 void MainWindow::setColourBlindColours(bool on) {
     appSettings().setValue("colourBlind", on);

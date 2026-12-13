@@ -49,6 +49,10 @@ public:
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
     // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
     void setWifiScanner(WifiScanner *s);
+    // la app se ha vuelto a abrir (src/instance_link.h): esta ventana, al frente (sin salir de pantalla completa), y
+    // por que ha aparecido. En Wayland, solo si le han pasado el permiso de activacion (main.cpp); si no, el
+    // escritorio la marca como que pide atencion
+    void bringToFront();
 
     // Arranque: conecta si el ajuste "Conectar el adaptador al abrir" esta activo (por defecto) o si se pidio
     // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el

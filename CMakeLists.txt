@@ -14,6 +14,11 @@ if(MSVC)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
+if(NOT EMSCRIPTEN)
+  # una sola copia de la app: la segunda le pide a la primera que se muestre (QLocalServer, src/instance_link.h).
+  # Viene con Qt base (qt6-base-dev, qt6-base de MSYS2): nada que instalar aparte
+  find_package(Qt6 REQUIRED COMPONENTS Network)
+endif()
 find_package(Qt6 QUIET COMPONENTS LinguistTools)  # traducciones (lupdate/lrelease)
 
 # ---- upstream kepyur (git submodule third_party/kepyur, sin modificar) -----------------------------------------
@@ -217,7 +222,9 @@ if(EMSCRIPTEN)
   # qt_add_executable: con las opciones de enlace de Qt wasm (embind, la pagina .html y qtloader.js)
   qt_add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
 else()
-  add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
+  add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC}
+                 src/instance_link.cpp src/instance_link.h)
+  target_link_libraries(FPV-PitScope PRIVATE Qt6::Network)
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
@@ -497,9 +504,9 @@ endif()
 
 # Una sola copia de la app abierta: cmake --build <dir> --target instance_lock_test
 add_executable(instance_lock_test EXCLUDE_FROM_ALL test/instance_lock_test.cpp src/instance_lock.cpp
-               src/instance_lock.h)
+               src/instance_lock.h src/instance_link.cpp src/instance_link.h)
 target_include_directories(instance_lock_test PRIVATE src)
-target_link_libraries(instance_lock_test PRIVATE Qt6::Core)
+target_link_libraries(instance_lock_test PRIVATE Qt6::Network)
 
 # Lectura del estado de la radio (status_json) para la GUI: cmake --build <dir> --target radio_status_test
 add_executable(radio_status_test EXCLUDE_FROM_ALL test/radio_status_test.cpp src/radio_status.cpp src/radio_status.h

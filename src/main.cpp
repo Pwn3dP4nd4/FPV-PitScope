@@ -1,5 +1,8 @@
 #include "app_name.h"
 #include "instance_lock.h"
+#ifndef Q_OS_WASM
+#include "instance_link.h"  // en la web no hay otra copia que avisar (cada pestana es la suya)
+#endif
 #include "main_window.h"
 #include "stub_backend.h"
 #ifdef KP_WITH_C5
@@ -231,10 +234,22 @@ int main(int argc, char **argv) {
 #endif
 
     // Una sola copia: otra no puede abrir el adaptador ni el ESP32-C5 (los tiene la primera) y solo dejaba avisos en
-    // el log. Se dice, y esta se cierra antes de tocar nada
+    // el log. Le pide a la primera que traiga su ventana al frente y se cierra antes de tocar nada; si la primera no
+    // contesta (colgada), lo dice aqui
     InstanceLock instance(appLockPath());
     if (!instance.acquired()) {
         KP_LOGW("ya hay otra copia abierta (pid %lld): esta se cierra", static_cast<long long>(instance.ownerPid()));
+#ifdef _WIN32
+        // Windows solo deja ponerse delante a quien tiene el foco (esta copia, recien abierta): se lo cede
+        AllowSetForegroundWindow(static_cast<DWORD>(instance.ownerPid()));
+#endif
+#ifndef Q_OS_WASM
+        if (InstanceLink::askToShow(appLinkName(), qEnvironmentVariable("XDG_ACTIVATION_TOKEN"))) {
+            closeLog();
+            return 0;
+        }
+        KP_LOGW("la otra copia no contesta");
+#endif
         QMessageBox::information(nullptr, QString::fromLatin1(kAppName),
                                  QCoreApplication::translate("main", "%1 is already open. Use the window that is "
                                                                      "already open: it has the adapter and the "
@@ -243,6 +258,10 @@ int main(int argc, char **argv) {
         closeLog();
         return 0;
     }
+#ifndef Q_OS_WASM
+    InstanceLink link;
+    if (!link.listen(appLinkName())) KP_LOGW("una sola copia: no se puede escuchar a las demas");
+#endif
 
     Backend *backend = createBackend(opt);
     QThread *thread = startThread(backend, "backend");
@@ -253,6 +272,13 @@ int main(int argc, char **argv) {
     WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
     MainWindow w(backend, c5s);
     w.setWifiScanner(&wifi);
+#ifndef Q_OS_WASM
+    QObject::connect(&link, &InstanceLink::showRequested, &w, [&w](const QString &token) {
+        // Wayland: activateWindow usa el permiso que el escritorio le dio a la otra copia (y lo gasta)
+        if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+        w.bringToFront();
+    });
+#endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
     if (opt.fullscreen) w.toggleFullScreen();
