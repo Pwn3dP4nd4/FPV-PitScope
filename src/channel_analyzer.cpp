@@ -1924,10 +1924,11 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
                              "channels: unpin some, add bands or fly fewer at once."));
     else if (worstSuggested >= 8)
         details << tr("Even the best channels have noticeable interference here.");
+    // los nombres de red son de cualquiera: texto, no HTML (details va en un QLabel con texto enriquecido)
     if (!a.wifi.empty())
         details << tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "
-                                      "even while quiet.").arg(wifiChannels(a.wifi, QStringLiteral("\u2013"))
-                                                                   .join(QStringLiteral(", ")));
+                      "even while quiet.")
+                       .arg(wifiChannels(a.wifi, QStringLiteral("\u2013")).join(QStringLiteral(", ")).toHtmlEscaped());
     if (move) {
         QStringList bold;
         for (const QString &m : toMove) bold << QStringLiteral("<b>%1</b>").arg(m);

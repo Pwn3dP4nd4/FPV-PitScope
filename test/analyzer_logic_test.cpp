@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTextDocument>
 #include <QLabel>
 #include <QLocale>
 #include <QTimer>
@@ -208,6 +209,22 @@ int main(int argc, char **argv) {
         emit b.surveyUpdated(withWifi(1, {5745, 5825}));
         check(drive::answer(w).contains(QStringLiteral("channel(s) 149, 165:")),
               "sin acceso a la tarjeta: solo los canales");
+    }
+    {
+        // el nombre de una red ajena es texto, no HTML: el aviso (texto enriquecido) lo muestra tal cual
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        WifiScanner scan([] { return std::optional(std::vector<wifinames::Bss>{{"<b>Bar</b> & co", 5825, -55}}); });
+        w.setWifiScanner(&scan);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::start(w);
+        emit b.surveyUpdated(withWifi(1, {5825}));
+        QTextDocument shown;
+        shown.setHtml(drive::find<QLabel>(&w, "summary")->text());
+        check(shown.toPlainText().contains(QStringLiteral("165 (<b>Bar</b> & co):")),
+              "SSID con HTML: se ve el nombre tal cual, sin interpretarlo");
+        drive::stop(w);
     }
     {
         // la respuesta (que canales usar), en grande encima de la grafica; los avisos, debajo y aparte
