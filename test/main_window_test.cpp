@@ -342,7 +342,9 @@ void touchScroll() {
     QScrollBar *bar = scroll->verticalScrollBar();
     // tras soltar, la pagina sigue deslizandose un rato (inercia): se espera a que pare
     const auto settle = [&] {
-        QTest::qWaitFor([&] { return QScroller::scroller(scroll->viewport())->state() == QScroller::Inactive; }, 5000);
+        check(QTest::qWaitFor(
+                  [&] { return QScroller::scroller(scroll->viewport())->state() == QScroller::Inactive; }, 5000),
+              "tactil: la inercia se para (si no, lo que sigue mediria a medio deslizar)");
     };
     const auto drag = [&](QWidget *on, const QString &what) {
         bar->setValue(0);
