@@ -375,6 +375,7 @@ QLayout *ElrsAnalyzer::buildHeader() {
     startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
     startBtn_->setEnabled(false);
+    startKey_ = pressWith(startBtn_, kStartStopKey);
     autoStop_ = new QCheckBox;
     autoStop_->setObjectName(QStringLiteral("autoStop"));
     autoStop_->setChecked(appSettings().value("elrs/autoStop", true).toBool());
@@ -764,6 +765,7 @@ void ElrsAnalyzer::updateStartButton() {
     const QString start = tr("Start analysis"), stop = tr("Stop");
     startBtn_->reserveWidthFor({start, stop});
     startBtn_->setText(on ? stop : start);
+    startBtn_->setToolTip(QStringLiteral("%1 (%2)").arg(startBtn_->text(), startKey_));
     if (link_) receiver_->setMeasuring(on ? link_->receiver() : receivers::Receiver::None);
 }
 

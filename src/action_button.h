@@ -1,15 +1,24 @@
 #pragma once
+#include <QKeySequence>
 #include <QPushButton>
 #include <QStringList>
 #include <QToolButton>
 
 class QMenu;
+class QAbstractButton;
 
 // Las medidas que comparten los botones de la barra lateral (src/nav_bar.cpp) y los de empezar y parar un analisis
 inline constexpr int kButtonHeight = 38, kButtonIcon = 20, kButtonRadius = 5;
 // los finos, dentro de una pestana (la carrera): de la altura de una fila de controles, para no pesar tanto como el
 // de empezar el analisis
 inline constexpr int kSlimButtonHeight = 28, kSlimButtonIcon = 14;
+
+// Una tecla que pulsa el boton b, solo mientras se ve y esta activo: con el boton de otra seccion, escondido, la misma
+// tecla es para el que se ve. Un QShortcut hijo del boton, no setShortcut: QAbstractButton::setText lo borra (lo cambia
+// por el de su "&"). Devuelve la tecla escrita como en el sistema, para la ayuda del boton
+QString pressWith(QAbstractButton *b, const QKeySequence &key);
+// empezar o parar el analisis de la seccion que se ve (ChannelAnalyzer, ElrsAnalyzer)
+inline constexpr auto kStartStopKey = Qt::Key_F5;
 
 // Boton de empezar o parar un analisis, a juego con la barra lateral: empezar, relleno como la seccion elegida;
 // parar, con borde como el boton de plegar. El texto lo pone quien lo usa (se traduce con los suyos).

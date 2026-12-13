@@ -98,7 +98,7 @@ private:
     QIcon dvrIcon() const;
     void buildOptionsMenu();
     void buildLanguageMenu();
-    void setupShortcuts();  // F / F11 / Esc / O
+    void setupShortcuts();  // los de Video: F / F11 / Esc / O / M / S / R / Av Pag / Re Pag
     void retranslate();  // todos los textos visibles; se llama al crear y al cambiar de idioma
     void updatePlaceholder();
     void updateConnectButton();
@@ -117,6 +117,7 @@ private:
     bool listed(const Pilot &p) const;
     const Pilot *digitalPilotAt(double mhz) const;  // la digital listada en esa frecuencia, si la hay
     void watchPilot(double mhz);  // clic en un piloto: HDZero con su decodificador, si no watch()
+    void stepPilot(int step);     // Av Pag / Re Pag en Video: ve el piloto siguiente / anterior de la lista
     void rewatch();               // otra vez lo que se ve (tras cambiar tasa o ganancia): HDZero o analogico
     void watchChannelFromCombo();
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)

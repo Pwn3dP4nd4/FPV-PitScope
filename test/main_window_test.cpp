@@ -152,6 +152,67 @@ void colourBlindOption() {
     }
 }
 
+// Atajos de teclado: Ctrl+1/2/3 cambian de seccion, F5 empieza y para el analisis de la seccion a la vista y, en
+// Video, Av Pag / Re Pag pasan al piloto siguiente / anterior de la lista (y lo ven)
+void keyboard() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    w.activateWindow();
+    check(QTest::qWaitForWindowActive(&w), "atajos: la ventana, activa");
+    b.connectAdapter();
+    const auto key = [&w](Qt::Key k, Qt::KeyboardModifiers m = Qt::NoModifier) {
+        QWidget *f = QApplication::focusWidget();
+        QTest::keyClick(f ? f : &w, k, m);
+        QCoreApplication::processEvents();
+    };
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    auto *elrs = w.findChild<ElrsAnalyzer *>();
+    auto *video = w.findChild<VideoWidget *>();
+    key(Qt::Key_2, Qt::ControlModifier);
+    check(elrs->isVisible() && !channels->isVisible(), "Ctrl+2: ELRS");
+    key(Qt::Key_3, Qt::ControlModifier);
+    check(video->isVisible() && !elrs->isVisible(), "Ctrl+3: Video");
+    key(Qt::Key_1, Qt::ControlModifier);
+    check(channels->isVisible() && !video->isVisible(), "Ctrl+1: Canales 5,8");
+
+    key(Qt::Key_F5);
+    check(channels->isRunning() && !elrs->isRunning() && b.surveys == 1, "F5 en Canales 5,8: empieza su analisis");
+    key(Qt::Key_F5);
+    check(!channels->isRunning(), "F5 otra vez: lo para");
+    key(Qt::Key_2, Qt::ControlModifier);
+    key(Qt::Key_F5);
+    check(elrs->isRunning() && !channels->isRunning(), "F5 en ELRS: empieza el de ELRS, no el de 5,8");
+    key(Qt::Key_F5);
+    check(!elrs->isRunning(), "F5 en ELRS otra vez: lo para");
+
+    key(Qt::Key_3, Qt::ControlModifier);
+    const int surveys = b.surveys;
+    key(Qt::Key_F5);
+    check(b.surveys == surveys && !channels->isRunning() && !elrs->isRunning(), "F5 en Video: nada");
+    Pilot p1, p2, p3;
+    p1.freqMHz = 5658;
+    p2.freqMHz = 5732;
+    p3.freqMHz = 5806;
+    p1.snrDb = p2.snrDb = p3.snrDb = 20;
+    emit b.pilotsChanged({p1, p2, p3});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    const auto at = [list](int row) { return list->item(row)->data(Qt::UserRole).toDouble(); };
+    emit list->itemClicked(list->item(0));
+    list->setCurrentRow(0);
+    key(Qt::Key_PageDown);
+    check(list->currentRow() == 1 && b.watched.last() == at(1), "Av Pag en Video: ve el piloto siguiente");
+    key(Qt::Key_PageDown);
+    key(Qt::Key_PageDown);
+    check(list->currentRow() == 0 && b.watched.last() == at(0), "Av Pag tras el ultimo: vuelve al primero");
+    key(Qt::Key_PageUp);
+    check(list->currentRow() == 2 && b.watched.last() == at(2), "Re Pag: el anterior (del primero, al ultimo)");
+    key(Qt::Key_1, Qt::ControlModifier);
+    const int watched = int(b.watched.size());
+    key(Qt::Key_PageDown);
+    check(int(b.watched.size()) == watched, "Av Pag fuera de Video: no cambia de piloto");
+}
+
 // El RTL8812BU y un ESP32-C5 a la vez (el C5 se busca siempre junto al RTL): cada analizador con su radio
 // (receivers::startOn), elegible
 void rtlAndC5() {
@@ -1163,6 +1224,7 @@ int main(int argc, char **argv) {
     c5Picture();
     firmwareHelp();
     colourBlindOption();
+    keyboard();
     smallScreen();
     touchScroll();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");

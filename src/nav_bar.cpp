@@ -63,6 +63,8 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
         group->addButton(b);
         buttons_[size_t(s)] = b;
         connect(b, &QToolButton::clicked, this, [this, s] { emit chosen(s); });
+        // Ctrl+1, 2, 3, en el orden de Section; sin RTL8812BU, ELRS esta escondido y su tecla no hace nada
+        keys_[size_t(s)] = pressWith(b, QKeySequence(Qt::CTRL | Qt::Key(Qt::Key_1 + int(s))));
     };
     analyseTitle_ = addTitle();  // primero los analizadores: son la funcion principal de la app
     addSection(Section::Channels);
@@ -155,6 +157,7 @@ void NavBar::updateTips() {
         QToolButton *b = buttons_[size_t(i)];
         b->setToolTip(measuring_ == Section(i) ? tr("%1 (measuring)").arg(b->text()) : b->text());
         b->setAccessibleName(b->toolTip());
+        b->setToolTip(QStringLiteral("%1   %2").arg(b->toolTip(), keys_[size_t(i)]));
     }
     adapterText_->setText(tr("Connected"));
     adapterIcon_->setToolTip(adapterText_->text());

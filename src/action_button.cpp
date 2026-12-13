@@ -4,8 +4,16 @@
 #include <QApplication>
 #include <QEvent>
 #include <QMenu>
+#include <QShortcut>
 
 #include <algorithm>
+
+QString pressWith(QAbstractButton *b, const QKeySequence &key) {
+    // WindowShortcut con el boton de padre: Qt no la activa si el boton esta escondido o apagado
+    auto *s = new QShortcut(key, b);
+    QObject::connect(s, &QShortcut::activated, b, &QAbstractButton::click);
+    return key.toString(QKeySequence::NativeText);
+}
 
 namespace {
 // con la paleta, como la de la barra (src/nav_bar.cpp): vale con los tres temas

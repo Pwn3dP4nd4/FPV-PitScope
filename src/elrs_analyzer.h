@@ -177,6 +177,7 @@ private:
     QSpinBox *pilots_ = nullptr;  // otros pilotos con ELRS de 2,4 GHz a la vez
     QLabel *useLbl_ = nullptr, *regionLbl_ = nullptr, *memoryLbl_ = nullptr, *pilotsLbl_ = nullptr;
     ActionButton *startBtn_ = nullptr;
+    QString startKey_;  // la tecla de startBtn_ (kStartStopKey), escrita para su ayuda
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
     QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
     Card *verdictCard_ = nullptr, *luaCard_ = nullptr;

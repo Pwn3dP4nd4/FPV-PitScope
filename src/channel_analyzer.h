@@ -344,6 +344,7 @@ private:
     QStringList mine_;            // Pilot::airId de los marcados como mios
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
     ActionButton *startBtn_ = nullptr;
+    QString startKey_;  // la tecla de startBtn_ (kStartStopKey), escrita para su ayuda
     QLabel *bandsTitle_ = nullptr, *pilotsTitle_ = nullptr, *analogLbl_ = nullptr, *hdzLbl_ = nullptr;
     QLabel *title_ = nullptr, *hint_ = nullptr, *state_ = nullptr;
     Card *answerCard_ = nullptr;

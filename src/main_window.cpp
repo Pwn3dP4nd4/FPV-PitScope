@@ -1906,4 +1906,18 @@ void MainWindow::setupShortcuts() {
     });
     add({QKeySequence(Qt::Key_S)}, [this] { takeSnapshot(); });
     add({QKeySequence(Qt::Key_R)}, [this] { toggleVideoRecording(); });
+    // el piloto siguiente / anterior de la lista: lo ve, como con un clic (en la lista con foco, mueven solo la
+    // seleccion)
+    add({QKeySequence(Qt::Key_PageDown)}, [this] { stepPilot(+1); });
+    add({QKeySequence(Qt::Key_PageUp)}, [this] { stepPilot(-1); });
+}
+
+// del que esta elegido al de al lado, dando la vuelta; sin ninguno elegido, el primero (o el ultimo, hacia atras)
+void MainWindow::stepPilot(int step) {
+    const int n = list_->count();
+    if (n == 0) return;
+    const int row = list_->currentRow();
+    const int next = row < 0 ? (step > 0 ? 0 : n - 1) : (row + step + n) % n;
+    list_->setCurrentRow(next);
+    watchPilot(list_->item(next)->data(Qt::UserRole).toDouble());
 }

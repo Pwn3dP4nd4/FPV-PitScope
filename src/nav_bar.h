@@ -44,6 +44,7 @@ private:
     QBoxLayout *layout_;
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
+    std::array<QString, kSections> keys_;  // la tecla de cada seccion (Ctrl+1...), escrita para su ayuda
     QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
     std::optional<Section> measuring_;
     bool collapsed_ = false, adapterOpen_ = false, compact_ = false;
