@@ -272,7 +272,9 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   **Esc**: leave full screen.
 - **View** menu: picture shape 4:3 (analog standard), 16:9 (cameras in widescreen mode) or stretched to the
   window, and *Crop the borders* (on by default: hides 3 % per side, the dirty edges of the analog picture, as a TV
-  does). Both are remembered.
+  does). Both are remembered. *Colour-blind friendly colours* (off by default, remembered): clean, some
+  interference and busy in blue, yellow and red instead of green, yellow and red, and the channel marks of both
+  analyzers also differ in shape (full, half, crossed out).
 - **Options** menu: *Connect the adapter on startup* (on by default) and what to do when Video is first opened (*Go back to the
   last channel* or *Scan the bands*). *Developer mode*. **File** menu: snapshot, record video, snapshots/videos and log folders
   (IQ recordings in developer mode), desktop shortcut (Windows).

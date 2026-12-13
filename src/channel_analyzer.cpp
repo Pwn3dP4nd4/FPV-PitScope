@@ -129,11 +129,12 @@ protected:
     }
 };
 
-QColor ratingColour(const advisor::Rating &r) {
-    if (r.busy >= 0 || r.cost >= 8) return kBadColour;
-    if (r.cost >= 3) return kWarnColour;
-    return kGoodColour;
+Mark ratingMark(const advisor::Rating &r) {
+    if (r.busy >= 0 || r.cost >= 8) return Mark::Bad;
+    if (r.cost >= 3) return Mark::Warn;
+    return Mark::Good;
 }
+QColor ratingColour(const advisor::Rating &r) { return markColour(ratingMark(r)); }
 
 // reglas WiFi por defecto: las de la UE en Europa (UE, EEE, Reino Unido, Suiza), las de EE. UU. fuera
 int defaultRegion() {
@@ -156,13 +157,21 @@ enum class Swatch {
     Line,     // linea (pico reciente)
     DashedV,  // discontinua vertical (piloto en el aire)
     Band,     // fondo/franja (WiFi, canal recomendado)
-    Mark,     // marca de canal
     Wifi,     // red WiFi: su canal (barra) y el resto de su bloque (discontinua)
     Ramp,     // cascada: la escala de color, del suelo (c: el fondo) a rojo (WaterfallView::levelColour)
     Dots,     // cascada: puntos sueltos (un WiFi)
     Pinned,   // canal fijado: franja con bordes y chincheta
     Sweep,    // barra de barrido: recien medido a la derecha, apagandose hacia atras
 };
+
+// la marca de canal de la leyenda, como en la grafica (drawMark: su color y, para daltonicos, su forma)
+QPixmap markSwatch(Mark m) {
+    QPixmap px(22, 12);
+    px.fill(Qt::transparent);
+    QPainter p(&px);
+    drawMark(p, QRectF(9, 1, 5, 10), m);
+    return px;
+}
 
 QPixmap swatch(Swatch kind, const QColor &c) {
     QPixmap px(22, 12);
@@ -214,9 +223,6 @@ QPixmap swatch(Swatch kind, const QColor &c) {
         p.drawLine(QPointF(20.5, 2), QPointF(20.5, 11));
         break;
     }
-    case Swatch::Mark:
-        p.fillRect(9, 1, 5, 10, c);
-        break;
     case Swatch::Ramp:
         for (int x = 0; x < 22; x++) p.fillRect(x, 1, 1, 10, WaterfallView::levelColour(1 + x * 26.f / 21, c));
         break;
@@ -639,7 +645,7 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const QString shown = pilotShown(s);  // "R5/A4" mientras no se elija
         const QString t = shown + (s.isDigital() ? QLatin1Char(' ') + digitalTag(s, true) : QString()) +
                           (mine ? QStringLiteral(" \u2713") : QString());
-        const QColor c = mine ? kGoodColour : kBadColour;  // tuyo: verde
+        const QColor c = mine ? goodColour() : badColour();  // tuyo: verde
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
         labels.push_back({g.x(s.freqMHz) + 3, t, c});
@@ -668,9 +674,8 @@ void SpectrumView::drawChannelRows(QPainter &p, const Geometry &g) const {
             bool picked = false;
             for (const auto &pk : advice_.picks) picked = picked || (pk.r.ch.name == r.ch.name && pk.r.ch.hdzero == r.ch.hdzero);
             const bool pinned = isPinned(r.ch);
-            const QColor c = ratingColour(r);
             const QRectF box(g.x(r.ch.mhz) - 2.5, y + 2, 5, g.rowH - 4);
-            p.fillRect(box, c);
+            drawMark(p, box, ratingMark(r));
             if (picked || pinned) {
                 const QString name = QString::fromStdString(r.ch.name);
                 // el nombre, en su franja: el analogico encima de su fila, el HDZero debajo de la suya
@@ -1007,10 +1012,12 @@ QWidget *ChannelAnalyzer::buildLegend() {
     lg->setContentsMargins(0, 2, 0, 2);
     lg->setHorizontalSpacing(6);
     lg->setVerticalSpacing(1);
-    const QColor hl = palette().color(QPalette::Highlight);
-    const auto add = [&](int row, int col, const QPixmap &px, int span = 1) {
+    // cada muestra se vuelve a dibujar al cambiar los colores (tema, colores para daltonicos): refreshSwatches
+    const auto add = [&](int row, int col, std::function<QPixmap()> draw, int span = 1, const char *name = nullptr) {
         auto *ic = new QLabel;
-        ic->setPixmap(px);
+        if (name) ic->setObjectName(QLatin1String(name));  // las pruebas
+        ic->setPixmap(draw());
+        swatches_.push_back({ic, std::move(draw)});
         auto *t = new WrapLabel;
         legendText_.push_back(t);
         lg->addWidget(ic, row, col);
@@ -1027,21 +1034,22 @@ QWidget *ChannelAnalyzer::buildLegend() {
     QColor wifi = withAlpha(kBurstColour, 70), recA = kAnalogColour, recH = kHdzColour;
     recA.setAlpha(60);
     recH.setAlpha(60);
-    add(1, 0, swatch(Swatch::Area, hl));
-    add(2, 0, swatch(Swatch::Line, kPeakColour));
-    add(3, 0, swatch(Swatch::Band, wifi));
-    add(4, 0, swatch(Swatch::DashedV, kBadColour));
-    add(1, 3, swatch(Swatch::Mark, kGoodColour));
-    add(2, 3, swatch(Swatch::Mark, kWarnColour));
-    add(3, 3, swatch(Swatch::Mark, kBadColour));
-    add(4, 3, swatch(Swatch::Band, recA));
-    add(5, 3, swatch(Swatch::Band, recH));
-    add(5, 0, swatch(Swatch::Wifi, kWifiSeenColour));
-    add(6, 3, swatch(Swatch::Pinned, kAnalogColour));
-    add(6, 0, swatch(Swatch::Sweep, kSweepColour));
+    const auto fixed = [](Swatch kind, QColor c) { return [kind, c] { return swatch(kind, c); }; };
+    add(1, 0, [box] { return swatch(Swatch::Area, box->palette().color(QPalette::Highlight)); });
+    add(2, 0, fixed(Swatch::Line, kPeakColour));
+    add(3, 0, fixed(Swatch::Band, wifi));
+    add(4, 0, [] { return swatch(Swatch::DashedV, badColour()); });
+    add(1, 3, [] { return markSwatch(Mark::Good); }, 1, "swatchClean");
+    add(2, 3, [] { return markSwatch(Mark::Warn); }, 1, "swatchSome");
+    add(3, 3, [] { return markSwatch(Mark::Bad); }, 1, "swatchBusy");
+    add(4, 3, fixed(Swatch::Band, recA));
+    add(5, 3, fixed(Swatch::Band, recH));
+    add(5, 0, fixed(Swatch::Wifi, kWifiSeenColour));
+    add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
+    add(6, 0, fixed(Swatch::Sweep, kSweepColour));
     // la cascada, debajo y a todo lo ancho: dos filas de una linea (con mas, en una ventana baja, se pisaban)
-    add(7, 0, swatch(Swatch::Ramp, palette().color(QPalette::Base)), 5);
-    add(8, 0, swatch(Swatch::Dots, kBadColour), 5);
+    add(7, 0, [box] { return swatch(Swatch::Ramp, box->palette().color(QPalette::Base)); }, 5);
+    add(8, 0, [] { return swatch(Swatch::Dots, badColour()); }, 5);
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1316,7 +1324,19 @@ void ChannelAnalyzer::retranslate() {
 
 void ChannelAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
+    if (e->type() == QEvent::PaletteChange) redrawSwatches();  // otro tema
     QWidget::changeEvent(e);
+}
+
+void ChannelAnalyzer::redrawSwatches() {
+    for (const auto &[label, draw] : swatches_) label->setPixmap(draw());
+}
+
+void ChannelAnalyzer::refreshColours() {
+    redrawSwatches();
+    recompute();
+    updateRace();
+    update();  // las graficas toman los colores al pintar
 }
 
 void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setRtlOpen(open); }
@@ -2375,7 +2395,7 @@ void ChannelAnalyzer::updateHistoryTab(int events) {
 void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, bool &noBetter) const {
     // como va este canal, de un vistazo; parada la carrera, para la siguiente: "-> F3", o por que no se cambia
     const race::ChannelHealth &h = race_.health()[i];
-    const QColor &red = kBadColour, &orange = kWarnColour, &green = kGoodColour;
+    const QColor red = badColour(), orange = warnColour(), green = goodColour();
     rec.clear();
     tip.clear();
     col = QColor();
@@ -2441,7 +2461,7 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
             h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0, h.channel_cost, h.sweeps);
     const QString stats = RaceHistory::healthText(h, false);
     const bool noBetter = i < noBetter_.size() && noBetter_[i];
-    addEvent(col == kGoodColour ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip, i, stats);
+    addEvent(col == goodColour() ? Ev::Ok : noBetter ? Ev::Problem : Ev::Warn, chName(h.ch), rec, tip, i, stats);
 }
 
 QString ChannelAnalyzer::raceStateText() const {
@@ -2517,12 +2537,12 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     it->setFont(7, bold);
     if (worst) {
         for (int c = 0; c < raceTable_->columnCount(); c++) {
-            it->setBackground(c, withAlpha(kBadColour, 50));
+            it->setBackground(c, withAlpha(badColour(), 50));
             if (c != 7) it->setFont(c, bold);
         }
         it->setToolTip(0, tr("The worst video so far"));
     }
-    return rec.isEmpty() || col == kGoodColour;  // OK (verde) o sin nada que decir
+    return rec.isEmpty() || col == goodColour();  // OK (verde) o sin nada que decir
 }
 
 QString ChannelAnalyzer::raceAdviceText(bool allOk) const {
@@ -2556,7 +2576,7 @@ void ChannelAnalyzer::updateRace() {
         history_->syncHealth(race_.health());
         if (historyShown()) history_->refreshPilots();  // su video, en vivo
     }
-    raceAdvice_->setStyleSheet(moves_.empty() ? QString() : QStringLiteral("color:%1;").arg(kBadColour.name()));
+    raceAdvice_->setStyleSheet(moves_.empty() ? QString() : QStringLiteral("color:%1;").arg(badColour().name()));
     applyBtn_->setText(moves_.size() > 1 ? tr("Apply all (%1)").arg(moves_.size()) : tr("Apply"));
     applyBtn_->setVisible(!moves_.empty());
 }

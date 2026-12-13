@@ -19,9 +19,9 @@ void Card::paintEvent(QPaintEvent *) {
     switch (tone_) {
     case Tone::Neutral: break;
     case Tone::Accent: edge = pal.color(QPalette::Highlight); break;
-    case Tone::Good: edge = kGoodColour; tint = 45; break;
-    case Tone::Warn: edge = kWarnColour; tint = 45; break;
-    case Tone::Bad: edge = kBadColour; tint = 45; break;
+    case Tone::Good: edge = goodColour(); tint = 45; break;
+    case Tone::Warn: edge = warnColour(); tint = 45; break;
+    case Tone::Bad: edge = badColour(); tint = 45; break;
     }
     const double pen = tone_ == Tone::Neutral ? 1 : 2;
     const QRectF box = QRectF(rect()).adjusted(pen / 2, pen / 2, -pen / 2, -pen / 2);

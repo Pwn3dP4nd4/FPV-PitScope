@@ -109,6 +109,7 @@ protected:
 
 MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *parent)
     : QMainWindow(parent), backend_(backend), c5s_(c5s) {
+    setColourBlind(appSettings().value("colourBlind", false).toBool());  // antes de dibujar las leyendas
     setWindowTitle(backend && backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
                        : QStringLiteral("%1 %2").arg(kAppName, KP_VERSION));
@@ -819,9 +820,30 @@ void MainWindow::buildViewMenu() {
     connect(mosaicAct_, &QAction::toggled, this, &MainWindow::setMosaic);
     viewMenu_->addSeparator();
     buildThemeMenu();
+    colourBlindAct_ = viewMenu_->addAction(QString());
+    colourBlindAct_->setObjectName(QStringLiteral("colourBlind"));
+    colourBlindAct_->setCheckable(true);
+    colourBlindAct_->setChecked(colourBlind());
+    connect(colourBlindAct_, &QAction::toggled, this, &MainWindow::setColourBlindColours);
     viewMenu_->addSeparator();
     fullScreenAct_ = viewMenu_->addAction(QString(), this, &MainWindow::toggleFullScreen);
     fullScreenAct_->setShortcutVisibleInContextMenu(true);
+}
+
+// Ver > Colores para daltonicos (src/analyzer_style.h): se guarda y se ve al momento en todas las secciones
+void MainWindow::setColourBlindColours(bool on) {
+    appSettings().setValue("colourBlind", on);
+    setColourBlind(on);
+    // lo que ya rehace sus iconos y muestras al cambiar de tema lo hace tambien ahora; las tablas, aparte
+    QList<QWidget *> all = findChildren<QWidget *>();
+    all << this;
+    for (QWidget *w : all) {
+        QEvent e(QEvent::PaletteChange);
+        QCoreApplication::sendEvent(w, &e);
+        w->update();  // tarjetas, lista de pilotos, cascada: toman los colores al pintar
+    }
+    analyzer_->refreshColours();
+    elrs_->refreshColours();
 }
 
 // Ver > Tema: el del sistema, claro u oscuro (src/theme.h); cambia al momento y se guarda
@@ -1066,6 +1088,9 @@ void MainWindow::retranslate() {
     themeActs_[0]->setText(tr("System"));
     themeActs_[1]->setText(tr("Light"));
     themeActs_[2]->setText(tr("Dark"));
+    colourBlindAct_->setText(tr("Colour-blind friendly colours"));
+    colourBlindAct_->setToolTip(tr("Clean, some interference and busy in blue, yellow and red, and channel marks "
+                                   "that also differ in shape: full, half and crossed out"));
     fullScreenAct_->setText(tr("Full screen	F"));
     optMenu_->setTitle(tr("&Options"));
     autoConnectAct_->setText(tr("&Connect the adapter on startup"));
@@ -1117,7 +1142,8 @@ void MainWindow::updateIcons() {
 
 // grabar video: punto rojo; grabando (boton rojo), cuadrado blanco de parar
 QIcon MainWindow::dvrIcon() const {
-    return dvr_->isRecording() ? icons::make(icons::Kind::Stop, Qt::white) : icons::make(icons::Kind::Record, kBadColour);
+    return dvr_->isRecording() ? icons::make(icons::Kind::Stop, Qt::white)
+                               : icons::make(icons::Kind::Record, badColour());
 }
 
 // lo que se conecta: el adaptador (RTL8812BU) o, sin el, el C5

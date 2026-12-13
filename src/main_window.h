@@ -224,6 +224,8 @@ private:
     QAction *aspectSection_ = nullptr, *aspectActs_[3] = {}, *cropAct_ = nullptr, *fullScreenAct_ = nullptr;
     QMenu *themeMenu_ = nullptr;
     QAction *themeActs_[3] = {};  // sistema, claro, oscuro (theme::Theme)
+    QAction *colourBlindAct_ = nullptr;
+    void setColourBlindColours(bool on);
     QMenu *fileMenu_ = nullptr, *optMenu_ = nullptr, *langMenu_ = nullptr, *helpMenu_ = nullptr;
     QAction *snapAct_ = nullptr, *dvrAct_ = nullptr;
     QMenu *snapDirMenu_ = nullptr, *videoDirMenu_ = nullptr;

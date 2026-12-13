@@ -25,8 +25,8 @@ QColor WaterfallView::levelColour(float db, const QColor &base) {
         float db;
         QColor c;
     };
-    const Stop stops[] = {{1, base}, {4, mix(base, kSweepColour, 0.2f)}, {9, kSweepColour}, {16, kWarnColour},
-                          {25, kBadColour}};
+    const Stop stops[] = {{1, base}, {4, mix(base, kSweepColour, 0.2f)}, {9, kSweepColour}, {16, warnColour()},
+                          {25, badColour()}};
     if (db <= stops[0].db) return base;
     for (size_t i = 1; i < std::size(stops); i++) {
         if (db > stops[i].db) continue;

@@ -104,6 +104,54 @@ bool enabled(const MainWindow &w, Qt::Key k) {
     std::fprintf(stderr, "main_window_test: no hay atajo\n");
     std::abort();
 }
+// Ver > Colores para daltonicos: los colores de estado (limpio / algo / ocupado) cambian al momento en las leyendas de
+// los dos analizadores, las marcas que no estan limpias cambian tambien de forma, y la opcion se recuerda
+void colourBlindOption() {
+    FakeBackend b;
+    // la muestra de la leyenda de una marca: su color en el centro y cuantos pixeles pinta
+    const auto swatch = [](const QWidget *page, const char *name) {
+        return drive::find<QLabel>(page, name)->pixmap().toImage();
+    };
+    const auto painted = [](const QImage &img) {
+        int n = 0;
+        for (int y = 0; y < img.height(); y++)
+            for (int x = 0; x < img.width(); x++) n += img.pixelColor(x, y).alpha() > 0;
+        return n;
+    };
+    const auto centre = [](const QImage &img) { return img.pixelColor(img.width() / 2, img.height() / 2).rgb(); };
+    {
+        MainWindow w(&b);
+        const auto *ch = w.findChild<ChannelAnalyzer *>();
+        const auto *elrs = w.findChild<ElrsAnalyzer *>();
+        auto *act = w.findChild<QAction *>(QStringLiteral("colourBlind"));
+        check(act && act->isCheckable() && !act->isChecked(), "daltonicos: opcion en Ver, apagada al principio");
+        check(centre(swatch(ch, "swatchClean")) == QColor(0x3aa85a).rgb() &&
+                  centre(swatch(elrs, "swatchClean")) == QColor(0x3aa85a).rgb(),
+              "daltonicos: sin ella, limpio en verde");
+        check(painted(swatch(ch, "swatchBusy")) == painted(swatch(ch, "swatchClean")),
+              "daltonicos: sin ella, todas las marcas con la misma forma");
+        act->trigger();
+        check(centre(swatch(ch, "swatchClean")) == QColor(0x1c9cc4).rgb() &&
+                  centre(swatch(elrs, "swatchClean")) == QColor(0x1c9cc4).rgb(),
+              "daltonicos: con ella, limpio en azul, al momento en los dos analizadores");
+        const int clean = painted(swatch(ch, "swatchClean")), some = painted(swatch(ch, "swatchSome")),
+                  busy = painted(swatch(ch, "swatchBusy"));
+        check(clean != some && some != busy && clean != busy &&
+                  painted(swatch(elrs, "swatchBusy")) != painted(swatch(elrs, "swatchClean")),
+              "daltonicos: llena, a medias y hueca con aspa: la forma tambien dice como esta el canal");
+    }
+    {
+        MainWindow w(&b);
+        auto *act = w.findChild<QAction *>(QStringLiteral("colourBlind"));
+        const auto *ch = w.findChild<ChannelAnalyzer *>();
+        check(act->isChecked() && centre(swatch(ch, "swatchClean")) == QColor(0x1c9cc4).rgb(),
+              "daltonicos: se recuerda al volver a abrir");
+        act->trigger();
+        check(centre(swatch(ch, "swatchClean")) == QColor(0x3aa85a).rgb(),
+              "daltonicos: al quitarla, otra vez el verde");
+    }
+}
+
 // El RTL8812BU y un ESP32-C5 a la vez (el C5 se busca siempre junto al RTL): cada analizador con su radio
 // (receivers::startOn), elegible
 void rtlAndC5() {
@@ -1114,6 +1162,7 @@ int main(int argc, char **argv) {
     severalC5();
     c5Picture();
     firmwareHelp();
+    colourBlindOption();
     smallScreen();
     touchScroll();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");

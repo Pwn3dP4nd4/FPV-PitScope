@@ -2,12 +2,15 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QPixmap>
 #include <algorithm>
 #include <QFontMetrics>
 #include <QVector>
 #include <QWidget>
 
+#include <functional>
 #include <optional>
+#include <utility>
 
 #include "air_ids.h"
 #include "analyzer_style.h"  // SpanMeter
@@ -153,6 +156,8 @@ public:
     // el analizador de 2,4 GHz se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
     void stop();  // si esta en marcha (tambien desde la seccion de video)
+    // otros colores de estado (Ver > Colores para daltonicos, src/analyzer_style.h): leyenda, tablas y tarjeta
+    void refreshColours();
     // Las pruebas manejan la ventana por sus controles (test/analyzer_driver.h). Esto no se ve en ellos: el reloj del
     // analisis (s; < 0: el real) y cuantas veces se ha recalculado la recomendacion (una por barrido, no por
     // actualizacion: test/analyzer_logic_test.cpp)
@@ -344,6 +349,8 @@ private:
     Card *answerCard_ = nullptr;
     QLabel *headline_ = nullptr, *summary_ = nullptr;
     QVector<QLabel *> legendText_;
+    std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
+    void redrawSwatches();
     Collapsible *legend_ = nullptr;  // la leyenda, plegable (src/collapsible.h)
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)

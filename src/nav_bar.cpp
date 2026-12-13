@@ -170,9 +170,9 @@ void NavBar::updateIcons() {
         QToolButton *b = buttons_[size_t(i)];
         const QColor c = pal.color(b->isChecked() ? QPalette::HighlightedText : QPalette::ButtonText);
         const QIcon icon = icons::make(kIcons[i], c);
-        b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, kGoodColour) : icon);
+        b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, goodColour()) : icon);
     }
-    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, kGoodColour).pixmap(QSize(kButtonIcon, kButtonIcon)));
+    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, goodColour()).pixmap(QSize(kButtonIcon, kButtonIcon)));
 }
 
 void NavBar::changeEvent(QEvent *e) {
