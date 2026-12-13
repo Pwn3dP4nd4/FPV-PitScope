@@ -1,6 +1,7 @@
 #include "channel_analyzer.h"
 #include "action_button.h"
 #include "analyzer_style.h"
+#include "table_rows.h"
 #include "app_name.h"
 #include "app_settings.h"
 #include "collapsible.h"
@@ -767,8 +768,6 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     waterfall_ = new WaterfallView;
     waterfallBox_ = new Collapsible(waterfall_, QStringLiteral("waterfallBox"), QStringLiteral("analyzer/waterfall"));
     main->addWidget(waterfallBox_, 1);
-    legend_ = new Collapsible(buildLegend(), QStringLiteral("legend"), QStringLiteral("analyzer/legend"));
-    main->addWidget(legend_);
     // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
     tabs_ = new QTabWidget;
     tabs_->setObjectName(QStringLiteral("tabs"));
@@ -777,6 +776,9 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
     tabs_->addTab(buildHistoryPage(), QString());
     main->addWidget(tabs_, 2);
+    // la leyenda, al final: se consulta, y encima de las pestanas las empujaba fuera de la vista
+    legend_ = new Collapsible(buildLegend(), QStringLiteral("legend"), QStringLiteral("analyzer/legend"));
+    main->addWidget(legend_);
     // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
         if (i == 2) history_->refreshPilots();
@@ -1058,6 +1060,7 @@ QWidget *ChannelAnalyzer::buildAdvicePage() {
     table_->setRootIsDecorated(false);
     table_->setColumnCount(7);
     table_->header()->setStretchLastSection(true);
+    showRows(table_, 8);
     connect(table_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *it, int col) {
         if (col != 0) return;
         const QString name = it->data(0, Qt::UserRole).toString();
@@ -1096,6 +1099,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     raceTable_->setRootIsDecorated(false);
     raceTable_->setColumnCount(8);
     raceTable_->header()->setStretchLastSection(true);
+    showRows(raceTable_, 8);
     raceTable_->setSelectionMode(QAbstractItemView::NoSelection);
     // clic derecho en una fila: aplicar solo la recomendacion de ese canal
     raceTable_->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -1575,16 +1579,17 @@ void ChannelAnalyzer::updateAir() {
     // Se actualiza en el sitio: reconstruirla cada segundo perdia clics en la casilla y el desplazamiento
     QStringList keys, texts;
     QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
+    QVector<QColor> pinColour;  // el de su chincheta: el de su sistema, como en la grafica
     for (const auto &p : last_.pilots) {
         if (!onAir(p)) continue;
         const QString key = p.airId;
         if (keys.contains(key)) continue;
         keys << key;
         onPin << pinnedMine(p);
-        texts << QStringLiteral("%1%2 MHz%3%4")
+        pinColour << (p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour);
+        texts << QStringLiteral("%1%2 MHz%3")
                      .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
-                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString(),
-                          onPin.back() ? QStringLiteral("  (") + tr("pinned") + QLatin1Char(')') : QString());
+                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
     }
     const QSignalBlocker b(air_);
     // fuera los que ya no estan (y el "(ninguno)")
@@ -1601,6 +1606,11 @@ void ChannelAnalyzer::updateAir() {
             it->setCheckState(mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked);
         }
         if (it->text() != texts[k]) it->setText(texts[k]);
+        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel)
+        if (onPin[k] != !it->icon().isNull()) {
+            it->setIcon(onPin[k] ? pinIcon(pinColour[k]) : QIcon());
+            it->setToolTip(onPin[k] ? tr("On a pinned channel: counts as yours") : QString());
+        }
         const Qt::ItemFlags f =
             onPin[k] ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
         if (f != it->flags()) it->setFlags(f);

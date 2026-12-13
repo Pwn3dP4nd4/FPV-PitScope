@@ -207,6 +207,10 @@
         <translation>Conecta antes el ESP32-C5.</translation>
     </message>
     <message>
+        <source>On a pinned channel: counts as yours</source>
+        <translation>En un canal fijado: cuenta como tuyo</translation>
+    </message>
+    <message>
         <source>Measuring...</source>
         <translation>Midiendo...</translation>
     </message>
@@ -325,10 +329,6 @@
     <message>
         <source>The receiver went back to scanning or watching</source>
         <translation>El receptor ha vuelto a buscar o a ver vídeo</translation>
-    </message>
-    <message>
-        <source>pinned</source>
-        <translation>fijado</translation>
     </message>
     <message>
         <source>Pinned: %1.</source>
