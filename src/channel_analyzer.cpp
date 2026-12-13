@@ -5,6 +5,7 @@
 #include "app_name.h"
 #include "app_settings.h"
 #include "collapsible.h"
+#include "icons.h"
 #include "receiver_picker.h"
 #include "channel_names.h"
 #include "spectrum.h"  // kp::fpv_channels()
@@ -765,11 +766,20 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
 
     auto *main = new QVBoxLayout;
     main->addWidget(buildAnswer());
+    // encima de cada grafica, su linea: el titulo y, a la derecha, el boton de su leyenda (se abre encima de ella)
+    auto *specHead = new QHBoxLayout;
+    spectrumTitle_ = new QLabel;
+    // como el titulo de la cascada (Collapsible): no impone su ancho; en una pantalla estrecha se recorta el final
+    spectrumTitle_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    specHead->addWidget(spectrumTitle_, 1);
+    specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
+    main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
     waterfall_ = new WaterfallView;
     waterfallBox_ = new Collapsible(waterfall_, QStringLiteral("waterfallBox"), QStringLiteral("analyzer/waterfall"));
     main->addWidget(waterfallBox_, 1);
+    waterfallBox_->addToHeader(legendButton(kWaterfallLegend, "waterfallLegendButton"));
     // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
     tabs_ = new QTabWidget;
     tabs_->setObjectName(QStringLiteral("tabs"));
@@ -778,9 +788,10 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
     tabs_->addTab(buildHistoryPage(), QString());
     main->addWidget(tabs_, 2);
-    // la leyenda, al final: se consulta, y encima de las pestanas las empujaba fuera de la vista
-    legend_ = new Collapsible(buildLegend(), QStringLiteral("legend"), QStringLiteral("analyzer/legend"));
-    main->addWidget(legend_);
+    // las leyendas, encima de su grafica y casi opacas: en la pagina, al final, habia que bajar para encontrarlas,
+    // y encima de las pestanas las empujaban fuera de la vista. En este orden: el de sus textos (retranslateLegend)
+    legendBox(kSpectrumLegend, "legend", buildSpectrumLegend(), view_);
+    legendBox(kWaterfallLegend, "waterfallLegend", buildWaterfallLegend(), waterfall_);
     // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
         if (i == 2) history_->refreshPilots();
@@ -1006,23 +1017,34 @@ void ChannelAnalyzer::setCompact(bool on) {
 }
 
 // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)
-QWidget *ChannelAnalyzer::buildLegend() {
-    // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)
-    auto *box = new QWidget;
+// una muestra de leyenda (su dibujo, que se rehace al cambiar los colores: redrawSwatches) y su texto al lado
+void ChannelAnalyzer::addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name) {
+    auto *ic = new QLabel;
+    if (name) ic->setObjectName(QLatin1String(name));  // las pruebas
+    ic->setPixmap(draw());
+    swatches_.push_back({ic, std::move(draw)});
+    auto *t = new WrapLabel;
+    legendText_.push_back(t);
+    lg->addWidget(ic, row, col);
+    lg->addWidget(t, row, col + 1);
+}
+
+namespace {
+QGridLayout *legendGrid(QWidget *box) {
     auto *lg = new QGridLayout(box);
     lg->setContentsMargins(0, 2, 0, 2);
     lg->setHorizontalSpacing(6);
     lg->setVerticalSpacing(1);
-    // cada muestra se vuelve a dibujar al cambiar los colores (tema, colores para daltonicos): refreshSwatches
-    const auto add = [&](int row, int col, std::function<QPixmap()> draw, int span = 1, const char *name = nullptr) {
-        auto *ic = new QLabel;
-        if (name) ic->setObjectName(QLatin1String(name));  // las pruebas
-        ic->setPixmap(draw());
-        swatches_.push_back({ic, std::move(draw)});
-        auto *t = new WrapLabel;
-        legendText_.push_back(t);
-        lg->addWidget(ic, row, col);
-        lg->addWidget(t, row, col + 1, 1, span);
+    return lg;
+}
+}  // namespace
+
+// la del espectro: lo que se dibuja | las marcas de canal, en dos columnas
+QWidget *ChannelAnalyzer::buildSpectrumLegend() {
+    auto *box = new QWidget;
+    QGridLayout *lg = legendGrid(box);
+    const auto add = [&](int row, int col, std::function<QPixmap()> draw, const char *name = nullptr) {
+        addSwatch(lg, row, col, std::move(draw), name);
     };
     for (int c : {0, 3}) {
         auto *h = new QLabel;
@@ -1040,19 +1062,27 @@ QWidget *ChannelAnalyzer::buildLegend() {
     add(2, 0, fixed(Swatch::Line, kPeakColour));
     add(3, 0, fixed(Swatch::Band, wifi));
     add(4, 0, [] { return swatch(Swatch::DashedV, badColour()); });
-    add(1, 3, [] { return markSwatch(Mark::Good); }, 1, "swatchClean");
-    add(2, 3, [] { return markSwatch(Mark::Warn); }, 1, "swatchSome");
-    add(3, 3, [] { return markSwatch(Mark::Bad); }, 1, "swatchBusy");
+    add(1, 3, [] { return markSwatch(Mark::Good); }, "swatchClean");
+    add(2, 3, [] { return markSwatch(Mark::Warn); }, "swatchSome");
+    add(3, 3, [] { return markSwatch(Mark::Bad); }, "swatchBusy");
     add(4, 3, fixed(Swatch::Band, recA));
     add(5, 3, fixed(Swatch::Band, recH));
     add(5, 0, fixed(Swatch::Wifi, kWifiSeenColour));
     add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
     add(6, 0, fixed(Swatch::Sweep, kSweepColour));
-    // la cascada, debajo y a todo lo ancho: dos filas de una linea (con mas, en una ventana baja, se pisaban)
-    add(7, 0, [box] { return swatch(Swatch::Ramp, box->palette().color(QPalette::Base)); }, 5);
-    add(8, 0, [] { return swatch(Swatch::Dots, badColour()); }, 5);
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
+    return box;
+}
+
+// la de la cascada: su escala de color, lo que dibujan un VTX y un WiFi, y los bordes de los canales fijados
+QWidget *ChannelAnalyzer::buildWaterfallLegend() {
+    auto *box = new QWidget;
+    QGridLayout *lg = legendGrid(box);
+    addSwatch(lg, 0, 0, [box] { return swatch(Swatch::Ramp, box->palette().color(QPalette::Base)); });
+    addSwatch(lg, 1, 0, [] { return swatch(Swatch::Dots, badColour()); });
+    addSwatch(lg, 2, 0, [] { return swatch(Swatch::DashedV, kAnalogColour); });
+    lg->setColumnStretch(1, 1);
     return box;
 }
 
@@ -1253,24 +1283,7 @@ void ChannelAnalyzer::retranslate() {
                       "while it runs."));
     state_->setToolTip(tr("Sweep k/N: where it is within the sweeps it remembers. The average slides: it does not "
                           "start over at N."));
-    {
-        // mismo orden que se crean en el constructor
-        const QStringList t{tr("Spectrum"), tr("Channel marks"),
-                            tr("Average level over the noise floor"), tr("Strongest recent burst"),
-                            tr("Bursty interference (WiFi)"), tr("Pilot already on the air"),
-                            tr("Clean"), tr("Some interference"), tr("Busy or noisy"),
-                            tr("Recommended analog channel"), tr("Recommended HDZero channel"),
-                            tr("WiFi seen (dashed: rest of its block while its width is unknown)"),
-                            tr("Pinned channel (right-click a mark to pin)"),
-                            tr("Sweep: just measured (bright), fading until the next pass"),
-                            tr("Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red "
-                               "a nearby VTX)"),
-                            tr("Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with "
-                               "traffic)")};
-        for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
-        legend_->setTitle(tr("Legend"));
-        waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));
-    }
+    retranslateLegend();
     settings_->setTitle(tr("Bands, pilots and on the air"));
     table_->setHeaderLabels({tr("Pin"), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),
                              tr("Notes")});
@@ -1323,9 +1336,93 @@ void ChannelAnalyzer::retranslate() {
     updateRace();
 }
 
+// los textos de la leyenda, en el orden de buildLegend
+void ChannelAnalyzer::retranslateLegend() {
+    const QStringList t{tr("Spectrum"), tr("Channel marks"),
+                        tr("Average level over the noise floor"), tr("Strongest recent burst"),
+                        tr("Bursty interference (WiFi)"), tr("Pilot already on the air"),
+                        tr("Clean"), tr("Some interference"), tr("Busy or noisy"),
+                        tr("Recommended analog channel"), tr("Recommended HDZero channel"),
+                        tr("WiFi seen (dashed: rest of its block while its width is unknown)"),
+                        tr("Pinned channel (right-click a mark to pin)"),
+                        tr("Sweep: just measured (bright), fading until the next pass"),
+                        // la de la cascada
+                        tr("Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)"),
+                        tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
+                        tr("Dashed: the edges of a pinned channel")};
+    for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
+    spectrumTitle_->setText(tr("Spectrum: level over the noise floor, and the channels"));
+    for (const Legend &l : legends_) {
+        l.button->setText(tr("Legend"));
+        l.button->setToolTip(tr("What each colour and mark on the graph means"));
+    }
+    waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));
+}
+
+// el boton de una leyenda (que la abre y la cierra: hundido mientras esta abierta)
+QToolButton *ChannelAnalyzer::legendButton(size_t i, const char *name) {
+    auto *b = legends_[i].button = new QToolButton;
+    b->setObjectName(QLatin1String(name));
+    b->setCheckable(true);
+    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);  // el icono, del color del tema: tintLegends
+    connect(b, &QToolButton::toggled, this, [this, i](bool on) { showLegend(i, on); });
+    return b;
+}
+
+// la leyenda, cerrada, encima de graph cuando se abra; un clic en ella la cierra y sigue a graph si cambia de tamano
+void ChannelAnalyzer::legendBox(size_t i, const char *name, QWidget *content, QWidget *graph) {
+    Legend &l = legends_[i];
+    l.graph = graph;
+    l.box = new QFrame(this);
+    l.box->setObjectName(QLatin1String(name));
+    l.box->setFrameShape(QFrame::StyledPanel);
+    l.box->setAutoFillBackground(true);
+    auto *v = new QVBoxLayout(l.box);
+    v->setContentsMargins(10, 6, 10, 6);
+    v->addWidget(content);
+    l.box->hide();
+    l.box->installEventFilter(this);
+    graph->installEventFilter(this);
+    tintLegends();
+}
+
+void ChannelAnalyzer::showLegend(size_t i, bool on) {
+    const Legend &l = legends_[i];
+    if (on) placeLegend(l);
+    l.box->setVisible(on);
+    if (on) l.box->raise();
+}
+
+// encima de su grafica y de su ancho; si sus textos no caben en su alto, baja algo mas. Con la grafica plegada (la
+// cascada), justo debajo de su boton y del ancho del espectro
+void ChannelAnalyzer::placeLegend(const Legend &l) {
+    const bool shown = l.graph->isVisible();
+    const int w = shown ? l.graph->width() : view_->width();
+    const int x = (shown ? l.graph : view_)->mapTo(this, QPoint(0, 0)).x();
+    const int y = shown ? l.graph->mapTo(this, QPoint(0, 0)).y()
+                        : l.button->mapTo(this, QPoint(0, l.button->height())).y();
+    const int h = l.box->hasHeightForWidth() ? l.box->heightForWidth(w) : l.box->sizeHint().height();
+    l.box->setGeometry(QRect(QPoint(x, y), QSize(w, std::max(h, shown ? l.graph->height() : 0))));
+}
+
+// el fondo de las leyendas: el de la grafica, casi opaco (se entreve la grafica debajo), y el icono de sus botones;
+// del tema que haya
+void ChannelAnalyzer::tintLegends() {
+    for (const Legend &l : legends_) {
+        if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, palette().color(QPalette::ButtonText)));
+        if (!l.box) continue;
+        QPalette p = l.box->palette();
+        p.setColor(QPalette::Window, withAlpha(palette().color(QPalette::Base), 235));
+        l.box->setPalette(p);
+    }
+}
+
 void ChannelAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    if (e->type() == QEvent::PaletteChange) redrawSwatches();  // otro tema
+    if (e->type() == QEvent::PaletteChange) {  // otro tema
+        redrawSwatches();
+        tintLegends();
+    }
     QWidget::changeEvent(e);
 }
 
@@ -2385,6 +2482,14 @@ bool ChannelAnalyzer::historyShown() const {
 }
 
 bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
+    for (const Legend &l : legends_) {
+        if (o == l.box && e->type() == QEvent::MouseButtonPress) {
+            l.button->setChecked(false);
+            return true;
+        }
+        if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
+            placeLegend(l);
+    }
     if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
         setHistoryInWindow(false);
     return QWidget::eventFilter(o, e);

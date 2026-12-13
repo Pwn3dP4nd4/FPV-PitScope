@@ -291,7 +291,9 @@ connect on startup · `--lang en|es|system` interface language (saved) · `--ver
 
 ## 5.8 GHz analyzer (video)
 
-**5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together:
+**5.8 GHz channels**, in the sidebar (*Tools → 5.8 GHz analyzer (video)* in earlier versions, called *Channel analyzer* up to v0.12) recommends which channels to use when several pilots fly together. Each graph (spectrum and
+waterfall) has a **Legend** button on the line above it, which shows what each colour and mark means on top of
+that graph; a click on it, or the button again, closes it:
 
 1. Choose the **bands** to analyse (A, B, E, F, R, L) and how many **analog** and **HDZero** pilots will fly (and
    whether the HDZero ones use narrow mode, about 17 MHz). The ▾ next to each band leaves out single channels

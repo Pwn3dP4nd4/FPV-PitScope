@@ -1,11 +1,12 @@
 #include "collapsible.h"
 #include "app_settings.h"
 
+#include <QHBoxLayout>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 Collapsible::Collapsible(QWidget *body, const QString &name, const QString &settingsKey, Initial initial)
-    : toggle_(new QToolButton), body_(body), key_(settingsKey) {
+    : toggle_(new QToolButton), header_(new QHBoxLayout), body_(body), key_(settingsKey) {
     body_->setObjectName(name);
     toggle_->setObjectName(name + QStringLiteral("Toggle"));
     toggle_->setAutoRaise(true);
@@ -15,7 +16,9 @@ Collapsible::Collapsible(QWidget *body, const QString &name, const QString &sett
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
-    v->addWidget(toggle_, 0, Qt::AlignLeft);
+    header_->setContentsMargins(0, 0, 0, 0);
+    header_->addWidget(toggle_, 1, Qt::AlignLeft);
+    v->addLayout(header_);
     v->addWidget(body_);
     setOpen(appSettings().value(key_, initial == Initial::Open).toBool());
     // no checkable: con autoRaise, un boton marcado se ve hundido
@@ -26,6 +29,8 @@ Collapsible::Collapsible(QWidget *body, const QString &name, const QString &sett
 }
 
 void Collapsible::setTitle(const QString &title) { toggle_->setText(title); }
+
+void Collapsible::addToHeader(QWidget *w) { header_->addWidget(w); }
 
 void Collapsible::setOpen(bool open) {
     open_ = open;

@@ -199,6 +199,26 @@
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
     </message>
     <message>
+        <source>Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
+        <translation>Momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
+    </message>
+    <message>
+        <source>A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)</source>
+        <translation>Una banda continua es un VTX; puntos sueltos, un WiFi (en casi todas las filas: con tráfico)</translation>
+    </message>
+    <message>
+        <source>Dashed: the edges of a pinned channel</source>
+        <translation>Discontinua: los bordes de un canal fijado</translation>
+    </message>
+    <message>
+        <source>Spectrum: level over the noise floor, and the channels</source>
+        <translation>Espectro: nivel sobre el ruido, y los canales</translation>
+    </message>
+    <message>
+        <source>What each colour and mark on the graph means</source>
+        <translation>Qué significa cada color y cada marca de la gráfica</translation>
+    </message>
+    <message>
         <source>The ESP32-C5 was disconnected</source>
         <translation>Se ha desconectado el ESP32-C5</translation>
     </message>
@@ -249,14 +269,6 @@
     <message>
         <source>Apply</source>
         <translation>Aplicar</translation>
-    </message>
-    <message>
-        <source>Waterfall: strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
-        <translation>Cascada: momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
-    </message>
-    <message>
-        <source>Waterfall: a continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)</source>
-        <translation>Cascada: una banda continua es un VTX; puntos sueltos, un WiFi (en casi todas las filas: con tráfico)</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>

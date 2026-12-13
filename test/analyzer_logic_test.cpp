@@ -265,8 +265,7 @@ int main(int argc, char **argv) {
         auto *tabs = drive::find<QTabWidget>(&w, "tabs");
         const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
         w.grab();
-        check(top(drive::view(w)) < top(tabs) && top(tabs) < top(drive::find<QWidget>(&w, "legend")),
-              "orden: la grafica, las pestanas y la leyenda");
+        check(top(drive::view(w)) < top(tabs), "orden: la grafica y, debajo, las pestanas");
         // filas que caben a la vista en una tabla (las de una sola linea de texto)
         const auto rows = [](const QTreeWidget *t) {
             return (t->viewport()->height()) / (t->fontMetrics().height() + 4);
@@ -1242,24 +1241,63 @@ int main(int argc, char **argv) {
               "sin barridos: en la tabla, su video sin datos");
     }
     {
-        // leyenda plegable: se recuerda al volver a abrir la ventana
+        // una leyenda por grafica, cerradas al principio (no tapan nada): cada boton, en la linea de encima de su
+        // grafica, abre la suya encima de ella, casi opaca (se entreve la grafica), y la cierra; un clic tambien
         FakeBackend b;
         ChannelAnalyzer w(&b);
-        check(drive::legendShown(w), "leyenda: se ve la primera vez");
-        drive::toggleLegend(w);
-        check(!drive::legendShown(w), "leyenda: su boton la pliega");
-        ChannelAnalyzer w2(&b);
-        check(!drive::legendShown(w2), "leyenda: plegada al volver a abrir");
-        drive::toggleLegend(w2);
-        check(drive::legendShown(w2), "leyenda: su boton la despliega");
-        // la cascada tambien se explica: su escala de color y lo que dibujan un VTX y un WiFi
-        QStringList texts;
-        for (const QLabel *l : drive::find<QWidget>(&w2, "legend")->findChildren<QLabel *>()) texts << l->text();
-        const auto has = [&](const char *start) {
-            return std::any_of(texts.begin(), texts.end(), [&](const QString &t) { return t.startsWith(start); });
+        w.resize(1000, 700);
+        w.show();
+        w.grab();
+        const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+        const auto rect = [&w](const QWidget *c) { return QRect(c->mapTo(&w, QPoint(0, 0)), c->size()); };
+        const auto texts = [](const QWidget *box) {
+            QStringList t;
+            for (const QLabel *l : box->findChildren<QLabel *>()) t << l->text();
+            return t;
         };
-        check(has("Waterfall: strongest moment of each sweep") && has("Waterfall: a continuous band is a VTX"),
-              "leyenda: explica la cascada (color, un VTX, un WiFi)");
+        const auto has = [](const QStringList &t, const char *start) {
+            return std::any_of(t.begin(), t.end(), [&](const QString &x) { return x.startsWith(start); });
+        };
+        const QWidget *spectrum = drive::view(w), *waterfall = drive::find<QWidget>(&w, "waterfallBox");
+        auto *specBtn = drive::find<QToolButton>(&w, "legendButton");
+        auto *fallBtn = drive::find<QToolButton>(&w, "waterfallLegendButton");
+        auto *specLegend = drive::find<QWidget>(&w, "legend");
+        auto *fallLegend = drive::find<QWidget>(&w, "waterfallLegend");
+        check(!specLegend->isVisible() && !fallLegend->isVisible(), "leyendas: cerradas al principio");
+        check(specBtn->isVisible() && top(specBtn) < top(spectrum) && fallBtn->isVisible() &&
+                  top(spectrum) < top(fallBtn) && top(fallBtn) < top(waterfall),
+              "leyendas: cada boton, encima de su grafica");
+        // con aspecto de boton (borde siempre, no solo al pasar el raton) y su icono al lado del texto
+        for (const QToolButton *lb : {specBtn, fallBtn})
+            check(!lb->autoRaise() && !lb->icon().isNull() && lb->toolButtonStyle() == Qt::ToolButtonTextBesideIcon,
+                  std::string("leyendas: ") + lb->objectName().toStdString() + ", con borde e icono");
+        specBtn->click();
+        check(specLegend->isVisible() && specBtn->isChecked() &&
+                  rect(specLegend).topLeft() == rect(spectrum).topLeft() && specLegend->width() == spectrum->width(),
+              "leyenda del espectro: encima de la grafica de espectro, de su ancho");
+        const QStringList spec = texts(specLegend);
+        check(has(spec, "Clean") && has(spec, "Average level") && !has(spec, "Waterfall"),
+              "leyenda del espectro: el espectro y las marcas de canal, no la cascada");
+        const int alpha = specLegend->palette().color(specLegend->backgroundRole()).alpha();
+        check(specLegend->autoFillBackground() && alpha > 200 && alpha < 255,
+              "leyendas: casi opacas, se entreve la grafica");
+        check(w.findChildren<QLabel *>(QStringLiteral("swatchClean")).size() == 1, "leyendas: las marcas, una vez");
+        fallBtn->click();
+        check(fallLegend->isVisible() && fallBtn->isChecked() &&
+                  rect(fallLegend).topLeft() == rect(waterfall).topLeft() && fallLegend->width() == waterfall->width(),
+              "leyenda de la cascada: encima de la cascada, de su ancho");
+        const QStringList fall = texts(fallLegend);
+        check(has(fall, "Strongest moment of each sweep") && has(fall, "A continuous band is a VTX") &&
+                  has(fall, "Dashed: the edges of a pinned channel") && !has(fall, "Clean"),
+              "leyenda de la cascada: su color, un VTX, un WiFi y los canales fijados");
+        specBtn->click();
+        check(!specLegend->isVisible() && !specBtn->isChecked() && fallLegend->isVisible(),
+              "leyendas: el boton otra vez cierra la suya, no la otra");
+        const QPointF at(5, 5);
+        QMouseEvent press(QEvent::MouseButtonPress, at, fallLegend->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton,
+                          Qt::NoModifier);
+        QApplication::sendEvent(fallLegend, &press);
+        check(!fallLegend->isVisible() && !fallBtn->isChecked(), "leyendas: un clic en ella la cierra");
     }
     {
         // cascada: una fila por pasada, la mas reciente arriba; al volver a empezar, vacia

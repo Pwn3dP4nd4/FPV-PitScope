@@ -118,6 +118,16 @@ void gear(QPainter &p) {  // rueda dentada: 8 dientes, el aro y el agujero
     p.drawEllipse(QPointF(12, 12), 2.5, 2.5);
 }
 
+void legend(QPainter &p) {  // leyenda: tres muestras, cada una con su linea de texto
+    for (double y : {6.0, 12.0, 18.0}) {
+        p.save();
+        p.setBrush(p.pen().color());
+        p.drawRect(QRectF(3.5, y - 1.5, 3, 3));
+        p.restore();
+        p.drawLine(QPointF(10, y), QPointF(20.5, y));
+    }
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -142,6 +152,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::PopIn: pop(p, false); break;
     case Kind::Gear: gear(p); break;
     case Kind::Down: down(p); break;
+    case Kind::Legend: legend(p); break;
     }
     return px;
 }
