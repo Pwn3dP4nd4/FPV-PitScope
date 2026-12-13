@@ -1,7 +1,8 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
-// --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h).
+// --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
+// con su boton; --waterfall-legend: la de la cascada.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
@@ -31,6 +32,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QStringList pos, pins, mine, excl;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
+    bool legend = false, waterfallLegend = false;
     bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false;
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
@@ -44,6 +46,8 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
         if (a == QLatin1String("--race")) race = true;
+        else if (a == QLatin1String("--legend")) legend = true;
+        else if (a == QLatin1String("--waterfall-legend")) waterfallLegend = true;
         else if (a == QLatin1String("--colour-blind")) setColourBlind(true);
         else if (a == QLatin1String("--auto") && i + 1 < argc) {
             autoN = QString::fromLocal8Bit(argv[++i]).toInt();
@@ -139,6 +143,8 @@ int main(int argc, char **argv) {
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-race-menu.png")));
             m->hide();
         }
+        if (legend) drive::find<QToolButton>(&w, "legendButton")->click();
+        if (waterfallLegend) drive::find<QToolButton>(&w, "waterfallLegendButton")->click();
         if (historyWindow) {
             drive::toggleHistoryWindow(w);
             QString h = out;

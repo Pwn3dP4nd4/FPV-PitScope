@@ -8,6 +8,7 @@
 #include <QVector>
 #include <QWidget>
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <utility>
@@ -27,6 +28,8 @@ class ActionButton;
 class Collapsible;
 class ReceiverPicker;
 class QBoxLayout;
+class QFrame;
+class QGridLayout;
 class QCheckBox;
 class QFont;
 class QAction;
@@ -169,7 +172,8 @@ signals:
 
 protected:
     void changeEvent(QEvent *e) override;
-    bool eventFilter(QObject *o, QEvent *e) override;  // cerrar la ventana del Historial lo devuelve a su pestana
+    // cerrar la ventana del Historial lo devuelve a su pestana; la leyenda sigue a la grafica y se cierra con un clic
+    bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
     // ---- el constructor, por bloques de la ventana ----
@@ -180,7 +184,9 @@ private:
     void addPilotsPanel(QVBoxLayout *side);
     void narrowChanged(bool on);
     void regionChanged();
-    QWidget *buildLegend();
+    QWidget *buildSpectrumLegend();
+    QWidget *buildWaterfallLegend();
+    void addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name = nullptr);
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
     QHBoxLayout *buildRaceRow();
@@ -352,7 +358,21 @@ private:
     QVector<QLabel *> legendText_;
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     void redrawSwatches();
-    Collapsible *legend_ = nullptr;  // la leyenda, plegable (src/collapsible.h)
+    void retranslateLegend();
+    // las leyendas: una por grafica, encima de ella al abrirla con su boton
+    struct Legend {
+        QToolButton *button = nullptr;  // en la linea de encima de la grafica
+        QFrame *box = nullptr;
+        QWidget *graph = nullptr;
+    };
+    static constexpr size_t kSpectrumLegend = 0, kWaterfallLegend = 1;
+    std::array<Legend, 2> legends_;
+    QToolButton *legendButton(size_t i, const char *name);
+    void legendBox(size_t i, const char *name, QWidget *content, QWidget *graph);
+    void showLegend(size_t i, bool on);
+    void placeLegend(const Legend &l);
+    void tintLegends();
+    QLabel *spectrumTitle_ = nullptr;
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;

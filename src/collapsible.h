@@ -2,6 +2,7 @@
 #include <QString>
 #include <QWidget>
 
+class QHBoxLayout;
 class QToolButton;
 
 // Un bloque que se pliega con un boton de cabecera (flecha y titulo), y lo recuerda en el .ini: la leyenda de las
@@ -13,6 +14,8 @@ public:
     enum class Initial { Open, Closed };
     Collapsible(QWidget *body, const QString &name, const QString &settingsKey, Initial initial = Initial::Open);
     void setTitle(const QString &title);
+    // a la derecha de la cabecera, en su misma linea (se ve aunque este plegado)
+    void addToHeader(QWidget *w);
     // false: siempre abierto y sin cabecera (los ajustes del analizador a lo ancho: solo se pliegan en un movil);
     // true: otra vez plegable, como estaba
     void setFoldable(bool on);
@@ -21,6 +24,7 @@ private:
     void setOpen(bool open);
 
     QToolButton *toggle_;
+    QHBoxLayout *header_;
     QWidget *body_;
     QString key_;
     bool open_ = true;
