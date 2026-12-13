@@ -1579,16 +1579,17 @@ void ChannelAnalyzer::updateAir() {
     // Se actualiza en el sitio: reconstruirla cada segundo perdia clics en la casilla y el desplazamiento
     QStringList keys, texts;
     QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
+    QVector<QColor> pinColour;  // el de su chincheta: el de su sistema, como en la grafica
     for (const auto &p : last_.pilots) {
         if (!onAir(p)) continue;
         const QString key = p.airId;
         if (keys.contains(key)) continue;
         keys << key;
         onPin << pinnedMine(p);
-        texts << QStringLiteral("%1%2 MHz%3%4")
+        pinColour << (p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour);
+        texts << QStringLiteral("%1%2 MHz%3")
                      .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
-                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString(),
-                          onPin.back() ? QStringLiteral("  (") + tr("pinned") + QLatin1Char(')') : QString());
+                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
     }
     const QSignalBlocker b(air_);
     // fuera los que ya no estan (y el "(ninguno)")
@@ -1605,6 +1606,11 @@ void ChannelAnalyzer::updateAir() {
             it->setCheckState(mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked);
         }
         if (it->text() != texts[k]) it->setText(texts[k]);
+        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel)
+        if (onPin[k] != !it->icon().isNull()) {
+            it->setIcon(onPin[k] ? pinIcon(pinColour[k]) : QIcon());
+            it->setToolTip(onPin[k] ? tr("On a pinned channel: counts as yours") : QString());
+        }
         const Qt::ItemFlags f =
             onPin[k] ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
         if (f != it->flags()) it->setFlags(f);

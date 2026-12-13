@@ -270,6 +270,29 @@ int main(int argc, char **argv) {
         }
     }
     {
+        // "En el aire": un piloto en un canal fijado lleva la chincheta, como en la grafica y la tabla de la carrera,
+        // y no un texto: en el panel estrecho de los ajustes no cabia y salia una barra horizontal
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R6")});
+        drive::setCounts(w, 4, 0);
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {pilot(kR1), pilot(kR6)}));
+        w.resize(1000, 800);
+        w.grab();
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        QListWidgetItem *r6 = nullptr, *r1 = nullptr;
+        for (int i = 0; i < air->count(); i++)
+            (air->item(i)->text().contains(QStringLiteral("5843")) ? r6 : r1) = air->item(i);
+        check(r6 && r1 && !r6->icon().isNull() && r1->icon().isNull() &&
+                  !r6->text().contains(QStringLiteral("pinned")),
+              "en el aire: el del canal fijado, con la chincheta y sin \"(pinned)\"");
+        check(r6 && r6->toolTip().contains(QStringLiteral("pinned")), "en el aire: la chincheta se explica al pasar");
+        check(!air->horizontalScrollBar()->isVisible(), "en el aire: sin barra horizontal");
+        drive::stop(w);
+    }
+    {
         // parar y volver a empezar antes de que llegue la respuesta del backend: sigue en marcha
         FakeBackend b;
         ChannelAnalyzer w(&b);
