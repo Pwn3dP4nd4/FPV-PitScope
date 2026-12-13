@@ -9,11 +9,11 @@ constexpr int kGap = 3, kPad = 8, kBar = 4;  // entre tarjetas, dentro de la tar
 
 QColor snrColour(double snrDb) {
     switch (pilotcard::snrLevel(snrDb)) {
-    case pilotcard::Snr::Good: return kGoodColour;
-    case pilotcard::Snr::Fair: return kWarnColour;
+    case pilotcard::Snr::Good: return goodColour();
+    case pilotcard::Snr::Fair: return warnColour();
     case pilotcard::Snr::Poor: break;
     }
-    return kBadColour;
+    return badColour();
 }
 
 // fondo y borde: el seleccionado, con el color de seleccion; al pasar el raton, el borde algo mas marcado

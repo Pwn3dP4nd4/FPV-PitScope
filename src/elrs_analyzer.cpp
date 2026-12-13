@@ -42,14 +42,15 @@ namespace {
 // La banda que se barre: lo que el adaptador alcanza a 2,4 GHz (src/scan_plan.h, survey_plan_24)
 constexpr double kSurveyLo = 2402, kSurveyHi = 2482;
 
-QColor levelColour(elrs::Level l) {
+// un canal medido, como una marca de 5,8 GHz (color y, para daltonicos, forma); sin medir, gris
+void drawLevel(QPainter &p, const QRectF &cell, elrs::Level l) {
     switch (l) {
-    case elrs::Level::Clean: return kGoodColour;
-    case elrs::Level::Busy: return kWarnColour;
-    case elrs::Level::Bad: return kBadColour;
+    case elrs::Level::Clean: drawMark(p, cell, Mark::Good); return;
+    case elrs::Level::Busy: drawMark(p, cell, Mark::Warn); return;
+    case elrs::Level::Bad: drawMark(p, cell, Mark::Bad); return;
     case elrs::Level::Unknown: break;
     }
-    return kNeutralColour;
+    p.fillRect(cell, kNeutralColour);
 }
 
 const QColor kWifiColour(0x40, 0x80, 0xe0);
@@ -305,13 +306,13 @@ void ElrsView::drawChannels(QPainter &p, const Geometry &g) const {
     p.drawText(QRectF(0, rowTop, g.left - 4, g.elrsRowH), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("ELRS"));
     for (const auto &c : report_.channels) {
         const QRectF cell(QPointF(g.x(c.mhz - 0.45), rowTop), QPointF(g.x(c.mhz + 0.45), rowTop + g.elrsRowH));
-        p.fillRect(cell, levelColour(c.measured ? c.level : elrs::Level::Unknown));
+        drawLevel(p, cell, c.measured ? c.level : elrs::Level::Unknown);
     }
     if (report_.channels.empty())
         for (int i = 0; i < elrs::kChannels; i++) {
             const double m = elrs::channel_mhz(i);
-            p.fillRect(QRectF(QPointF(g.x(m - 0.45), rowTop), QPointF(g.x(m + 0.45), rowTop + g.elrsRowH)),
-                       levelColour(elrs::Level::Unknown));
+            drawLevel(p, QRectF(QPointF(g.x(m - 0.45), rowTop), QPointF(g.x(m + 0.45), rowTop + g.elrsRowH)),
+                      elrs::Level::Unknown);
         }
 }
 
@@ -374,6 +375,7 @@ QLayout *ElrsAnalyzer::buildHeader() {
     startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
     startBtn_->setEnabled(false);
+    startKey_ = pressWith(startBtn_, kStartStopKey);
     autoStop_ = new QCheckBox;
     autoStop_->setObjectName(QStringLiteral("autoStop"));
     autoStop_->setChecked(appSettings().value("elrs/autoStop", true).toBool());
@@ -561,18 +563,20 @@ QPixmap levelSwatch(elrs::Level l) {
     QPixmap px(22, 12);
     px.fill(Qt::transparent);
     QPainter q(&px);
-    q.fillRect(QRect(0, 0, 22, 12).adjusted(5, 0, -5, 0), levelColour(l));
+    drawLevel(q, QRectF(QRect(0, 0, 22, 12).adjusted(5, 0, -5, 0)), l);
     return px;
 }
 }  // namespace
 
 // una fila de la leyenda desde la columna 1: cada muestra con su texto al lado (legendText_, en orden); devuelve la
-// columna siguiente
-int ElrsAnalyzer::addLegendRow(QGridLayout *legend, int row, const QVector<QPixmap> &swatches) {
+// columna siguiente. Las muestras se vuelven a dibujar al cambiar los colores (redrawSwatches)
+int ElrsAnalyzer::addLegendRow(QGridLayout *legend, int row, const QVector<Swatch> &swatches) {
     int col = 1;
-    for (const QPixmap &px : swatches) {
+    for (const Swatch &s : swatches) {
         auto *sw = new QLabel;
-        sw->setPixmap(px);
+        if (!s.name.isEmpty()) sw->setObjectName(s.name);  // las pruebas
+        sw->setPixmap(s.draw());
+        swatches_.push_back({sw, s.draw});
         auto *tx = new WrapLabel;
         legendText_ << tx;
         legend->addWidget(sw, row, col);
@@ -592,13 +596,17 @@ Collapsible *ElrsAnalyzer::buildLegendBlock() {
     legendElrs_ = new QLabel;
     legend->addWidget(legendGraph_, 0, 0);
     legend->addWidget(legendElrs_, 1, 0);
-    const QPalette pal = palette();
-    addLegendRow(legend, 0, {graphSwatch(GraphKey::Mean, pal), graphSwatch(GraphKey::Peaks, pal),
-                             graphSwatch(GraphKey::Bursts, pal), graphSwatch(GraphKey::Wifi, pal),
-                             graphSwatch(GraphKey::Sweep, pal)});
+    const auto graph = [this](GraphKey k) { return Swatch{[this, k] { return graphSwatch(k, palette()); }, {}}; };
+    const auto level = [](elrs::Level l, const char *name) {
+        return Swatch{[l] { return levelSwatch(l); }, QLatin1String(name)};
+    };
+    addLegendRow(legend, 0, {graph(GraphKey::Mean), graph(GraphKey::Peaks), graph(GraphKey::Bursts),
+                             graph(GraphKey::Wifi), graph(GraphKey::Sweep)});
     // los niveles en el orden limpio..sin medir
-    const int col = addLegendRow(legend, 1, {levelSwatch(elrs::Level::Clean), levelSwatch(elrs::Level::Busy),
-                                             levelSwatch(elrs::Level::Bad), levelSwatch(elrs::Level::Unknown)});
+    const int col = addLegendRow(legend, 1, {level(elrs::Level::Clean, "swatchClean"),
+                                             level(elrs::Level::Busy, "swatchSome"),
+                                             level(elrs::Level::Bad, "swatchBusy"),
+                                             level(elrs::Level::Unknown, "")});
     legend->setColumnStretch(col + 8, 1);
     auto *legendBox = new QWidget;  // muestras y nota, plegables
     auto *lv = new QVBoxLayout(legendBox);
@@ -653,6 +661,7 @@ void ElrsAnalyzer::connectSettings() {
 
 void ElrsAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
+    if (e->type() == QEvent::PaletteChange) redrawSwatches();  // otro tema
     QWidget::changeEvent(e);
 }
 
@@ -719,6 +728,15 @@ void ElrsAnalyzer::buildLegend() {
 }
 
 
+void ElrsAnalyzer::redrawSwatches() {
+    for (const auto &[label, draw] : swatches_) label->setPixmap(draw());
+}
+
+void ElrsAnalyzer::refreshColours() {
+    redrawSwatches();
+    update();  // la grafica y la tabla toman los colores al pintar
+}
+
 void ElrsAnalyzer::setAdapterOpen(bool open) { link_->setRtlOpen(open); }
 
 void ElrsAnalyzer::addEsp32c5(Backend *c5) {
@@ -747,6 +765,7 @@ void ElrsAnalyzer::updateStartButton() {
     const QString start = tr("Start analysis"), stop = tr("Stop");
     startBtn_->reserveWidthFor({start, stop});
     startBtn_->setText(on ? stop : start);
+    startBtn_->setToolTip(QStringLiteral("%1 (%2)").arg(startBtn_->text(), startKey_));
     if (link_) receiver_->setMeasuring(on ? link_->receiver() : receivers::Receiver::None);
 }
 

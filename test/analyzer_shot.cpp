@@ -1,6 +1,7 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
-//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names]
+//   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
+// --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
@@ -43,6 +44,7 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
         if (a == QLatin1String("--race")) race = true;
+        else if (a == QLatin1String("--colour-blind")) setColourBlind(true);
         else if (a == QLatin1String("--auto") && i + 1 < argc) {
             autoN = QString::fromLocal8Bit(argv[++i]).toInt();
             race = true;

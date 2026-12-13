@@ -48,7 +48,7 @@ const QSize kThumb(64, 48);
 constexpr int kShotWidth = 640, kShotQuality = 60;
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
-    static const QColor cs[] = {kBadColour, kWarnColour, kInfoColour, kNeutralColour};
+    const QColor cs[] = {badColour(), warnColour(), kInfoColour, kNeutralColour};
     return cs[std::clamp(c, 0, 3)];
 }
 }  // namespace
@@ -629,7 +629,7 @@ void RaceHistory::addHistRow(int index) {
     it->setText(4, racerec::detailWithStats(e));
     it->setToolTip(4, racerec::detailWithStats(e));
     it->setToolTip(2, pilotLabel(e.race, e.pilot, true));
-    const QColor &red = kBadColour, &orange = kWarnColour, &green = kGoodColour, &blue = kInfoColour;
+    const QColor red = badColour(), orange = warnColour(), green = goodColour(), blue = kInfoColour;
     QColor col;
     switch (kind) {
     case Ev::Ok: col = green; break;
@@ -761,7 +761,7 @@ void RaceHistory::rebuildPilotView() {
     const auto worst = std::find_if(rows.begin(), rows.end(), [](const PilotRow &r) { return r.pilot >= 0; });
     if (worst != rows.end() && worst->score() > 0) {
         QTreeWidgetItem *w = pilotTable_->topLevelItem(0);
-        for (int c = 0; c < pilotTable_->columnCount(); c++) w->setBackground(c, withAlpha(kBadColour, 50));
+        for (int c = 0; c < pilotTable_->columnCount(); c++) w->setBackground(c, withAlpha(badColour(), 50));
         w->setFont(0, bold);
         w->setToolTip(0, tr("The most trouble"));
     }
@@ -836,7 +836,7 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
                               tr("Sweep %1").arg(e.sweep));
         it->setText(2, racerec::detailWithStats(e));
         it->setToolTip(2, racerec::detailWithStats(e));
-        if (e.kind == Ev::Ok) it->setForeground(0, kGoodColour);
+        if (e.kind == Ev::Ok) it->setForeground(0, goodColour());
         setShotCell(it, 0, e, i);
     }
     return count;

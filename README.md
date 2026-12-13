@@ -269,10 +269,14 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   writing fails or the disk is about to fill up, it stops at once and says why. Both folders can be changed in **File → Snapshots
   folder / Videos folder → Change...** and are remembered.
 - **F** or double-click on the video: full screen · **O**: OSD · **S**: snapshot · **R**: record video ·
-  **Esc**: leave full screen.
+  **Page Down / Page Up**: watch the next / previous pilot of the list · **Esc**: leave full screen.
+- In every section: **Ctrl+1 / Ctrl+2 / Ctrl+3** open 5.8 GHz channels, ELRS and Video; **F5** starts or stops
+  the analysis of the analyzer on screen.
 - **View** menu: picture shape 4:3 (analog standard), 16:9 (cameras in widescreen mode) or stretched to the
   window, and *Crop the borders* (on by default: hides 3 % per side, the dirty edges of the analog picture, as a TV
-  does). Both are remembered.
+  does). Both are remembered. *Colour-blind friendly colours* (off by default, remembered): clean, some
+  interference and busy in blue, yellow and red instead of green, yellow and red, and the channel marks of both
+  analyzers also differ in shape (full, half, crossed out).
 - **Options** menu: *Connect the adapter on startup* (on by default) and what to do when Video is first opened (*Go back to the
   last channel* or *Scan the bands*). *Developer mode*. **File** menu: snapshot, record video, snapshots/videos and log folders
   (IQ recordings in developer mode), desktop shortcut (Windows).

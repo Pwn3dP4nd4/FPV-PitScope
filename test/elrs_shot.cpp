@@ -1,6 +1,7 @@
 // Captura del analizador de 2,4 GHz (ELRS) con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   elrs_shot SALIDA.png [SEGUNDOS] [--qm TRADUCCION.qm] [--use 0|1|2] [--eu] [--pilots N] [--cursor F] [--span F0,F1]
-//   [--theme dark|light] [--wifi-names]
+//   [--theme dark|light] [--wifi-names] [--colour-blind]
+// --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --wifi-names: la tarjeta WiFi del equipo, simulada, ve los AP del
 // backend de demo (1, 6 y 11; el del 11 oculto). --cursor: el raton sobre la grafica, a esa fraccion de su ancho.
 // --span: el medidor de ancho, arrastrando de una fraccion del ancho de la grafica a la otra. Usa su propio .ini (en
@@ -38,6 +39,7 @@ int main(int argc, char **argv) {
             if (tr.load(QString::fromLocal8Bit(argv[++i]))) QCoreApplication::installTranslator(&tr);
         } else if (a == QLatin1String("--use") && i + 1 < argc) use = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--eu")) eu = true;
+        else if (a == QLatin1String("--colour-blind")) setColourBlind(true);
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
         else if (a == QLatin1String("--span") && i + 1 < argc) span = QString::fromLocal8Bit(argv[++i]).split(',');

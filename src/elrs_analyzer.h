@@ -8,7 +8,10 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <functional>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "analyzer_style.h"  // SpanMeter
 #include "backend.h"
@@ -113,6 +116,8 @@ public:
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
     void stop();  // si esta en marcha (tambien desde la seccion de video)
+    // otros colores de estado (Ver > Colores para daltonicos, src/analyzer_style.h): la leyenda y la grafica
+    void refreshColours();
     // el reloj del analisis (s; < 0: el real); lo demas, por sus controles (test/analyzer_driver.h)
     void setTimeForTest(double s) { session_.setTimeForTest(s); }
 
@@ -131,7 +136,12 @@ private:
     QLayout *buildResults();
     QWidget *buildWhy();
     Collapsible *buildLegendBlock();
-    int addLegendRow(QGridLayout *legend, int row, const QVector<QPixmap> &swatches);
+    struct Swatch {
+        std::function<QPixmap()> draw;
+        QString name;  // objectName, para las pruebas (vacio: sin el)
+    };
+    int addLegendRow(QGridLayout *legend, int row, const QVector<Swatch> &swatches);
+    void redrawSwatches();
     void connectSettings();
     void retranslate();
     void toggle();
@@ -167,6 +177,7 @@ private:
     QSpinBox *pilots_ = nullptr;  // otros pilotos con ELRS de 2,4 GHz a la vez
     QLabel *useLbl_ = nullptr, *regionLbl_ = nullptr, *memoryLbl_ = nullptr, *pilotsLbl_ = nullptr;
     ActionButton *startBtn_ = nullptr;
+    QString startKey_;  // la tecla de startBtn_ (kStartStopKey), escrita para su ayuda
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
     QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
     Card *verdictCard_ = nullptr, *luaCard_ = nullptr;
@@ -174,6 +185,7 @@ private:
     Collapsible *why_ = nullptr;  // "Por que y mas consejos": tips_, plegado la primera vez
     // leyenda: muestras de color con su texto (dos filas) y una nota debajo
     QVector<QLabel *> legendText_;
+    std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     Collapsible *legend_ = nullptr;  // la leyenda y su nota, plegables (src/collapsible.h)
     QLabel *legendGraph_ = nullptr, *legendElrs_ = nullptr, *legendNote_ = nullptr;
     ElrsView *view_ = nullptr;

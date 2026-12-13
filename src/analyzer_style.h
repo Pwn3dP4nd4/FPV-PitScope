@@ -26,9 +26,30 @@
 // las graficas, las leyendas, las tablas y los avisos que hablan de lo mismo usan el mismo.
 // recomendados (franja) y canales fijados, por sistema
 inline const QColor kAnalogColour(0x2f, 0x80, 0xed), kHdzColour(0x7b, 0x5c, 0xd6);
-// estado de un canal o de un aviso: limpio / tuyo / bien, algo de interferencia / aviso, ocupado / grave
-inline const QColor kGoodColour(0x3a, 0xa8, 0x5a), kWarnColour(0xe0, 0xa0, 0x20), kBadColour(0xd9, 0x48, 0x3b);
-// fondo con texto blanco encima (grabando, sin adaptador): mas oscuro que kBadColour, para que se lea
+// Estado de un canal o de un aviso: limpio / tuyo / bien, algo de interferencia / aviso, ocupado / grave. Por defecto,
+// verde, amarillo y rojo; con Ver > Colores para daltonicos (setColourBlind), azul, amarillo y rojo claro. Medido con
+// la simulacion de Machado (2009) de protanopia, deuteranopia y tritanopia: la menor diferencia entre dos de los tres
+// (CIELAB) pasa de 17 (verde-rojo, deuteranopia) a 44, con el mismo contraste sobre el tema claro y el oscuro
+struct StatusColours {
+    QColor good, warn, bad;
+};
+inline const StatusColours kTrafficColours{QColor(0x3aa85a), QColor(0xe0a020), QColor(0xd9483b)};
+inline const StatusColours kColourBlindColours{QColor(0x1c9cc4), QColor(0xe8b000), QColor(0xd6404e)};
+namespace detail {
+inline bool &colourBlindOn() {
+    static bool on = false;
+    return on;
+}
+}  // namespace detail
+inline bool colourBlind() { return detail::colourBlindOn(); }
+// cambia los colores de estado de toda la app; lo ya pintado se refresca con QEvent::PaletteChange
+// (MainWindow::setColourBlindColours)
+inline void setColourBlind(bool on) { detail::colourBlindOn() = on; }
+inline const StatusColours &statusColours() { return colourBlind() ? kColourBlindColours : kTrafficColours; }
+inline QColor goodColour() { return statusColours().good; }
+inline QColor warnColour() { return statusColours().warn; }
+inline QColor badColour() { return statusColours().bad; }
+// fondo con texto blanco encima (grabando, sin adaptador): mas oscuro que badColour(), para que se lea
 inline const QColor kAlertColour(0xc6, 0x28, 0x28);
 // cambios aplicados en el historial de carrera
 inline const QColor kInfoColour(0x2f, 0x80, 0xed);
@@ -45,6 +66,33 @@ inline QColor withAlpha(QColor c, int alpha) {
 }
 // seguimiento de carrera: por debajo de esta SNR (dB) el video de un piloto se tiene por flojo
 using race::kLowSnrDb;
+
+// Marca de un canal (5,8 GHz y ELRS) segun como esta. Con los colores para daltonicos, tambien con su forma: limpio,
+// lleno; algo de interferencia, a medias; ocupado, hueco con un aspa. Asi no depende solo del color
+enum class Mark { Good, Warn, Bad };
+inline QColor markColour(Mark m) {
+    return m == Mark::Good ? goodColour() : m == Mark::Warn ? warnColour() : badColour();
+}
+inline void drawMark(QPainter &p, const QRectF &box, Mark m) {
+    const QColor c = markColour(m);
+    if (!colourBlind() || m == Mark::Good) {
+        p.fillRect(box, c);
+        return;
+    }
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setPen(QPen(c, 1));
+    p.setBrush(Qt::NoBrush);
+    const QRectF in = box.adjusted(0.5, 0.5, -0.5, -0.5);  // el borde, dentro de la caja
+    p.drawRect(in);
+    if (m == Mark::Warn) {
+        p.fillRect(QRectF(box.left(), box.center().y(), box.width(), box.height() / 2), c);
+    } else {
+        p.drawLine(in.topLeft(), in.bottomRight());
+        p.drawLine(in.topRight(), in.bottomLeft());
+    }
+    p.restore();
+}
 
 // chincheta de un canal fijado: cabeza redonda y punta en at
 inline void drawPin(QPainter &p, QPointF at, const QColor &c) {

@@ -1445,6 +1445,14 @@ Toca para controlarla</translation>
         <translation>Oscuro</translation>
     </message>
     <message>
+        <source>Colour-blind friendly colours</source>
+        <translation>Colores para daltónicos</translation>
+    </message>
+    <message>
+        <source>Clean, some interference and busy in blue, yellow and red, and channel marks that also differ in shape: full, half and crossed out</source>
+        <translation>Limpio, algo de interferencia y ocupado en azul, amarillo y rojo, y marcas de canal que también se distinguen por la forma: llena, a medias y con aspa</translation>
+    </message>
+    <message>
         <source>Full screen	F</source>
         <translation>Pantalla completa	F</translation>
     </message>
