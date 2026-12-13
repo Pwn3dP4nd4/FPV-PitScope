@@ -2764,5 +2764,9 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <source>Interface language: en, es or system (saved)</source>
         <translation>Idioma de la interfaz: en, es o system (se guarda)</translation>
     </message>
+    <message>
+        <source>%1 is already open. Use the window that is already open: it has the adapter and the ESP32-C5.</source>
+        <translation>%1 ya está abierto. Usa la ventana que ya está abierta: tiene el adaptador y el ESP32-C5.</translation>
+    </message>
 </context>
 </TS>
