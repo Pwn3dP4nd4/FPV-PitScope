@@ -1230,7 +1230,7 @@
     </message>
     <message>
         <source>Scan 5.8 GHz</source>
-        <translation>Escanear 5.8 GHz</translation>
+        <translation>Escanear 5,8 GHz</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -1584,7 +1584,7 @@ Al terminar, cierra este programa y desenchufa y vuelve a enchufar el adaptador.
     </message>
     <message>
         <source>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an RTL8812BU USB WiFi adapter, for Windows and Linux.&lt;/p&gt;&lt;p&gt;Independent app based on &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), whose analog video decoder it uses, with &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; and libusb.&lt;/p&gt;&lt;p&gt;GPL-2.0 license &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</source>
-        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo analógico de 5.8 GHz, con un adaptador WiFi USB RTL8812BU, para Windows y Linux.&lt;/p&gt;&lt;p&gt;App independiente basada en &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), de la que usa el decodificador de vídeo analógico, con &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
+        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo analógico de 5,8 GHz, con un adaptador WiFi USB RTL8812BU, para Windows y Linux.&lt;/p&gt;&lt;p&gt;App independiente basada en &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), de la que usa el decodificador de vídeo analógico, con &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Folder for the videos</source>
@@ -2706,7 +2706,7 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <name>main</name>
     <message>
         <source>%1: analog 5.8 GHz FPV receiver with an RTL8812BU adapter. Without options it connects the adapter on startup (configurable in Options).</source>
-        <translation>%1: receptor FPV analógico de 5.8 GHz con un adaptador RTL8812BU. Sin opciones conecta el adaptador al abrir (configurable en Opciones).</translation>
+        <translation>%1: receptor FPV analógico de 5,8 GHz con un adaptador RTL8812BU. Sin opciones conecta el adaptador al abrir (configurable en Opciones).</translation>
     </message>
     <message>
         <source>No hardware: simulated video and pilots</source>

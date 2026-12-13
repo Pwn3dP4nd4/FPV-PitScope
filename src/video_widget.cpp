@@ -195,8 +195,8 @@ void VideoWidget::drawOsd(QPainter &p) {
     p.drawText(tr, Qt::AlignCenter, osd_);
 }
 
-// grabando: pastilla arriba a la derecha (a la altura del OSD) con un punto rojo que parpadea y rec_
-// por dentro del borde: en el mosaico las imagenes van separadas por pocos pixeles
+// la imagen elegida del mosaico: un marco del color de resalte, por dentro del borde (en el mosaico las imagenes van
+// separadas por pocos pixeles)
 void VideoWidget::drawSelection(QPainter &p) {
     constexpr int kWidth = 3;
     p.setPen(QPen(palette().color(QPalette::Highlight), kWidth));
@@ -204,6 +204,7 @@ void VideoWidget::drawSelection(QPainter &p) {
     p.drawRect(QRectF(rect()).adjusted(kWidth / 2.0, kWidth / 2.0, -kWidth / 2.0, -kWidth / 2.0));
 }
 
+// grabando: pastilla arriba a la derecha (a la altura del OSD) con un punto rojo que parpadea y rec_
 void VideoWidget::drawRecording(QPainter &p) {
     QFont f = font();
     f.setPointSizeF(f.pointSizeF() * 1.1);
