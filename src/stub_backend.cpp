@@ -56,7 +56,7 @@ void StubBackend::stop() {
 void StubBackend::emitIdle() {
     RadioStatus s;
     s.open = true;
-    s.mode = QStringLiteral("idle");
+    s.mode = RadioMode::Idle;
     s.chip = QStringLiteral("demo");
     emit statusChanged(s);
 }
@@ -228,7 +228,7 @@ void StubBackend::tick() {
             s.open = true;
             s.chip = QStringLiteral("demo");
             s.usb3 = true;
-            s.mode = QStringLiteral("watch");
+            s.mode = RadioMode::Watch;
             s.watchMHz = watching_;
             s.msps = hdzero ? 40 : 20;
             s.snrDb = hdzero ? 14 : 2;
@@ -251,7 +251,7 @@ void StubBackend::tick() {
         s.open = true;
         s.chip = QStringLiteral("demo");
         s.usb3 = true;
-        s.mode = QStringLiteral("watch");
+        s.mode = RadioMode::Watch;
         s.watchMHz = watching_;
         s.msps = 40;
         s.snrDb = 18.5;

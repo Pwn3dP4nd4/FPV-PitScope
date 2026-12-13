@@ -216,8 +216,7 @@ void C5Backend::emitStatus() {
     RadioStatus s;
     s.open = ready();
     s.chip = QStringLiteral("esp32c5");
-    s.mode = job_ == Job::Video ? QStringLiteral("watch") : job_ == Job::Scan ? QStringLiteral("scan")
-                                                                              : QStringLiteral("idle");
+    s.mode = job_ == Job::Video ? RadioMode::Watch : job_ == Job::Scan ? RadioMode::Scan : RadioMode::Idle;
     if (job_ == Job::Scan) {
         s.scanSteps = kScanSweeps;
         s.scanStep = std::min(kScanSweeps, scanned_);

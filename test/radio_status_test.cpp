@@ -33,7 +33,18 @@ int main() {
     const QJsonObject o = json(kWatch);
     const RadioStatus s = radio::parseStatus(o);
     check(s.open && s.usb3 && s.chip == QStringLiteral("SIM (recording)"), "abierto, USB 3, chip");
-    check(s.mode == QStringLiteral("watch") && s.rxState == QStringLiteral("streaming"), "modo y estado del flujo");
+    check(s.mode == RadioMode::Watch && s.rxState == QStringLiteral("streaming"), "modo y estado del flujo");
+    {
+        // los modos de fpv::Radio, leidos aqui; uno que esta app no conoce, Unknown
+        const auto mode = [](const char *m) {
+            return radio::parseStatus(json(qPrintable(QStringLiteral("{\"mode\":\"%1\"}").arg(QLatin1String(m)))))
+                .mode;
+        };
+        check(mode("idle") == RadioMode::Idle && mode("scan") == RadioMode::Scan && mode("watch") == RadioMode::Watch &&
+                  mode("test") == RadioMode::Test && mode("survey") == RadioMode::Unknown &&
+                  radio::parseStatus({}).mode == RadioMode::Unknown,
+              "modo: los de la radio y, si no es ninguno, desconocido");
+    }
     check(std::abs(s.watchMHz - 5769.38) < 0.01 && s.msps == 40 && !s.fallback, "viendo 5769,38 MHz a 40 MS/s");
     check(std::abs(s.snrDb - 27.8533) < 1e-3, "SNR");
     check(s.locked && s.lock == 1 && s.videoStd == QStringLiteral("NTSC") && s.colour && s.fps > 59,
@@ -67,23 +78,26 @@ int main() {
 
     // fallos del receptor: desenchufado (se espera a que vuelva) o atascado (se reabre sin parar el analisis)
     using radio::RxFailure;
-    const auto failure = [](const char *state, const char *error, const char *mode, bool open = true) {
+    const auto failure = [](const char *state, const char *error, RadioMode mode, bool open = true) {
         RadioStatus x;
         x.open = open;
         x.rxState = QString::fromLatin1(state);
         x.rxError = QString::fromLatin1(error);
-        x.mode = QString::fromLatin1(mode);
+        x.mode = mode;
         return radio::rxFailure(x);
     };
     const char *const reopen = "re-open after stream faults failed: no adapter found";
-    check(failure("streaming", "", "scan") == RxFailure::None, "fallo: en marcha, ninguno");
-    check(failure("lost", "adapter lost: x", "scan") == RxFailure::Unplugged, "fallo: perdido, desenchufado");
-    check(failure("lost", reopen, "scan") == RxFailure::Stuck, "fallo: wifi-sdr no lo reabre al analizar, atascado");
-    check(failure("lost", reopen, "watch") == RxFailure::Stuck, "fallo: wifi-sdr no lo reabre al ver, atascado");
-    check(failure("lost", reopen, "idle") == RxFailure::Unplugged, "fallo: en reposo, se espera a que vuelva");
-    check(failure("error", "stream keeps failing: x", "scan") == RxFailure::Stuck, "fallo: se rinde, atascado");
-    check(failure("error", "x", "idle") == RxFailure::None, "fallo: error en reposo, nada que recuperar");
-    check(failure("lost", "adapter lost: x", "scan", false) == RxFailure::None, "fallo: cerrado, ninguno");
+    check(failure("streaming", "", RadioMode::Scan) == RxFailure::None, "fallo: en marcha, ninguno");
+    check(failure("lost", "adapter lost: x", RadioMode::Scan) == RxFailure::Unplugged, "fallo: perdido, desenchufado");
+    check(failure("lost", reopen, RadioMode::Scan) == RxFailure::Stuck,
+          "fallo: wifi-sdr no lo reabre al analizar, atascado");
+    check(failure("lost", reopen, RadioMode::Watch) == RxFailure::Stuck,
+          "fallo: wifi-sdr no lo reabre al ver, atascado");
+    check(failure("lost", reopen, RadioMode::Idle) == RxFailure::Unplugged, "fallo: en reposo, se espera a que vuelva");
+    check(failure("error", "stream keeps failing: x", RadioMode::Scan) == RxFailure::Stuck,
+          "fallo: se rinde, atascado");
+    check(failure("error", "x", RadioMode::Idle) == RxFailure::None, "fallo: error en reposo, nada que recuperar");
+    check(failure("lost", "adapter lost: x", RadioMode::Scan, false) == RxFailure::None, "fallo: cerrado, ninguno");
 
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

@@ -28,14 +28,14 @@ RadioStatus watching(double mhz) {
     s.open = true;
     s.usb3 = true;
     s.chip = QStringLiteral("rtl8812bu");
-    s.mode = QStringLiteral("watch");
+    s.mode = RadioMode::Watch;
     s.watchMHz = mhz;
     return s;
 }
 
 void osdCases() {
     RadioStatus scan = watching(0);
-    scan.mode = QStringLiteral("scan");
+    scan.mode = RadioMode::Scan;
     scan.scanStep = 2;
     scan.scanSteps = 10;
     checkText(statustext::osd(scan, nullptr), QStringLiteral("Scanning 3/10"), "OSD escaneando: paso 3 de 10");
@@ -80,7 +80,7 @@ void osdCases() {
               "OSD viendo DJI: sin canal, que no es ni analogico ni HDZero");
 
     RadioStatus idle = watching(0);
-    idle.mode = QStringLiteral("idle");
+    idle.mode = RadioMode::Idle;
     checkText(statustext::osd(idle, nullptr), QString(), "OSD parado: nada");
 }
 
@@ -136,18 +136,19 @@ void infoCases() {
               QStringLiteral("chip: rtl8812bu  USB 3\nmode: watch  rx: running\n40 MS/s  lock 95%  59.9 fps\n"
                              "dropped: 1  restarts: 2\nHDZero: EVM -24.1 dB  late banks: 35  missing packets: 7"),
               "info desarrollador viendo HDZero: EVM, bancos tarde y paquetes que faltan");
-    dev.mode = QStringLiteral("scan");
+    dev.mode = RadioMode::Scan;
     dev.usb3 = false;
     dev.rxError = QStringLiteral("timeout");
     checkText(statustext::info(dev, true),
               QStringLiteral("chip: rtl8812bu  USB 2\nmode: scan  rx: running\ndropped: 1\nerror: timeout\n"
                              "WARNING: USB 2, no 40 MS/s. Use a USB 3 port."),
               "info desarrollador escaneando: perdidas, error y aviso");
-    dev.mode = QStringLiteral("other");
+    dev.mode = RadioMode::Unknown;
     dev.rxError.clear();
     dev.usb3 = true;
-    checkText(statustext::info(dev, true), QStringLiteral("chip: rtl8812bu  USB 3\nmode: other  rx: running\ndropped: 1"),
-              "info desarrollador: un modo desconocido tal cual");
+    checkText(statustext::info(dev, true),
+              QStringLiteral("chip: rtl8812bu  USB 3\nmode: unknown  rx: running\ndropped: 1"),
+              "info desarrollador: un modo desconocido, como tal");
 }
 }  // namespace
 

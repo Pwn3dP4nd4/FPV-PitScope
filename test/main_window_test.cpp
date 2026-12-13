@@ -69,7 +69,7 @@ public:
     void connectAdapter() {
         RadioStatus s;
         s.open = true;
-        s.mode = QStringLiteral("idle");
+        s.mode = RadioMode::Idle;
         emit opened(true, QString());
         emit statusChanged(s);
     }
@@ -145,7 +145,7 @@ void rtlAndC5() {
     go(w, "nav:video");
     RadioStatus watching;
     watching.open = true;
-    watching.mode = QStringLiteral("watch");
+    watching.mode = RadioMode::Watch;
     watching.watchMHz = 5769;
     emit rtl.statusChanged(watching);
     drive::start(*channels);
@@ -206,7 +206,7 @@ void severalC5() {
     FakeBackend &video = a.scans ? a : b, &other = a.scans ? b : a;
     RadioStatus watching;
     watching.open = true;
-    watching.mode = QStringLiteral("watch");
+    watching.mode = RadioMode::Watch;
     watching.watchMHz = 5658;
     emit video.statusChanged(watching);
     auto *channels = w.findChild<ChannelAnalyzer *>();
@@ -554,7 +554,7 @@ void c5Video() {
     check(c5.watched == QVector<double>{5658}, "C5, Video: tocarlo lo ve con el C5");
     RadioStatus st;
     st.open = true;
-    st.mode = QStringLiteral("watch");
+    st.mode = RadioMode::Watch;
     st.watchMHz = 5658;
     st.locked = true;
     emit c5.statusChanged(st);
@@ -611,7 +611,7 @@ void videoReceiver() {
     check(c5.watched == QVector<double>{5658} && rtl.watched.isEmpty(), "forzado al C5: un piloto se ve con el C5");
     RadioStatus st;
     st.open = true;
-    st.mode = QStringLiteral("watch");
+    st.mode = RadioMode::Watch;
     st.watchMHz = 5658;
     emit c5.statusChanged(st);
     QImage img(720, 576, QImage::Format_RGBX8888);
@@ -690,7 +690,7 @@ void mosaic() {
     check(rtl.watched == QVector<double>{5658} && c5.watched.isEmpty(), "mosaico: un piloto, con la que se controla");
     RadioStatus st;
     st.open = true;
-    st.mode = QStringLiteral("watch");
+    st.mode = RadioMode::Watch;
     st.watchMHz = 5658;
     emit rtl.statusChanged(st);
     QImage img(720, 576, QImage::Format_RGBX8888);
@@ -1060,7 +1060,7 @@ int main(int argc, char **argv) {
         }
         RadioStatus s;
         s.open = true;
-        s.mode = QStringLiteral("watch");
+        s.mode = RadioMode::Watch;
         s.watchMHz = 5658;
         s.msps = 40;
         s.hdzero = true;
@@ -1096,7 +1096,7 @@ int main(int argc, char **argv) {
         const auto snr = [&](int row) { return list->item(row)->data(PilotDelegate::SnrRole).toDouble(); };
         RadioStatus s;
         s.open = true;
-        s.mode = QStringLiteral("watch");
+        s.mode = RadioMode::Watch;
         s.watchMHz = 5769.4;
         s.snrDb = 41;
         emit b.statusChanged(s);

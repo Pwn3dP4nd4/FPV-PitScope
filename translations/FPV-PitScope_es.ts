@@ -1879,6 +1879,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>prueba</translation>
     </message>
     <message>
+        <source>unknown</source>
+        <translation>desconocido</translation>
+    </message>
+    <message>
         <source>mode: %1  rx: %2</source>
         <translation>modo: %1  rx: %2</translation>
     </message>

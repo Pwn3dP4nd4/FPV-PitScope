@@ -10,6 +10,8 @@
 namespace radio {
 
 RadioStatus parseStatus(const QJsonObject &o);
+// el nombre del modo en status_json ("watch"), para el log; Unknown, "?"
+const char *modeKey(RadioMode m);
 // Que hacer con un fallo del receptor. Unplugged: esperar a que vuelva. Stuck: cerrar y reabrir, y seguir con lo que
 // se hacia (tambien el analisis)
 enum class RxFailure { None, Unplugged, Stuck };
