@@ -3,7 +3,8 @@
 #   1. con red, el service worker guarda todos los ficheros y la app arranca;
 #   2. con el servidor parado, al recargar la app sale de la cache;
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
-#      mando y la cache vieja se borra.
+#      mando y la cache vieja se borra;
+#   4. con una version nueva esperando, la pagina avisa (como Betaflight) y su boton la pone ya: se recarga con ella.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -98,7 +99,8 @@ STATE = '''(async () => { const sw = navigator.serviceWorker;
   const reg = sw.controller ? await sw.ready : await sw.getRegistration();
   const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
   return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
-    controlled: !!navigator.serviceWorker.controller,
+    controlled: !!navigator.serviceWorker.controller, mark: window.mark || 0,
+    banner: !(document.querySelector('#update') || {hidden: true}).hidden,
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
 
@@ -151,18 +153,28 @@ if not CHROME:
 # cuenta aparte, en las comprobaciones: files + 1)
 files = sum(len(f) - ('sw.js' in f) + ('index.html' in f) for _, _, f in os.walk(DIST)) - 1
 work = tempfile.mkdtemp()
-profile, newer = os.path.join(work, 'perfil'), os.path.join(work, 'nueva')
-# la version nueva: la misma, con otro nombre de version en sw.js (basta para que el navegador la instale)
-shutil.copytree(DIST, newer)
-with open(os.path.join(newer, 'sw.js')) as f:
-    sw = f.read()
-build = sw.split("const BUILD = '", 1)[1].split("'", 1)[0]
-with open(os.path.join(newer, 'sw.js'), 'w') as f:
-    f.write(sw.replace(build, 'nueva'))
-# y de mas tarde, como en una publicacion de verdad: Chrome pregunta con If-Modified-Since (en segundos), y si se
-# acaba de empaquetar (la CI) las dos fechas pueden caer en el mismo segundo: 304, y la version nueva no se ve
-later = os.path.getmtime(os.path.join(DIST, 'sw.js')) + 60
-os.utime(os.path.join(newer, 'sw.js'), (later, later))
+profile = os.path.join(work, 'perfil')
+with open(os.path.join(DIST, 'sw.js')) as f:
+    build = f.read().split("const BUILD = '", 1)[1].split("'", 1)[0]
+
+
+# una version nueva: la misma, con otro nombre de version en sw.js (basta para que el navegador la instale), y de
+# mas tarde, como en una publicacion de verdad: Chrome pregunta con If-Modified-Since (en segundos), y si se acaba de
+# empaquetar (la CI) las dos fechas pueden caer en el mismo segundo: 304, y la version nueva no se ve
+def version(name, minutes):
+    d = os.path.join(work, name)
+    shutil.copytree(DIST, d)
+    sw = os.path.join(d, 'sw.js')
+    with open(sw) as f:
+        text = f.read()
+    with open(sw, 'w') as f:
+        f.write(text.replace(build, name))
+    later = os.path.getmtime(os.path.join(DIST, 'sw.js')) + 60 * minutes
+    os.utime(sw, (later, later))
+    return d
+
+
+newer, newest = version('nueva', 1), version('otra', 2)
 server = serve(DIST)
 log = open(os.path.join(work, 'chrome.log'), 'w+')
 chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={DBG}', f'--user-data-dir={profile}',
@@ -192,6 +204,10 @@ try:
     check(s['app'] == 'block', 'con red: la app arranca', s)
     check(installed(s),
           f'con red: el service worker guarda los {files + 1} ficheros', s)
+    # la primera vez el service worker toma el mando de la pagina (clients.claim): no es una version nueva
+    time.sleep(2)
+    s = evaluate(ws, STATE)
+    check(not s['banner'], 'con red: la primera vez no avisa de version nueva', s)
 
     server.terminate(); server.wait()
     ws.send('Page.reload', {})
@@ -214,15 +230,29 @@ try:
           if (w.state !== 'installing') { clearTimeout(t); ok(); } }); });
       return JSON.stringify({found: true, states: seen}); })()'''
     update = evaluate(ws, UPDATE)
-    s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2)
+    s = until(ws, STATE, lambda s: s['waiting'] and len(s['keys']) == 2 and s['banner'])
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
           'version nueva: se instala al lado y espera (la vieja tiene ventana)', dict(s, update=update))
+    check(s['banner'], 'version nueva: la pagina avisa', s)
     ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
     time.sleep(3)
     ws.send('Page.navigate', {'url': url})
     s = until(ws, STATE, lambda s: s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block')
     check(s['keys'] == ['fpv-pitscope-nueva'] and s['app'] == 'block' and not s['waiting'],
           'version nueva: al cerrar la vieja, toma el mando y borra su cache', s)
+    check(not s['banner'], 'version nueva: ya puesta, no avisa', s)
+
+    server.terminate(); server.wait()
+    server = serve(newest)
+    evaluate(ws, UPDATE)
+    s = until(ws, STATE, lambda s: s['waiting'] and s['banner'])
+    check(s['banner'], 'otra version: la pagina avisa', s)
+    # la marca se pierde al recargar: asi se ve que es otra pagina, no la misma con otro service worker
+    evaluate(ws, "window.mark = 1; document.querySelector('#update-now').click(); '{}'")
+    done = lambda s: s['keys'] == ['fpv-pitscope-otra'] and s['app'] == 'block' and s['controlled'] and not s['mark']
+    s = until(ws, STATE, done)
+    check(done(s) and not s['waiting'] and not s['banner'],
+          'otra version: el boton la pone ya y recarga; borra la cache vieja', s)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()

@@ -3,6 +3,7 @@
 // - Sirve primero lo guardado; lo de fuera (otros dominios) va a la red.
 // - Una version nueva se instala al lado y espera a que se cierren las ventanas de la vieja (sin skipWaiting): asi
 //   una pagina abierta nunca mezcla el .js de una version con el .wasm de otra. Al activarse borra las caches viejas.
+// - O antes, si una pagina lo pide (su boton "Update", index.html): toma el mando y las paginas abiertas se recargan.
 // scripts/package-web.sh pone BUILD (un resumen de los ficheros) y FILES.
 const BUILD = '__BUILD__';
 const FILES = __FILES__;
@@ -18,6 +19,10 @@ self.addEventListener('activate', (event) => {
       if (k.startsWith('fpv-pitscope-') && k !== CACHE) await caches.delete(k);
     await self.clients.claim();  // la primera vez, esta misma pagina ya queda guardada para la siguiente
   })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'update') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
