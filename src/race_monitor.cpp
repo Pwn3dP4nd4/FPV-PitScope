@@ -235,6 +235,69 @@ int present(const std::vector<advisor::Candidate> &pinned, const std::vector<adv
     return static_cast<int>(std::count(got.begin(), got.end(), true));
 }
 
+void AutoRun::arm() {
+    if (phase_ != Phase::Idle) return;
+    phase_ = Phase::Armed;
+    present_ = 0;
+}
+
+void AutoRun::disarm() {
+    if (phase_ != Phase::Armed) return;
+    phase_ = Phase::Idle;
+    present_ = 0;
+}
+
+void AutoRun::start(double t) {
+    phase_ = Phase::Running;
+    present_ = 0;
+    run_ = Run{};
+    run_.lastPresentT = t;
+}
+
+void AutoRun::stop() { phase_ = Phase::Idle; }
+
+void AutoRun::pinsChanged() { run_.pinLastT.clear(); }
+
+bool AutoRun::waiting(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now,
+                      int want) {
+    if (phase_ != Phase::Armed || pinned.empty()) return false;
+    present_ = race::present(pinned, now);
+    return present_ >= want;
+}
+
+AutoRun::Flight AutoRun::flying(const std::vector<advisor::Candidate> &pinned,
+                                const std::vector<advisor::Signal> &now, double t, bool autoStop) {
+    Flight out;
+    if (phase_ != Phase::Running) return out;
+    const size_t n = pinned.size();
+    if (run_.pinLastT.size() != n) run_.pinLastT.assign(n, -1);
+    std::vector<int> here;
+    for (size_t i = 0; i < n; i++)
+        if (race::present({pinned[i]}, now) > 0) {
+            here.push_back(static_cast<int>(i));
+            run_.pinLastT[i] = t;
+        }
+    if (race::present(pinned, now) == 0) {
+        // solo si ya ha salido alguno: recien empezada a mano puede que aun no haya despegado nadie
+        out.stop = autoStop && run_.seenAny && t - run_.lastPresentT >= kLandedS;
+        return out;
+    }
+    run_.lastPresentT = t;
+    run_.seenAny = true;
+    // los demas ya han aterrizado (vistos en esta carrera y no desde hace kLandedS) y quedan solo unos pocos
+    size_t landed = 0;
+    for (size_t i = 0; i < n; i++)
+        if (std::find(here.begin(), here.end(), static_cast<int>(i)) == here.end() && run_.pinLastT[i] >= 0 &&
+            t - run_.pinLastT[i] >= kLandedS)
+            landed++;
+    if (autoStop && !run_.lingerWarned && !here.empty() && landed > 0 && here.size() + landed == n &&
+        here.size() < n) {
+        run_.lingerWarned = true;
+        out.lingering = here;
+    }
+    return out;
+}
+
 std::vector<std::vector<int>> already_on(const std::vector<advisor::Pick> &picks,
                                          const std::vector<advisor::Signal> &mine) {
     std::vector<std::vector<int>> on(picks.size());

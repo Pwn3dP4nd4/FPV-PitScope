@@ -601,6 +601,51 @@ int main() {
         check(race::present(kRace, two) == 2, "present: otro sistema o lejos de los fijados no cuenta");
     }
     {
+        // inicio y fin automaticos (race::AutoRun): esperar a los pilotos, empezar, y parar cuando ya no queda ninguno
+        using advisor::Signal;
+        using Phase = race::AutoRun::Phase;
+        // en el aire, los pilotos de estos fijados (por su indice en kRace), cada uno en su canal
+        const auto on = [](std::initializer_list<int> pins) {
+            std::vector<Signal> s;
+            for (int i : pins) s.push_back(Signal{kRace[size_t(i)].mhz, 0, VideoSystem::Analog, "", 20});
+            return s;
+        };
+        race::AutoRun a;
+        check(a.phase() == Phase::Idle, "auto: sin carrera al principio");
+        a.arm();
+        check(a.phase() == Phase::Armed, "auto: armada, espera a los pilotos");
+        check(!a.waiting(kRace, on({0}), 2) && a.present() == 1, "auto: uno de dos en el aire, sigue esperando (1)");
+        check(a.waiting(kRace, on({0, 2}), 2) && a.present() == 2, "auto: los dos en el aire, hay que empezar");
+        a.disarm();
+        check(a.phase() == Phase::Idle && a.present() == 0, "auto: desarmada, sin carrera y sin contar a nadie");
+        a.start(100);
+        a.arm();
+        check(a.phase() == Phase::Running, "auto: en marcha, armar no hace nada");
+        const std::vector<Candidate> two{kRace[0], kRace[1]};
+        // en marcha, con R1 y R3 fijados. Nadie despega -> no para sola (recien empezada a mano)
+        check(!a.flying(two, {}, 300, true).stop, "auto: sin haber visto a nadie, no para sola");
+        check(!a.flying(two, on({0, 1}), 310, true).stop, "auto: con pilotos en el aire, sigue");
+        // R3 aterriza a los 310 y R1 sigue: a los 60 s se avisa una vez de que solo queda R1 (no para sola)
+        check(a.flying(two, on({0}), 369, true).lingering.empty(), "auto: aun no hace 60 s que aterrizo R3");
+        const auto lingering = a.flying(two, on({0}), 370, true).lingering;
+        check(lingering == std::vector<int>{0}, "auto: los demas aterrizados y R1 en el aire: se avisa de R1");
+        check(a.flying(two, on({0}), 380, true).lingering.empty(), "auto: el aviso, una vez");
+        // R1 tambien aterriza a los 380: para sola a los 60 s, y no antes; sin parar sola, nunca
+        check(!a.flying(two, {}, 439, true).stop, "auto: 59 s sin nadie, sigue");
+        check(!a.flying(two, {}, 440, false).stop, "auto: sin parar sola, sigue");
+        check(a.flying(two, {}, 440, true).stop, "auto: 60 s sin nadie, para sola");
+        a.stop();
+        check(a.phase() == Phase::Idle, "auto: parada");
+        // otra carrera: lo de la anterior no cuenta
+        a.start(1000);
+        check(!a.flying(two, {}, 2000, true).stop, "auto: otra carrera, sin haber visto a nadie en ella: sigue");
+        // otros fijados: lo de cada uno vuelve a empezar (R3 visto antes del cambio no cuenta como aterrizado)
+        a.flying(two, on({0, 1}), 2000, true);
+        a.pinsChanged();
+        check(a.flying(two, on({0}), 2100, true).lingering.empty(),
+              "auto: otros fijados, el aterrizado de antes no cuenta");
+    }
+    {
         // una mejora por debajo de kMoveMinGainDb no da cambio de canal. Un intruso encima de R1 en 2 de 16
         // barridos: penalizacion ~ 20 * 2/16 = 2.5 dB
         race::Monitor m;

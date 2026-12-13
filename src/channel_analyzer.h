@@ -267,12 +267,7 @@ private:
     void setArmed(bool on);
     void checkArmed(const std::vector<advisor::Signal> &now);
     void checkLanded(const std::vector<advisor::Signal> &now);  // fin automatico: ya no queda ningun piloto
-    QVector<double> pinLastT_;    // por fijado (como pinned_): surveyT_ de la ultima vez que se le vio en carrera
-    bool lingerWarned_ = false;   // ya se ha avisado de que una senal sola impide el fin automatico
-    bool armed_ = false;
-    int armPresent_ = 0;          // pilotos en su canal en el ultimo barrido (mientras esta armado)
-    double lastPresentT_ = 0;     // surveyT_ de la ultima vez que se vio a alguno en carrera
-    bool raceSeenAny_ = false;    // en esta carrera se ha visto ya a alguno (si no, no se para sola)
+    race::AutoRun auto_;  // sin carrera, armada o en marcha, y cuando parar sola (src/race_monitor.h)
     QSpinBox *armCount_ = nullptr;  // 1..fijados; el maximo se muestra "todos"
     int armWanted_ = 0;             // los pilotos que se eligio esperar (0 = todos, aunque cambie el numero de fijados)
     int armWant() const;            // pilotos que hacen falta para empezar
@@ -310,7 +305,6 @@ private:
 
     QVector<Pin> pinned_;
     race::Monitor race_;
-    bool raceOn_ = false;
     std::vector<race::Move> moves_;  // los cambios para la carrera siguiente (columna Recomendacion, boton Apply)
     // lo ultimo escrito en el log (recomendacion y estado de cada canal en carrera): solo se escribe al cambiar
     QString adviceLogKey_;

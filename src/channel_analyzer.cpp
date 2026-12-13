@@ -70,9 +70,6 @@ constexpr int kOnAirS = 60;
 // pero los pilotos solo se vuelven a medir cada ~14 s (medido): con "solo los de este barrido" su propia portadora
 // contaba como interferencia de su canal (30-40 dB) y como corte en 3 de cada 4 barridos
 constexpr int kRaceHoldS = 30;
-// Fin automatico de la carrera: ningun piloto en su canal fijado durante esto (s, contados desde que dejan de estar
-// en lo que se pasa al seguimiento, que ya los guarda kRaceHoldS: en total ~1,5 min sin verlos)
-constexpr int kLandedS = 60;
 constexpr int kSideWidth = 220;  // el panel de ajustes, a la izquierda (en compacto, a todo el ancho: setCompact)
 
 QString pilotMhz(const Pilot &p) { return QString::number(p.freqMHz, 'f', 0); }
@@ -933,7 +930,7 @@ void ChannelAnalyzer::addPilotsPanel(QVBoxLayout *side) {
 // recomendacion. Solo vuelven a empezar ellos; lo de los analogicos sigue
 void ChannelAnalyzer::narrowChanged(bool on) {
     appSettings().setValue("analyzer/narrow", on);
-    if (raceOn_) {
+    if (auto_.running()) {
         moves_.clear();
         const auto pins = pinnedCandidates();
         const auto &hs = race_.health();
@@ -1177,8 +1174,8 @@ QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
 
 // parar lo que este en marcha (la carrera, o la espera); si no, empezar como diga el desplegable
 void ChannelAnalyzer::raceButtonClicked() {
-    if (raceOn_) setRace(false);
-    else if (armed_) setArmed(false);
+    if (auto_.running()) setRace(false);
+    else if (auto_.armed()) setArmed(false);
     else if (startWhenUp_->isChecked()) setArmed(true);
     else setRace(true);
 }
@@ -1647,11 +1644,11 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
                                         .arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0)
                                         .arg((d.sweeps - 1) % memory_->currentData().toInt() + 1)
                                         .arg(memory_->currentData().toInt()).arg(d.sweeps));
-    const bool wasArmed = armed_, wasRace = raceOn_;
-    if (armed_ && !raceOn_) checkArmed(raceSignals());
+    const bool wasArmed = auto_.armed(), wasRace = auto_.running();
+    if (auto_.armed()) checkArmed(raceSignals());
     // empezada ahora (auto-inicio): este barrido ya cuenta
-    const bool raceSweep = raceOn_ && (newSweep || !wasRace);
-    if (raceOn_) {
+    const bool raceSweep = auto_.running() && (newSweep || !wasRace);
+    if (auto_.running()) {
         const std::vector<advisor::Signal> air = raceSignals();
         keepShots(d.shots);
         if (raceSweep) {
@@ -1668,12 +1665,12 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     }
     // la recomendacion, con un barrido nuevo o si cambia lo que hay en el aire; si no, solo la grafica (el espectro
     // a medio barrido)
-    if (newSweep || raceSweep || airKey() != airKey_ || wasRace != raceOn_) {
+    if (newSweep || raceSweep || airKey() != airKey_ || wasRace != auto_.running()) {
         recompute();
         updateRace();
     } else {
         view_->setData(last_, advice_, lo, hi, mineForView());
-        if (armed_ || wasArmed) updateRace();  // "esperando a los pilotos: x de y"
+        if (auto_.armed() || wasArmed) updateRace();  // "esperando a los pilotos: x de y"
     }
 }
 
@@ -2066,11 +2063,11 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
     pinned_ = pins;
     savePins();
     moves_.clear();
-    pinLastT_.clear();  // otros fijados: lo de cada uno vuelve a empezar
+    auto_.pinsChanged();  // otros fijados: lo de cada uno vuelve a empezar
     noBetter_.clear();
     // cambio a mano: el seguimiento vuelve a empezar (sin fijados, se apaga); parado, lo de la ultima carrera ya
     // no casa con los fijados
-    if (raceOn_ && !pinned_.isEmpty()) {
+    if (auto_.running() && !pinned_.isEmpty()) {
         // otros pilotos: lo de hasta ahora se cierra con su resumen y sigue como otra carrera
         addSummary();
         history_->raceEnded();
@@ -2079,7 +2076,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
         updateShots();
         addEvent(Ev::Start, QString(), tr("Pinned channels changed by hand"),
                  tr("Tracking starts again with %1.").arg(pinsText()));
-    } else if (raceOn_) setRace(false, tr("No pinned channels left"));
+    } else if (auto_.running()) setRace(false, tr("No pinned channels left"));
     else race_.start({});
     if (pinned_.isEmpty()) setArmed(false);
     updateAir();
@@ -2105,8 +2102,9 @@ bool ChannelAnalyzer::pinnedMine(const Pilot &p) const { return onPinned(pinnedC
 
 void ChannelAnalyzer::setRace(bool on, const QString &why) {
     on = on && session_.running() && !pinned_.isEmpty();
-    if (on != raceOn_) {
-        raceOn_ = on;
+    if (on != auto_.running()) {
+        if (on) auto_.start(surveyT_);  // empezada (a mano o sola): ya no se espera a nadie
+        else auto_.stop();
         pendingShots_.clear();
         moves_.clear();
         raceLogKeys_.clear();
@@ -2114,13 +2112,8 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
         const QString pins = pinsText();
         const QString how = why.isEmpty() ? tr("By hand") : why;
         if (on) {
-            armed_ = false;  // empezada (a mano o sola): ya no se espera a nadie
             race_.start(pinnedCandidates());  // apagado: lo apuntado se queda a la vista
             beginRaceRec();
-            raceSeenAny_ = false;
-            lastPresentT_ = surveyT_;
-            pinLastT_.clear();
-            lingerWarned_ = false;
             KP_LOGI("carrera: seguimiento en marcha (%s; fijados: %s)", qUtf8Printable(how),
                     qUtf8Printable(pins));
             addEvent(Ev::Start, QString(), tr("Race started"),
@@ -2144,7 +2137,7 @@ void ChannelAnalyzer::updateShots() {
     // solo los pilotos analogicos fijados, cada uno en su canal (a menos de race::kMatchMhz, como el seguimiento):
     // solo sus pasos alargan la captura y solo ellos se decodifican otra vez
     QVector<QPair<double, double>> bands;
-    if (raceOn_)
+    if (auto_.running())
         for (const auto &h : race_.health())
             if (!h.ch.hdzero) bands.push_back({h.ch.mhz - race::kMatchMhz, h.ch.mhz + race::kMatchMhz});
     link_->setShots(bands);
@@ -2156,16 +2149,16 @@ void ChannelAnalyzer::updateRaceControls() {
     // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
     const bool whenUp = startWhenUp_->isChecked();
     const bool canStart = session_.running() || (whenUp && session_.adapterOpen() && haveChannels());
-    raceBtn_->setEnabled(raceOn_ || armed_ || (!pinned_.isEmpty() && canStart));
-    raceBtn_->setAction(raceOn_ || armed_ ? ActionButton::Action::Stop : ActionButton::Action::Start);
+    raceBtn_->setEnabled(auto_.running() || auto_.armed() || (!pinned_.isEmpty() && canStart));
+    raceBtn_->setAction(auto_.running() || auto_.armed() ? ActionButton::Action::Stop : ActionButton::Action::Start);
     const QString now = tr("Start race"), up = tr("Start when the pilots are up"), wait = tr("Stop waiting"),
                   stop = tr("Stop race");
     raceBtn_->reserveWidthFor({now, up, wait, stop});
-    raceBtn_->setText(raceOn_ ? stop : armed_ ? wait : whenUp ? up : now);
+    raceBtn_->setText(auto_.running() ? stop : auto_.armed() ? wait : whenUp ? up : now);
     raceBtn_->setToolTip((whenUp ? startWhenUp_ : startNow_)->toolTip());
     // como empieza no cambia a media carrera ni esperando; parar sola, si
-    startNow_->setEnabled(!raceOn_ && !armed_);
-    startWhenUp_->setEnabled(!raceOn_ && !armed_);
+    startNow_->setEnabled(!auto_.running() && !auto_.armed());
+    startWhenUp_->setEnabled(!auto_.running() && !auto_.armed());
     armLbl_->setVisible(whenUp);
     armCount_->setVisible(whenUp);
     {
@@ -2198,14 +2191,14 @@ std::vector<advisor::Signal> ChannelAnalyzer::raceSignals() const {
 // ---- auto-inicio y fin automatico --------------------------------------------------------------------------
 
 void ChannelAnalyzer::setArmed(bool on) {
-    on = on && !pinned_.isEmpty() && !raceOn_;
+    on = on && !pinned_.isEmpty() && !auto_.running();
     if (on && !session_.running()) {
         if (session_.adapterOpen() && haveChannels()) toggle();  // arranca el analisis: sin barridos no se ve a nadie
         on = session_.running();
     }
-    if (on != armed_) {
-        armed_ = on;
-        armPresent_ = 0;
+    if (on != auto_.armed()) {
+        if (on) auto_.arm();
+        else auto_.disarm();
         const int n = static_cast<int>(pinned_.size());
         const int want = armWant();
         if (on) KP_LOGI("carrera: esperando a %d de %d piloto(s) para empezar", want, n);
@@ -2221,55 +2214,27 @@ int ChannelAnalyzer::armWant() const {
 }
 
 void ChannelAnalyzer::checkArmed(const std::vector<advisor::Signal> &now) {
-    const int n = static_cast<int>(pinned_.size());
-    if (!armed_ || n == 0) return;
-    const int want = armWant();
-    armPresent_ = race::present(pinnedCandidates(), now);
-    if (armPresent_ >= want)
-        setRace(true, tr("Started by itself: %1 of %2 pilot(s) on their channels").arg(armPresent_).arg(n));
+    if (auto_.waiting(pinnedCandidates(), now, armWant()))
+        setRace(true, tr("Started by itself: %1 of %2 pilot(s) on their channels")
+                          .arg(auto_.present())
+                          .arg(pinned_.size()));
 }
 
 void ChannelAnalyzer::checkLanded(const std::vector<advisor::Signal> &now) {
     const std::vector<advisor::Candidate> pinned = pinnedCandidates();
-    // por fijado, cuando se le vio por ultima vez (para avisar si uno solo impide el fin automatico)
-    const int n = static_cast<int>(pinned.size());
-    if (pinLastT_.size() != n) pinLastT_ = QVector<double>(n, -1);
-    QVector<bool> here(n, false);
-    for (int i = 0; i < n; i++)
-        if (race::present({pinned[i]}, now) > 0) {
-            here[i] = true;
-            pinLastT_[i] = surveyT_;
-        }
-    if (race::present(pinned, now) > 0) {
-        lastPresentT_ = surveyT_;
-        raceSeenAny_ = true;
-        // Cualquier senal del mismo sistema a menos de race::kMatchMhz de un fijado cuenta como su piloto: un VTX
-        // ajeno (o encendido en la mesa) junto a un canal fijado impide que pare sola. Si los demas ya han
-        // aterrizado (vistos en esta carrera y no desde hace kLandedS) y quedan solo unos pocos, se avisa una vez.
+    const race::AutoRun::Flight f = auto_.flying(pinned, now, surveyT_, autoStop_->isChecked());
+    if (!f.lingering.empty()) {
+        // los demas han aterrizado y estos siguen: no parara sola mientras sigan (puede ser un VTX ajeno)
         QStringList still;
-        int landed = 0, stillIdx = -1;
-        for (int i = 0; i < n; i++) {
-            if (here[i]) {
-                still << chName(pinned[i]);
-                stillIdx = i;
-            }
-            else if (pinLastT_[i] >= 0 && surveyT_ - pinLastT_[i] >= kLandedS) landed++;
-        }
-        if (autoStop_->isChecked() && !lingerWarned_ && !still.isEmpty() && landed > 0 &&
-            still.size() + landed == n && still.size() < n) {
-            lingerWarned_ = true;
-            const QString l = still.join(QStringLiteral(", "));
-            KP_LOGI("carrera: solo queda en el aire %s; no para sola mientras siga", qUtf8Printable(l));
-            addEvent(Ev::Warn, l, tr("Still on the air: the race will not stop by itself"),
-                     tr("The other pilots are no longer seen. If this is not one of your pilots (someone else's VTX "
-                        "near its channel), stop the race by hand."),
-                     still.size() == 1 ? stillIdx : -1);
-        }
-        return;
+        for (int i : f.lingering) still << chName(pinned[size_t(i)]);
+        const QString l = still.join(QStringLiteral(", "));
+        KP_LOGI("carrera: solo queda en el aire %s; no para sola mientras siga", qUtf8Printable(l));
+        addEvent(Ev::Warn, l, tr("Still on the air: the race will not stop by itself"),
+                 tr("The other pilots are no longer seen. If this is not one of your pilots (someone else's VTX "
+                    "near its channel), stop the race by hand."),
+                 still.size() == 1 ? f.lingering.front() : -1);
     }
-    // solo si ya ha salido alguno: recien empezada a mano puede que aun no haya despegado nadie
-    if (autoStop_->isChecked() && raceSeenAny_ && surveyT_ - lastPresentT_ >= kLandedS)
-        setRace(false, tr("Stopped by itself: no pilot on the air for over a minute"));
+    if (f.stop) setRace(false, tr("Stopped by itself: no pilot on the air for over a minute"));
 }
 
 // ---- historial (src/race_history.h) --------------------------------------------------------------------------
@@ -2338,7 +2303,7 @@ QWidget *ChannelAnalyzer::buildHistoryPage() {
     history_->setObjectName(QStringLiteral("history"));
     connect(history_, &RaceHistory::eventsChanged, this, &ChannelAnalyzer::updateHistoryTab);
     connect(history_, &RaceHistory::clearRequested, this, [this] {
-        history_->clear(raceOn_);
+        history_->clear(auto_.running());
         evidence_.forgetImages();  // sus imagenes se han ido: la siguiente de un empeoramiento abierto vuelve a valer
     });
     connect(history_, &RaceHistory::windowToggled, this,
@@ -2435,7 +2400,7 @@ void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, 
         noBetter = true;
         tip = 5.0 * h.intruders > h.sweeps ? tr("Someone else is transmitting on top of it.")
                                            : tr("Interference or WiFi on its channel.");
-        if (raceOn_) {
+        if (auto_.running()) {
             rec = tr("Channel problem");
             col = red;
         } else {
@@ -2461,7 +2426,7 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
     const race::ChannelHealth &h = race_.health()[i];
     const QString key = chName(h.ch) + QLatin1Char('|') + rec;
     while (raceLogKeys_.size() <= i) raceLogKeys_ << QString();
-    if (!raceOn_ || race_.sweeps() < race::kMinSweeps) return;
+    if (!auto_.running() || race_.sweeps() < race::kMinSweeps) return;
     const bool changed = !rec.isEmpty() && raceLogKeys_[i] != key;
     raceLogKeys_[i] = key;
     if (!changed) return;
@@ -2482,14 +2447,14 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
 QString ChannelAnalyzer::raceStateText() const {
     const int n = static_cast<int>(race_.health().size()), sw = race_.sweeps();
     if (pinned_.isEmpty()) return tr("Pin the channels you have given to the pilots first (Recommendation tab).");
-    if (armed_)
+    if (auto_.armed())
         return tr("Waiting for the pilots: %1 of %2 on their pinned channels. Tracking starts by itself.")
-            .arg(armPresent_).arg(armWant());
-    if (!raceOn_ && sw > 0) return tr("Tracking stopped after %n sweep(s).", nullptr, sw);
-    if (!raceOn_ && startWhenUp_->isChecked())
+            .arg(auto_.present()).arg(armWant());
+    if (!auto_.running() && sw > 0) return tr("Tracking stopped after %n sweep(s).", nullptr, sw);
+    if (!auto_.running() && startWhenUp_->isChecked())
         return tr("Press the button before the start: tracking starts by itself when %n pilot(s) are on their "
                   "pinned channels.", nullptr, armWant());
-    if (!raceOn_)
+    if (!auto_.running())
         return session_.running() ? tr("Press Start race when the race starts.")
                                   : tr("Start the analysis, then press Start race when the race starts.");
     if (sw < race::kMinSweeps) return tr("Learning the channels: sweep %1 of %2...").arg(sw).arg(race::kMinSweeps);
@@ -2545,7 +2510,7 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     // lo que hay que hacer, solo en la ayuda de la tabla (en vivo); al Historial y al informe no les sirve
     const bool move = std::any_of(moves_.begin(), moves_.end(), [i](const race::Move &m) { return m.from == i; });
     if (move) tip += QLatin1Char(' ') + tr("Tell the pilot, then Apply (right-click: only this one).");
-    if (raceOn_ && noBetter)
+    if (auto_.running() && noBetter)
         tip += QLatin1Char(' ') + tr("Which channel to change it to comes when the race stops, for the next one.");
     if (!tip.isEmpty()) it->setToolTip(7, tip);
     if (col.isValid()) it->setForeground(7, col);
@@ -2568,7 +2533,7 @@ QString ChannelAnalyzer::raceAdviceText(bool allOk) const {
             l << QStringLiteral("<b>%1</b> → <b>%2</b>").arg(chName(race_.health()[m.from].ch), chName(m.to));
         return tr("For the next race: %1. Tell the pilots, then Apply.").arg(l.join(QStringLiteral(", ")));
     }
-    if (!raceOn_ && race_.sweeps() >= race::kMinSweeps && race_.worst() >= 0 && allOk)
+    if (!auto_.running() && race_.sweeps() >= race::kMinSweeps && race_.worst() >= 0 && allOk)
         return tr("No change needed for the next race: no pilot would clearly do better on another free channel.");
     return QString();
 }
@@ -2585,9 +2550,9 @@ void ChannelAnalyzer::updateRace() {
     for (int c = 0; c < 7; c++) raceTable_->resizeColumnToContents(c);
     raceState_->setText(raceStateText());
     // lo que pasa, en el color del texto; lo que hay que hacer, como ayuda (secundario)
-    raceState_->setForegroundRole(raceOn_ || armed_ ? QPalette::WindowText : QPalette::PlaceholderText);
+    raceState_->setForegroundRole(auto_.running() || auto_.armed() ? QPalette::WindowText : QPalette::PlaceholderText);
     raceAdvice_->setText(raceAdviceText(allOk));
-    if (raceOn_) {
+    if (auto_.running()) {
         history_->syncHealth(race_.health());
         if (historyShown()) history_->refreshPilots();  // su video, en vivo
     }
@@ -2598,7 +2563,7 @@ void ChannelAnalyzer::updateRace() {
 
 std::vector<race::Move> ChannelAnalyzer::stillValid(const std::vector<race::Move> &moves) const {
     std::vector<race::Move> out;
-    if (raceOn_) return out;  // solo parada la carrera: son para la siguiente
+    if (auto_.running()) return out;  // solo parada la carrera: son para la siguiente
     for (const auto &m : moves)
         for (const auto &cur : moves_)
             if (cur.from == m.from && cur.to.name == m.to.name && cur.to.hdzero == m.to.hdzero) {
