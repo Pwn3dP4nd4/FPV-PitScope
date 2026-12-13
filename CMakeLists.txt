@@ -215,9 +215,9 @@ else()
 endif()
 if(EMSCRIPTEN)
   # qt_add_executable: con las opciones de enlace de Qt wasm (embind, la pagina .html y qtloader.js)
-  qt_add_executable(FPV-PitScope src/main.cpp ${KP_WIFI_SRC} ${KP_GUI_SRC})
+  qt_add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
 else()
-  add_executable(FPV-PitScope src/main.cpp ${KP_WIFI_SRC} ${KP_GUI_SRC})
+  add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
@@ -494,6 +494,12 @@ target_compile_options(wifi_names_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(wifi_names_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
+
+# Una sola copia de la app abierta: cmake --build <dir> --target instance_lock_test
+add_executable(instance_lock_test EXCLUDE_FROM_ALL test/instance_lock_test.cpp src/instance_lock.cpp
+               src/instance_lock.h)
+target_include_directories(instance_lock_test PRIVATE src)
+target_link_libraries(instance_lock_test PRIVATE Qt6::Core)
 
 # Lectura del estado de la radio (status_json) para la GUI: cmake --build <dir> --target radio_status_test
 add_executable(radio_status_test EXCLUDE_FROM_ALL test/radio_status_test.cpp src/radio_status.cpp src/radio_status.h

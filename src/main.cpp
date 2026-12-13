@@ -1,4 +1,5 @@
 #include "app_name.h"
+#include "instance_lock.h"
 #include "main_window.h"
 #include "stub_backend.h"
 #ifdef KP_WITH_C5
@@ -18,6 +19,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QIcon>
+#include <QMessageBox>
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
@@ -227,6 +229,20 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     tuneWindows();
 #endif
+
+    // Una sola copia: otra no puede abrir el adaptador ni el ESP32-C5 (los tiene la primera) y solo dejaba avisos en
+    // el log. Se dice, y esta se cierra antes de tocar nada
+    InstanceLock instance(appLockPath());
+    if (!instance.acquired()) {
+        KP_LOGW("ya hay otra copia abierta (pid %lld): esta se cierra", static_cast<long long>(instance.ownerPid()));
+        QMessageBox::information(nullptr, QString::fromLatin1(kAppName),
+                                 QCoreApplication::translate("main", "%1 is already open. Use the window that is "
+                                                                     "already open: it has the adapter and the "
+                                                                     "ESP32-C5.")
+                                     .arg(QString::fromLatin1(kAppName)));
+        closeLog();
+        return 0;
+    }
 
     Backend *backend = createBackend(opt);
     QThread *thread = startThread(backend, "backend");
