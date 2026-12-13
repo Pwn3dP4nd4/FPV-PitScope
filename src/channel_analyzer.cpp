@@ -1662,8 +1662,6 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
         recompute();
         updateRace();
     } else {
-        double lo, hi;
-        range(lo, hi);
         view_->setData(last_, advice_, lo, hi, mineForView());
         if (armed_ || wasArmed) updateRace();  // "esperando a los pilotos: x de y"
     }
