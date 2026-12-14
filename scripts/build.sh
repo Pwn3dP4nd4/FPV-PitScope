@@ -7,7 +7,8 @@
 #   scripts/build.sh --demo     solo GUI + backend simulado (sin binutils MIPS ni libusb)
 #   scripts/build.sh --deps     instalar antes las dependencias del sistema (apt / pacman)
 #   scripts/build.sh --sanitize solo Linux: con AddressSanitizer, UBSan y las comprobaciones de libstdc++, en
-#                               build/asan (luego: scripts/run-tests.sh build/asan). El gcc de MSYS2 no trae ASan
+#                               build/asan (luego: scripts/run-tests.sh build/asan, con las opciones del job
+#                               sanitizers de .github/workflows/build.yml). El gcc de MSYS2 no trae ASan
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
