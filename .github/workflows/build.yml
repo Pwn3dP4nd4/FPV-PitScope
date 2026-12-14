@@ -57,8 +57,10 @@ jobs:
           path: dist/FPV-PitScope-linux
 
   # Las mismas pruebas con AddressSanitizer y UBSan: un error de memoria para la prueba en el acto. Antes, un
-  # use-after-free en c5_sweep_test (ee21ee3) solo rompia en Windows y por suerte
+  # use-after-free en c5_sweep_test (ee21ee3) solo rompia en Windows y por suerte. Solo en las PR, los lunes y a
+  # mano: tarda ~20 min (medido: digital_scan_test, 10 min con ASan), demasiado para cada push
   sanitizers:
+    if: contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-24.04
     env:
       ASAN_OPTIONS: abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1
