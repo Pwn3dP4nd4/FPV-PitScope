@@ -16,7 +16,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/icons"
 cp "$BUILD"/FPV-PitScope.js "$BUILD"/FPV-PitScope.wasm "$BUILD"/qtloader.js "$OUT/"
 cp "$ROOT"/web/index.html "$ROOT"/web/manifest.webmanifest "$OUT/"
-cp "$ROOT"/assets/icons/app-{64,256,512}.png "$OUT/icons/"
+cp "$ROOT"/assets/icons/app-{64,256,512,maskable-512}.png "$OUT/icons/"
 
 # El instalador del firmware del C5 (web/c5-firmware): su pagina, esptool-js y la release fijada en
 # scripts/c5-firmware.env, bajada una vez a build/c5-firmware/<etiqueta> y comprobada (su SHA256SUMS con el hash fijado,
