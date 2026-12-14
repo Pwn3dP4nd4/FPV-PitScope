@@ -100,6 +100,14 @@ public:
   // Survey: sweeps in the sliding average (src/radio/survey.h); applies at once, data kept
   void set_survey_memory(int sweeps);
   std::vector<SurveyBin> survey_spectrum(int *sweeps = nullptr);
+  // Survey: is the receiver overloaded? floor_db: SurveyGrid::floor_db over the steps at the survey's gain (0 = not
+  // known yet); clipping_mhz: centres of the steps measured with less gain because a strong signal close by clips
+  // the ADC (weak signals there may not show)
+  struct SurveyHealth {
+    double floor_db = 0;
+    std::vector<double> clipping_mhz;
+  };
+  SurveyHealth survey_health() const;
   // Survey: also keep a picture of the analog pilots inside these bands (MHz, lo..hi: the pinned channels of a race)
   // each time their video is checked (survey_shots). Empty (the default): none. Only those steps capture longer
   // (kShotCapture) and only those pilots are decoded a second time, for the picture. Takes effect on the next check.

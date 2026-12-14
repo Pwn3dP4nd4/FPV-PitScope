@@ -21,6 +21,7 @@
 #include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
+#include "saturation.h"
 #include "survey_link.h"
 #include "survey_session.h"
 
@@ -216,6 +217,7 @@ private:
     void showAnswer(const Answer &a);
     // "149 (Casa)", "157-161": los canales de cada red, con su nombre si la tarjeta del equipo la ve
     QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) const;
+    QStringList saturationNotes(std::optional<double> rise) const;  // el receptor saturado (src/saturation.h)
     WifiScanner *wifiScan_ = nullptr;
     void logAdvice(const advisor::Advice &a, const QStringList &moving);  // al log, solo si cambia
     QString bands() const;
@@ -381,6 +383,7 @@ private:
     Collapsible *settings_ = nullptr;  // side_, plegable en compacto (en un movil); a lo ancho, siempre abierto
     QTreeWidget *table_ = nullptr;
     SurveyData last_;
+    saturation::FloorWatch floor_;  // el suelo de este analisis (src/saturation.h)
     // por barrido, no por actualizacion: el backend manda el espectro cada segundo y un barrido tarda ~3 s. El
     // seguimiento de carrera, la memoria WiFi y la recomendacion solo avanzan con un barrido nuevo (o, la
     // recomendacion, si cambian los pilotos en el aire); en medio solo se repinta la grafica
