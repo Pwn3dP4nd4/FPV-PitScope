@@ -549,6 +549,11 @@ add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src
 target_include_directories(theme_test PRIVATE src)
 target_link_libraries(theme_test PRIVATE Qt6::Widgets)
 
+# Icono maskable de la version web (Android): --target web_icon_test
+add_executable(web_icon_test EXCLUDE_FROM_ALL test/web_icon_test.cpp)
+target_compile_definitions(web_icon_test PRIVATE KP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(web_icon_test PRIVATE Qt6::Gui)
+
 # Tarjeta de un piloto en la lista de la ventana principal (textos, nivel de SNR): --target pilot_card_test
 add_executable(pilot_card_test EXCLUDE_FROM_ALL test/pilot_card_test.cpp src/pilot_card.cpp src/pilot_card.h
                src/status_text.cpp src/status_text.h src/channel_names.cpp src/backend.h)
