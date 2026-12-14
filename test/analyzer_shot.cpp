@@ -1,8 +1,9 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
+//   [--hold]
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
-// con su boton; --waterfall-legend: la de la cascada.
+// con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
@@ -41,6 +42,7 @@ int main(int argc, char **argv) {
     double cursor = -1;  // --cursor F
     QStringList span;    // --span F0,F1
     bool wifiNames = false;
+    bool hold = false;  // --hold
     theme::Theme look = theme::Theme::System;
     QTranslator tr;
     for (int i = 1; i < argc; i++) {
@@ -58,6 +60,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--race-menu")) raceMenu = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
+        else if (a == QLatin1String("--hold")) hold = true;
         else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
         else if (a == QLatin1String("--span") && i + 1 < argc) span = QString::fromLocal8Bit(argv[++i]).split(',');
@@ -110,6 +113,7 @@ int main(int argc, char **argv) {
             drive::start(w);
             if (race) drive::setRace(w, true);
         }
+        if (hold) drive::find<QToolButton>(&w, "peakHold")->click();
     });
     // cuando ya se ven los pilotos (empezar borra los marcados)
     if (!mine.isEmpty()) QTimer::singleShot(2000, &w, [&] { drive::setMine(w, mine); });

@@ -648,6 +648,41 @@ int main(int argc, char **argv) {
               "cursor: MHz, canales cerca y dB medios y de pico");
         check(SpectrumView::cursorText(5990, cells) == QStringList{QStringLiteral("5990 MHz")},
               "cursor: sin canal cerca ni medida, solo los MHz");
+        const QStringList held = SpectrumView::cursorText(5805.7, cells, 31.6f);
+        check(held.size() == 2 && held[1] == QStringLiteral("avg 12 dB · peak 20 dB · max 32 dB"),
+              "cursor: con retencion de picos, tambien el maximo visto");
+    }
+    {
+        // retencion de picos (boton Max hold): lo mas alto visto en cada MHz se queda aunque ya no este
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        auto *hold = drive::find<QToolButton>(&w, "peakHold");
+        check(hold->isCheckable() && !hold->isChecked(), "max hold: un boton, apagado al principio");
+        // arriba de la grafica (por encima de 20 dB): un piloto de 25 dB se ve; el espectro llano, no
+        const auto upper = [v] {
+            v->grab();
+            const QImage img = v->grab().toImage();
+            return img.copy(0, 0, img.width(), img.height() / 2);
+        };
+        drive::start(w);
+        hold->click();
+        emit b.surveyUpdated(survey(0, {pilot(5800)}));
+        emit b.surveyUpdated(survey(0, {}));
+        const QImage held = upper();
+        hold->click();
+        const QImage off = upper();
+        check(held != off, "max hold: el piloto que ya se fue sigue dibujado");
+        hold->click();
+        emit b.surveyUpdated(survey(0, {}));
+        check(upper() == off, "max hold: al volver a encenderlo empieza de cero");
+        emit b.surveyUpdated(survey(0, {pilot(5800)}));
+        drive::stop(w);
+        drive::start(w);
+        emit b.surveyUpdated(survey(0, {}));
+        check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso

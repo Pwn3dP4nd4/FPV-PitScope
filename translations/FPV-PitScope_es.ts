@@ -199,6 +199,10 @@
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
     </message>
     <message>
+        <source>Max hold: the highest level seen at each frequency</source>
+        <translation>Retener máximos: el nivel más alto visto en cada frecuencia</translation>
+    </message>
+    <message>
         <source>Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
         <translation>Momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
     </message>
@@ -213,6 +217,14 @@
     <message>
         <source>Spectrum: level over the noise floor, and the channels</source>
         <translation>Espectro: nivel sobre el ruido, y los canales</translation>
+    </message>
+    <message>
+        <source>Max hold</source>
+        <translation>Retener máximos</translation>
+    </message>
+    <message>
+        <source>Keep the highest level seen at each frequency, to catch signals that come and go. Click again to stop; turning it on or starting the analysis starts it afresh.</source>
+        <translation>Guarda el nivel más alto visto en cada frecuencia, para pillar las señales que van y vienen. Otro clic lo quita; al encenderlo o al empezar el análisis, vuelve a empezar de cero.</translation>
     </message>
     <message>
         <source>What each colour and mark on the graph means</source>
@@ -1232,6 +1244,10 @@
     <message>
         <source>avg %1 dB · peak %2 dB</source>
         <translation>media %1 dB · pico %2 dB</translation>
+    </message>
+    <message>
+        <source>max %1 dB</source>
+        <translation>máx. %1 dB</translation>
     </message>
 </context>
 <context>
