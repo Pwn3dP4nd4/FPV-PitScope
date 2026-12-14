@@ -5,6 +5,7 @@
 #include <QJsonObject>
 
 #include <cstdio>
+#include <limits>
 #include <string>
 
 #include "radio_status.h"
@@ -99,6 +100,19 @@ int main() {
     check(failure("error", "x", RadioMode::Idle) == RxFailure::None, "fallo: error en reposo, nada que recuperar");
     check(failure("lost", "adapter lost: x", RadioMode::Scan, false) == RxFailure::None, "fallo: cerrado, ninguno");
 
+    {
+        // los contadores (dropped, restarts, late_banks, missing_packets) de un JSON roto: un negativo o uno que no
+        // cabe en quint64 no se convierten tal cual (comportamiento indefinido: lo encontro radio_status_fuzz)
+        const RadioStatus neg = radio::parseStatus(
+            json(R"j({"dropped":-4,"restarts":-1e30,"late_banks":-0.5,"missing_packets":-7})j"));
+        check(neg.dropped == 0 && neg.restarts == 0 && neg.lateBanks == 0 && neg.missingPackets == 0,
+              "contadores negativos: 0");
+        const RadioStatus big = radio::parseStatus(json(R"j({"dropped":1e300,"restarts":2.9e19})j"));
+        constexpr quint64 kMax = std::numeric_limits<quint64>::max();
+        check(big.dropped == kMax && big.restarts == kMax, "contadores que no caben: el maximo");
+        const RadioStatus frac = radio::parseStatus(json(R"j({"dropped":3.7})j"));
+        check(frac.dropped == 3, "contador con decimales: la parte entera");
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

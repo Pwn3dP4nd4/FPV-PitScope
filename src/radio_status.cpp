@@ -2,6 +2,8 @@
 
 #include <QJsonArray>
 
+#include <limits>
+
 namespace radio {
 
 namespace {
@@ -15,6 +17,16 @@ RadioMode parseMode(const QString &s) {
     for (const auto &m : kModes)
         if (s == QLatin1String(m.key)) return m.mode;
     return RadioMode::Unknown;
+}
+
+// Un contador del JSON (cuantos bancos, reinicios...): en el JSON es un double. Uno negativo, NaN o que no cabe no
+// se convierte tal cual a quint64 (comportamiento indefinido: lo encontro radio_status_fuzz): 0 o el maximo
+quint64 counter(const QJsonValue &v) {
+    const double d = v.toDouble();
+    if (!(d > 0)) return 0;
+    constexpr double kTop = 18446744073709551616.0;  // 2^64: el primero que no cabe
+    if (d >= kTop) return std::numeric_limits<quint64>::max();
+    return static_cast<quint64>(d);
 }
 }  // namespace
 
@@ -44,12 +56,12 @@ RadioStatus parseStatus(const QJsonObject &o) {
     s.videoStd = v.value("std").toString();
     s.fps = v.value("fps").toDouble();
     s.colour = v.value("colour").toBool();
-    s.dropped = static_cast<quint64>(o.value("dropped").toDouble());
-    s.restarts = static_cast<quint64>(o.value("restarts").toDouble());
+    s.dropped = counter(o.value("dropped"));
+    s.restarts = counter(o.value("restarts"));
     s.hdzero = o.value("kind").toString() == QLatin1String("hdzero");
     s.evmDb = v.value("evm_db").toDouble();
-    s.lateBanks = static_cast<quint64>(o.value("late_banks").toDouble());
-    s.missingPackets = static_cast<quint64>(o.value("missing_packets").toDouble());
+    s.lateBanks = counter(o.value("late_banks"));
+    s.missingPackets = counter(o.value("missing_packets"));
     return s;
 }
 
