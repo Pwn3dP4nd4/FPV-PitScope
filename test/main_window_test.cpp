@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "analyzer_driver.h"
@@ -83,18 +84,22 @@ public:
 
 
 // Si f abre un dialogo modal con exec() (bloquea hasta cerrarlo): un temporizador lo encuentra abierto dentro de f y
-// lo cierra. Con open(), f vuelve antes y el temporizador cierra el dialogo despues
+// lo cierra. Con open(), f vuelve antes y el temporizador cierra el dialogo despues: ya fuera de blocks, asi que lo que
+// apunta no puede estar en su pila (ASan: stack-use-after-return)
 bool blocks(const std::function<void()> &f) {
-    bool blocked = false, inside = true;
-    QTimer::singleShot(0, [&blocked, &inside] {
+    struct State {
+        bool blocked = false, inside = true;
+    };
+    const auto s = std::make_shared<State>();
+    QTimer::singleShot(0, [s] {
         if (QWidget *m = QApplication::activeModalWidget()) {
-            blocked = inside;
+            s->blocked = s->inside;
             m->close();
         }
     });
     f();
-    inside = false;
-    return blocked;
+    s->inside = false;
+    return s->blocked;
 }
 
 void go(MainWindow &w, const char *section) { drive::find<QToolButton>(&w, section)->click(); }
