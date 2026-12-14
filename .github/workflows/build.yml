@@ -56,6 +56,29 @@ jobs:
           name: FPV-PitScope-linux-x64
           path: dist/FPV-PitScope-linux
 
+  # Las mismas pruebas con AddressSanitizer y UBSan: un error de memoria para la prueba en el acto. Antes, un
+  # use-after-free en c5_sweep_test (ee21ee3) solo rompia en Windows y por suerte
+  sanitizers:
+    runs-on: ubuntu-24.04
+    env:
+      ASAN_OPTIONS: abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Submodulos
+        run: scripts/update-deps.sh --init
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
+            qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
+            libavformat-dev libavcodec-dev libavutil-dev qt6-serialport-dev
+      - run: scripts/build.sh --sanitize
+      - name: Tests con ASan y UBSan
+        run: bash scripts/run-tests.sh build/asan
+      - name: Radio sin adaptador con ASan y UBSan
+        run: bash scripts/radio-sim-test.sh build/asan
+
   # La version web: Qt for WebAssembly de un hilo, solo el ESP32-C5 (scripts/build-wasm.sh)
   wasm:
     runs-on: ubuntu-24.04
