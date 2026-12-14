@@ -2,6 +2,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QMap>
 #include <QPixmap>
 #include <algorithm>
 #include <QFontMetrics>
@@ -78,7 +79,11 @@ public:
     int sweepCellsForTest() const { return int(cellT_.size()); }
     // la etiqueta del cursor en mhz: "5806 MHz · R5/A4/B5" (canales cerca, src/channel_names.h) y, si hay un MHz
     // medido ahi (cells: de 1 en 1, como los pinta), "avg 12 dB · peak 20 dB"
-    static QStringList cursorText(double mhz, const QVector<SpectrumPoint> &cells);
+    // con la retencion de picos (held: lo mas alto visto ahi), tambien " · max 32 dB"
+    static QStringList cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held = {});
+    // retencion de picos (boton Max hold): lo mas alto visto en cada MHz, aunque ya no este. Al encenderla y al
+    // empezar otro analisis, desde lo de ahora
+    void setPeakHold(bool on);
 
 signals:
     void pinToggled(const QString &name, bool hdzero);  // fijar si no lo estaba, desfijar si lo estaba
@@ -107,6 +112,7 @@ private:
     void drawAxes(QPainter &p, const Geometry &g) const;
     void drawPicks(QPainter &p, const Geometry &g) const;      // los recomendados (franjas) y los fijados
     void drawSpectrum(QPainter &p, const Geometry &g) const;   // rafagas, picos y media
+    void drawHold(QPainter &p, const Geometry &g) const;       // la retencion de picos
     void drawWifi(QPainter &p, const Geometry &g) const;       // las redes WiFi que recuerda el analisis
     void drawSweepBar(QPainter &p, const Geometry &g) const;   // la barra de barrido
     void drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const;  // donde va ahora
@@ -122,6 +128,10 @@ private:
     double left_ = 0, right_ = 1, rowsTop_ = 0, rowH_ = 0, plotBottom_ = 0;
     std::optional<double> mouseX_;  // el raton, si esta sobre la grafica
     SpanMeter meter_;
+    // retencion de picos: por MHz (floor, como data_.bins), el pico mas alto desde que se encendio
+    void holdPeaks();  // tras juntar data_.bins
+    bool holdOn_ = false;
+    QMap<int, float> held_;
 
     // ---- barra de barrido: por MHz (floor), el ultimo seq visto y cuando cambio (ms de sweepClock_) ----
     void trackSweep();  // tras juntar data_.bins: que celdas se han medido desde la ultima vez
@@ -373,6 +383,7 @@ private:
     void placeLegend(const Legend &l);
     void tintLegends();
     QLabel *spectrumTitle_ = nullptr;
+    QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;

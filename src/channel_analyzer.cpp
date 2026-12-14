@@ -163,6 +163,7 @@ enum class Swatch {
     Dots,     // cascada: puntos sueltos (un WiFi)
     Pinned,   // canal fijado: franja con bordes y chincheta
     Sweep,    // barra de barrido: recien medido a la derecha, apagandose hacia atras
+    Held,     // discontinua horizontal (retencion de picos)
 };
 
 // la marca de canal de la leyenda, como en la grafica (drawMark: su color y, para daltonicos, su forma)
@@ -189,6 +190,10 @@ QPixmap swatch(Swatch kind, const QColor &c) {
     }
     case Swatch::Line:
         p.setPen(QPen(c, 1.5));
+        p.drawLine(0, 6, 22, 6);
+        break;
+    case Swatch::Held:
+        p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(0, 6, 22, 6);
         break;
     case Swatch::DashedV:
@@ -257,6 +262,7 @@ void SpectrumView::setScanning(bool on) {
         head_.clear();
         headT_ = -1;
         periodS_ = 3;
+        held_.clear();
     }
     scanning_ = on;
     if (on) anim_->start();
@@ -325,11 +331,29 @@ void SpectrumView::setData(const SurveyData &d, const advisor::Advice &a, double
     }
     flush();
     trackSweep();
+    holdPeaks();
     mine_ = mine;
     advice_ = a;
     lo_ = lo;
     hi_ = hi;
     update();
+}
+
+void SpectrumView::setPeakHold(bool on) {
+    holdOn_ = on;
+    held_.clear();
+    holdPeaks();
+    update();
+}
+
+void SpectrumView::holdPeaks() {
+    if (!holdOn_) return;
+    for (const auto &b : data_.bins) {
+        const int c = int(std::floor(b.mhz));
+        const auto it = held_.find(c);
+        if (it == held_.end()) held_.insert(c, b.peakDb);
+        else it.value() = std::max(it.value(), b.peakDb);
+    }
 }
 
 int SpectrumView::plotLeft(const QFontMetrics &fm) {
@@ -365,6 +389,7 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawAxes(p, g);
     drawPicks(p, g);
     drawSpectrum(p, g);
+    drawHold(p, g);
     drawWifi(p, g);
     drawSweepBar(p, g);
     drawAir(p, g);
@@ -375,11 +400,14 @@ void SpectrumView::paintEvent(QPaintEvent *) {
 
 void SpectrumView::drawCursor(QPainter &p, const Geometry &g) const {
     if (!mouseX_ || *mouseX_ < g.left || *mouseX_ > g.right) return;
-    drawFreqCursor(p, palette(), *mouseX_, g.top, g.plotBottom, g.right, cursorText(g.mhz(*mouseX_), data_.bins));
+    const double mhz = g.mhz(*mouseX_);
+    const auto it = held_.find(int(std::floor(mhz)));
+    const std::optional<float> held = it != held_.end() ? std::optional<float>(it.value()) : std::nullopt;
+    drawFreqCursor(p, palette(), *mouseX_, g.top, g.plotBottom, g.right, cursorText(mhz, data_.bins, held));
 }
 
-QStringList SpectrumView::cursorText(double mhz, const QVector<SpectrumPoint> &cells) {
-    return freqCursorText(mhz, chnames::resolve(mhz).label(), cells);
+QStringList SpectrumView::cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held) {
+    return freqCursorText(mhz, chnames::resolve(mhz).label(), cells, held);
 }
 
 void SpectrumView::drawSpan(QPainter &p, const Geometry &g) const {
@@ -504,6 +532,23 @@ void SpectrumView::drawSpectrum(QPainter &p, const Geometry &g) const {
     p.setBrush(fill);
     p.drawPath(mean);
     p.setBrush(Qt::NoBrush);
+}
+
+// retencion de picos: discontinua por lo mas alto visto en cada MHz (un hueco sin medir corta la linea)
+void SpectrumView::drawHold(QPainter &p, const Geometry &g) const {
+    if (!holdOn_) return;
+    QPainterPath path;
+    std::optional<int> prev;
+    for (auto it = held_.cbegin(); it != held_.cend(); ++it) {
+        const double mhz = it.key() + 0.5;
+        if (mhz < lo_ || mhz > hi_) continue;
+        const QPointF at(g.x(mhz), g.y(it.value()));
+        if (prev && it.key() - *prev <= 1) path.lineTo(at);
+        else path.moveTo(at);
+        prev = it.key();
+    }
+    p.setPen(QPen(kHoldColour, 1.5, Qt::DashLine));
+    p.drawPath(path);
 }
 
 // los nombres de los AP cuyo canal principal esta en ese grupo, si se ven desde la tarjeta del equipo
@@ -772,6 +817,10 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // como el titulo de la cascada (Collapsible): no impone su ancho; en una pantalla estrecha se recorta el final
     spectrumTitle_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     specHead->addWidget(spectrumTitle_, 1);
+    holdBtn_ = new QToolButton;
+    holdBtn_->setObjectName(QStringLiteral("peakHold"));
+    holdBtn_->setCheckable(true);
+    specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
     main->addLayout(specHead);
     view_ = new SpectrumView;
@@ -802,6 +851,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::pinToggled, this, &ChannelAnalyzer::togglePin);
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
+    connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
         if (on) waterfall_->clear();
     });
@@ -1070,6 +1120,7 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
     add(5, 0, fixed(Swatch::Wifi, kWifiSeenColour));
     add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
     add(6, 0, fixed(Swatch::Sweep, kSweepColour));
+    add(7, 0, fixed(Swatch::Held, kHoldColour));
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1346,12 +1397,16 @@ void ChannelAnalyzer::retranslateLegend() {
                         tr("WiFi seen (dashed: rest of its block while its width is unknown)"),
                         tr("Pinned channel (right-click a mark to pin)"),
                         tr("Sweep: just measured (bright), fading until the next pass"),
+                        tr("Max hold: the highest level seen at each frequency"),
                         // la de la cascada
                         tr("Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)"),
                         tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
                         tr("Dashed: the edges of a pinned channel")};
     for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
     spectrumTitle_->setText(tr("Spectrum: level over the noise floor, and the channels"));
+    holdBtn_->setText(tr("Max hold"));
+    holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
+                            "Click again to stop; turning it on or starting the analysis starts it afresh."));
     for (const Legend &l : legends_) {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
