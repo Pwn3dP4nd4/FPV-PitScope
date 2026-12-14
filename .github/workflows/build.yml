@@ -120,6 +120,30 @@ jobs:
           if compgen -G "san-logs/*" >/dev/null; then cat san-logs/*; exit 1; fi
           echo "Sin avisos"
 
+  # Fuzzing (scripts/fuzz.sh, libFuzzer con ASan y UBSan) de lo que entra de fuera: el puerto del ESP32-C5 (barrido y
+  # video) y el JSON de estado de la radio. Como sanitizers: solo en las PR, los lunes y a mano. Si encuentra un fallo,
+  # la entrada que lo da queda en el artefacto fuzz-crashes
+  fuzz:
+    if: contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Submodulos
+        run: scripts/update-deps.sh --init
+      - name: Dependencias
+        run: |
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f  # ver el job linux
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-rt-18-dev cmake ninja-build pkg-config python3 xxd qt6-base-dev \
+            qt6-tools-dev qt6-l10n-tools libgl1-mesa-dev qt6-serialport-dev
+      - name: Fuzzing (120 s por objetivo)
+        run: scripts/fuzz.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: build/fuzz/crashes
+
   # La version web: Qt for WebAssembly de un hilo, solo el ESP32-C5 (scripts/build-wasm.sh)
   wasm:
     runs-on: ubuntu-24.04

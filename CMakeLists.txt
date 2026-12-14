@@ -622,6 +622,37 @@ if(KP_WITH_RADIO)
   endif()
 endif()
 
+# Fuzzing (test/fuzz; lo compila y lanza scripts/fuzz.sh): lo que entra de fuera, el puerto del ESP32-C5 y el JSON
+# de estado de la radio. Los objetivos, solo con clang (libFuzzer) y -DKP_FUZZ=ON. En ellos las sumas de las tramas
+# del C5 no se comprueban (FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION, c5::checksumOk): la app no lleva esa definicion
+option(KP_FUZZ "Objetivos de fuzzing (clang, libFuzzer)" OFF)
+# las semillas del video, tramas bien hechas (test/c5_vfl.h): con cualquier compilador
+add_executable(c5_fuzz_seeds EXCLUDE_FROM_ALL test/fuzz/c5_fuzz_seeds.cpp src/c5_sweep.cpp src/radio/survey.cpp
+               src/channel_advisor.cpp)
+target_include_directories(c5_fuzz_seeds PRIVATE src)
+target_link_libraries(c5_fuzz_seeds PRIVATE kepyur_dsp)
+if(KP_FUZZ)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "KP_FUZZ: hace falta clang (libFuzzer); scripts/fuzz.sh lo configura con CC=clang CXX=clang++")
+  endif()
+  set(_fuzz_flags -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
+  function(kp_fuzz name)
+    add_executable(${name} EXCLUDE_FROM_ALL ${ARGN})
+    target_include_directories(${name} PRIVATE src)
+    target_compile_definitions(${name} PRIVATE FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION)
+    target_compile_options(${name} PRIVATE ${_fuzz_flags})
+    target_link_options(${name} PRIVATE ${_fuzz_flags})
+  endfunction()
+  kp_fuzz(c5_sweep_fuzz test/fuzz/c5_sweep_fuzz.cpp src/c5_sweep.cpp src/radio/survey.cpp src/channel_advisor.cpp
+          src/elrs_advisor.cpp)
+  target_link_libraries(c5_sweep_fuzz PRIVATE kepyur_dsp)
+  kp_fuzz(c5_video_fuzz test/fuzz/c5_video_fuzz.cpp src/c5_video.cpp src/c5_sweep.cpp src/radio/survey.cpp
+          src/channel_advisor.cpp)
+  target_link_libraries(c5_video_fuzz PRIVATE kepyur_dsp)
+  kp_fuzz(radio_status_fuzz test/fuzz/radio_status_fuzz.cpp src/radio_status.cpp src/backend.h)
+  target_link_libraries(radio_status_fuzz PRIVATE Qt6::Gui)
+endif()
+
 include(GNUInstallDirs)
 install(TARGETS FPV-PitScope RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(UNIX AND NOT APPLE)

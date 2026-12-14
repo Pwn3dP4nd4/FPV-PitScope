@@ -70,7 +70,7 @@ std::vector<Sweep> SweepReader::feed(const char *data, size_t n) {
             const auto *p = reinterpret_cast<const uint8_t *>(buf_.data() + pos);
             pos += need;
             wantPayload_ = false;
-            if (crc32(p, need) != payloadCrc_) {
+            if (!checksumOk(crc32(p, need), payloadCrc_)) {
                 cur_.badSteps++;
                 continue;
             }
