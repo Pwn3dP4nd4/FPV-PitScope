@@ -57,6 +57,8 @@ inline const QColor kInfoColour(0x2f, 0x80, 0xed);
 inline const QColor kNeutralColour(0x80, 0x80, 0x80);
 // picos (rafaga mas fuerte reciente), rafagas (WiFi: se pinta translucido), WiFi visto (marca)
 inline const QColor kPeakColour(0xe0, 0x70, 0x30), kBurstColour(255, 140, 0), kWifiSeenColour(0xc0, 0x60, 0x00);
+// retencion de picos (Max hold): discontinua y de otro tono que el pico reciente, para no confundirlas
+inline const QColor kHoldColour(0xc0, 0x40, 0xc0);
 // la barra de barrido (5,8 y 2,4 GHz), siempre azul: el color de resalte del sistema puede ser cualquiera (gris, verde...)
 inline const QColor kSweepColour(0x1e, 0x90, 0xff);
 
@@ -134,8 +136,10 @@ inline QIcon pinIcon(const QColor &c) {
 }
 
 // texto del cursor de frecuencia: "5806 MHz · R5" (channel: el canal que cae ahi; vacio, ninguno) y, si hay un
-// bin medido a menos de medio MHz (el mas cercano), "avg 12 dB · peak 20 dB"
-inline QStringList freqCursorText(double mhz, const QString &channel, const QVector<SpectrumPoint> &bins) {
+// bin medido a menos de medio MHz (el mas cercano), "avg 12 dB · peak 20 dB" y, con la retencion de picos (held),
+// " · max 32 dB"
+inline QStringList freqCursorText(double mhz, const QString &channel, const QVector<SpectrumPoint> &bins,
+                                  std::optional<float> held = {}) {
     QStringList t{QStringLiteral("%1 MHz").arg(mhz, 0, 'f', 0) +
                   (channel.isEmpty() ? QString() : QStringLiteral(" \u00b7 ") + channel)};
     const SpectrumPoint *near = nullptr;
@@ -145,6 +149,9 @@ inline QStringList freqCursorText(double mhz, const QString &channel, const QVec
         t << QCoreApplication::translate("FreqCursor", "avg %1 dB \u00b7 peak %2 dB")
                  .arg(near->meanDb, 0, 'f', 0)
                  .arg(near->peakDb, 0, 'f', 0);
+    if (near && held)
+        t.back() += QStringLiteral(" \u00b7 ") +
+                    QCoreApplication::translate("FreqCursor", "max %1 dB").arg(*held, 0, 'f', 0);
     return t;
 }
 

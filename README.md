@@ -308,7 +308,9 @@ that graph; a click on it, or the button again, closes it:
    the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or
    leaves shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep as a row (newest
    on top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
-   warms up, the rhythm of a WiFi.
+   warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
+   (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
+   or start the analysis.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when

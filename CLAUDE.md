@@ -69,7 +69,7 @@ falla con "Cannot create temporary file in C:\Windows\").
 Capturas para revisar ventanas (`QT_QPA_PLATFORM=offscreen`), compilar antes su objetivo:
 
 ```sh
-build/msys2/analyzer_shot.exe salida.png 4 1 8 [--pin R1,R3] [--race] [--history] [--exclude R2]
+build/msys2/analyzer_shot.exe salida.png 4 1 8 [--pin R1,R3] [--race] [--history] [--exclude R2] [--hold]
 build/msys2/elrs_shot.exe salida.png 6
 build/msys2/main_window_shot.exe salida.png 6
 ```
