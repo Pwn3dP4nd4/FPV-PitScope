@@ -265,7 +265,7 @@ private:
   float _snr_db = -1;  // < 0: none yet (under _m)
   double _fe_fs = 0, _fe_shift = 0;
   std::vector<cf> _iq;
-  // scan
+  // scan: only the DSP thread writes them, under _m (status_json() reads them); it reads them without it
   std::vector<double> _plan;
   size_t _step = 0;
   // What the scan does with the banks of the current step
