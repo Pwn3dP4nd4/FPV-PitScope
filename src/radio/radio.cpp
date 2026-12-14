@@ -505,8 +505,8 @@ void Radio::start_scan() {
     // the survey always lists digital signals (not the spectrum-only one: 2.4 GHz)
     if ((!_digital_on && !_survey) || (_survey && _survey_spectrum_only)) _digital.reset();
     else if (!_digital) _digital = std::make_unique<kpx::DigitalScan>();
+    _step = 0;
   }
-  _step = 0;
   _cap.clear();
   _phase = StepPhase::Retuned;
   _step_restarts = 0;
@@ -1244,7 +1244,10 @@ void Radio::scan_step_done(bool measured) {
   _pass = SurveyPass::Gapped;  // survey: back to gapped
   _step_restarts = 0;
   _long_failed = false;
-  _step++;
+  {
+    std::lock_guard<std::mutex> l(_m);  // status_json() reads it
+    _step++;
+  }
   if (_step < _plan.size()) {
     tune(_plan[_step], 1);
     _phase = StepPhase::Retuned;
@@ -1271,7 +1274,10 @@ void Radio::scan_step_done(bool measured) {
   }
   _cap.clear();
   if (restart) {
-    _step = 0;
+    {
+      std::lock_guard<std::mutex> l(_m);  // status_json() reads it
+      _step = 0;
+    }
     _phase = StepPhase::Retuned;
     if (_digital) _digital->next_sweep();
     tune(_plan[0], 1);

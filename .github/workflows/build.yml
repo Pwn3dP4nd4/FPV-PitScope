@@ -31,6 +31,9 @@ jobs:
           fi
       - name: Dependencias
         run: |
+          # sin packages.microsoft.com: lo trae el runner, no se usa y a veces da 403 y para apt-get update
+          # (medido: dos veces seguidas en sanitizers (address), PR 97)
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
             qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
@@ -57,26 +60,37 @@ jobs:
           path: dist/FPV-PitScope-linux
 
   # Las mismas pruebas con AddressSanitizer y UBSan: un error de memoria para la prueba en el acto. Antes, un
-  # use-after-free en c5_sweep_test (ee21ee3) solo rompia en Windows y por suerte. Solo en las PR, los lunes y a
-  # mano: tarda ~20 min (medido: digital_scan_test, 10 min con ASan), demasiado para cada push
+  # use-after-free en c5_sweep_test (ee21ee3) solo rompia en Windows y por suerte. Y radio_sim con ThreadSanitizer:
+  # las carreras entre los hilos de fpv::Radio (DSP, decodificador, receptor). Solo en las PR, los lunes y a mano:
+  # tarda ~25 min (medido: digital_scan_test, 10 min con ASan), demasiado para cada push
   sanitizers:
     if: contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - san: address
+            build: build/asan
+          - san: thread
+            build: build/tsan
+    name: sanitizers (${{ matrix.san }})
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: Submodulos
         run: scripts/update-deps.sh --init
       - name: Dependencias
         run: |
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f  # ver el job linux
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
             qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
             libavformat-dev libavcodec-dev libavutil-dev qt6-serialport-dev
-      - run: scripts/build.sh --sanitize
+      - run: scripts/build.sh --sanitize=${{ matrix.san }}
       # Los avisos, a ficheros en san-logs: radio-sim-test.sh filtra la salida de radio_sim y no mira su codigo de
       # salida, asi que por la consola se perderian. El ultimo paso falla si hay alguno. Las fugas de Qt que no son de
       # la app, con su motivo, en test/lsan.supp. Rutas absolutas: alguna prueba puede cambiar de carpeta
-      - name: Opciones de ASan, UBSan y LSan
+      - name: Opciones de los sanitizers
         run: |
           mkdir san-logs
           asan=abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1
@@ -85,14 +99,22 @@ jobs:
             echo "UBSAN_OPTIONS=print_stacktrace=1:log_path=$PWD/san-logs/ubsan"
             # sin el resumen de lo suprimido: va al mismo fichero y lo contaria como aviso
             echo "LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp:print_suppressions=0"
+            echo "TSAN_OPTIONS=second_deadlock_stack=1:log_path=$PWD/san-logs/tsan"
           } >> "$GITHUB_ENV"
+      # El kernel del runner aleatoriza mas bits de los que admite TSan ("unexpected memory mapping" al arrancar)
+      - name: Aleatorizacion de memoria que admite TSan
+        if: matrix.san == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      # TSan solo sobre radio_sim y radio_stream_test (std::thread, sin Qt): en las demas pruebas Qt, sin compilar
+      # con TSan, daria carreras que no son
       - name: Tests con ASan y UBSan
+        if: matrix.san == 'address'
         run: bash scripts/run-tests.sh build/asan
       # Con ASan el DSP no llega a tiempo real (medido: radio_sim tiro la mitad de los bancos y el FM no engancho), y
       # estos casos dependen de ello: aqui solo cuentan los avisos; lo que listan ya lo comprueba el job linux
-      - name: Radio sin adaptador con ASan y UBSan
-        run: bash scripts/radio-sim-test.sh build/asan || echo "::warning::radio-sim-test falla con ASan (lentitud)"
-      - name: Avisos de ASan, UBSan y LSan
+      - name: Radio sin adaptador
+        run: bash scripts/radio-sim-test.sh ${{ matrix.build }} || echo "::warning::radio-sim-test falla (lentitud)"
+      - name: Avisos de los sanitizers
         if: always()
         run: |
           if compgen -G "san-logs/*" >/dev/null; then cat san-logs/*; exit 1; fi
@@ -115,6 +137,7 @@ jobs:
           fi
       - name: Dependencias
         run: |
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f  # ver el job linux
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build python3 libgl1-mesa-dev
           python3 -m venv "$HOME/aqt" && "$HOME/aqt/bin/pip" install aqtinstall  # Ubuntu 24.04: sin pip --user
