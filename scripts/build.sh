@@ -9,18 +9,21 @@
 #   scripts/build.sh --sanitize solo Linux: con AddressSanitizer, UBSan y las comprobaciones de libstdc++, en
 #                               build/asan (luego: scripts/run-tests.sh build/asan, con las opciones del job
 #                               sanitizers de .github/workflows/build.yml). El gcc de MSYS2 no trae ASan
+#   scripts/build.sh --sanitize=thread  igual, con ThreadSanitizer, en build/tsan (luego:
+#                               scripts/radio-sim-test.sh build/tsan). No se puede juntar con ASan
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 RADIO=ON
 DEPS=0
-SANITIZE=0
+SANITIZE=
 for a in "$@"; do
   case "$a" in
     --demo) RADIO=OFF ;;
     --deps) DEPS=1 ;;
-    --sanitize) SANITIZE=1 ;;
-    *) echo "uso: $0 [--demo] [--deps] [--sanitize]" >&2; exit 2 ;;
+    --sanitize|--sanitize=address) SANITIZE=address ;;
+    --sanitize=thread) SANITIZE=thread ;;
+    *) echo "uso: $0 [--demo] [--deps] [--sanitize[=address|thread]]" >&2; exit 2 ;;
   esac
 done
 
@@ -29,7 +32,7 @@ case "$(uname -s)" in
   Linux) OS=linux ;;
   *) OS=other ;;
 esac
-[ "$SANITIZE" = 0 ] || [ "$OS" = linux ] || { echo "--sanitize: solo en Linux (MSYS2 no trae ASan)" >&2; exit 2; }
+[ -z "$SANITIZE" ] || [ "$OS" = linux ] || { echo "--sanitize: solo en Linux (MSYS2 no lo trae)" >&2; exit 2; }
 
 if [ "$DEPS" = 1 ]; then
   if [ "$OS" = windows ]; then
@@ -62,13 +65,21 @@ BUILD=build/release
 [ "$OS" = windows ] && BUILD=build/msys2  # no "release": su .exe no es el que se abre con doble clic (ese va a dist/)
 [ "$RADIO" = OFF ] && BUILD=build/demo
 TYPE=Release
-if [ "$SANITIZE" = 1 ]; then
-  # Un error de memoria o un comportamiento indefinido para la prueba en el acto, con la pila (frame pointer)
-  BUILD=build/asan
+if [ -n "$SANITIZE" ]; then
+  # Un error de memoria o un comportamiento indefinido para la prueba en el acto, con la pila (frame pointer); o,
+  # con thread, las carreras entre hilos (el DSP, el decodificador y el receptor de fpv::Radio)
   TYPE=RelWithDebInfo
-  SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS"
-  ARGS+=(-DCMAKE_C_FLAGS="$SAN" -DCMAKE_CXX_FLAGS="$SAN" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-         -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined")
+  if [ "$SANITIZE" = thread ]; then
+    BUILD=build/tsan
+    LINK=-fsanitize=thread
+    SAN="$LINK -fno-omit-frame-pointer"
+  else
+    BUILD=build/asan
+    LINK=-fsanitize=address,undefined
+    SAN="$LINK -fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS"
+  fi
+  ARGS+=(-DCMAKE_C_FLAGS="$SAN" -DCMAKE_CXX_FLAGS="$SAN" -DCMAKE_EXE_LINKER_FLAGS="$LINK"
+         -DCMAKE_SHARED_LINKER_FLAGS="$LINK")
 fi
 cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=$TYPE "${ARGS[@]}"
 cmake --build "$BUILD" --target FPV-PitScope
