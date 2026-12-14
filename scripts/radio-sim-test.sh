@@ -17,10 +17,6 @@ esac
 grep -q '^KP_WITH_RADIO:BOOL=ON' "$BUILD/CMakeCache.txt" || { echo "$BUILD no lleva la radio (--demo): nada que probar"; exit 0; }
 cmake --build "$BUILD" --target radio_sim radio_stream_test digital_scan_test
 
-# con ASan (scripts/build.sh --sanitize) todo va mas lento; lo que cuenta barridos necesita mas tiempo. Medido en la
-# CI: el analizador de FM, 7 barridos en 25 s sin ASan y 2 con ASan
-SLOW=1
-grep -q 'fsanitize=address' "$BUILD/CMakeCache.txt" && SLOW=4
 SIM=$(mktemp -d)
 trap 'rm -rf "$SIM"' EXIT
 "$BUILD/digital_scan_test" --write "$SIM/fm.cs16" fm 5769 20 >/dev/null
@@ -48,8 +44,7 @@ run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89]
 # con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera); solo de los
 # pilotos pedidos (los fijados): pidiendo otro canal, ninguna (y el VTX se sigue viendo)
 echo "==== analizador: imagen de FM en R4"
-out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout $((55 * SLOW)) "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 \
-      --seconds $((25 * SLOW)) 2>&1 || true)
+out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 || true)
 pics=$(grep 'picture of' <<<"$out" || true)
 echo "$pics"
 if grep -qE 'picture of 576[89]\.[0-9] MHz, 720x484' <<<"$pics" && [ "$(wc -l <<<"$pics")" = 1 ]; then echo "ok"
