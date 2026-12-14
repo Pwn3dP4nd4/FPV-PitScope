@@ -83,7 +83,8 @@ jobs:
           {
             echo "ASAN_OPTIONS=$asan:log_path=$PWD/san-logs/asan"
             echo "UBSAN_OPTIONS=print_stacktrace=1:log_path=$PWD/san-logs/ubsan"
-            echo "LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp"
+            # sin el resumen de lo suprimido: va al mismo fichero y lo contaria como aviso
+            echo "LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp:print_suppressions=0"
           } >> "$GITHUB_ENV"
       - name: Tests con ASan y UBSan
         run: bash scripts/run-tests.sh build/asan
