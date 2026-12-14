@@ -4,8 +4,8 @@
 // transparencias, ni en las esquinas) y que el dibujo quepa en la zona segura (el circulo del 80 % del centro: fuera
 // de el, el fondo liso). Lee el manifiesto y los PNG de assets/icons (scripts/package-web.sh los copia a icons/).
 //   web_icon_test        sale con 1 si algo falla
+#include <QCoreApplication>
 #include <QFile>
-#include <QGuiApplication>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -50,7 +50,7 @@ bool outsideSafeZoneIsBackground(const QImage &img) {
 }  // namespace
 
 int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
+    QCoreApplication app(argc, argv);  // sin pantalla: leer PNG no la necesita (en la CI de Linux no hay)
     const QJsonObject icon = maskableIcon();
     check(!icon.isEmpty(), "el manifiesto tiene un icono maskable");
     const QString src = icon.value("src").toString();
