@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "c5_sweep.h"  // crc32, fromKey
+#include "c5_sweep.h"  // crc32, checksumOk, fromKey
 
 namespace c5 {
 namespace {
@@ -161,8 +161,8 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
             pos += need_;
             wantPayload_ = false;
             VideoFrame f{st_, {}, {}};
-            const bool ok = kind_ == Kind::Compressed ? frameSum(p, need_) == crc_ && unpack(p, f)
-                                                      : crc32(p, need_) == crc_;
+            const bool ok = kind_ == Kind::Compressed ? checksumOk(frameSum(p, need_), crc_) && unpack(p, f)
+                                                      : checksumOk(crc32(p, need_), crc_);
             if (!ok) {
                 bad_++;
                 continue;

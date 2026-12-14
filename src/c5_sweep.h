@@ -29,6 +29,17 @@ constexpr int kMaxNfft = 1024;     // lo mas que manda el firmware (SPEC 64..102
 std::string sweepCommand(int loMhz, int hiMhz);
 
 uint32_t crc32(const uint8_t *data, size_t n);  // el de zlib
+// La suma de una trama (CRC32 o la de VFZ) contra la de su cabecera. Con el fuzzing (test/fuzz, que define
+// FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION solo en sus objetivos) vale cualquiera: si no, el fuzzer nunca acertaria
+// una suma y no pasaria de la cabecera a los datos rotos
+inline bool checksumOk(uint32_t got, uint32_t want) {
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+    (void)got, (void)want;
+    return true;
+#else
+    return got == want;
+#endif
+}
 
 // La respuesta a una orden de texto ("INFO" -> "C5SDR ...", "CAPS" -> "CAPS ...", "FWOPT?" -> "FWOPT ..."): la primera
 // linea ya completa (con su \n) de buf cuya primera palabra es key, sin el \n; vacia si aun no ha llegado. Una
