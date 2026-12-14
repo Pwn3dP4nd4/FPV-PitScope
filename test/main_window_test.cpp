@@ -463,7 +463,9 @@ public:
 // Movil (pantalla tactil): arrastrar el dedo hacia arriba baja la pagina del analizador, empiece donde empiece (en el
 // fondo o sobre la grafica, que es casi toda la pantalla); y tocar sin arrastrar sigue siendo un clic
 void touchScroll() {
-    QPointingDevice *finger = QTest::createTouchDevice();
+    // de la prueba (createTouchDevice no lo borra: LSan lo daba como fuga); antes que la ventana, asi se borra despues
+    const std::unique_ptr<QPointingDevice> fingerOwner(QTest::createTouchDevice());
+    QPointingDevice *finger = fingerOwner.get();
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
     w.show();
