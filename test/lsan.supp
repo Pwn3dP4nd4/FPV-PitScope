@@ -1,0 +1,7 @@
+# Fugas de terceros que LeakSanitizer da y no son de esta app (LSAN_OPTIONS en el job sanitizers de la CI).
+# Cada una con su motivo; lo nuestro no se suprime, se arregla.
+
+# Qt: QScroller::grabGesture crea un QFlickGestureRecognizer por objetivo (16 bytes) que Qt no libera ni al destruir
+# QApplication. Medido en la CI (main_window_test): 2 por ventana, las dos paginas de los analizadores. La app tiene
+# una sola ventana: 32 bytes, una vez
+leak:QScroller::grabGesture
