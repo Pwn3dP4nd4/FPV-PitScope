@@ -60,6 +60,7 @@ En cada cambio: **primero que funcione, luego dejarlo bien, y seguir la práctic
 scripts/build.sh                      # build/msys2 (Linux: build/release)
 scripts/run-tests.sh                  # pruebas sin adaptador (las mismas que la CI)
 scripts/radio-sim-test.sh             # fpv::Radio con FM y HDZero sintéticos en radio_sim (también en la CI)
+scripts/fuzz.sh                       # fuzzing del puerto del C5 y del JSON de estado (Linux, clang; en las PR)
 ```
 
 Fuera de la consola de MSYS2, con `MSYSTEM=UCRT64` y `TMP`/`TEMP` apuntando a una carpeta escribible (si no, gcc

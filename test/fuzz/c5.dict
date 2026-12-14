@@ -1,0 +1,13 @@
+# Palabras del protocolo del ESP32-C5 (docs/espsoup-c5.md del firmware), para c5_sweep_fuzz y c5_video_fuzz
+"SWP "
+"END SWEEP "
+"ERR "
+"VFL "
+"VFC "
+"VFZ "
+"\x0a"
+"\x0d\x0a"
+" 256 "
+" 48 "
+" 96 "
+" ffffffff "
