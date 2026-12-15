@@ -46,10 +46,16 @@ T *find(const QWidget *w, const char *name) {
 }
 
 // Pulsar b, que abre el dialogo de guardar (QFileDialog::getSaveFileName), y guardar con el nombre fn. Sin dialogos
-// nativos (offscreen) es el de Qt y se llena como lo haria el usuario
+// nativos (offscreen) es el de Qt y se llena como lo haria el usuario. Sin nombre, se cancela: guardar aceptaria el
+// que propone el dialogo, en la carpeta del usuario
 inline void saveAs(QAbstractButton *b, const QString &fn) {
     QTimer::singleShot(0, [fn] {
         if (auto *d = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+            if (fn.isEmpty()) {
+                std::fprintf(stderr, "analyzer_driver: saveAs sin nombre de fichero, se cancela\n");
+                d->reject();
+                return;
+            }
             d->selectFile(fn);
             QMetaObject::invokeMethod(d, "accept");  // el boton Guardar (accept es protegido)
         }

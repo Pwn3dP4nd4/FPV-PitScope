@@ -123,6 +123,14 @@ void open(FakeBackend &b) {
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QTemporaryDir ini;
+    // sin carpeta temporal (TMP/TEMP sin poner o sin permiso: en Windows cae en C:\Windows) todas las de la prueba
+    // quedan vacias: el .ini, los informes y lo exportado irian a las carpetas del usuario, y el segundo Export se
+    // quedaba esperando a "el fichero ya existe". Mejor parar y decirlo
+    if (!ini.isValid()) {
+        std::fprintf(stderr, "No se puede crear una carpeta temporal en %s (%s): pon TMP y TEMP a una carpeta "
+                     "escribible\n", qUtf8Printable(QDir::tempPath()), qUtf8Printable(ini.errorString()));
+        return 2;
+    }
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini.path());
     QApplication app(argc, argv);
     // los informes que se guardan solos al acabar cada carrera, aqui y no en los Documentos del usuario
