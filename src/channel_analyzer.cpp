@@ -836,12 +836,9 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
     specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
-    clearBtn_ = new QToolButton;
-    clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
-    specHead->addWidget(clearBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
     // con icono, como el de la leyenda (del color del tema: tintIcons)
-    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
@@ -904,7 +901,13 @@ QLayout *ChannelAnalyzer::buildHeader() {
     startBtn_->setEnabled(false);
     startKey_ = pressWith(startBtn_, kStartStopKey);
     connect(startBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::toggle);
+    // limpiar las graficas (las dos: espectro y cascada) va con el analisis, al lado de su boton y tan alto como el
+    clearBtn_ = new QToolButton;
+    clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
+    clearBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    clearBtn_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);  // la altura de la fila (la de Start)
     row->addWidget(title_, 1);
+    row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
     state_ = new QLabel;
@@ -1088,7 +1091,7 @@ void ChannelAnalyzer::setCompact(bool on) {
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
     history_->setCompact(on);
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
-    // del espectro no caben a lo ancho
+    // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
     for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
@@ -1857,18 +1860,21 @@ void ChannelAnalyzer::updateExportButton() {
                                     "save the data as CSV or the graph as a PNG picture."));
 }
 
+// en carrera, apagado: la radio olvidaria sus pilotos y el seguimiento los daria por caidos
 void ChannelAnalyzer::updateClearButton() {
-    const bool on = session_.running();
+    const bool on = session_.running() && !auto_.running();
     clearBtn_->setEnabled(on);
     clearBtn_->setToolTip(on ? tr("Clear the graphs and the average and sweep again from scratch, without stopping "
                                   "the analysis: to see the band as it is now.")
-                             : tr("Start the analysis to clear the graphs while it runs."));
+                          : auto_.running() ? tr("Not during a race: the receiver would forget the pilots it is "
+                                                 "following. Stop the race to clear the graphs.")
+                                            : tr("Start the analysis to clear the graphs while it runs."));
 }
 
 // como al cambiar de bandas (bandsChanged): la radio vuelve a empezar su media y sus pilotos; aqui se olvida lo
 // pintado. Lo demas del analisis (memoria WiFi, pilotos mios, suelo, carrera) sigue
 void ChannelAnalyzer::clearGraphs() {
-    if (!session_.running()) return;
+    if (!session_.running() || auto_.running()) return;
     double lo, hi;
     range(lo, hi);
     link_->survey(lo, hi);
@@ -2457,6 +2463,7 @@ void ChannelAnalyzer::updateShots() {
 
 void ChannelAnalyzer::updateRaceControls() {
     unpinBtn_->setEnabled(!pinned_.isEmpty());
+    updateClearButton();  // en carrera, no
     // el boton: parar (la carrera o la espera) siempre se puede; empezar ya, con el analisis en marcha y fijados;
     // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
     const bool whenUp = startWhenUp_->isChecked();

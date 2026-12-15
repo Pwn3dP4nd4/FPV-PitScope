@@ -712,6 +712,15 @@ int main(int argc, char **argv) {
         auto *exp = drive::find<QToolButton>(&w, "exportSpectrum");
         check(!clear->isEnabled() && clear->toolTip().contains(QStringLiteral("Start the analysis")),
               "limpiar: parado, apagado, y el tooltip dice por que");
+        {
+            // limpia las dos graficas: va con el analisis, a la izquierda de su boton y a su altura
+            w.resize(1000, 900);
+            w.grab();  // coloca la ventana
+            auto *startBtn = drive::find<QPushButton>(&w, "start");
+            const QRect c(clear->mapTo(&w, QPoint()), clear->size()), s(startBtn->mapTo(&w, QPoint()), startBtn->size());
+            check(c.right() < s.left() && s.left() - c.right() < 30 && c.center().y() == s.center().y(),
+                  "limpiar: junto al boton de empezar el analisis, a su izquierda");
+        }
         const auto upper = [v] {
             v->grab();
             const QImage img = v->grab().toImage();
@@ -733,6 +742,14 @@ int main(int argc, char **argv) {
         check(wf && wf->cursorText(5800, 0).size() == 1, "limpiar: la cascada, vacia");
         emit b.surveyUpdated(survey(0, {}));
         check(hold->isChecked() && upper() == empty, "limpiar: la retencion de picos empieza de cero");
+        // en carrera, no: la radio olvidaria los pilotos que sigue el seguimiento
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::setRace(w, true);
+        check(drive::raceOn(w) && !clear->isEnabled() && clear->toolTip().contains(QStringLiteral("Not during a race")),
+              "limpiar: en carrera, apagado, y el tooltip dice por que");
+        drive::setRace(w, false);
+        check(clear->isEnabled(), "limpiar: parada la carrera, otra vez se puede");
+        drive::setPinned(w, {});
         drive::stop(w);
         check(!clear->isEnabled(), "limpiar: al parar, apagado otra vez");
     }

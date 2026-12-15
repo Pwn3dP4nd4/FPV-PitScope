@@ -217,7 +217,8 @@ private:
     void exportSpectrum();
     // encendido con algo medido (last_); apagado, el tooltip dice por que
     void updateExportButton();
-    // el boton Clear: un barrido limpio sin parar el analisis; solo en marcha (apagado, el tooltip dice por que)
+    // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
+    // que)
     void clearGraphs();
     void updateClearButton();
     void recompute();

@@ -395,6 +395,10 @@
         <translation>Limpia las gráficas y la media y vuelve a barrer desde cero, sin parar el análisis: para ver la banda tal como está ahora.</translation>
     </message>
     <message>
+        <source>Not during a race: the receiver would forget the pilots it is following. Stop the race to clear the graphs.</source>
+        <translation>En carrera no: el receptor olvidaría los pilotos que está siguiendo. Para la carrera para limpiar las gráficas.</translation>
+    </message>
+    <message>
         <source>Start the analysis to clear the graphs while it runs.</source>
         <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
     </message>
