@@ -732,8 +732,11 @@ int main(int argc, char **argv) {
         const int onChannel = warnPixels();
         emit b.surveyUpdated(survey(0, {pilot(5775)}));  // a +4 MHz de B3
         const int drifted = warnPixels();
-        check(onChannel == 0, "grafica: en su canal, sin zona de desvio ni termometro");
-        check(drifted > 150, "grafica: desviado, la zona de desvio y el termometro en ambar");
+        // en Linux (CI) los bordes suavizados de otras lineas dan algun pixel de ese tono aun sin desvio: se
+        // compara con el mismo piloto en su canal, no con cero
+        std::printf("  pixeles ambar: %d en su canal, %d desviado\n", onChannel, drifted);
+        check(onChannel < 60, "grafica: en su canal, sin zona de desvio ni termometro");
+        check(drifted > onChannel + 150, "grafica: desviado, la zona de desvio y el termometro en ambar");
         drive::stop(w);
     }
     {
