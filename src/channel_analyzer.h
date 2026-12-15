@@ -213,6 +213,8 @@ private:
     void onSurvey(const SurveyData &d);
     // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
     void exportSpectrum();
+    // encendido con algo medido (last_); apagado, el tooltip dice por que
+    void updateExportButton();
     void recompute();
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
