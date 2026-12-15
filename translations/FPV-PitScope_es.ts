@@ -2734,6 +2734,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Analógico</translation>
     </message>
     <message>
+        <source>Sweeping the band...</source>
+        <translation>Barriendo la banda...</translation>
+    </message>
+    <message>
         <source>Sweep</source>
         <translation>Barrido</translation>
     </message>

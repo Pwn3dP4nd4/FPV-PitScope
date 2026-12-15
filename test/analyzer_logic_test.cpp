@@ -723,6 +723,33 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
+        // esperando el primer barrido (al empezar y tras Clear): un aviso en medio de la grafica. Sin el, la grafica
+        // vacia parecia la app colgada (con el C5, el primer barrido tras Clear tardaba)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        // texto en el centro de la grafica: pixeles del color del texto en una franja estrecha en medio (con datos,
+        // ahi solo hay franjas de canales y el espectro, de otros colores)
+        const auto textInMiddle = [v] {
+            const QImage img = v->grab().toImage();
+            const QRgb text = v->palette().color(QPalette::Text).rgb();
+            int n = 0;
+            for (int y = img.height() * 2 / 5; y < img.height() / 2; y++)
+                for (int x = img.width() / 3; x < img.width() * 2 / 3; x++) n += img.pixel(x, y) == text;
+            return n;
+        };
+        check(textInMiddle() == 0, "esperando: parado, nada en medio de la grafica");
+        drive::start(w);
+        check(textInMiddle() > 0, "esperando: en marcha y sin datos, un aviso en medio de la grafica");
+        emit b.surveyUpdated(survey(1, {}));
+        check(textInMiddle() == 0, "esperando: con el primer barrido, el aviso se va");
+        drive::find<QToolButton>(&w, "clearGraphs")->click();
+        check(textInMiddle() > 0, "esperando: tras Clear, otra vez el aviso");
+        drive::stop(w);
+    }
+    {
         // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
         // media y se olvida lo pintado: espectro, retencion de picos y cascada
         FakeBackend b;

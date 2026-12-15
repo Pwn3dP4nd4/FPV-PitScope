@@ -401,6 +401,21 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawChannelRows(p, g);
     drawSpan(p, g);
     drawCursor(p, g);
+    drawWaiting(p, g);
+}
+
+// en marcha y sin nada medido aun (al empezar o tras Clear): la grafica vacia parecia la app colgada
+void SpectrumView::drawWaiting(QPainter &p, const Geometry &g) const {
+    if (!scanning_ || !data_.bins.isEmpty()) return;
+    const QString text = tr("Sweeping the band...");
+    const QRect box(g.left, g.top, g.right - g.left, g.plotBottom - g.top);
+    QRect pill = g.fm.boundingRect(text).adjusted(-12, -6, 12, 6);
+    pill.moveCenter(box.center());
+    p.setPen(Qt::NoPen);
+    p.setBrush(withAlpha(palette().color(QPalette::Text), 20));
+    p.drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+    p.setPen(palette().color(QPalette::Text));
+    p.drawText(pill, Qt::AlignCenter, text);
 }
 
 void SpectrumView::drawCursor(QPainter &p, const Geometry &g) const {

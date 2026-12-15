@@ -123,6 +123,7 @@ private:
     void drawChannelRows(QPainter &p, const Geometry &g) const;
     void drawCursor(QPainter &p, const Geometry &g) const;     // la frecuencia bajo el raton
     void drawSpan(QPainter &p, const Geometry &g) const;       // el medidor de ancho
+    void drawWaiting(QPainter &p, const Geometry &g) const;    // "barriendo", hasta el primer dato
     SurveyData data_;              // los bins juntados de 1 en 1 MHz (se dibujan mas limpios)
     advisor::Advice advice_;
     QStringList mine_;
