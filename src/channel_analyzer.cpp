@@ -894,7 +894,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
 QLayout *ChannelAnalyzer::buildHeader() {
     auto *v = new QVBoxLayout;
     v->setSpacing(4);
-    auto *row = new QHBoxLayout;
+    auto *row = headRow_ = new QHBoxLayout;
     title_ = makeHeading(kPageTitle);
     startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
@@ -918,9 +918,9 @@ QLayout *ChannelAnalyzer::buildHeader() {
     raceNotice_->setCursor(Qt::PointingHandCursor);
     raceNotice_->installEventFilter(this);
     raceNotice_->setVisible(false);
-    row->addWidget(title_);
     raceNotice_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // a la altura del texto, no de la fila
-    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);
+    row->addWidget(title_);
+    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en compacto, en la linea del estado (setCompact)
     row->addStretch(1);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
@@ -928,7 +928,9 @@ QLayout *ChannelAnalyzer::buildHeader() {
     state_ = new QLabel;
     state_->setObjectName(QStringLiteral("state"));  // las pruebas
     state_->setWordWrap(true);
-    v->addWidget(state_);
+    stateRow_ = new QHBoxLayout;
+    stateRow_->addWidget(state_, 1);
+    v->addLayout(stateRow_);
     return v;
 }
 
@@ -1109,6 +1111,12 @@ void ChannelAnalyzer::setCompact(bool on) {
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
     for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
+    // la etiqueta de carrera: junto al titulo no cabe en un movil (el titulo se partia y salia una barra
+    // horizontal); debajo, delante del estado
+    headRow_->removeWidget(raceNotice_);
+    stateRow_->removeWidget(raceNotice_);
+    if (on) stateRow_->insertWidget(0, raceNotice_, 0, Qt::AlignVCenter);
+    else headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
 }

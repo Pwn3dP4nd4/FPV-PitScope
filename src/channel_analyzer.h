@@ -399,6 +399,8 @@ private:
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)
+    // las dos lineas de la cabecera: titulo y botones; estado. raceNotice_ va en una u otra (setCompact)
+    QHBoxLayout *headRow_ = nullptr, *stateRow_ = nullptr;
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
