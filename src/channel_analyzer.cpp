@@ -257,17 +257,21 @@ SpectrumView::SpectrumView(QWidget *parent) : QWidget(parent) {
 }
 
 void SpectrumView::setScanning(bool on) {
-    if (on && !scanning_) {
-        cellSeq_.clear();
-        cellT_.clear();
-        head_.clear();
-        headT_ = -1;
-        periodS_ = 3;
-        held_.clear();
-    }
+    if (on && !scanning_) clear();
     scanning_ = on;
     if (on) anim_->start();
     else anim_->stop();
+    update();
+}
+
+void SpectrumView::clear() {
+    data_ = SurveyData{};
+    cellSeq_.clear();
+    cellT_.clear();
+    head_.clear();
+    headT_ = -1;
+    periodS_ = 3;
+    held_.clear();
     update();
 }
 
@@ -832,9 +836,12 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
     specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
+    clearBtn_ = new QToolButton;
+    clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
+    specHead->addWidget(clearBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
     // con icono, como el de la leyenda (del color del tema: tintIcons)
-    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
@@ -866,6 +873,8 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
     connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
+    connect(clearBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::clearGraphs);
+    connect(this, &ChannelAnalyzer::runningChanged, this, &ChannelAnalyzer::updateClearButton);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
         if (on) waterfall_->clear();
     });
@@ -1079,9 +1088,9 @@ void ChannelAnalyzer::setCompact(bool on) {
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
     history_->setCompact(on);
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
-    // tres del espectro no caben a lo ancho
+    // del espectro no caben a lo ancho
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
 }
@@ -1429,6 +1438,8 @@ void ChannelAnalyzer::retranslateLegend() {
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
     exportBtn_->setText(tr("Export..."));
     updateExportButton();
+    clearBtn_->setText(tr("Clear"));
+    updateClearButton();
     for (const Legend &l : legends_) {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
@@ -1488,6 +1499,7 @@ void ChannelAnalyzer::tintIcons() {
     const QColor c = palette().color(QPalette::ButtonText);
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
+    clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;
@@ -1843,6 +1855,31 @@ void ChannelAnalyzer::updateExportButton() {
                                     "as a PNG picture, to compare it later or send it to the race organiser.")
                                : tr("Nothing measured yet: start the analysis, and after the first sweep you can "
                                     "save the data as CSV or the graph as a PNG picture."));
+}
+
+void ChannelAnalyzer::updateClearButton() {
+    const bool on = session_.running();
+    clearBtn_->setEnabled(on);
+    clearBtn_->setToolTip(on ? tr("Clear the graphs and the average and sweep again from scratch, without stopping "
+                                  "the analysis: to see the band as it is now.")
+                             : tr("Start the analysis to clear the graphs while it runs."));
+}
+
+// como al cambiar de bandas (bandsChanged): la radio vuelve a empezar su media y sus pilotos; aqui se olvida lo
+// pintado. Lo demas del analisis (memoria WiFi, pilotos mios, suelo, carrera) sigue
+void ChannelAnalyzer::clearGraphs() {
+    if (!session_.running()) return;
+    double lo, hi;
+    range(lo, hi);
+    link_->survey(lo, hi);
+    last_ = SurveyData{};
+    lastSweep_ = -1;
+    updateExportButton();
+    view_->clear();
+    waterfall_->clear();
+    state_->setText(tr("Analysing %1-%2 MHz: first sweep...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
+    recompute();
+    updateRace();
 }
 
 void ChannelAnalyzer::exportSpectrum() {

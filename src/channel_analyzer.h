@@ -73,6 +73,8 @@ public:
     static constexpr int kPlotRightMargin = 8;
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
+    // olvidar lo pintado (espectro, barra de barrido y retencion de picos): al empezar y con el boton Clear
+    void clear();
     void setWifiNames(const WifiScanner *s) { wifiNames_ = s; }  // los nombres de las redes WiFi (o ninguno)
     // test/analyzer_logic_test.cpp (solo se ve en los pixeles de la barra): MHz (de 1 en 1) refrescados en la ultima
     // actualizacion y los ya medidos alguna vez
@@ -215,6 +217,9 @@ private:
     void exportSpectrum();
     // encendido con algo medido (last_); apagado, el tooltip dice por que
     void updateExportButton();
+    // el boton Clear: un barrido limpio sin parar el analisis; solo en marcha (apagado, el tooltip dice por que)
+    void clearGraphs();
+    void updateClearButton();
     void recompute();
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
@@ -391,6 +396,7 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
+    QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;

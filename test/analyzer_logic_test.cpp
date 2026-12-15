@@ -700,6 +700,43 @@ int main(int argc, char **argv) {
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
+        // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
+        // media y se olvida lo pintado: espectro, retencion de picos y cascada
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        auto *clear = drive::find<QToolButton>(&w, "clearGraphs");
+        auto *hold = drive::find<QToolButton>(&w, "peakHold");
+        auto *exp = drive::find<QToolButton>(&w, "exportSpectrum");
+        check(!clear->isEnabled() && clear->toolTip().contains(QStringLiteral("Start the analysis")),
+              "limpiar: parado, apagado, y el tooltip dice por que");
+        const auto upper = [v] {
+            v->grab();
+            const QImage img = v->grab().toImage();
+            return img.copy(0, 0, img.width(), img.height() / 2);
+        };
+        drive::start(w);
+        check(clear->isEnabled(), "limpiar: en marcha, se puede");
+        hold->click();
+        emit b.surveyUpdated(survey(0, {}));
+        const QImage empty = upper();
+        emit b.surveyUpdated(survey(1, {pilot(5800)}));
+        emit b.surveyUpdated(survey(2, {}));  // ya se fue: solo lo retiene Max hold
+        check(upper() != empty, "limpiar: antes, el piloto retenido se ve");
+        const int starts = b.starts;
+        clear->click();
+        check(w.isRunning() && b.starts == starts + 1, "limpiar: la radio vuelve a empezar, sin parar el analisis");
+        check(!exp->isEnabled(), "limpiar: lo medido se olvida (nada que exportar hasta el siguiente)");
+        WaterfallView *wf = drive::waterfall(w);
+        check(wf && wf->cursorText(5800, 0).size() == 1, "limpiar: la cascada, vacia");
+        emit b.surveyUpdated(survey(0, {}));
+        check(hold->isChecked() && upper() == empty, "limpiar: la retencion de picos empieza de cero");
+        drive::stop(w);
+        check(!clear->isEnabled(), "limpiar: al parar, apagado otra vez");
+    }
+    {
         // exportar el espectro (boton Export...): CSV con lo medido (por frecuencia, como llega) o PNG de la grafica
         FakeBackend b;
         ChannelAnalyzer w(&b);
