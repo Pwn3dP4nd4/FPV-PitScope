@@ -56,6 +56,7 @@ RadioStatus parseStatus(const QJsonObject &o) {
     s.videoStd = v.value("std").toString();
     s.fps = v.value("fps").toDouble();
     s.colour = v.value("colour").toBool();
+    if (v.contains("off_mhz")) s.offMHz = v.value("off_mhz").toDouble();
     s.dropped = counter(o.value("dropped"));
     s.restarts = counter(o.value("restarts"));
     s.hdzero = o.value("kind").toString() == QLatin1String("hdzero");

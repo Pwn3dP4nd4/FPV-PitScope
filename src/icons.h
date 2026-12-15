@@ -8,10 +8,11 @@
 namespace icons {
 
 // PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera); Gear: ajustes;
-// Hold: retener maximos (un pico y, encima, su maximo discontinuo, como en la grafica); Save: exportar a un fichero
+// Hold: retener maximos (un pico y, encima, su maximo discontinuo, como en la grafica); Save: exportar a un fichero;
+// Heat: termometro (el VTX puede haberse calentado)
 enum class Kind {
     Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down,
-    Legend, Hold, Save
+    Legend, Hold, Save, Heat
 };
 
 QIcon make(Kind k, const QColor &colour);

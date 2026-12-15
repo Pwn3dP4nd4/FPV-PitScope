@@ -194,6 +194,7 @@ set(KP_GUI_SRC
   src/race_report.cpp src/race_report.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
+  src/tuning_hint.cpp src/tuning_hint.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
@@ -527,6 +528,11 @@ add_executable(status_text_test EXCLUDE_FROM_ALL test/status_text_test.cpp src/s
                src/channel_names.cpp src/backend.h)
 target_include_directories(status_text_test PRIVATE src)
 target_link_libraries(status_text_test PRIVATE Qt6::Gui kepyur_dsp)
+
+# Aviso de sintonia desplazada (cuando sale y cuando se va): --target tuning_hint_test
+add_executable(tuning_hint_test EXCLUDE_FROM_ALL test/tuning_hint_test.cpp src/tuning_hint.cpp src/tuning_hint.h)
+target_include_directories(tuning_hint_test PRIVATE src)
+target_link_libraries(tuning_hint_test PRIVATE Qt6::Core)
 
 # Nombre de canal de un piloto (analogico, HDZero y otras digitales): --target channel_names_test
 add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp src/channel_names.cpp

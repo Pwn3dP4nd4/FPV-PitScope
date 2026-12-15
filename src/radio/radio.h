@@ -338,6 +338,7 @@ private:
   uint64_t _status_ticks = 0;
   // video stats for status
   DecoderStats _vstats;
+  int64_t _vstats_ms = 0;  // when _vstats was taken: with the stream stalled it stays as it was
   uint64_t _frames_at_last = 0;
   int64_t _fps_t0_ms = 0;
   float _fps = 0;

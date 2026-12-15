@@ -26,7 +26,8 @@ const char kWatch[] =
     R"j("mode":"watch","freq_hz":5.76938e+09,"watch_hz":5.76938e+09,"fs":4e+07,"banks":19535,"dropped":3,)j"
     R"j("decode_dropped":0,"restarts":2,"dsp_load":0.0984338,"decode_load":0.0864649,"watch_msps":40,)j"
     R"j("fallback":false,"snr_db":27.8533,"video":{"locked":true,"lock":1,"std":"NTSC","fps":59.9,"acquisitions":1,)j"
-    R"j("losses":0,"rephases":6,"colour":true},"test":null,"pilots":[{"mhz":5769.38,"name":"R4","std":"NTSC",)j"
+    R"j("losses":0,"rephases":6,"colour":true,"off_mhz":0.38},"test":null,)j"
+    R"j("pilots":[{"mhz":5769.38,"name":"R4","std":"NTSC",)j"
     R"j("snr":29.4349,"age_s":16},{"mhz":5843,"name":"R6","snr":20,"age_s":3,"digital":"hdzero","bw":27}]})j";
 }  // namespace
 
@@ -50,6 +51,9 @@ int main() {
     check(std::abs(s.snrDb - 27.8533) < 1e-3, "SNR");
     check(s.locked && s.lock == 1 && s.videoStd == QStringLiteral("NTSC") && s.colour && s.fps > 59,
           "video: enganchado, NTSC, en color");
+    check(s.offMHz && std::abs(*s.offMHz - 0.38) < 1e-6, "el VTX, 0,38 MHz por encima de la sintonia");
+    check(!radio::parseStatus(json(R"({"open":true,"video":{"locked":false}})")).offMHz,
+          "sin off_mhz: no se sabe donde esta el VTX");
     check(s.dropped == 3 && s.restarts == 2, "perdidos y reinicios");
     check(radio::parseStatus(json(R"({"open":false})")).snrDb == -1, "sin snr_db: -1 (sin medida)");
     check(!s.hdzero, "sin \"kind\": analogico");

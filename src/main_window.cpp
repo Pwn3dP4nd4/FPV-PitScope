@@ -244,9 +244,61 @@ QWidget *MainWindow::buildVideoPage() {
     row->addWidget(busyStopBtn_);
     busy_->hide();
     v->addWidget(busy_);
+    v->addWidget(buildTuningHint());
     v->addWidget(mosaic_, 1);
     h->addLayout(v, 1);
     return page;
+}
+
+// El VTX parece estar lejos de lo sintonizado (src/tuning_hint.h). Solo avisa: sintonizar es cosa del usuario
+QWidget *MainWindow::buildTuningHint() {
+    tuningHint_ = new QWidget;
+    tuningHint_->setObjectName(QStringLiteral("tuningHint"));
+    auto *row = new QHBoxLayout(tuningHint_);
+    row->setContentsMargins(6, 2, 0, 2);
+    tuningHeat_ = new QLabel;  // el termometro: puede ser el VTX caliente (updateIcons lo pinta)
+    tuningHeat_->setObjectName(QStringLiteral("tuningHeat"));
+    tuningText_ = new QLabel;
+    tuningText_->setObjectName(QStringLiteral("tuningText"));
+    tuningText_->setWordWrap(true);
+    tuneBtn_ = new QPushButton;
+    tuneBtn_->setObjectName(QStringLiteral("tuneToVtx"));
+    connect(tuneBtn_, &QPushButton::clicked, this, [this] {
+        if (!vtxMHz_) return;
+        const double mhz = *vtxMHz_;
+        forgetTuning();  // hasta que sintonice aun llegan lecturas del canal de antes
+        emit requestWatch(mhz);
+    });
+    ignoreTuningBtn_ = new QPushButton;
+    ignoreTuningBtn_->setObjectName(QStringLiteral("ignoreTuning"));
+    connect(ignoreTuningBtn_, &QPushButton::clicked, this, [this] {
+        tuning_.ignore();
+        vtxMHz_.reset();
+        updateTuningHint();
+    });
+    row->addWidget(tuningHeat_);
+    row->addWidget(tuningText_, 1);
+    row->addWidget(tuneBtn_);
+    row->addWidget(ignoreTuningBtn_);
+    tuningHint_->hide();
+    return tuningHint_;
+}
+
+// Dos causas: el VTX esta en un canal vecino (F4 y R5 estan a 6 MHz) o se desvia al calentarse
+void MainWindow::updateTuningHint() {
+    if (vtxMHz_)
+        tuningText_->setText(tr("The VTX seems to be at about %1 MHz, but %2 MHz is tuned: the picture may be worse.")
+                                 .arg(*vtxMHz_, 0, 'f', 0)
+                                 .arg(watching_, 0, 'f', 0) +
+                             QLatin1Char(' ') +
+                             tr("It may be set to a nearby channel, or drifting because it is overheating."));
+    tuningHint_->setVisible(vtxMHz_ && !isFullScreen());
+}
+
+void MainWindow::forgetTuning() {
+    tuning_ = {};
+    vtxMHz_.reset();
+    updateTuningHint();
 }
 
 void MainWindow::showSection(Section s) {
@@ -1114,6 +1166,11 @@ void MainWindow::retranslate() {
     scanAct_->setText(tr("&Scan the bands"));
     langMenu_->setTitle(tr("&Language"));
     langSystemAct_->setText(tr("&System default"));
+    tuneBtn_->setText(tr("Tune"));
+    tuneBtn_->setToolTip(tr("Tune to where the VTX seems to be"));
+    ignoreTuningBtn_->setText(tr("Ignore"));
+    ignoreTuningBtn_->setToolTip(tr("Hide this notice until another frequency is tuned"));
+    updateTuningHint();
     busyText_->setText(
         rtlVideo() ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
                  : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
@@ -1147,6 +1204,10 @@ void MainWindow::updateIcons() {
     snapBtn_->setIcon(icons::make(icons::Kind::Camera, c));
     recBtn_->setIcon(icons::make(icons::Kind::Wave, c));
     dvrBtn_->setIcon(dvrIcon());
+    if (tuningHeat_) {
+        const int side = tuningHeat_->fontMetrics().height() * 3 / 2;
+        tuningHeat_->setPixmap(icons::make(icons::Kind::Heat, warnColour()).pixmap(side, side));
+    }
 }
 
 // grabar video: punto rojo; grabando (boton rojo), cuadrado blanco de parar
@@ -1711,6 +1772,7 @@ void MainWindow::onLost(const QString &msg) {
         w->setEnabled(false);
     updateRecordButton();
     updateMediaButtons();
+    forgetTuning();
     video_->clear();
     list_->clear();
     openError_ = msg;
@@ -1865,6 +1927,8 @@ void MainWindow::onStatus(const RadioStatus &s) {
     showLiveSnr(s);
     video_->setOsd(statustext::osd(s, digitalWatch_ ? &digitalPilot_ : nullptr));
     info_->setText(statustext::info(s, devMode_));
+    vtxMHz_ = tuning_.update({s.atMs, watching_, s.offMHz});
+    updateTuningHint();
 }
 
 void MainWindow::toggleFullScreen() {
@@ -1877,6 +1941,7 @@ void MainWindow::toggleFullScreen() {
     if (fs) showFullScreen();
     else showNormal();
     updateAlert();
+    updateTuningHint();
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {

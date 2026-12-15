@@ -247,6 +247,10 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
+  If the analog picture stays locked for 5 s with the VTX **3 MHz or more** away from the tuned frequency (F4 and
+  R5, say, are 6 MHz apart and one can lock on the other), a notice over the video says where it seems to be.
+  A thermometer reminds you that a VTX can also drift that far when it overheats. **Tune** goes there; **Ignore**
+  hides it until another frequency is tuned. It never retunes by itself.
   **Digital signals** are listed too, in italics: *HDZero* (27 MHz) always; with **Options → Experimental mode** on,
   also *HDZero narrow* (17 MHz, 540p60 mode) or another digital signal with its width (DJI, Walksnail...). Only
   HDZero ones get a channel name; the others show their MHz. Clicking an *HDZero* one shows its video (see [HDZero](#hdzero)); the others' can't be

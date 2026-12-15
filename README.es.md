@@ -249,6 +249,11 @@ español, inglés en otro caso).
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero
   y el analizador). Elegir un canal en el desplegable cuenta igual.
+  Si la imagen analógica sigue enganchada 5 s con el VTX a **3 MHz o más** de la frecuencia sintonizada (F4 y R5,
+  por ejemplo, están a 6 MHz y uno puede engancharse en el otro), un aviso encima del vídeo dice dónde parece
+  estar. Un termómetro recuerda que un VTX también puede desviarse tanto si se calienta demasiado.
+  **Sintonizar** va a esa frecuencia; **Ignorar** lo quita hasta que se sintonice otra. Nunca cambia de
+  frecuencia por su cuenta.
   Las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz) siempre; con **Opciones → Modo
   experimental** activado, además *HDZero estrecho* (17 MHz, modo 540p60) u otra señal digital con su ancho (DJI,
   Walksnail...). Solo las HDZero llevan nombre de canal; de las

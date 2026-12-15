@@ -260,6 +260,8 @@ void StubBackend::tick() {
         s.videoStd = QStringLiteral("NTSC");
         s.fps = 60;
         s.colour = true;
+        s.offMHz = vtxMHz_ > 0 ? vtxMHz_ - watching_ : 0;
+        s.atMs = t / 1000000;
         emit statusChanged(s);
     }
 }

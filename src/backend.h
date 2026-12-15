@@ -9,6 +9,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <optional>
 
 #include "video_system.h"
 
@@ -57,6 +58,8 @@ struct RadioStatus {
     QString videoStd;
     double fps = 0;
     bool colour = false;
+    std::optional<double> offMHz;  // cuanto por encima de watchMHz esta el VTX; sin imagen enganchada, no se sabe
+    qint64 atMs = 0;               // cuando se leyo (reloj monotono)
     quint64 dropped = 0, restarts = 0;
     // viendo HDZero (fpv::VideoKind::Hdzero): locked es que llegan imagenes; su EVM (mas negativo, mejor) y los bancos
     // que wifi-sdr entrego tarde y los trozos de banco (de 4 cada uno) que no llegaron y van a ceros (RxStatus)

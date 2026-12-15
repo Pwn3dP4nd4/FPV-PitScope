@@ -1345,6 +1345,14 @@ Toca para controlarla</translation>
         <translation>Se ha vuelto a abrir %1: esta es su ventana.</translation>
     </message>
     <message>
+        <source>The VTX seems to be at about %1 MHz, but %2 MHz is tuned: the picture may be worse.</source>
+        <translation>El VTX parece estar a unos %1 MHz, pero están sintonizados %2 MHz: la imagen puede verse peor.</translation>
+    </message>
+    <message>
+        <source>It may be set to a nearby channel, or drifting because it is overheating.</source>
+        <translation>Puede estar en un canal cercano, o desviándose porque se ha calentado demasiado.</translation>
+    </message>
+    <message>
         <source>Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter.</source>
         <translation>Parado: el analizador de 2,4 GHz (ELRS) está usando el adaptador.</translation>
     </message>
@@ -1555,6 +1563,22 @@ Toca para controlarla</translation>
     <message>
         <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Tune</source>
+        <translation>Sintonizar</translation>
+    </message>
+    <message>
+        <source>Tune to where the VTX seems to be</source>
+        <translation>Sintonizar la frecuencia donde parece estar el VTX</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>Ignorar</translation>
+    </message>
+    <message>
+        <source>Hide this notice until another frequency is tuned</source>
+        <translation>Quitar este aviso hasta que se sintonice otra frecuencia</translation>
     </message>
     <message>
         <source>No adapter connected</source>
