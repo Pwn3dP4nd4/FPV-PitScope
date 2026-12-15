@@ -85,6 +85,8 @@ int main(int argc, char **argv) {
     race.pilots = {pilot({QStringLiteral("R1")}, 21), pilot({QStringLiteral("R3"), QStringLiteral("R2")}, 4),
                    pilot({QStringLiteral("R6")}, 6), pilot({QStringLiteral("R8")}, 0, 0)};
     race.pilots[1].health.lost = 7;  // 7 barridos sin verlo entre la primera y la ultima vez (39 + 7 = 46)
+    race.pilots[2].health.drifted = 12;  // R6, a +4,3 MHz de su canal en 12 barridos: el VTX puede estar caliente
+    race.pilots[2].health.drift_mhz = 4.3f;
     // la SNR de R3 -> R2 en cada barrido (cada 4 s): 30 dB, un corte de 100 a 120 s, un intruso a los 200
     for (int t = 0; t <= 372; t += 4) {
         racerec::Sample x;
@@ -124,6 +126,16 @@ int main(int argc, char **argv) {
         if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(h.toUtf8());
     }
     std::printf("  %d caracteres\n", int(h.size()));
+    {
+        const QString termo = QStringLiteral("\U0001F321");
+        const qsizetype r6 = h.indexOf(QStringLiteral("<summary>Pilot 3 · R6"));
+        const QString sec = h.mid(r6, h.indexOf(QStringLiteral("<summary>"), r6 + 1) - r6);
+        const bool mhz = sec.contains(QStringLiteral("+4.3 MHz")) || sec.contains(QStringLiteral("+4,3 MHz"));
+        check(r6 >= 0 && sec.contains(termo) && mhz &&
+                  sec.contains(QStringLiteral("12 of 39")) && sec.contains(QStringLiteral("overheating")),
+              "desvio: R6, con el termometro, cuanto, en cuantos barridos y por que");
+        check(h.count(QStringLiteral("overheating")) == 1, "desvio: solo en el piloto desviado");
+    }
     check(h.startsWith(QStringLiteral("<!DOCTYPE html>")) && h.contains(QStringLiteral("<meta charset=\"utf-8\">")),
           "una pagina HTML entera, en UTF-8");
     check(h.contains(QStringLiteral("18:30:12 – 18:36:24")) && h.contains(QStringLiteral("6 min 12 s")),

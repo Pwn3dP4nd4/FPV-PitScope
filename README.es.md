@@ -328,8 +328,9 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    canal libre sería claramente mejor, y *Aplicar* lo fija (en plena carrera no se mueve a nadie). Puede empezar
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes. Al acabar, el botón *Informe...* crea una página web con
-   una gráfica de SNR por piloto, sus vídeos degradados y cortes, los cambios de canal para la próxima carrera, y un
-   resumen del día por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
+   una gráfica de SNR por piloto, sus vídeos degradados y cortes, un termómetro en los pilotos que volaron fuera de
+   su canal (un VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día
+   por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
    carrera ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura

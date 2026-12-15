@@ -387,11 +387,27 @@ QString statsLine(const race::ChannelHealth &h) {
         .arg(racerec::lostOf(h)).arg(racerec::lostPercent(h)).arg(intr).arg(l.toString(h.channel_cost, 'f', 1));
 }
 
+const QString kThermometer = QStringLiteral("\U0001F321");
+
+// desviado de su canal (race::maybeHot): cuanto, en cuantos barridos y por que; vacio si no
+QString driftLine(const race::ChannelHealth &h) {
+    if (!race::maybeHot(h)) return {};
+    const QString mhz = (h.drift_mhz > 0 ? QStringLiteral("+") : QString()) + QLocale().toString(h.drift_mhz, 'f', 1);
+    return kThermometer + QLatin1Char(' ') +
+           T::tr("%1 MHz off its channel in %2 of %3 sweeps: the VTX may be drifting because it is overheating, or be "
+                 "on a nearby channel.")
+               .arg(mhz)
+               .arg(h.drifted)
+               .arg(h.seen);
+}
+
 // shots, lost: sus eventos Shot y Lost (avisos con su propia etiqueta); gaps: sus cortes
 QString pilotTags(const racerec::Row &r, int shots, int gaps, int lost) {
     if (r.noData()) return tag("none", T::tr("no data"));
     QString t;
     if (r.neverSeen()) t += tag("bad", T::tr("never seen"));
+    if (r.rec && race::maybeHot(r.rec->health))
+        t += tag("warn", kThermometer + QLatin1Char(' ') + T::tr("off channel"));
     if (r.n[0]) t += tag("bad", T::tr("%n serious", nullptr, r.n[0]));
     if (shots) t += tag("warn", T::tr("%n weak video(s)", nullptr, shots));
     if (gaps) t += tag("warn", T::tr("%n dropout(s)", nullptr, gaps));
@@ -412,11 +428,13 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
     }
     std::sort(shots.begin(), shots.end(), [](const Event *a, const Event *b) { return a->episode < b->episode; });
     const QVector<racerec::Gap> gaps = gapsOf(c, r.pilot);
+    const bool hot = r.rec && race::maybeHot(r.rec->health);
     QString h = QStringLiteral("<details%1><summary>%2 %3</summary>")
-                    .arg(r.score() > 0 || !gaps.isEmpty() ? QStringLiteral(" open") : QString(),
+                    .arg(r.score() > 0 || !gaps.isEmpty() || hot ? QStringLiteral(" open") : QString(),
                          esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size()), lost));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
+    if (hot) h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(driftLine(r.rec->health)));
     if (const double last = lastSeenS(c.race.pilots[r.pilot]); last >= 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>")
                  .arg(esc(T::tr("Last seen %1 (+%2).").arg(clock(at(c, last)), raceTime(last))));

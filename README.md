@@ -327,8 +327,9 @@ that graph; a click on it, or the button again, closes it:
    would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
    pilot's weak video and its dropouts. After the race, the *Report...* button makes a web page with an SNR chart per
-   pilot, its weak-video episodes and dropouts, the channel changes for the next race, and a day summary by channel; the
-   report and the data (CSV and pictures) can also be saved by themselves after each race
+   pilot, its weak-video episodes and dropouts, a thermometer on the pilots that flew off their channel (an
+   overheating VTX drifts), the channel changes for the next race, and a day summary by channel; the report and the
+   data (CSV and pictures) can also be saved by themselves after each race
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a

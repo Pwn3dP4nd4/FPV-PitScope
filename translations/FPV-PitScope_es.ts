@@ -2489,12 +2489,20 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>SNR %1 / %2 dB · calidad %3 dB · %4 de %5 barridos sin verlo (%6 %) · intrusos %7 % · interferencia %8 dB</translation>
     </message>
     <message>
+        <source>%1 MHz off its channel in %2 of %3 sweeps: the VTX may be drifting because it is overheating, or be on a nearby channel.</source>
+        <translation>%1 MHz fuera de su canal en %2 de %3 barridos: puede que el VTX se esté desviando porque se ha calentado demasiado, o que esté en un canal cercano.</translation>
+    </message>
+    <message>
         <source>no data</source>
         <translation>sin datos</translation>
     </message>
     <message>
         <source>never seen</source>
         <translation>nunca visto</translation>
+    </message>
+    <message>
+        <source>off channel</source>
+        <translation>fuera de canal</translation>
     </message>
     <message numerus="yes">
         <source>%n serious</source>

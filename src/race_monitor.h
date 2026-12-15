@@ -79,7 +79,15 @@ struct ChannelHealth {
     float now_db = 0;
     bool now_seen = false;  // en el ultimo barrido se ha visto a su piloto (si no: corte, o aun no ha salido)
     float now_snr = 0;      // y su SNR (dB), sin descontar nada, si se ha medido en el (now != Unknown)
+    // analogico: barridos (con su piloto medido) a mas de advisor::kDriftMHz de su canal, y la mediana de lo que se
+    // aparto en ellos (MHz, con signo)
+    int drifted = 0;
+    float drift_mhz = 0;
 };
+// Se ha medido desviado de su canal en kDriftSweeps barridos o mas (uno suelto puede medir mal): puede ser el VTX
+// caliente o un canal vecino
+constexpr int kDriftSweeps = 3;
+inline bool maybeHot(const ChannelHealth &h) { return h.drifted >= kDriftSweeps; }
 
 enum class Cause {
     Intruder,      // una senal ajena se le mete encima en mas del 20 % de los barridos
@@ -187,6 +195,7 @@ class Monitor {
    private:  // (se puede cambiar libremente: la interfaz es lo de arriba)
     std::vector<ChannelHealth> health_;
     std::vector<std::vector<float>> snr_;   // SNR de cada barrido en que se vio, por fijado
+    std::vector<std::vector<float>> drift_;  // lo que se aparto de su canal, en los barridos con desvio (drifted)
     std::vector<int> first_, last_;          // barrido (indice local) de la primera / ultima vez que se vio, -1
     std::vector<double> cost_sum_;           // suma de channel_cost
     std::vector<advisor::Bin> last_bins_;    // ultimo espectro, con los fijados vistos quitados
