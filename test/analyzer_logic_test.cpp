@@ -10,6 +10,7 @@
 #include <QTextDocument>
 #include <QLabel>
 #include <QLocale>
+#include <QPainter>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QListWidget>
@@ -18,7 +19,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 #include "analyzer_driver.h"
@@ -731,28 +731,31 @@ int main(int argc, char **argv) {
         open(b);
         SpectrumView *v = drive::view(w);
         v->resize(760, 300);
-        // texto en el centro de la grafica: pixeles cerca del color del texto en una franja estrecha en medio (con
-        // datos, ahi solo hay franjas de canales, la rejilla tenue y el espectro, de otros colores). Cerca y no igual:
-        // en Linux el texto se suaviza y ningun pixel queda del color exacto (la CI fallaba)
-        const auto textInMiddle = [v] {
-            const QImage img = v->grab().toImage();
-            const QColor text = v->palette().color(QPalette::Text);
-            const auto near = [&text](QRgb c) {
-                return std::abs(qRed(c) - text.red()) < 64 && std::abs(qGreen(c) - text.green()) < 64 &&
-                       std::abs(qBlue(c) - text.blue()) < 64;
-            };
+        // la pastilla del aviso: un relleno plano (el texto con alfa 20 sobre el fondo), del mismo color en muchos
+        // pixeles. Se busca en toda la grafica: su sitio depende de la fuente (en Linux, mas grande) y el texto, del
+        // suavizado (ningun pixel del color exacto: la CI fallaba). Nada mas se pinta de ese color
+        const auto noticePixels = [v] {
+            QImage dot(1, 1, QImage::Format_ARGB32_Premultiplied);
+            dot.fill(v->palette().color(QPalette::Base));
+            {
+                QPainter p(&dot);
+                QColor fill = v->palette().color(QPalette::Text);
+                fill.setAlpha(20);
+                p.fillRect(dot.rect(), fill);
+            }
+            const QImage img = v->grab().toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
             int n = 0;
-            for (int y = img.height() * 2 / 5; y < img.height() / 2; y++)
-                for (int x = img.width() / 3; x < img.width() * 2 / 3; x++) n += near(img.pixel(x, y));
-            return n;
+            for (int y = 0; y < img.height(); y++)
+                for (int x = 0; x < img.width(); x++) n += img.pixel(x, y) == dot.pixel(0, 0);
+            return n > 100 ? n : 0;  // una pastilla: cientos de pixeles
         };
-        check(textInMiddle() == 0, "esperando: parado, nada en medio de la grafica");
+        check(noticePixels() == 0, "esperando: parado, nada en medio de la grafica");
         drive::start(w);
-        check(textInMiddle() > 0, "esperando: en marcha y sin datos, un aviso en medio de la grafica");
+        check(noticePixels() > 0, "esperando: en marcha y sin datos, un aviso en medio de la grafica");
         emit b.surveyUpdated(survey(1, {}));
-        check(textInMiddle() == 0, "esperando: con el primer barrido, el aviso se va");
+        check(noticePixels() == 0, "esperando: con el primer barrido, el aviso se va");
         drive::find<QToolButton>(&w, "clearGraphs")->click();
-        check(textInMiddle() > 0, "esperando: tras Clear, otra vez el aviso");
+        check(noticePixels() > 0, "esperando: tras Clear, otra vez el aviso");
         drive::stop(w);
     }
     {
