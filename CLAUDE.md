@@ -57,7 +57,7 @@ En cada cambio: **primero que funcione, luego dejarlo bien, y seguir la práctic
 ## Compilar y probar (Windows, consola MSYS2 UCRT64)
 
 ```sh
-scripts/build.sh                      # build/msys2 (Linux: build/release)
+scripts/build.sh                      # build/msys2 (Linux: build/release); --deps instala antes Qt SerialPort y demas
 scripts/run-tests.sh                  # pruebas sin adaptador (las mismas que la CI)
 scripts/radio-sim-test.sh             # fpv::Radio con FM y HDZero sintéticos en radio_sim (también en la CI)
 scripts/fuzz.sh                       # fuzzing del puerto del C5 y del JSON de estado (Linux, clang; en las PR)
@@ -84,7 +84,5 @@ Una prueba nueva se añade a `CMakeLists.txt` (`EXCLUDE_FROM_ALL`, con `check(..
 - Textos de la interfaz en inglés en el código (`tr()`); el español va en `translations/FPV-PitScope_es.ts`.
   Tras cambiar textos: `cmake --build build/msys2 --target update_translations`. Si se mueve código con `tr()` a
   otra clase, el contexto cambia: copiar antes los mensajes del contexto viejo al nuevo en el `.ts` y pasar
-  `update_translations`, para no perder traducciones (0 `unfinished` al acabar). Sin Qt SerialPort no se compila
-  el ESP32-C5 y `update_translations` daria sus textos por obsoletos: instalarlo antes
-  (`scripts/build.sh --deps`).
+  `update_translations`, para no perder traducciones (0 `unfinished` al acabar).
 - Líneas de hasta 120 columnas en lo nuevo.
