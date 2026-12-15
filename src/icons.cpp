@@ -172,8 +172,15 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
 }  // namespace
 
 QIcon make(Kind k, const QColor &colour) {
+    // apagado, a un tercio: el gris que le saca el estilo a un icono de linea apenas cambiaba, y en pantalla estrecha
+    // (solo el icono) un boton apagado parecia roto
+    QColor off = colour;
+    off.setAlphaF(colour.alphaF() / 3);
     QIcon icon;
-    for (int s : kSizes) icon.addPixmap(draw(k, colour, s));
+    for (int s : kSizes) {
+        icon.addPixmap(draw(k, colour, s));
+        icon.addPixmap(draw(k, off, s), QIcon::Disabled);
+    }
     return icon;
 }
 

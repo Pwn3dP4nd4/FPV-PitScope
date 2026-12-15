@@ -830,7 +830,6 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
-    exportBtn_->setEnabled(false);  // hasta tener algo medido (onSurvey)
     specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
@@ -1429,8 +1428,7 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
     exportBtn_->setText(tr("Export..."));
-    exportBtn_->setToolTip(tr("Save what has been measured: the data as CSV (one row per frequency) or the graph as "
-                              "a PNG picture, to compare it later or send it to the race organiser."));
+    updateExportButton();
     for (const Legend &l : legends_) {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
@@ -1724,6 +1722,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
+    updateExportButton();
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
@@ -1837,6 +1836,15 @@ QString spectrumCsv(const QVector<SpectrumPoint> &bins) {
 }
 }  // namespace
 
+void ChannelAnalyzer::updateExportButton() {
+    const bool any = !last_.bins.isEmpty();
+    exportBtn_->setEnabled(any);
+    exportBtn_->setToolTip(any ? tr("Save what has been measured: the data as CSV (one row per frequency) or the graph "
+                                    "as a PNG picture, to compare it later or send it to the race organiser.")
+                               : tr("Nothing measured yet: start the analysis, and after the first sweep you can "
+                                    "save the data as CSV or the graph as a PNG picture."));
+}
+
 void ChannelAnalyzer::exportSpectrum() {
     const QString name = QStringLiteral("espectro-%1").arg(
         QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")));
@@ -1871,7 +1879,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
-    exportBtn_->setEnabled(!last_.bins.isEmpty());
+    updateExportButton();
     floor_.add(d.sweeps, d.floorDb);
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)

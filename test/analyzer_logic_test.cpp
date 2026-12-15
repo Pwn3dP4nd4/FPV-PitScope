@@ -707,11 +707,24 @@ int main(int argc, char **argv) {
         SpectrumView *v = drive::view(w);
         v->resize(760, 300);
         auto *exp = drive::find<QToolButton>(&w, "exportSpectrum");
-        check(!exp->isEnabled(), "exportar: sin nada medido, apagado");
+        // sin nada medido, apagado y que se note: en pantalla estrecha solo queda el icono, y el gris que Qt le saca
+        // al icono apenas cambiaba. Apagado, de menos de la mitad de opaco; y el tooltip dice por que
+        const auto opacity = [&](QIcon::Mode m) {
+            const QImage im = exp->icon().pixmap(QSize(16, 16), m).toImage();
+            int top = 0;
+            for (int y = 0; y < im.height(); y++)
+                for (int x = 0; x < im.width(); x++) top = std::max(top, qAlpha(im.pixel(x, y)));
+            return top;
+        };
+        check(!exp->isEnabled() && opacity(QIcon::Disabled) * 2 < opacity(QIcon::Normal),
+              "exportar: sin nada medido, apagado y con el icono apagado");
+        check(exp->toolTip().contains(QStringLiteral("Nothing measured yet")),
+              "exportar: sin nada medido, el tooltip dice por que esta apagado");
         drive::start(w);
         const SurveyData d = survey(1, {pilot(5800)});
         emit b.surveyUpdated(d);
-        check(exp->isEnabled(), "exportar: con algo medido, se puede");
+        check(exp->isEnabled() && !exp->toolTip().contains(QStringLiteral("Nothing measured yet")),
+              "exportar: con algo medido, se puede");
         QTemporaryDir dir;
         const QString csv = dir.filePath(QStringLiteral("espectro.csv"));
         drive::saveAs(exp, csv);
@@ -729,6 +742,9 @@ int main(int argc, char **argv) {
         const QString png = dir.filePath(QStringLiteral("espectro.png"));
         drive::saveAs(exp, png);
         check(QImage(png).size() == v->grab().size(), "exportar PNG: la grafica, como se ve");
+        drive::stop(w);
+        drive::start(w);  // un analisis nuevo borra lo medido
+        check(!exp->isEnabled(), "exportar: al empezar otro analisis, otra vez sin nada medido, apagado");
         drive::stop(w);
     }
     {

@@ -383,6 +383,10 @@
         <translation>El receptor ha vuelto a buscar o a ver vídeo</translation>
     </message>
     <message>
+        <source>Nothing measured yet: start the analysis, and after the first sweep you can save the data as CSV or the graph as a PNG picture.</source>
+        <translation>Aún no hay nada medido: empieza el análisis y, tras el primer barrido, podrás guardar los datos en CSV o la gráfica como imagen PNG.</translation>
+    </message>
+    <message>
         <source>Pinned: %1.</source>
         <translation>Fijados: %1.</translation>
     </message>
