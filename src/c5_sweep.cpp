@@ -101,7 +101,8 @@ void SweepReader::line(const std::string &l) {
         double mhz = 0;
         int nfft = 0;
         unsigned crc = 0;
-        if (std::sscanf(l.c_str(), "SWP %lf %d %x", &mhz, &nfft, &crc) == 3 && nfft > 0 && nfft <= kMaxNfft) {
+        if (std::sscanf(l.c_str(), "SWP %lf %d %x", &mhz, &nfft, &crc) == 3 && nfft > 0 && nfft <= kMaxNfft &&
+            mhz >= kMinStepMhz && mhz <= kMaxStepMhz) {  // NaN no cumple ninguna de las dos
             wantPayload_ = true;
             payloadMhz_ = mhz;
             payloadNfft_ = nfft;

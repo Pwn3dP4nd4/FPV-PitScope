@@ -24,6 +24,9 @@ constexpr double kFsMhz = 80;
 constexpr int kNfft = 256;         // 0,3125 MHz por punto
 constexpr int kNavg = 8;           // medido: 17 pasos (5640..5960) en ~95 ms
 constexpr int kMaxNfft = 1024;     // lo mas que manda el firmware (SPEC 64..1024)
+// el centro de un paso: lo que sintoniza el C5 (2,4 y 5 GHz), con margen. Fuera (o no numero), la cabecera se descarta:
+// el fuzzing encontro 1e300, que desbordaba la cuadricula del barrido (src/radio/survey.cpp)
+constexpr double kMinStepMhz = 2000, kMaxStepMhz = 7000;
 
 // "SWEEP 5640 5960 20 0 256 8"
 std::string sweepCommand(int loMhz, int hiMhz);

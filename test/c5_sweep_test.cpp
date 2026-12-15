@@ -75,6 +75,14 @@ void protocol() {
     SweepReader junk;
     const auto j = feedAll(junk, "SWP 5640 99999 00000000 1\nOK\n" + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
     check(j.size() == 1 && j[0].steps.size() == 1 && j[0].badSteps == 1, "una cabecera imposible no se lee");
+    // una frecuencia imposible (fuzzing: 1e300 desbordaba la cuadricula del barrido, survey.cpp) o que no es numero
+    for (const char *mhz : {"1e300", "-5640", "nan", "0"}) {
+        SweepReader far;
+        const auto f = feedAll(far, frame(5660, flat(-19)) + "SWP " + mhz + " 256 00000000\n" +
+                                        frame(5680, flat(-19)) + "END SWEEP 2 1\n");
+        check(f.size() == 1 && f[0].steps.size() == 2 && f[0].badSteps == 1,
+              std::string("una frecuencia imposible (") + mhz + ") no se lee");
+    }
 
     SweepReader tail;  // lo ultimo del video (sin \n) pegado delante del primer paso del barrido siguiente
     const auto t = feedAll(tail, std::string("\xd5\x11\x01video") + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
