@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "analyzer_driver.h"
@@ -730,14 +731,19 @@ int main(int argc, char **argv) {
         open(b);
         SpectrumView *v = drive::view(w);
         v->resize(760, 300);
-        // texto en el centro de la grafica: pixeles del color del texto en una franja estrecha en medio (con datos,
-        // ahi solo hay franjas de canales y el espectro, de otros colores)
+        // texto en el centro de la grafica: pixeles cerca del color del texto en una franja estrecha en medio (con
+        // datos, ahi solo hay franjas de canales, la rejilla tenue y el espectro, de otros colores). Cerca y no igual:
+        // en Linux el texto se suaviza y ningun pixel queda del color exacto (la CI fallaba)
         const auto textInMiddle = [v] {
             const QImage img = v->grab().toImage();
-            const QRgb text = v->palette().color(QPalette::Text).rgb();
+            const QColor text = v->palette().color(QPalette::Text);
+            const auto near = [&text](QRgb c) {
+                return std::abs(qRed(c) - text.red()) < 64 && std::abs(qGreen(c) - text.green()) < 64 &&
+                       std::abs(qBlue(c) - text.blue()) < 64;
+            };
             int n = 0;
             for (int y = img.height() * 2 / 5; y < img.height() / 2; y++)
-                for (int x = img.width() / 3; x < img.width() * 2 / 3; x++) n += img.pixel(x, y) == text;
+                for (int x = img.width() / 3; x < img.width() * 2 / 3; x++) n += near(img.pixel(x, y));
             return n;
         };
         check(textInMiddle() == 0, "esperando: parado, nada en medio de la grafica");
