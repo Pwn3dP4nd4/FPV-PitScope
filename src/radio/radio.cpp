@@ -352,6 +352,15 @@ std::vector<SurveyBin> Radio::survey_spectrum(int *sweeps) {
   return _grid.spectrum();
 }
 
+Radio::SurveyHealth Radio::survey_health() const {
+  std::lock_guard<std::mutex> l(_m);
+  SurveyHealth h;
+  h.floor_db = _grid.floor_db(_survey_gain, kSurveyGainDb);
+  for (const auto &[key, gain] : _survey_gain)
+    if (gain < kSurveyGainDb) h.clipping_mhz.push_back(key / 1e3);
+  return h;
+}
+
 void Radio::watch(double hz, VideoKind kind) {
   std::lock_guard<std::mutex> l(_m);
   _survey = false;

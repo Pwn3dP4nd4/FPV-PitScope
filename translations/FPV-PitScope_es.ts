@@ -271,6 +271,14 @@
         <translation>Aún sin medir</translation>
     </message>
     <message>
+        <source>The noise floor has risen %1 dB since the start: is a radio transmitting at high power close to the adapter (ELRS, Crossfire)? Move it away or lower its power; meanwhile every channel reads noisier.</source>
+        <translation>El suelo de ruido ha subido %1 dB desde el principio: ¿hay una emisora a mucha potencia cerca del adaptador (ELRS, Crossfire)? Aléjala o bájale la potencia; mientras tanto, todos los canales se ven más ruidosos.</translation>
+    </message>
+    <message>
+        <source>Very strong signal near %1 MHz: the adapter lowered its gain there (a VTX right next to it?). Weak signals there may not show.</source>
+        <translation>Señal muy fuerte cerca de %1 MHz: el adaptador ha bajado ahí su ganancia (¿un VTX justo al lado?). Las señales flojas de esa zona pueden no verse.</translation>
+    </message>
+    <message>
         <source>SNR %1 dB</source>
         <translation>SNR %1 dB</translation>
     </message>

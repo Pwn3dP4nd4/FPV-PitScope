@@ -311,7 +311,10 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    encendió un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la
    gráfica, guarda el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar
    las señales que van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Exportar...** guarda lo
-   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG.
+   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG. La
+   respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
+   a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el
+   adaptador ha tenido que bajar ahí su ganancia.
 4. **Fija** los canales que ya has dado a los pilotos (casilla en la tabla, o clic derecho sobre una marca de
    canal): se conservan entre análisis y la recomendación solo elige los demás. En carrera, el **Seguimiento de
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y dice cuáles tienen

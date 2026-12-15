@@ -88,6 +88,10 @@ struct SurveyData {
     QVector<Pilot> pilots;        // lo que hay en el aire (analogicos y digitales)
     int sweeps = 0;               // barridos completos hasta ahora
     QVector<PilotShot> shots;     // imagenes nuevas desde la actualizacion anterior (setSurveyShots)
+    // receptor saturado (fpv::Radio::survey_health): el suelo de la banda (dB, unidades de la FFT; 0 = no se sabe:
+    // el ESP32-C5 no lo da) y los pasos (MHz del centro) que recortan, medidos con menos ganancia
+    double floorDb = 0;
+    QVector<double> clippedMHz;
 };
 
 Q_DECLARE_METATYPE(Pilot)
