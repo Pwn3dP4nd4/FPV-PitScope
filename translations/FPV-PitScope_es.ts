@@ -227,6 +227,14 @@
         <translation>Guarda el nivel más alto visto en cada frecuencia, para pillar las señales que van y vienen. Otro clic lo quita; al encenderlo o al empezar el análisis, vuelve a empezar de cero.</translation>
     </message>
     <message>
+        <source>Export...</source>
+        <translation>Exportar...</translation>
+    </message>
+    <message>
+        <source>Save what has been measured: the data as CSV (one row per frequency) or the graph as a PNG picture, to compare it later or send it to the race organiser.</source>
+        <translation>Guarda lo medido: los datos en CSV (una fila por frecuencia) o la gráfica como imagen PNG, para compararlo luego o mandárselo al organizador de la carrera.</translation>
+    </message>
+    <message>
         <source>What each colour and mark on the graph means</source>
         <translation>Qué significa cada color y cada marca de la gráfica</translation>
     </message>
@@ -241,6 +249,18 @@
     <message>
         <source>On a pinned channel: counts as yours</source>
         <translation>En un canal fijado: cuenta como tuyo</translation>
+    </message>
+    <message>
+        <source>Export spectrum</source>
+        <translation>Exportar el espectro</translation>
+    </message>
+    <message>
+        <source>CSV (*.csv);;PNG picture (*.png)</source>
+        <translation>CSV (*.csv);;Imagen PNG (*.png)</translation>
+    </message>
+    <message>
+        <source>Could not save %1.</source>
+        <translation>No se ha podido guardar %1.</translation>
     </message>
     <message>
         <source>Measuring...</source>

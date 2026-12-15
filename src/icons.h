@@ -7,10 +7,11 @@
 // reproducir son negros y no se ven en el tema oscuro).
 namespace icons {
 
-// PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera); Gear: ajustes
+// PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera); Gear: ajustes;
+// Hold: retener maximos (un pico y, encima, su maximo discontinuo, como en la grafica); Save: exportar a un fichero
 enum class Kind {
     Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down,
-    Legend
+    Legend, Hold, Save
 };
 
 QIcon make(Kind k, const QColor &colour);

@@ -685,6 +685,38 @@ int main(int argc, char **argv) {
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
+        // exportar el espectro (boton Export...): CSV con lo medido (por frecuencia, como llega) o PNG de la grafica
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        auto *exp = drive::find<QToolButton>(&w, "exportSpectrum");
+        check(!exp->isEnabled(), "exportar: sin nada medido, apagado");
+        drive::start(w);
+        const SurveyData d = survey(1, {pilot(5800)});
+        emit b.surveyUpdated(d);
+        check(exp->isEnabled(), "exportar: con algo medido, se puede");
+        QTemporaryDir dir;
+        const QString csv = dir.filePath(QStringLiteral("espectro.csv"));
+        drive::saveAs(exp, csv);
+        QFile f(csv);
+        const QStringList lines =
+            f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)
+                                        : QStringList{};
+        check(lines.size() == d.bins.size() + 1 && lines.value(0) == QStringLiteral("mhz,mean_db,peak_db,duty"),
+              "exportar CSV: una cabecera y una fila por frecuencia medida");
+        const auto at5800 = std::find_if(lines.begin(), lines.end(), [](const QString &l) {
+            return l.startsWith(QStringLiteral("5800.0"));
+        });
+        check(at5800 != lines.end() && at5800->section(QLatin1Char(','), 1) == QStringLiteral("25.0,25.0,1.00"),
+              "exportar CSV: los dB y la fraccion de rafagas de cada frecuencia");
+        const QString png = dir.filePath(QStringLiteral("espectro.png"));
+        drive::saveAs(exp, png);
+        check(QImage(png).size() == v->grab().size(), "exportar PNG: la grafica, como se ve");
+        drive::stop(w);
+    }
+    {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso
         // recorta (un VTX pegado al adaptador). Se avisa en la tarjeta; el suelo, respecto al mas bajo del analisis
         FakeBackend b;
