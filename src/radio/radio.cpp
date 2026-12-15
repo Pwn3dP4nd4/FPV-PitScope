@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -1380,7 +1381,10 @@ std::string Radio::status_json() {
       << ",\"acquisitions\":" << _vstats.acquisitions << ",\"losses\":" << _vstats.losses
       << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false");
     if (_mode == Mode::Watch && locked(_vstats) && now_ms() - _vstats_ms < kStatsFreshMs)
-      o << ",\"off_mhz\":" << _vstats.sign * (_vstats.tip + kSwingMiddle * (_vstats.blank - _vstats.tip));
+      // fixed, to the 0.01 MHz it is good for: near 0 the default format gave 8.55923e-05
+      o << ",\"off_mhz\":" << std::fixed << std::setprecision(2)
+        << _vstats.sign * (_vstats.tip + kSwingMiddle * (_vstats.blank - _vstats.tip)) << std::defaultfloat
+        << std::setprecision(6);
     o << "}";
   }
   o << ",\"test\":" << (_test_result.empty() ? "null" : _test_result);
