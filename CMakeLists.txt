@@ -228,28 +228,31 @@ else()
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
 
-# ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador); sin el, la app se compila sin C5. En la web,
-# solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript, serial_link_web.js, con --pre-js)
-# (Arch: pacman -S qt6-serialport; MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport)
+# ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador), siempre: sin el, la app no veia un C5 enchufado
+# y no decia por que (paso el 2026-12-15). En la web, solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su
+# JavaScript, serial_link_web.js, con --pre-js)
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
                src/serial_link.h)
 if(NOT EMSCRIPTEN)
   find_package(Qt6 QUIET COMPONENTS SerialPort)
+  if(NOT TARGET Qt6::SerialPort)
+    message(FATAL_ERROR "Falta Qt SerialPort (para el ESP32-C5). scripts/build.sh --deps lo instala; o a mano: "
+                        "MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-serialport; Debian/Ubuntu: apt install "
+                        "qt6-serialport-dev; Fedora: dnf install qt6-qtserialport-devel; Arch: pacman -S qt6-serialport")
+  endif()
 endif()
 if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
   target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js")
   set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js)
-elseif(TARGET Qt6::SerialPort)
+else()
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/serial_link_qt.cpp src/serial_link_qt.h)
   if(NOT KP_WITH_RADIO)
     target_sources(FPV-PitScope PRIVATE src/radio/survey.cpp)  # con la radio, ya va en fpv_radio
   endif()
   target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
-else()
-  message(STATUS "Sin Qt SerialPort: sin ESP32-C5")
 endif()
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
