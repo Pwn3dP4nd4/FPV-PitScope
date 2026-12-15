@@ -709,6 +709,34 @@ int main(int argc, char **argv) {
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
+        // un VTX desviado de su canal: en la grafica, la zona entre su canal y donde esta, y el termometro junto a
+        // su etiqueta, en el color de aviso (ambar); en su canal, nada de eso
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        const auto warnPixels = [v] {
+            v->grab();
+            const QImage img = v->grab().toImage();
+            int n = 0;
+            for (int y = 0; y < img.height() / 2; y++)  // la grafica: sin las filas de canales de abajo
+                for (int x = 0; x < img.width(); x++) {
+                    const QColor c = img.pixelColor(x, y), a = warnColour();
+                    n += std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 40;  // la zona, translucida, mas palida
+                }
+            return n;
+        };
+        drive::start(w);
+        emit b.surveyUpdated(survey(0, {pilot(5771)}));  // en B3
+        const int onChannel = warnPixels();
+        emit b.surveyUpdated(survey(0, {pilot(5775)}));  // a +4 MHz de B3
+        const int drifted = warnPixels();
+        check(onChannel == 0, "grafica: en su canal, sin zona de desvio ni termometro");
+        check(drifted > 150, "grafica: desviado, la zona de desvio y el termometro en ambar");
+        drive::stop(w);
+    }
+    {
         // exportar el espectro (boton Export...): CSV con lo medido (por frecuencia, como llega) o PNG de la grafica
         FakeBackend b;
         ChannelAnalyzer w(&b);
@@ -1404,6 +1432,7 @@ int main(int argc, char **argv) {
         const QStringList spec = texts(specLegend);
         check(has(spec, "Clean") && has(spec, "Average level") && !has(spec, "Waterfall"),
               "leyenda del espectro: el espectro y las marcas de canal, no la cascada");
+        check(has(spec, "VTX off its channel"), "leyenda del espectro: la zona de desvio con el termometro");
         const int alpha = specLegend->palette().color(specLegend->backgroundRole()).alpha();
         check(specLegend->autoFillBackground() && alpha > 200 && alpha < 255,
               "leyendas: casi opacas, se entreve la grafica");

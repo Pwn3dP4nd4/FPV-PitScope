@@ -306,8 +306,9 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
 2. **Empezar el análisis**: el adaptador barre esas bandas sin parar (no se ve vídeo mientras tanto). Todo lo que
    esté en el aire se toma como ocupado, salvo los pilotos en un canal fijado (paso 4): apaga tus otros VTX o
    márcalos en la lista **En el aire** (solo para ese análisis): su señal y sus bandas laterales no cuentan como
-   interferencia. Un piloto analógico a más de 3 MHz de su canal lleva ahí un termómetro: puede estar en un canal
-   cercano, o su VTX desviándose porque se ha calentado demasiado.
+   interferencia. Un piloto analógico a más de 3 MHz de su canal lleva ahí y en la gráfica un termómetro, y en la
+   gráfica se sombrea lo que se aparta de su canal: puede estar en un canal cercano, o su VTX desviándose porque se ha
+   calentado demasiado.
 3. La gráfica muestra el nivel medio sobre el ruido, la ráfaga más fuerte reciente y las zonas con interferencia a
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
    limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con

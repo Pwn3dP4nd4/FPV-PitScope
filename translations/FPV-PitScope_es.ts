@@ -203,6 +203,10 @@
         <translation>Retener máximos: el nivel más alto visto en cada frecuencia</translation>
     </message>
     <message>
+        <source>VTX off its channel, from the channel to where it is (it may be overheating)</source>
+        <translation>VTX fuera de su canal, desde el canal hasta donde está (puede estar demasiado caliente)</translation>
+    </message>
+    <message>
         <source>Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
         <translation>Momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
     </message>

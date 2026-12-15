@@ -676,13 +676,17 @@ void SpectrumView::drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const
     }
 }
 
-// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines)
+// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines). Un VTX desviado de su canal
+// (chnames::maybeHot): la zona entre su canal y donde esta, en el color de aviso, y un termometro tras su etiqueta
 void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
     struct Label {
         double x;
         QString text;
         QColor colour;
+        bool hot;
     };
+    const int iconSide = g.fm.height();
+    const QPixmap heat = icons::make(icons::Kind::Heat, warnColour()).pixmap(iconSide, iconSide);
     std::vector<Label> labels;
     std::vector<std::pair<double, double>> spans;
     for (const auto &s : data_.pilots) {
@@ -693,15 +697,25 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const QString t = shown + (s.isDigital() ? QLatin1Char(' ') + digitalTag(s, true) : QString()) +
                           (mine ? QStringLiteral(" \u2713") : QString());
         const QColor c = mine ? goodColour() : badColour();  // tuyo: verde
+        const chnames::Drift d = chnames::drift(s);
+        const bool hot = chnames::maybeHot(d);
+        if (hot) {
+            QColor band = warnColour();
+            band.setAlpha(110);
+            const double x0 = g.x(s.freqMHz - d.mhz), x1 = g.x(s.freqMHz);
+            p.fillRect(QRectF(QPointF(std::min(x0, x1), g.top), QPointF(std::max(x0, x1), g.plotBottom)), band);
+        }
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
-        labels.push_back({g.x(s.freqMHz) + 3, t, c});
-        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t));
+        labels.push_back({g.x(s.freqMHz) + 3, t, c, hot});
+        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t) + (hot ? iconSide + 2 : 0));
     }
     const std::vector<int> lines = labelLines(spans);
     for (size_t i = 0; i < labels.size(); i++) {
+        const double y = g.top + lines[i] * g.fm.height();
         p.setPen(labels[i].colour);
-        p.drawText(QPointF(labels[i].x, g.top + g.fm.ascent() + lines[i] * g.fm.height()), labels[i].text);
+        p.drawText(QPointF(labels[i].x, y + g.fm.ascent()), labels[i].text);
+        if (labels[i].hot) p.drawPixmap(QPointF(labels[i].x + g.fm.horizontalAdvance(labels[i].text) + 2, y), heat);
     }
 }
 
@@ -1136,6 +1150,16 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
     add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
     add(6, 0, fixed(Swatch::Sweep, kSweepColour));
     add(7, 0, fixed(Swatch::Held, kHoldColour));
+    add(8, 0, [] {  // VTX desviado de su canal (drawAir): la zona de desvio y el termometro
+        QPixmap px(22, 12);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        QColor band = warnColour();
+        band.setAlpha(110);
+        p.fillRect(QRectF(0, 0, 9, 12), band);
+        p.drawPixmap(10, 0, icons::make(icons::Kind::Heat, warnColour()).pixmap(12, 12));
+        return px;
+    });
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1413,6 +1437,7 @@ void ChannelAnalyzer::retranslateLegend() {
                         tr("Pinned channel (right-click a mark to pin)"),
                         tr("Sweep: just measured (bright), fading until the next pass"),
                         tr("Max hold: the highest level seen at each frequency"),
+                        tr("VTX off its channel, from the channel to where it is (it may be overheating)"),
                         // la de la cascada
                         tr("Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)"),
                         tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
