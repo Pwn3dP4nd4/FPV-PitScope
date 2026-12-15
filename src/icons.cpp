@@ -139,6 +139,11 @@ void save(QPainter &p) {  // una flecha que baja a una bandeja: guardar en un fi
     p.drawPolyline(QPolygonF{QPointF(4, 15), QPointF(4, 20), QPointF(20, 20), QPointF(20, 15)});
 }
 
+void clear(QPainter &p) {  // una flecha en circulo: volver a empezar (borrar lo medido y barrer de nuevo)
+    p.drawArc(QRectF(4.5, 4.5, 15, 15), 100 * 16, 290 * 16);
+    p.drawPolyline(QPolygonF{QPointF(9.5, 2.5), QPointF(13, 5.2), QPointF(9.8, 8.4)});
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -166,6 +171,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Legend: legend(p); break;
     case Kind::Hold: hold(p); break;
     case Kind::Save: save(p); break;
+    case Kind::Clear: clear(p); break;
     }
     return px;
 }

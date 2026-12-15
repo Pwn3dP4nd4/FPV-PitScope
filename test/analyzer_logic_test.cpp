@@ -10,6 +10,7 @@
 #include <QTextDocument>
 #include <QLabel>
 #include <QLocale>
+#include <QPainter>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QListWidget>
@@ -706,6 +707,118 @@ int main(int argc, char **argv) {
         drive::start(w);
         emit b.surveyUpdated(survey(0, {}));
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
+    }
+    {
+        // aviso de carrera en curso: en la cabecera, se vea la pestana que se vea; un clic lleva a la de la carrera
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        w.resize(1000, 900);
+        auto *tabs = drive::find<QTabWidget>(&w, "tabs");
+        auto *notice = drive::find<QLabel>(&w, "raceNotice");  // un estado, no un boton
+        drive::start(w);
+        check(!notice->isVisibleTo(&w), "aviso de carrera: sin carrera, no se ve");
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setRace(w, true);
+        tabs->setCurrentIndex(0);
+        check(drive::raceOn(w) && notice->isVisibleTo(&w) && notice->text().contains(QStringLiteral("Race in progress")),
+              "aviso de carrera: en carrera, se ve desde otra pestana");
+        check(notice->toolTip().contains(QStringLiteral("R1, R3")), "aviso de carrera: el tooltip dice que canales sigue");
+        drive::click(notice, notice->width() / 2);
+        check(tabs->currentIndex() == 1, "aviso de carrera: un clic lleva a la pestana de la carrera");
+        drive::setRace(w, false);
+        check(!notice->isVisibleTo(&w), "aviso de carrera: parada, ya no se ve");
+        drive::setPinned(w, {});
+        drive::stop(w);
+    }
+    {
+        // esperando el primer barrido (al empezar y tras Clear): un aviso en medio de la grafica. Sin el, la grafica
+        // vacia parecia la app colgada (con el C5, el primer barrido tras Clear tardaba)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        // la pastilla del aviso: un relleno plano (el texto con alfa 20 sobre el fondo), del mismo color en muchos
+        // pixeles. Se busca en toda la grafica: su sitio depende de la fuente (en Linux, mas grande) y el texto, del
+        // suavizado (ningun pixel del color exacto: la CI fallaba). Nada mas se pinta de ese color
+        const auto noticePixels = [v] {
+            QImage dot(1, 1, QImage::Format_ARGB32_Premultiplied);
+            dot.fill(v->palette().color(QPalette::Base));
+            {
+                QPainter p(&dot);
+                QColor fill = v->palette().color(QPalette::Text);
+                fill.setAlpha(20);
+                p.fillRect(dot.rect(), fill);
+            }
+            const QImage img = v->grab().toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            int n = 0;
+            for (int y = 0; y < img.height(); y++)
+                for (int x = 0; x < img.width(); x++) n += img.pixel(x, y) == dot.pixel(0, 0);
+            return n > 100 ? n : 0;  // una pastilla: cientos de pixeles
+        };
+        check(noticePixels() == 0, "esperando: parado, nada en medio de la grafica");
+        drive::start(w);
+        check(noticePixels() > 0, "esperando: en marcha y sin datos, un aviso en medio de la grafica");
+        emit b.surveyUpdated(survey(1, {}));
+        check(noticePixels() == 0, "esperando: con el primer barrido, el aviso se va");
+        drive::find<QToolButton>(&w, "clearGraphs")->click();
+        check(noticePixels() > 0, "esperando: tras Clear, otra vez el aviso");
+        drive::stop(w);
+    }
+    {
+        // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
+        // media y se olvida lo pintado: espectro, retencion de picos y cascada
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        auto *clear = drive::find<QToolButton>(&w, "clearGraphs");
+        auto *hold = drive::find<QToolButton>(&w, "peakHold");
+        auto *exp = drive::find<QToolButton>(&w, "exportSpectrum");
+        check(!clear->isEnabled() && clear->toolTip().contains(QStringLiteral("Start the analysis")),
+              "limpiar: parado, apagado, y el tooltip dice por que");
+        {
+            // limpia las dos graficas: va con el analisis, a la izquierda de su boton y a su altura
+            w.resize(1000, 900);
+            w.grab();  // coloca la ventana
+            auto *startBtn = drive::find<QPushButton>(&w, "start");
+            const QRect c(clear->mapTo(&w, QPoint()), clear->size()), s(startBtn->mapTo(&w, QPoint()), startBtn->size());
+            check(c.right() < s.left() && s.left() - c.right() < 30 && c.center().y() == s.center().y(),
+                  "limpiar: junto al boton de empezar el analisis, a su izquierda");
+        }
+        const auto upper = [v] {
+            v->grab();
+            const QImage img = v->grab().toImage();
+            return img.copy(0, 0, img.width(), img.height() / 2);
+        };
+        drive::start(w);
+        check(clear->isEnabled(), "limpiar: en marcha, se puede");
+        hold->click();
+        emit b.surveyUpdated(survey(0, {}));
+        const QImage empty = upper();
+        emit b.surveyUpdated(survey(1, {pilot(5800)}));
+        emit b.surveyUpdated(survey(2, {}));  // ya se fue: solo lo retiene Max hold
+        check(upper() != empty, "limpiar: antes, el piloto retenido se ve");
+        const int starts = b.starts;
+        clear->click();
+        check(w.isRunning() && b.starts == starts + 1, "limpiar: la radio vuelve a empezar, sin parar el analisis");
+        check(!exp->isEnabled(), "limpiar: lo medido se olvida (nada que exportar hasta el siguiente)");
+        WaterfallView *wf = drive::waterfall(w);
+        check(wf && wf->cursorText(5800, 0).size() == 1, "limpiar: la cascada, vacia");
+        emit b.surveyUpdated(survey(0, {}));
+        check(hold->isChecked() && upper() == empty, "limpiar: la retencion de picos empieza de cero");
+        // en carrera, no: la radio olvidaria los pilotos que sigue el seguimiento
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::setRace(w, true);
+        check(drive::raceOn(w) && !clear->isEnabled() && clear->toolTip().contains(QStringLiteral("Not during a race")),
+              "limpiar: en carrera, apagado, y el tooltip dice por que");
+        drive::setRace(w, false);
+        check(clear->isEnabled(), "limpiar: parada la carrera, otra vez se puede");
+        drive::setPinned(w, {});
+        drive::stop(w);
+        check(!clear->isEnabled(), "limpiar: al parar, apagado otra vez");
     }
     {
         // exportar el espectro (boton Export...): CSV con lo medido (por frecuencia, como llega) o PNG de la grafica

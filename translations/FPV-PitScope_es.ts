@@ -231,6 +231,10 @@
         <translation>Exportar...</translation>
     </message>
     <message>
+        <source>Clear</source>
+        <translation>Limpiar</translation>
+    </message>
+    <message>
         <source>Save what has been measured: the data as CSV (one row per frequency) or the graph as a PNG picture, to compare it later or send it to the race organiser.</source>
         <translation>Guarda lo medido: los datos en CSV (una fila por frecuencia) o la gráfica como imagen PNG, para compararlo luego o mandárselo al organizador de la carrera.</translation>
     </message>
@@ -277,6 +281,14 @@
     <message>
         <source>Very strong signal near %1 MHz: the adapter lowered its gain there (a VTX right next to it?). Weak signals there may not show.</source>
         <translation>Señal muy fuerte cerca de %1 MHz: el adaptador ha bajado ahí su ganancia (¿un VTX justo al lado?). Las señales flojas de esa zona pueden no verse.</translation>
+    </message>
+    <message>
+        <source>Race in progress</source>
+        <translation>Carrera en curso</translation>
+    </message>
+    <message>
+        <source>Following the pinned channels %1. Click to see the race.</source>
+        <translation>Siguiendo los canales fijados %1. Haz clic para ver la carrera.</translation>
     </message>
     <message>
         <source>SNR %1 dB</source>
@@ -385,6 +397,18 @@
     <message>
         <source>Nothing measured yet: start the analysis, and after the first sweep you can save the data as CSV or the graph as a PNG picture.</source>
         <translation>Aún no hay nada medido: empieza el análisis y, tras el primer barrido, podrás guardar los datos en CSV o la gráfica como imagen PNG.</translation>
+    </message>
+    <message>
+        <source>Clear the graphs and the average and sweep again from scratch, without stopping the analysis: to see the band as it is now.</source>
+        <translation>Limpia las gráficas y la media y vuelve a barrer desde cero, sin parar el análisis: para ver la banda tal como está ahora.</translation>
+    </message>
+    <message>
+        <source>Not during a race: the receiver would forget the pilots it is following. Stop the race to clear the graphs.</source>
+        <translation>En carrera no: el receptor olvidaría los pilotos que está siguiendo. Para la carrera para limpiar las gráficas.</translation>
+    </message>
+    <message>
+        <source>Start the analysis to clear the graphs while it runs.</source>
+        <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
     </message>
     <message>
         <source>Pinned: %1.</source>
@@ -2708,6 +2732,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Analog</source>
         <translation>Analógico</translation>
+    </message>
+    <message>
+        <source>Sweeping the band...</source>
+        <translation>Barriendo la banda...</translation>
     </message>
     <message>
         <source>Sweep</source>

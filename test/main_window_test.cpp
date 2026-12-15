@@ -545,6 +545,24 @@ void smallScreen() {
     check(scroll && !scroll->horizontalScrollBar()->isVisible() &&
               scroll->widget()->width() <= scroll->viewport()->width(),
           "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
+    {
+        // con una carrera en marcha, la etiqueta "Race in progress" junto al titulo tambien cabe
+        c5.connectAdapter();
+        auto &an = *w.findChild<ChannelAnalyzer *>();
+        drive::start(an);
+        drive::setPinned(an, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setRace(an, true);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        const auto *notice = drive::find<QLabel>(&w, "raceNotice");
+        const QRect r(notice->mapTo(scroll->viewport(), QPoint()), notice->size());
+        check(notice->isVisible() && scroll->viewport()->rect().contains(r) && !scroll->horizontalScrollBar()->isVisible(),
+              "pantalla pequena: en carrera, la etiqueta se ve y todo cabe a lo ancho");
+        drive::setRace(an, false);
+        drive::setPinned(an, {});
+        drive::stop(an);
+        QCoreApplication::processEvents();
+    }
     // los ajustes (bandas, pilotos, en el aire): un panel plegado sobre la grafica, que se abre con su cabecera
     auto *fold = drive::find<QToolButton>(&w, "settingsToggle");
     check(fold->isVisible() && at(fold).y() < at(headline).y() && !air->isVisible(),
