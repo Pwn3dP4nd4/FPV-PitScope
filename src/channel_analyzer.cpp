@@ -906,7 +906,15 @@ QLayout *ChannelAnalyzer::buildHeader() {
     clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
     clearBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     clearBtn_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);  // la altura de la fila (la de Start)
+    // carrera en curso: se ve en la cabecera, este la pestana que este (en otra, no se notaba); un clic lleva a ella
+    raceNotice_ = new QToolButton;
+    raceNotice_->setObjectName(QStringLiteral("raceNotice"));
+    raceNotice_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    raceNotice_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    raceNotice_->setVisible(false);
+    connect(raceNotice_, &QToolButton::clicked, this, [this] { tabs_->setCurrentIndex(1); });
     row->addWidget(title_, 1);
+    row->addWidget(raceNotice_);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
@@ -1093,7 +1101,7 @@ void ChannelAnalyzer::setCompact(bool on) {
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_, raceNotice_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
 }
@@ -1503,6 +1511,7 @@ void ChannelAnalyzer::tintIcons() {
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
+    raceNotice_->setIcon(icons::make(icons::Kind::Record, kAlertColour));  // el punto rojo de "grabando"
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;
@@ -2464,6 +2473,9 @@ void ChannelAnalyzer::updateShots() {
 void ChannelAnalyzer::updateRaceControls() {
     unpinBtn_->setEnabled(!pinned_.isEmpty());
     updateClearButton();  // en carrera, no
+    raceNotice_->setVisible(auto_.running());
+    raceNotice_->setText(tr("Race in progress"));
+    raceNotice_->setToolTip(tr("Following the pinned channels %1. Click to see the race.").arg(pinsText()));
     // el boton: parar (la carrera o la espera) siempre se puede; empezar ya, con el analisis en marcha y fijados;
     // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
     const bool whenUp = startWhenUp_->isChecked();

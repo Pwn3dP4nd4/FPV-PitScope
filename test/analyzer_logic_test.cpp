@@ -700,6 +700,29 @@ int main(int argc, char **argv) {
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
+        // aviso de carrera en curso: en la cabecera, se vea la pestana que se vea; un clic lleva a la de la carrera
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        w.resize(1000, 900);
+        auto *tabs = drive::find<QTabWidget>(&w, "tabs");
+        auto *notice = drive::find<QToolButton>(&w, "raceNotice");
+        drive::start(w);
+        check(!notice->isVisibleTo(&w), "aviso de carrera: sin carrera, no se ve");
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setRace(w, true);
+        tabs->setCurrentIndex(0);
+        check(drive::raceOn(w) && notice->isVisibleTo(&w) && notice->text().contains(QStringLiteral("Race in progress")),
+              "aviso de carrera: en carrera, se ve desde otra pestana");
+        check(notice->toolTip().contains(QStringLiteral("R1, R3")), "aviso de carrera: el tooltip dice que canales sigue");
+        notice->click();
+        check(tabs->currentIndex() == 1, "aviso de carrera: un clic lleva a la pestana de la carrera");
+        drive::setRace(w, false);
+        check(!notice->isVisibleTo(&w), "aviso de carrera: parada, ya no se ve");
+        drive::setPinned(w, {});
+        drive::stop(w);
+    }
+    {
         // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
         // media y se olvida lo pintado: espectro, retencion de picos y cascada
         FakeBackend b;

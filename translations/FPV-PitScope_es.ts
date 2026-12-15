@@ -283,6 +283,14 @@
         <translation>Señal muy fuerte cerca de %1 MHz: el adaptador ha bajado ahí su ganancia (¿un VTX justo al lado?). Las señales flojas de esa zona pueden no verse.</translation>
     </message>
     <message>
+        <source>Race in progress</source>
+        <translation>Carrera en curso</translation>
+    </message>
+    <message>
+        <source>Following the pinned channels %1. Click to see the race.</source>
+        <translation>Siguiendo los canales fijados %1. Haz clic para ver la carrera.</translation>
+    </message>
+    <message>
         <source>SNR %1 dB</source>
         <translation>SNR %1 dB</translation>
     </message>

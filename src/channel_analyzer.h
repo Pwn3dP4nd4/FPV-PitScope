@@ -398,6 +398,7 @@ private:
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
+    QToolButton *raceNotice_ = nullptr;  // "carrera en curso", en la cabecera (updateRaceControls)
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
