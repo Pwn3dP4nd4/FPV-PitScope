@@ -1073,6 +1073,12 @@ void ChannelAnalyzer::setCompact(bool on) {
     side_->setMinimumWidth(on ? 0 : kSideWidth);
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
     history_->setCompact(on);
+    // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
+    // tres del espectro no caben a lo ancho
+    const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(style);
+    for (const Legend &l : legends_)
+        if (l.button) l.button->setToolButtonStyle(style);
 }
 
 // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)
