@@ -150,6 +150,11 @@ void heat(QPainter &p) {  // termometro: tubo y bulbo, lleno hasta arriba, con t
     for (double y : {5.0, 9.0, 13.0}) p.drawLine(QPointF(16, y), QPointF(19, y));
 }
 
+void clear(QPainter &p) {  // una flecha en circulo: volver a empezar (borrar lo medido y barrer de nuevo)
+    p.drawArc(QRectF(4.5, 4.5, 15, 15), 100 * 16, 290 * 16);
+    p.drawPolyline(QPolygonF{QPointF(9.5, 2.5), QPointF(13, 5.2), QPointF(9.8, 8.4)});
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -178,14 +183,28 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Hold: hold(p); break;
     case Kind::Save: save(p); break;
     case Kind::Heat: heat(p); break;
+    case Kind::Clear: clear(p); break;
     }
     return px;
 }
 }  // namespace
 
 QIcon make(Kind k, const QColor &colour) {
+    // apagado, a un tercio: el gris que le saca el estilo a un icono de linea apenas cambiaba, y en pantalla estrecha
+    // (solo el icono) un boton apagado parecia roto
+    QColor off = colour;
+    off.setAlphaF(colour.alphaF() / 3);
     QIcon icon;
-    for (int s : kSizes) icon.addPixmap(draw(k, colour, s));
+    for (int s : kSizes) {
+        icon.addPixmap(draw(k, colour, s));
+        icon.addPixmap(draw(k, off, s), QIcon::Disabled);
+    }
+    return icon;
+}
+
+QIcon make(Kind k, const QColor &colour, const QColor &onColour) {
+    QIcon icon = make(k, colour);
+    for (int s : kSizes) icon.addPixmap(draw(k, onColour, s), QIcon::Normal, QIcon::On);
     return icon;
 }
 

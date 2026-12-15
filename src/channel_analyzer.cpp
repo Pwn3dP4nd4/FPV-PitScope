@@ -257,17 +257,21 @@ SpectrumView::SpectrumView(QWidget *parent) : QWidget(parent) {
 }
 
 void SpectrumView::setScanning(bool on) {
-    if (on && !scanning_) {
-        cellSeq_.clear();
-        cellT_.clear();
-        head_.clear();
-        headT_ = -1;
-        periodS_ = 3;
-        held_.clear();
-    }
+    if (on && !scanning_) clear();
     scanning_ = on;
     if (on) anim_->start();
     else anim_->stop();
+    update();
+}
+
+void SpectrumView::clear() {
+    data_ = SurveyData{};
+    cellSeq_.clear();
+    cellT_.clear();
+    head_.clear();
+    headT_ = -1;
+    periodS_ = 3;
+    held_.clear();
     update();
 }
 
@@ -397,6 +401,21 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawChannelRows(p, g);
     drawSpan(p, g);
     drawCursor(p, g);
+    drawWaiting(p, g);
+}
+
+// en marcha y sin nada medido aun (al empezar o tras Clear): la grafica vacia parecia la app colgada
+void SpectrumView::drawWaiting(QPainter &p, const Geometry &g) const {
+    if (!scanning_ || !data_.bins.isEmpty()) return;
+    const QString text = tr("Sweeping the band...");
+    const QRect box(g.left, g.top, g.right - g.left, g.plotBottom - g.top);
+    QRect pill = g.fm.boundingRect(text).adjusted(-12, -6, 12, 6);
+    pill.moveCenter(box.center());
+    p.setPen(Qt::NoPen);
+    p.setBrush(withAlpha(palette().color(QPalette::Text), 20));
+    p.drawRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
+    p.setPen(palette().color(QPalette::Text));
+    p.drawText(pill, Qt::AlignCenter, text);
 }
 
 void SpectrumView::drawCursor(QPainter &p, const Geometry &g) const {
@@ -835,10 +854,15 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     holdBtn_ = new QToolButton;
     holdBtn_->setObjectName(QStringLiteral("peakHold"));
     holdBtn_->setCheckable(true);
+    // encendido, con el fondo de resalte (como la seccion elegida en la barra lateral): solo hundido apenas se notaba.
+    // Apagado, el del estilo, como los demas botones de la linea
+    holdBtn_->setStyleSheet(QStringLiteral("QToolButton:checked { background: palette(highlight); "
+                                           "color: palette(highlighted-text); border: 1px solid palette(highlight); "
+                                           "border-radius: %1px; padding: 3px; }")
+                                .arg(kButtonRadius));
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
-    exportBtn_->setEnabled(false);  // hasta tener algo medido (onSurvey)
     specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
@@ -875,6 +899,8 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
     connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
+    connect(clearBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::clearGraphs);
+    connect(this, &ChannelAnalyzer::runningChanged, this, &ChannelAnalyzer::updateClearButton);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
         if (on) waterfall_->clear();
     });
@@ -897,20 +923,43 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
 QLayout *ChannelAnalyzer::buildHeader() {
     auto *v = new QVBoxLayout;
     v->setSpacing(4);
-    auto *row = new QHBoxLayout;
+    auto *row = headRow_ = new QHBoxLayout;
     title_ = makeHeading(kPageTitle);
     startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
     startBtn_->setEnabled(false);
     startKey_ = pressWith(startBtn_, kStartStopKey);
     connect(startBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::toggle);
-    row->addWidget(title_, 1);
+    // limpiar las graficas (las dos: espectro y cascada) va con el analisis, al lado de su boton y tan alto como el
+    clearBtn_ = new QToolButton;
+    clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
+    clearBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    clearBtn_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);  // la altura de la fila (la de Start)
+    // carrera en curso: se ve en la cabecera, este la pestana que este (en otra, no se notaba). Un estado, no una
+    // orden: una etiqueta junto al titulo, con fondo rojo tenue y sin marco (como boton parecia algo que pulsar). Un
+    // clic lleva a la pestana de la carrera (eventFilter)
+    raceNotice_ = new QLabel;
+    raceNotice_->setObjectName(QStringLiteral("raceNotice"));
+    raceNotice_->setTextFormat(Qt::RichText);
+    raceNotice_->setStyleSheet(QStringLiteral("QLabel#raceNotice { background: %1; border-radius: 10px; "
+                                              "padding: 2px 10px; }")
+                                   .arg(withAlpha(kAlertColour, 36).name(QColor::HexArgb)));
+    raceNotice_->setCursor(Qt::PointingHandCursor);
+    raceNotice_->installEventFilter(this);
+    raceNotice_->setVisible(false);
+    raceNotice_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // a la altura del texto, no de la fila
+    row->addWidget(title_);
+    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en compacto, en la linea del estado (setCompact)
+    row->addStretch(1);
+    row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
     state_ = new QLabel;
     state_->setObjectName(QStringLiteral("state"));  // las pruebas
     state_->setWordWrap(true);
-    v->addWidget(state_);
+    stateRow_ = new QHBoxLayout;
+    stateRow_->addWidget(state_, 1);
+    v->addLayout(stateRow_);
     return v;
 }
 
@@ -1088,9 +1137,15 @@ void ChannelAnalyzer::setCompact(bool on) {
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
     history_->setCompact(on);
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
-    // tres del espectro no caben a lo ancho
+    // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
+    // la etiqueta de carrera: junto al titulo no cabe en un movil (el titulo se partia y salia una barra
+    // horizontal); debajo, delante del estado
+    headRow_->removeWidget(raceNotice_);
+    stateRow_->removeWidget(raceNotice_);
+    if (on) stateRow_->insertWidget(0, raceNotice_, 0, Qt::AlignVCenter);
+    else headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
 }
@@ -1448,8 +1503,9 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
     exportBtn_->setText(tr("Export..."));
-    exportBtn_->setToolTip(tr("Save what has been measured: the data as CSV (one row per frequency) or the graph as "
-                              "a PNG picture, to compare it later or send it to the race organiser."));
+    updateExportButton();
+    clearBtn_->setText(tr("Clear"));
+    updateClearButton();
     for (const Legend &l : legends_) {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
@@ -1507,8 +1563,9 @@ void ChannelAnalyzer::placeLegend(const Legend &l) {
 // del tema que haya
 void ChannelAnalyzer::tintIcons() {
     const QColor c = palette().color(QPalette::ButtonText);
-    holdBtn_->setIcon(icons::make(icons::Kind::Hold, c));
+    holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
+    clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;
@@ -1743,6 +1800,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
+    updateExportButton();
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
@@ -1872,6 +1930,43 @@ QString spectrumCsv(const QVector<SpectrumPoint> &bins) {
 }
 }  // namespace
 
+void ChannelAnalyzer::updateExportButton() {
+    const bool any = !last_.bins.isEmpty();
+    exportBtn_->setEnabled(any);
+    exportBtn_->setToolTip(any ? tr("Save what has been measured: the data as CSV (one row per frequency) or the graph "
+                                    "as a PNG picture, to compare it later or send it to the race organiser.")
+                               : tr("Nothing measured yet: start the analysis, and after the first sweep you can "
+                                    "save the data as CSV or the graph as a PNG picture."));
+}
+
+// en carrera, apagado: la radio olvidaria sus pilotos y el seguimiento los daria por caidos
+void ChannelAnalyzer::updateClearButton() {
+    const bool on = session_.running() && !auto_.running();
+    clearBtn_->setEnabled(on);
+    clearBtn_->setToolTip(on ? tr("Clear the graphs and the average and sweep again from scratch, without stopping "
+                                  "the analysis: to see the band as it is now.")
+                          : auto_.running() ? tr("Not during a race: the receiver would forget the pilots it is "
+                                                 "following. Stop the race to clear the graphs.")
+                                            : tr("Start the analysis to clear the graphs while it runs."));
+}
+
+// como al cambiar de bandas (bandsChanged): la radio vuelve a empezar su media y sus pilotos; aqui se olvida lo
+// pintado. Lo demas del analisis (memoria WiFi, pilotos mios, suelo, carrera) sigue
+void ChannelAnalyzer::clearGraphs() {
+    if (!session_.running() || auto_.running()) return;
+    double lo, hi;
+    range(lo, hi);
+    link_->survey(lo, hi);
+    last_ = SurveyData{};
+    lastSweep_ = -1;
+    updateExportButton();
+    view_->clear();
+    waterfall_->clear();
+    state_->setText(tr("Analysing %1-%2 MHz: first sweep...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
+    recompute();
+    updateRace();
+}
+
 void ChannelAnalyzer::exportSpectrum() {
     const QString name = QStringLiteral("espectro-%1").arg(
         QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")));
@@ -1906,7 +2001,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
-    exportBtn_->setEnabled(!last_.bins.isEmpty());
+    updateExportButton();
     floor_.add(d.sweeps, d.floorDb);
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)
@@ -2447,6 +2542,12 @@ void ChannelAnalyzer::updateShots() {
 
 void ChannelAnalyzer::updateRaceControls() {
     unpinBtn_->setEnabled(!pinned_.isEmpty());
+    updateClearButton();  // en carrera, no
+    raceNotice_->setVisible(auto_.running());
+    // el punto rojo de "grabando"
+    raceNotice_->setText(QStringLiteral("<span style=\"color:%1\">\u25CF</span> %2")
+                             .arg(kAlertColour.name(), tr("Race in progress").toHtmlEscaped()));
+    raceNotice_->setToolTip(tr("Following the pinned channels %1. Click to see the race.").arg(pinsText()));
     // el boton: parar (la carrera o la espera) siempre se puede; empezar ya, con el analisis en marcha y fijados;
     // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
     const bool whenUp = startWhenUp_->isChecked();
@@ -2673,6 +2774,7 @@ bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
         if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
             placeLegend(l);
     }
+    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) tabs_->setCurrentIndex(1);
     if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
         setHistoryInWindow(false);
     return QWidget::eventFilter(o, e);

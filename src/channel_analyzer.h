@@ -73,6 +73,8 @@ public:
     static constexpr int kPlotRightMargin = 8;
     // analisis en marcha: la barra de barrido se anima; al empezar, lo de antes se olvida
     void setScanning(bool on);
+    // olvidar lo pintado (espectro, barra de barrido y retencion de picos): al empezar y con el boton Clear
+    void clear();
     void setWifiNames(const WifiScanner *s) { wifiNames_ = s; }  // los nombres de las redes WiFi (o ninguno)
     // test/analyzer_logic_test.cpp (solo se ve en los pixeles de la barra): MHz (de 1 en 1) refrescados en la ultima
     // actualizacion y los ya medidos alguna vez
@@ -121,6 +123,7 @@ private:
     void drawChannelRows(QPainter &p, const Geometry &g) const;
     void drawCursor(QPainter &p, const Geometry &g) const;     // la frecuencia bajo el raton
     void drawSpan(QPainter &p, const Geometry &g) const;       // el medidor de ancho
+    void drawWaiting(QPainter &p, const Geometry &g) const;    // "barriendo", hasta el primer dato
     SurveyData data_;              // los bins juntados de 1 en 1 MHz (se dibujan mas limpios)
     advisor::Advice advice_;
     QStringList mine_;
@@ -213,6 +216,12 @@ private:
     void onSurvey(const SurveyData &d);
     // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
     void exportSpectrum();
+    // encendido con algo medido (last_); apagado, el tooltip dice por que
+    void updateExportButton();
+    // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
+    // que)
+    void clearGraphs();
+    void updateClearButton();
     void recompute();
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
@@ -389,6 +398,10 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
+    QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
+    QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)
+    // las dos lineas de la cabecera: titulo y botones; estado. raceNotice_ va en una u otra (setCompact)
+    QHBoxLayout *headRow_ = nullptr, *stateRow_ = nullptr;
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
