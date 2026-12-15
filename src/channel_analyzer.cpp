@@ -821,6 +821,12 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     holdBtn_ = new QToolButton;
     holdBtn_->setObjectName(QStringLiteral("peakHold"));
     holdBtn_->setCheckable(true);
+    // encendido, con el fondo de resalte (como la seccion elegida en la barra lateral): solo hundido apenas se notaba.
+    // Apagado, el del estilo, como los demas botones de la linea
+    holdBtn_->setStyleSheet(QStringLiteral("QToolButton:checked { background: palette(highlight); "
+                                           "color: palette(highlighted-text); border: 1px solid palette(highlight); "
+                                           "border-radius: %1px; padding: 3px; }")
+                                .arg(kButtonRadius));
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
@@ -1482,7 +1488,7 @@ void ChannelAnalyzer::placeLegend(const Legend &l) {
 // del tema que haya
 void ChannelAnalyzer::tintIcons() {
     const QColor c = palette().color(QPalette::ButtonText);
-    holdBtn_->setIcon(icons::make(icons::Kind::Hold, c));
+    holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));

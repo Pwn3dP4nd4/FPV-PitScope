@@ -177,6 +177,12 @@ QIcon make(Kind k, const QColor &colour) {
     return icon;
 }
 
+QIcon make(Kind k, const QColor &colour, const QColor &onColour) {
+    QIcon icon = make(k, colour);
+    for (int s : kSizes) icon.addPixmap(draw(k, onColour, s), QIcon::Normal, QIcon::On);
+    return icon;
+}
+
 QIcon withDot(const QIcon &icon, const QColor &colour) {
     QIcon out;
     for (int s : kSizes) {
