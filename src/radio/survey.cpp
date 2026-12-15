@@ -63,6 +63,19 @@ void survey_scale(SurveyStep &s, double db) {
   }
 }
 
+double SurveyGrid::floor_db(const std::map<long, double> &gain_khz, double nominal_db) const {
+  std::vector<double> f;
+  for (const auto &[key, floor] : _step_floor) {
+    const auto g = gain_khz.find(key);
+    if (floor > 0 && (g == gain_khz.end() || g->second >= nominal_db)) f.push_back(floor);
+  }
+  if (f.empty()) return 0;
+  std::sort(f.begin(), f.end());
+  const size_t m = f.size() / 2;
+  const double median = f.size() % 2 ? f[m] : (f[m - 1] + f[m]) / 2;
+  return 10 * std::log10(median);
+}
+
 void SurveyGrid::merge(const SurveyStep &s) {
   if (_acc.size() != static_cast<size_t>(_bins)) _acc.assign(static_cast<size_t>(_bins), Acc{});
   const long key = std::lround(s.centre_hz / 1e3);

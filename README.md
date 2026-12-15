@@ -310,7 +310,9 @@ that graph; a click on it, or the button again, closes it:
    on top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
    warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
-   or start the analysis.
+   or start the analysis. The answer warns when the receiver is overloaded: the noise floor of the whole band rising
+   since the start (a radio transmitting at high power next to the adapter, even outside 5.8 GHz) or a signal so
+   strong near the adapter that it had to lower its gain there.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when

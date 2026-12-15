@@ -685,6 +685,41 @@ int main(int argc, char **argv) {
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
     }
     {
+        // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso
+        // recorta (un VTX pegado al adaptador). Se avisa en la tarjeta; el suelo, respecto al mas bajo del analisis
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::start(w);
+        const auto feed = [&](int sweeps, double floorDb, QVector<double> clipped = {}) {
+            SurveyData d = survey(sweeps, {});
+            d.floorDb = floorDb;
+            d.clippedMHz = clipped;
+            emit b.surveyUpdated(d);
+            return drive::answer(w);
+        };
+        const QString rise = QStringLiteral("noise floor has risen");
+        check(!feed(0, 31).contains(rise) && !feed(1, 20).contains(rise) && !feed(2, 25).contains(rise),
+              "suelo: sin aviso por subir 5 dB (el primer barrido, a medias, no cuenta)");
+        const QString up = feed(3, 27);
+        std::printf("    %s\n", qPrintable(up));
+        check(up.contains(QStringLiteral("The noise floor has risen 7 dB since the start")),
+              "suelo: 7 dB sobre el mas bajo del analisis, aviso");
+        check(!feed(4, 21).contains(rise), "suelo: al bajar, sin aviso");
+        check(!feed(5, 0).contains(rise), "suelo: sin el dato (el ESP32-C5 no lo da), sin aviso");
+        feed(6, 27);
+        drive::stop(w);
+        drive::start(w);
+        check(!feed(1, 27).contains(rise), "suelo: un analisis nuevo empieza de cero");
+        const QString clip = feed(2, 27, {5740, 5760});
+        std::printf("    %s\n", qPrintable(clip));
+        check(clip.contains(QStringLiteral("Very strong signal near 5740, 5760 MHz")),
+              "recorte: aviso con los MHz de los pasos que recortan");
+        check(!feed(3, 27).contains(QStringLiteral("Very strong signal")),
+              "recorte: cuando deja de recortar, sin aviso");
+    }
+    {
         // las etiquetas de MHz bajo la grafica: cada 50 si caben; en una pantalla estrecha (movil), cada 100 o 200
         // para que no se pisen. 40 px por etiqueta ("5950" y su hueco)
         check(SpectrumView::axisStep(2.0, 40) == 50, "eje de MHz: a lo ancho (2 px/MHz), cada 50");

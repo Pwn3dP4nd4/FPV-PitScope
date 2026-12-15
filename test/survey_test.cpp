@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
@@ -220,6 +221,33 @@ int main() {
                     "(pico reciente %.1f dB)\n", floor, wpk, wmean, on, off, pk);
         check(floor < 6 && wpk > 18 && wpk - wmean > 6, "last_peak_db: un WiFi a rafagas, con su pico, no su media");
         check(on > 15 && off < 6 && pk > 15, "last_peak_db: la ultima pasada, sin el pico que se va apagando");
+    }
+    // floor_db: el suelo de la banda (mediana de los pasos, dB en unidades de la FFT) para ver si sube en todos los
+    // canales (una emisora cerca a mucha potencia). Los pasos medidos con menos ganancia (recortaban) no cuentan:
+    // su suelo, reescalado, sale mas alto que el del chip
+    {
+        const auto grid = [](double amp, const std::vector<std::pair<double, double>> &steps) {
+            SurveyGrid g;
+            g.reset();
+            for (const auto &[c, scale_db] : steps) {
+                const auto x = capture(amp, 1);
+                SurveyStep st = survey_measure(x.data(), x.size(), c, kFs, kReach, 0);
+                survey_scale(st, scale_db);
+                g.merge(st);
+            }
+            return g;
+        };
+        SurveyGrid empty;
+        empty.reset();
+        check(empty.floor_db() == 0, "floor_db: sin pasos medidos, 0 (no se sabe)");
+        const double quiet = grid(0, {{5700e6, 0}, {5720e6, 0}}).floor_db();
+        const double loud = grid(std::sqrt(3.0), {{5700e6, 0}, {5720e6, 0}}).floor_db();
+        std::printf("  suelo: %.1f dB; con 6 dB mas de ruido, %.1f dB\n", quiet, loud);
+        check(std::abs(loud - quiet - 6) < 0.7, "floor_db: sigue al ruido de toda la banda (+6 dB)");
+        const SurveyGrid mixed = grid(0, {{5700e6, 0}, {5720e6, 0}, {5740e6, 20}, {5760e6, 20}});
+        const std::map<long, double> gain{{5740000, 10}, {5760000, 10}, {5700000, 30}};
+        check(std::abs(mixed.floor_db(gain, 30) - quiet) < 0.7 && mixed.floor_db() > quiet + 5,
+              "floor_db: sin los pasos medidos con menos ganancia");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

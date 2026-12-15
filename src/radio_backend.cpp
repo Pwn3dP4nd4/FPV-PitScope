@@ -287,6 +287,9 @@ void RadioBackend::emitSurvey(const QVector<Pilot> &pilots) {
     for (const auto &b : bins)
         d.bins.push_back(SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db});
     d.pilots = pilots;
+    const fpv::Radio::SurveyHealth health = radio_->survey_health();
+    d.floorDb = health.floor_db;
+    for (double mhz : health.clipping_mhz) d.clippedMHz << mhz;
     for (const auto &s : radio_->survey_shots(lastShotMs_)) {
         lastShotMs_ = std::max(lastShotMs_, s.t_ms);
         const QImage img(s.rgbx.data(), s.width, s.height, s.width * 4, QImage::Format_RGBX8888);

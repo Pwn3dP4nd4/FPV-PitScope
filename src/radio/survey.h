@@ -68,6 +68,11 @@ class SurveyGrid {
   // Steps merged so far (grows by one each merge): a bin's SurveyBin::seq says how recently it was measured
   unsigned merges() const { return _merges; }
   std::vector<SurveyBin> spectrum() const;
+  // The band's noise floor: median of the steps' floors, dB in FFT units at the survey's gain (0 = no step yet). It
+  // rises on every channel when something overloads the receiver (a radio at high power next to it). Steps in
+  // gain_khz (step centre in kHz -> dB) measured under nominal_db are left out: scaled back up, the chip's own
+  // noise at less gain reads higher than it is.
+  double floor_db(const std::map<long, double> &gain_khz = {}, double nominal_db = 0) const;
 
  private:
   struct Acc {

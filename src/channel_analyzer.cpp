@@ -1697,6 +1697,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
+    floor_ = saturation::FloorWatch{};
     airIds_.reset();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
     adviceLogKey_.clear();  // cada analisis empieza su recomendacion en el log
@@ -1800,6 +1801,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
+    floor_.add(d.sweeps, d.floorDb);
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)
     for (Pilot &p : last_.pilots) chnames::apply(p);
@@ -2093,8 +2095,9 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
     else s = tr("Pinned: %1. Suggested for the rest: %2.").arg(pinnedNames.join(QStringLiteral(", ")),
                                                                   names.join(QStringLiteral(", ")));
     const bool move = !toMove.isEmpty() && !a.picks.empty();
+    const std::optional<double> rise = floor_.rise();
     if (!a.complete) out.tone = Card::Tone::Bad;
-    else if (worstSuggested >= 8 || move) out.tone = Card::Tone::Warn;
+    else if (worstSuggested >= 8 || move || rise || !last_.clippedMHz.isEmpty()) out.tone = Card::Tone::Warn;
     if (!a.complete)
         details << (pinnedNames.isEmpty()
                         ? tr("Not enough room for that many pilots in these bands with safe spacing: add "
@@ -2116,8 +2119,27 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
                         : tr("%1 must change to the suggested channels (or pin their channels if they stay)."))
                        .arg(bold.join(QStringLiteral(", ")));
     }
+    details << saturationNotes(rise);
     if (last_.sweeps < 3) details << tr("(still learning: let it run a few sweeps)");
     out.details = details.join(QLatin1Char(' '));
+    return out;
+}
+
+// receptor saturado (src/saturation.h): el suelo de toda la banda ha subido o un paso recorta
+QStringList ChannelAnalyzer::saturationNotes(std::optional<double> rise) const {
+    QStringList out;
+    if (rise)
+        out << tr("The noise floor has risen %1 dB since the start: is a radio transmitting at high power close to "
+                  "the adapter (ELRS, Crossfire)? Move it away or lower its power; meanwhile every channel reads "
+                  "noisier.")
+                   .arg(*rise, 0, 'f', 0);
+    if (!last_.clippedMHz.isEmpty()) {
+        QStringList mhz;
+        for (double f : last_.clippedMHz) mhz << QString::number(f, 'f', 0);
+        out << tr("Very strong signal near %1 MHz: the adapter lowered its gain there (a VTX right next to it?). "
+                  "Weak signals there may not show.")
+                   .arg(mhz.join(QStringLiteral(", ")));
+    }
     return out;
 }
 
