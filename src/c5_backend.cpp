@@ -20,8 +20,10 @@ constexpr int kDrainMs = 300;  // tras el STOP de la apertura, lo que llegue aun
 // arrancar (medido: app_main a los ~0,2 s), con margen
 constexpr int kBootMs = 1500;
 // ESPsoup 0.7.1 pierde la orden que llega justo despues del STOP que para el video (medido: STOP y VFM seguidos, el
-// VFM no arranca; con 0,1 s entre ellos, si): las siguientes esperan esto
-constexpr int kAfterVideoStopMs = 150;
+// VFM no arranca; con 0,1 s entre ellos, si): las siguientes esperan esto. Tras parar un barrido a medias, igual
+// (medido el 2026-12-15 con pitscope-c5 0.7.1: STOP y SWEEP en el mismo envio, el SWEEP no contesta; con 150 ms entre
+// ellos, si), pero solo hasta su "END SWEEP", que llega a los ~2 ms: esto, por si no llega
+constexpr int kAfterStopMs = 150;
 // un barrido de 5,8 GHz tarda ~95 ms (medido: 17 pasos): si en este tiempo no acaba, algo se perdio
 constexpr int kSweepTimeoutMs = 3000;
 // como el RTL8812BU a 2,4 GHz (RadioBackend::poll): la ventana no necesita mas a menudo
@@ -60,10 +62,7 @@ void C5Backend::openDevice() {
         });
         holdTimer_ = new QTimer(this);
         holdTimer_->setSingleShot(true);
-        connect(holdTimer_, &QTimer::timeout, this, [this] {
-            if (ready()) link_->write(held_);
-            held_.clear();
-        });
+        connect(holdTimer_, &QTimer::timeout, this, &C5Backend::releaseHeld);
         openTimer_ = new QTimer(this);
         openTimer_->setSingleShot(true);
         connect(openTimer_, &QTimer::timeout, this, &C5Backend::openingTimeout);
@@ -348,11 +347,17 @@ void C5Backend::endJob(bool tellSurvey) {
     // cualquier linea para el SWEEP o el VFM; el END SWEEP llega igual (o ya venia)
     if (ready() && (sweeping_ || was == Job::Video)) link_->write("STOP\n");
     held_.clear();  // lo que esperaba era para lo que se acaba de parar
-    if (ready() && was == Job::Video && holdTimer_) holdTimer_->start(kAfterVideoStopMs);
-    if (sweeping_ && ready()) discard_++;
+    const bool stoppedSweep = sweeping_ && ready();  // su END SWEEP aun ha de llegar
+    if (ready() && (was == Job::Video || stoppedSweep) && holdTimer_) holdTimer_->start(kAfterStopMs);
+    if (stoppedSweep) discard_++;
     if (watchdog_) watchdog_->stop();
     sweeping_ = false;
     if (was == Job::Survey && tellSurvey) emit surveyStopped();
+}
+
+void C5Backend::releaseHeld() {
+    if (ready()) link_->write(held_);
+    held_.clear();
 }
 
 void C5Backend::send(const QByteArray &line) {
@@ -384,8 +389,11 @@ void C5Backend::sweepsArrived(const QByteArray &data) {
     const auto sweeps = reader_.feed(data.constData(), size_t(data.size()));
     bool merged = false;
     for (const auto &sw : sweeps) {
-        if (discard_ > 0) {  // el final de uno que se paro
-            discard_--;
+        if (discard_ > 0) {  // el final de uno que se paro: la placa ya atiende, lo que esperaba puede ir
+            if (--discard_ == 0 && holdTimer_->isActive()) {
+                holdTimer_->stop();
+                releaseHeld();
+            }
             continue;
         }
         sweeping_ = false;

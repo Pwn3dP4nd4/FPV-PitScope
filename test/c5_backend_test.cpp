@@ -52,6 +52,16 @@ public:
     bool splitReplies = false;  // cada respuesta de texto, en dos lecturas
     QList<QByteArray> sent;   // las lineas que le llegaron
     bool sweepsMuted = false;  // los SWEEP no contestan (un barrido que no acaba)
+    // un barrido que tarda: el SWEEP no contesta hasta finishSweep(). Como pitscope-c5 0.7.1 (medido el 2026-12-15,
+    // a mano por COM10): un STOP a medias contesta "END SWEEP <pasos hechos>" y se pierde lo que llego con el STOP
+    // (STOP y SWEEP en el mismo envio: el SWEEP no contesta); lo que llega despues de su respuesta, no
+    bool slowSweeps = false;
+    int sweepsStarted = 0;    // los SWEEP que la placa empezo (no los perdidos)
+    bool sweepRunning() const { return running_; }
+    void finishSweep() {  // el que esta en marcha (si se perdio el SWEEP, ninguno)
+        if (!std::exchange(running_, false)) return;
+        reply(sweeps[next_++ % sweeps.size()]);
+    }
     bool mute = false;         // no contesta a nada (otra cosa en el puerto)
     // como el C5 con ESPsoup tras enchufarlo (medido): no contesta hasta reiniciarlo por el USB (resetBoard)
     bool silentUntilReset = false;
@@ -100,12 +110,18 @@ private:
     void deliver() {  // un trozo cada vez
         if (pending_.isEmpty() || !open_) return;
         rx_ += pending_.takeFirst();
+        if (pending_.isEmpty()) deaf_ = false;  // ya contesto al STOP: lo que llegue ahora, lo atiende
         emit readyRead();
         if (!pending_.isEmpty()) QTimer::singleShot(0, this, &FakeC5::deliver);
     }
     void answer(const QByteArray &line) {
         sent << line;
-        if (mute || silentUntilReset) return;
+        if (mute || silentUntilReset || deaf_) return;
+        if (line == "STOP" && running_) {  // parado a medias: su final, y sordo hasta haberlo mandado
+            running_ = false;
+            deaf_ = true;
+            return reply("END SWEEP 0 0\n");
+        }
         // como ESPsoup 0.7.1 (medido): lo que llega justo despues del STOP que para un VFM se pierde; tras 0,1 s, no
         if (stopped_.isValid() && stopped_.elapsed() < kLostAfterStopMs) return;
         stopped_.invalidate();
@@ -117,7 +133,8 @@ private:
         else if (line == "FWOPT?") reply(fwopt + '\n');
         else if (line.startsWith("GAIN ") && gainOk) reply("OK\n");
         else if (line.startsWith("SWEEP ") && errSweeps > 0) --errSweeps, reply("ERR busy\n");
-        else if (line.startsWith("SWEEP ") && !sweepsMuted) reply(sweeps[next_++ % sweeps.size()]);
+        else if (line.startsWith("SWEEP ") && slowSweeps) ++sweepsStarted, running_ = true;
+        else if (line.startsWith("SWEEP ") && !sweepsMuted) ++sweepsStarted, reply(sweeps[next_++ % sweeps.size()]);
         else if (line.startsWith("FREQ ")) reply("OK\n");
         else if (line == "VFMZ 1") compressed_ = true, reply("OK\n");
         else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + (compressed_ ? zvideo : video));
@@ -126,6 +143,8 @@ private:
     static constexpr int kLostAfterStopMs = 50;
     QElapsedTimer stopped_;
     bool streaming_ = false;
+    bool running_ = false;  // slowSweeps: un barrido en marcha
+    bool deaf_ = false;     // parado a medias: lo que llegue antes de su END SWEEP se pierde
     bool compressed_ = false;  // recibio VFMZ 1
     bool open_ = false;
     QString error_;
@@ -393,6 +412,25 @@ void surveys() {
     check(seen.updates == updates && count(link->sent, "SWEEP ") == sweeps, "parado: ni espectro ni mas SWEEP");
 }
 
+// Volver a empezar el barrido a medias (el boton Clear o cambiar de bandas: startSurvey otra vez). Con la placa en
+// pleno barrido, el STOP y el SWEEP nuevo salian juntos y el C5 perdia el SWEEP: el analizador se quedaba 3 s parado
+// (el watchdog). El SWEEP nuevo tiene que llegarle despues de su respuesta al STOP
+void surveyRestart() {
+    auto *link = new FakeC5;
+    link->slowSweeps = true;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.startSurvey(5630, 5970);
+    check(spinUntil([&] { return link->sweepRunning(); }, 1000), "volver a empezar: la placa en pleno barrido");
+    b.startSurvey(5630, 5970);
+    check(spinUntil([&] { return link->sweepsStarted == 2; }, 1000) && link->sweepRunning(),
+          "volver a empezar: la placa empieza el barrido nuevo enseguida (no a los 3 s del watchdog)");
+    link->finishSweep();
+    const int updates = seen.updates;
+    check(spinUntil([&] { return seen.updates > updates; }, 1000), "volver a empezar: llega el espectro nuevo");
+}
+
 void band24() {
     auto *link = new FakeC5;
     C5Backend b(link);
@@ -517,7 +555,9 @@ void watchStopsSurvey() {
     const qsizetype from = link->sent.size();
     b.watch(5658);
     check(seen.stopped == 1, "ver un canal midiendo: el analizador se para (surveyStopped)");
-    check(sentInOrder(link->sent, from, {"STOP", "FREQ 5656", "VFM "}), "y STOP antes de sintonizar");
+    // como tras parar el video: FREQ y VFM esperan a que la placa haya parado el barrido (con el STOP, se perderian)
+    check(spinUntil([&] { return sentInOrder(link->sent, from, {"STOP", "FREQ 5656", "VFM "}); }, 1000),
+          "y STOP antes de sintonizar");
     check(spinUntil([&] { return seen.frames > 0; }, 3000), "y llega el video");
     const int sweeps = count(link->sent, "SWEEP ");
     spinUntil([] { return false; }, 200);
@@ -680,6 +720,7 @@ int main(int argc, char **argv) {
     noSweepFirmware();
     otherBoard();
     surveys();
+    surveyRestart();
     band24();
     errRetries();
     watchdog();
