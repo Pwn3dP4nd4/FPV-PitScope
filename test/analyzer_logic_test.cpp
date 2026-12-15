@@ -706,7 +706,7 @@ int main(int argc, char **argv) {
         open(b);
         w.resize(1000, 900);
         auto *tabs = drive::find<QTabWidget>(&w, "tabs");
-        auto *notice = drive::find<QToolButton>(&w, "raceNotice");
+        auto *notice = drive::find<QLabel>(&w, "raceNotice");  // un estado, no un boton
         drive::start(w);
         check(!notice->isVisibleTo(&w), "aviso de carrera: sin carrera, no se ve");
         drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
@@ -715,7 +715,7 @@ int main(int argc, char **argv) {
         check(drive::raceOn(w) && notice->isVisibleTo(&w) && notice->text().contains(QStringLiteral("Race in progress")),
               "aviso de carrera: en carrera, se ve desde otra pestana");
         check(notice->toolTip().contains(QStringLiteral("R1, R3")), "aviso de carrera: el tooltip dice que canales sigue");
-        notice->click();
+        drive::click(notice, notice->width() / 2);
         check(tabs->currentIndex() == 1, "aviso de carrera: un clic lleva a la pestana de la carrera");
         drive::setRace(w, false);
         check(!notice->isVisibleTo(&w), "aviso de carrera: parada, ya no se ve");

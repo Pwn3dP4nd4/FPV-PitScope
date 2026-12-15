@@ -906,15 +906,22 @@ QLayout *ChannelAnalyzer::buildHeader() {
     clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
     clearBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     clearBtn_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);  // la altura de la fila (la de Start)
-    // carrera en curso: se ve en la cabecera, este la pestana que este (en otra, no se notaba); un clic lleva a ella
-    raceNotice_ = new QToolButton;
+    // carrera en curso: se ve en la cabecera, este la pestana que este (en otra, no se notaba). Un estado, no una
+    // orden: una etiqueta junto al titulo, con fondo rojo tenue y sin marco (como boton parecia algo que pulsar). Un
+    // clic lleva a la pestana de la carrera (eventFilter)
+    raceNotice_ = new QLabel;
     raceNotice_->setObjectName(QStringLiteral("raceNotice"));
-    raceNotice_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    raceNotice_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    raceNotice_->setTextFormat(Qt::RichText);
+    raceNotice_->setStyleSheet(QStringLiteral("QLabel#raceNotice { background: %1; border-radius: 10px; "
+                                              "padding: 2px 10px; }")
+                                   .arg(withAlpha(kAlertColour, 36).name(QColor::HexArgb)));
+    raceNotice_->setCursor(Qt::PointingHandCursor);
+    raceNotice_->installEventFilter(this);
     raceNotice_->setVisible(false);
-    connect(raceNotice_, &QToolButton::clicked, this, [this] { tabs_->setCurrentIndex(1); });
-    row->addWidget(title_, 1);
-    row->addWidget(raceNotice_);
+    row->addWidget(title_);
+    raceNotice_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // a la altura del texto, no de la fila
+    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);
+    row->addStretch(1);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
@@ -1101,7 +1108,7 @@ void ChannelAnalyzer::setCompact(bool on) {
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_, raceNotice_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
 }
@@ -1511,7 +1518,6 @@ void ChannelAnalyzer::tintIcons() {
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
-    raceNotice_->setIcon(icons::make(icons::Kind::Record, kAlertColour));  // el punto rojo de "grabando"
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;
@@ -2474,7 +2480,9 @@ void ChannelAnalyzer::updateRaceControls() {
     unpinBtn_->setEnabled(!pinned_.isEmpty());
     updateClearButton();  // en carrera, no
     raceNotice_->setVisible(auto_.running());
-    raceNotice_->setText(tr("Race in progress"));
+    // el punto rojo de "grabando"
+    raceNotice_->setText(QStringLiteral("<span style=\"color:%1\">\u25CF</span> %2")
+                             .arg(kAlertColour.name(), tr("Race in progress").toHtmlEscaped()));
     raceNotice_->setToolTip(tr("Following the pinned channels %1. Click to see the race.").arg(pinsText()));
     // el boton: parar (la carrera o la espera) siempre se puede; empezar ya, con el analisis en marcha y fijados;
     // al salir los pilotos, ademas si el analisis puede arrancar (lo arranca: hace falta adaptador)
@@ -2702,6 +2710,7 @@ bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
         if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
             placeLegend(l);
     }
+    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) tabs_->setCurrentIndex(1);
     if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
         setHistoryInWindow(false);
     return QWidget::eventFilter(o, e);
