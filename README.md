@@ -305,7 +305,9 @@ that graph; a click on it, or the button again, closes it:
    unticks the band.
 2. **Start analysis**: the adapter sweeps those bands continuously (no video meanwhile). Anything on the air is
    treated as taken, except pilots on a pinned channel (step 4): switch your other VTXs off or tick them in the
-   **On the air** list (for that analysis only): their signal and sidebands do not count as interference.
+   **On the air** list (for that analysis only): their signal and sidebands do not count as interference. An analog
+   pilot more than 3 MHz from its channel gets a thermometer there: it may be on a nearby channel, or its VTX may be
+   drifting because it is overheating.
 3. The graph shows the average level over the noise floor, the strongest recent burst and the areas with bursty
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,

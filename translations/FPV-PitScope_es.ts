@@ -247,6 +247,10 @@
         <translation>Conecta antes el ESP32-C5.</translation>
     </message>
     <message>
+        <source>%1 MHz from %2: the VTX may be drifting because it is overheating.</source>
+        <translation>%1 MHz de %2: puede que el VTX se esté desviando porque se ha calentado demasiado.</translation>
+    </message>
+    <message>
         <source>On a pinned channel: counts as yours</source>
         <translation>En un canal fijado: cuenta como tuyo</translation>
     </message>

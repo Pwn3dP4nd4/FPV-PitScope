@@ -1773,6 +1773,7 @@ void ChannelAnalyzer::updateAir() {
     QStringList keys, texts;
     QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
     QVector<QColor> pinColour;  // el de su chincheta: el de su sistema, como en la grafica
+    QStringList driftTips;      // desviado de su canal (src/channel_names.h): por que, o vacio
     for (const auto &p : last_.pilots) {
         if (!onAir(p)) continue;
         const QString key = p.airId;
@@ -1780,6 +1781,12 @@ void ChannelAnalyzer::updateAir() {
         keys << key;
         onPin << pinnedMine(p);
         pinColour << (p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour);
+        const chnames::Drift d = chnames::drift(p);
+        driftTips << (chnames::maybeHot(d) ? tr("%1 MHz from %2: the VTX may be drifting because it is overheating.")
+                                                 .arg((d.mhz > 0 ? QStringLiteral("+") : QString()) +
+                                                          QLocale().toString(d.mhz, 'f', 1),
+                                                      d.channel)
+                                           : QString());
         texts << QStringLiteral("%1%2 MHz%3")
                      .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
                           p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
@@ -1799,11 +1806,20 @@ void ChannelAnalyzer::updateAir() {
             it->setCheckState(mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked);
         }
         if (it->text() != texts[k]) it->setText(texts[k]);
-        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel)
-        if (onPin[k] != !it->icon().isNull()) {
-            it->setIcon(onPin[k] ? pinIcon(pinColour[k]) : QIcon());
-            it->setToolTip(onPin[k] ? tr("On a pinned channel: counts as yours") : QString());
+        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel).
+        // Desviado de su canal: el termometro, que manda sobre la chincheta (cabe un icono); al pasar, las dos cosas
+        enum IconKind { NoIcon, PinIcon, HeatIcon };
+        const int kind = !driftTips[k].isEmpty() ? HeatIcon : onPin[k] ? PinIcon : NoIcon;
+        if (it->data(Qt::UserRole + 1).toInt() != kind) {
+            it->setData(Qt::UserRole + 1, kind);
+            it->setIcon(kind == HeatIcon  ? icons::make(icons::Kind::Heat, warnColour())
+                        : kind == PinIcon ? pinIcon(pinColour[k])
+                                          : QIcon());
         }
+        QStringList tip;
+        if (onPin[k]) tip << tr("On a pinned channel: counts as yours");
+        if (!driftTips[k].isEmpty()) tip << driftTips[k];
+        if (it->toolTip() != tip.join(QLatin1Char('\n'))) it->setToolTip(tip.join(QLatin1Char('\n')));
         const Qt::ItemFlags f =
             onPin[k] ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
         if (f != it->flags()) it->setFlags(f);

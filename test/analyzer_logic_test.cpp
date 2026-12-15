@@ -309,6 +309,30 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
+        // un VTX a 4 MHz de su canal (B3, 5771): en el aire, con el termometro y por que (puede estar caliente)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("E4")});  // 5645: ningun otro canal a menos de 13 MHz
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {pilot(kR1), pilot(5775), pilot(5649)}));
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        const auto item = [air](const char *mhz) -> QListWidgetItem * {
+            for (int i = 0; i < air->count(); i++)
+                if (air->item(i)->text().contains(QLatin1String(mhz))) return air->item(i);
+            return nullptr;
+        };
+        const auto *hot = item("5775"), *ok = item("5658"), *pinned = item("5649");
+        check(hot && !hot->icon().isNull() && hot->toolTip().contains(QStringLiteral("overheating")) &&
+                  hot->toolTip().contains(QStringLiteral("B3")),
+              "en el aire: desviado de su canal, termometro y el porque");
+        check(ok && ok->icon().isNull() && ok->toolTip().isEmpty(), "en el aire: en su canal, sin termometro");
+        check(pinned && pinned->toolTip().contains(QStringLiteral("pinned")) &&
+                  pinned->toolTip().contains(QStringLiteral("overheating")),
+              "en el aire: fijado y desviado, las dos cosas al pasar");
+        drive::stop(w);
+    }
+    {
         // parar y volver a empezar antes de que llegue la respuesta del backend: sigue en marcha
         FakeBackend b;
         ChannelAnalyzer w(&b);
