@@ -661,6 +661,21 @@ int main(int argc, char **argv) {
         v->resize(760, 300);
         auto *hold = drive::find<QToolButton>(&w, "peakHold");
         check(hold->isCheckable() && !hold->isChecked(), "max hold: un boton, apagado al principio");
+        // encendido se nota de un vistazo: el fondo, del color de resalte (como la seccion elegida en la barra
+        // lateral); solo hundido apenas se distinguia
+        const auto highlighted = [&w, hold] {
+            w.grab();  // coloca la ventana
+            const QImage img = hold->grab().toImage();
+            const QRgb hl = w.palette().color(QPalette::Highlight).rgb();
+            int n = 0;
+            for (int y = 0; y < img.height(); ++y)
+                for (int x = 0; x < img.width(); ++x) n += img.pixel(x, y) == hl;
+            return n > img.width() * img.height() / 3;
+        };
+        check(!highlighted(), "max hold: apagado, sin el color de resalte");
+        hold->click();
+        check(highlighted(), "max hold: encendido, con el fondo del color de resalte");
+        hold->click();
         // arriba de la grafica (por encima de 20 dB): un piloto de 25 dB se ve; el espectro llano, no
         const auto upper = [v] {
             v->grab();

@@ -15,6 +15,8 @@ enum class Kind {
 };
 
 QIcon make(Kind k, const QColor &colour);
+// Para un boton que se queda pulsado: de colour apagado y de onColour encendido (sobre el fondo de resalte)
+QIcon make(Kind k, const QColor &colour, const QColor &onColour);
 // El mismo icono con un punto de ese color arriba a la derecha (en marcha)
 QIcon withDot(const QIcon &icon, const QColor &colour);
 
