@@ -20,6 +20,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include <QDateTime>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -820,8 +821,15 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     holdBtn_ = new QToolButton;
     holdBtn_->setObjectName(QStringLiteral("peakHold"));
     holdBtn_->setCheckable(true);
+    // la leyenda, la ultima: queda encima de la de la cascada
+    exportBtn_ = new QToolButton;
+    exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
+    exportBtn_->setEnabled(false);  // hasta tener algo medido (onSurvey)
+    specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
+    // con icono, como el de la leyenda (del color del tema: tintIcons)
+    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
@@ -852,6 +860,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
+    connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
         if (on) waterfall_->clear();
     });
@@ -1407,6 +1416,9 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setText(tr("Max hold"));
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
+    exportBtn_->setText(tr("Export..."));
+    exportBtn_->setToolTip(tr("Save what has been measured: the data as CSV (one row per frequency) or the graph as "
+                              "a PNG picture, to compare it later or send it to the race organiser."));
     for (const Legend &l : legends_) {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
@@ -1419,7 +1431,7 @@ QToolButton *ChannelAnalyzer::legendButton(size_t i, const char *name) {
     auto *b = legends_[i].button = new QToolButton;
     b->setObjectName(QLatin1String(name));
     b->setCheckable(true);
-    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);  // el icono, del color del tema: tintLegends
+    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);  // el icono, del color del tema: tintIcons
     connect(b, &QToolButton::toggled, this, [this, i](bool on) { showLegend(i, on); });
     return b;
 }
@@ -1438,7 +1450,7 @@ void ChannelAnalyzer::legendBox(size_t i, const char *name, QWidget *content, QW
     l.box->hide();
     l.box->installEventFilter(this);
     graph->installEventFilter(this);
-    tintLegends();
+    tintIcons();
 }
 
 void ChannelAnalyzer::showLegend(size_t i, bool on) {
@@ -1462,9 +1474,12 @@ void ChannelAnalyzer::placeLegend(const Legend &l) {
 
 // el fondo de las leyendas: el de la grafica, casi opaco (se entreve la grafica debajo), y el icono de sus botones;
 // del tema que haya
-void ChannelAnalyzer::tintLegends() {
+void ChannelAnalyzer::tintIcons() {
+    const QColor c = palette().color(QPalette::ButtonText);
+    holdBtn_->setIcon(icons::make(icons::Kind::Hold, c));
+    exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     for (const Legend &l : legends_) {
-        if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, palette().color(QPalette::ButtonText)));
+        if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;
         QPalette p = l.box->palette();
         p.setColor(QPalette::Window, withAlpha(palette().color(QPalette::Base), 235));
@@ -1476,7 +1491,7 @@ void ChannelAnalyzer::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
     if (e->type() == QEvent::PaletteChange) {  // otro tema
         redrawSwatches();
-        tintLegends();
+        tintIcons();
     }
     QWidget::changeEvent(e);
 }
@@ -1794,12 +1809,56 @@ void ChannelAnalyzer::updateAir() {
     }
 }
 
+namespace {
+// Lo medido como CSV: una fila por frecuencia, como llega del barrido (cada 156.25 kHz), en dB sobre el suelo de
+// ruido. Cabecera en ingles y punto decimal (arg sin %L no usa el idioma): para hojas de calculo y scripts
+QString spectrumCsv(const QVector<SpectrumPoint> &bins) {
+    QString out = QStringLiteral("mhz,mean_db,peak_db,duty\n");
+    for (const SpectrumPoint &b : bins)
+        out += QStringLiteral("%1,%2,%3,%4\n")
+                   .arg(b.mhz, 0, 'f', 3)
+                   .arg(double(b.meanDb), 0, 'f', 1)
+                   .arg(double(b.peakDb), 0, 'f', 1)
+                   .arg(double(b.duty), 0, 'f', 2);
+    return out;
+}
+}  // namespace
+
+void ChannelAnalyzer::exportSpectrum() {
+    const QString name = QStringLiteral("espectro-%1").arg(
+        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")));
+#ifdef Q_OS_WASM
+    // en el navegador, el CSV como descarga
+    QFileDialog::saveFileContent(spectrumCsv(last_.bins).toUtf8(), name + QStringLiteral(".csv"), this);
+    return;
+#endif
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Export spectrum"),
+                                                    QDir::home().filePath(name + QStringLiteral(".csv")),
+                                                    tr("CSV (*.csv);;PNG picture (*.png)"));
+    if (fn.isEmpty()) return;
+    bool ok;
+    if (fn.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)) {
+        ok = view_->grab().save(fn, "PNG");
+    } else {
+        QFile f(fn);
+        const QByteArray text = spectrumCsv(last_.bins).toUtf8();
+        ok = f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(text) == text.size() && f.flush();
+    }
+    if (!ok) {
+        KP_LOGW("analizador: no se puede guardar el espectro en %s", qUtf8Printable(fn));
+        state_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
+        return;
+    }
+    KP_LOGI("analizador: espectro guardado en %s", qUtf8Printable(fn));
+}
+
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!session_.running()) return;
     // el barrido de 2,4 GHz (src/elrs_analyzer.h), de antes de empezar este: no es de aqui
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
+    exportBtn_->setEnabled(!last_.bins.isEmpty());
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)
     for (Pilot &p : last_.pilots) chnames::apply(p);

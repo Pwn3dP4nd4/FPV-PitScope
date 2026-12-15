@@ -8,6 +8,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFileDialog>
 #include <QFrame>
 #include <QImage>
 #include <QMouseEvent>
@@ -21,6 +22,7 @@
 #include <QTabWidget>
 #include <QTextDocument>
 #include <QTextBrowser>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 
@@ -41,6 +43,18 @@ T *find(const QWidget *w, const char *name) {
         std::abort();
     }
     return c;
+}
+
+// Pulsar b, que abre el dialogo de guardar (QFileDialog::getSaveFileName), y guardar con el nombre fn. Sin dialogos
+// nativos (offscreen) es el de Qt y se llena como lo haria el usuario
+inline void saveAs(QAbstractButton *b, const QString &fn) {
+    QTimer::singleShot(0, [fn] {
+        if (auto *d = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+            d->selectFile(fn);
+            QMetaObject::invokeMethod(d, "accept");  // el boton Guardar (accept es protegido)
+        }
+    });
+    b->click();
 }
 
 inline void setChecked(QAbstractButton *b, bool on) {

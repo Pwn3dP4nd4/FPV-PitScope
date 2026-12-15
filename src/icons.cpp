@@ -128,6 +128,17 @@ void legend(QPainter &p) {  // leyenda: tres muestras, cada una con su linea de 
     }
 }
 
+void hold(QPainter &p) {  // un pico y, encima, el maximo retenido en trazos (la linea discontinua de la grafica)
+    p.drawPolyline(QPolygonF{QPointF(2.5, 20), QPointF(8, 20), QPointF(12, 10), QPointF(16, 20), QPointF(21.5, 20)});
+    for (double x : {3.0, 9.5, 16.0}) p.drawLine(QPointF(x, 5), QPointF(x + 4, 5));
+}
+
+void save(QPainter &p) {  // una flecha que baja a una bandeja: guardar en un fichero
+    p.drawLine(QPointF(12, 3.5), QPointF(12, 14.5));
+    p.drawPolyline(QPolygonF{QPointF(7.5, 10), QPointF(12, 14.5), QPointF(16.5, 10)});
+    p.drawPolyline(QPolygonF{QPointF(4, 15), QPointF(4, 20), QPointF(20, 20), QPointF(20, 15)});
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -153,6 +164,8 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Gear: gear(p); break;
     case Kind::Down: down(p); break;
     case Kind::Legend: legend(p); break;
+    case Kind::Hold: hold(p); break;
+    case Kind::Save: save(p); break;
     }
     return px;
 }

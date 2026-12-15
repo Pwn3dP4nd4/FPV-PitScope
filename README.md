@@ -310,7 +310,8 @@ that graph; a click on it, or the button again, closes it:
    on top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
    warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
-   or start the analysis.
+   or start the analysis. **Export...** saves what has been measured: the data as CSV (one row per
+   frequency, in dB over the noise floor) or the graph as a PNG picture.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when

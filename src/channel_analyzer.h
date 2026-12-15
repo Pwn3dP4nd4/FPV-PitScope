@@ -210,6 +210,8 @@ private:
     QStringList mineForView() const;  // mios para la grafica: marcados y en un canal fijado
     void updateAir();     // lista de pilotos en el aire
     void onSurvey(const SurveyData &d);
+    // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
+    void exportSpectrum();
     void recompute();
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
@@ -381,9 +383,10 @@ private:
     void legendBox(size_t i, const char *name, QWidget *content, QWidget *graph);
     void showLegend(size_t i, bool on);
     void placeLegend(const Legend &l);
-    void tintLegends();
+    void tintIcons();  // los iconos de los botones de encima de las graficas y el fondo de las leyendas
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
+    QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
