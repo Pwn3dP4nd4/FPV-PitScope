@@ -121,9 +121,13 @@ var kpSerial = (() => {
           if (r.data && r.data.byteLength) return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
         }
       },
-      write(bytes) {  // en orden: cada envio espera al anterior
-        queue = queue.then(() => device.transferOut(cdc.data.out.endpointNumber, bytes)).catch(() => {});
-        return queue;
+      write(bytes) {  // en orden: cada envio espera al anterior, aunque uno falle (el fallo va a quien escribe)
+        const sent = queue.then(() => device.transferOut(cdc.data.out.endpointNumber, bytes)).then((r) => {
+          if (r.status !== 'ok' || r.bytesWritten !== bytes.length)
+            throw new Error(`USB ${r.status}, ${r.bytesWritten} of ${bytes.length} bytes`);
+        });
+        queue = sent.catch(() => {});
+        return sent;
       },
       async close() {
         try { await queue; } catch (e) {}
@@ -205,9 +209,12 @@ var kpSerial = (() => {
       navigator.usb.addEventListener('connect', (e) => { if (e.device && e.device.vendorId === vid) plugged(); });
   }
 
+  // Lo que no se puede escribir, al log (la consola, en la web): antes se perdia sin decir nada, y una orden perdida
+  // (p. ej. un STOP) deja la placa en otro estado sin que se sepa por que
   function write(id, bytes) {
     const st = live[id];
-    if (st) st.t.write(bytes).catch(() => {});
+    if (!st) return;
+    st.t.write(bytes).catch((e) => { if (!st.closing) console.warn('c5: escritura perdida:', e && e.message || e); });
   }
 
   // Reiniciar la placa en modo normal (SerialLink::resetBoard): DTR bajo, RTS 100 ms y suelto. Nunca DTR alto al
