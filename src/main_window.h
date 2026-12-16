@@ -74,6 +74,7 @@ signals:
     void requestWatchRate(int rateSel);
     void requestGain(double db);
     void requestRecord(double seconds, const QString &prefix);
+    void racingChanged(bool racing);  // la del analizador (ChannelAnalyzer::racingChanged): la web la pasa a la pagina
 
 protected:
     void closeEvent(QCloseEvent *e) override;

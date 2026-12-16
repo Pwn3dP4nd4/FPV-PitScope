@@ -4,7 +4,8 @@
 #   2. con el servidor parado, al recargar la app sale de la cache;
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
 #      mando y la cache vieja se borra;
-#   4. con una version nueva esperando, la pagina avisa (como Betaflight) y su boton la pone ya: se recarga con ella;
+#   4. con una version nueva esperando, la pagina avisa (como Betaflight; en carrera, al acabar) y su boton la pone ya:
+#      se recarga con ella;
 #   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
 #      cerrarla se suelta; al enchufarla otra vez, la app la abre sola.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
@@ -296,6 +297,20 @@ try:
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
           'version nueva: se instala al lado y espera (la vieja tiene ventana)', dict(s, update=update))
     check(s['banner'], 'version nueva: la pagina avisa', s)
+    # actualizar recarga la pagina: en carrera (la app lo dice con pitscope-racing) el aviso espera a que acabe
+    racing = lambda on: evaluate(ws, "window.dispatchEvent(new CustomEvent('pitscope-racing', {detail: %s})); '{}'"
+                                 % ('true' if on else 'false'))
+    racing(True)
+    s = evaluate(ws, STATE)
+    check(not s['banner'] and s['waiting'], 'version nueva, en carrera: el aviso espera', s)
+    racing(False)
+    s = evaluate(ws, STATE)
+    check(s['banner'], 'version nueva, acabada la carrera: avisa', s)
+    evaluate(ws, "document.querySelector('#update-later').click(); '{}'")
+    racing(True)
+    racing(False)
+    s = evaluate(ws, STATE)
+    check(not s['banner'], 'version nueva, con Mas tarde: tras una carrera no vuelve a avisar', s)
     ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
     time.sleep(3)
     ws.send('Page.navigate', {'url': url})

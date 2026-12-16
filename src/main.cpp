@@ -26,6 +26,9 @@
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
+#ifdef Q_OS_WASM
+#include <emscripten.h>
+#endif
 
 #include <cstdio>
 #ifdef _WIN32
@@ -106,6 +109,14 @@ Options parseOptions(const QApplication &app) {
     o.watchMHz = cli.value(watchOpt).toDouble();
     return o;
 }
+
+#ifdef Q_OS_WASM
+// A la pagina (web/index.html): si hay una carrera en marcha o esperando a los pilotos. Su aviso de version nueva
+// espera a que acabe (actualizar recarga la pagina y la cortaria)
+EM_JS(void, kp_page_racing_js, (bool on), {
+    window.dispatchEvent(new CustomEvent('pitscope-racing', {detail: !!on}));
+});
+#endif
 
 // Log de kepyur/wifi-sdr: stderr + fichero (como kepyur.log en Android). En el navegador, stderr es la consola y un
 // fichero se perderia al cerrar la pagina: solo la consola
@@ -283,6 +294,7 @@ int main(int argc, char **argv) {
     // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
     // llega del JavaScript, fuera del bucle de eventos
     webSerialOnPlug([&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); });
+    QObject::connect(&w, &MainWindow::racingChanged, [](bool on) { kp_page_racing_js(on); });
 #endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
