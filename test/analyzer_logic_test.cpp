@@ -767,6 +767,23 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
+        // sin filas de canales (antes de medir, sin recomendacion) no se les guarda sitio: en el movil quedaba un
+        // hueco vacio bajo los MHz del eje. Lo ultimo pintado, cerca del borde de abajo
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        const QImage img = v->grab().toImage();
+        const QRgb base = v->palette().color(QPalette::Base).rgb();
+        int last = 0;
+        for (int y = 0; y < img.height(); y++)
+            for (int x = 0; x < img.width(); x++)
+                if (img.pixel(x, y) != base) last = y;
+        check(img.height() - 1 - last < 2 * v->fontMetrics().height(),
+              "sin filas de canales, la grafica llega hasta abajo (sin hueco bajo el eje)");
+    }
+    {
         // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
         // media y se olvida lo pintado: espectro, retencion de picos y cascada
         FakeBackend b;
@@ -787,6 +804,30 @@ int main(int argc, char **argv) {
             const QRect c(clear->mapTo(&w, QPoint()), clear->size()), s(startBtn->mapTo(&w, QPoint()), startBtn->size());
             check(c.right() < s.left() && s.left() - c.right() < 30 && c.center().y() == s.center().y(),
                   "limpiar: junto al boton de empezar el analisis, a su izquierda");
+            // en un movil el titulo se parte en dos lineas y la fila crece: Clear seguia la fila y salia alto y
+            // estrecho (visto en Android); va a la altura de Start
+            // (la fuente de offscreen es estrecha y aqui cabria en una linea: una letra grande hace la fila igual de alta)
+            w.setCompact(true);
+            w.setStyleSheet(QStringLiteral("QLabel { font-size: 40px; }"));
+            w.resize(375, 900);
+            w.grab();
+            const QRect cm(clear->mapTo(&w, QPoint()), clear->size()), sm(startBtn->mapTo(&w, QPoint()), startBtn->size());
+            check(cm.height() == sm.height() && cm.center().y() == sm.center().y(),
+                  "limpiar: en el movil, a la altura del boton de empezar, no a la de la fila");
+            w.setStyleSheet(QString());
+            // los titulos de las graficas: en el movil salian cortados ("Espectro: nivel sobre el ruido, y lo"). Ahi,
+            // el nombre corto entero, y la frase en su tooltip
+            auto *specTitle = drive::find<QLabel>(&w, "spectrumTitle");
+            auto *wfTitle = drive::find<QToolButton>(&w, "waterfallBoxToggle");
+            check(specTitle->fontMetrics().horizontalAdvance(specTitle->text()) <= specTitle->width() &&
+                      wfTitle->sizeHint().width() <= wfTitle->width() &&
+                      specTitle->toolTip().contains(QStringLiteral("noise floor")) &&
+                      wfTitle->toolTip().contains(QStringLiteral("newest on top")),
+                  "titulos de las graficas: en el movil caben enteros, y la frase en su tooltip");
+            w.setCompact(false);
+            check(specTitle->text().contains(QStringLiteral("noise floor")) &&
+                      wfTitle->text().contains(QStringLiteral("newest on top")),
+                  "titulos de las graficas: en escritorio, la frase entera");
         }
         const auto upper = [v] {
             v->grab();

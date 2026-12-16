@@ -13,7 +13,8 @@ class Collapsible : public QWidget {
 public:
     enum class Initial { Open, Closed };
     Collapsible(QWidget *body, const QString &name, const QString &settingsKey, Initial initial = Initial::Open);
-    void setTitle(const QString &title);
+    // toolTip: lo que no cabe en el titulo (en un movil, el titulo corto)
+    void setTitle(const QString &title, const QString &toolTip = QString());
     // a la derecha de la cabecera, en su misma linea (se ve aunque este plegado)
     void addToHeader(QWidget *w);
     // false: siempre abierto y sin cabecera (los ajustes del analizador a lo ancho: solo se pliegan en un movil);

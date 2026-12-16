@@ -28,7 +28,10 @@ Collapsible::Collapsible(QWidget *body, const QString &name, const QString &sett
     });
 }
 
-void Collapsible::setTitle(const QString &title) { toggle_->setText(title); }
+void Collapsible::setTitle(const QString &title, const QString &toolTip) {
+    toggle_->setText(title);
+    toggle_->setToolTip(toolTip);
+}
 
 void Collapsible::addToHeader(QWidget *w) { header_->addWidget(w); }
 
