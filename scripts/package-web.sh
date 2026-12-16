@@ -19,6 +19,9 @@ cp "$ROOT"/web/index.html "$ROOT"/web/manifest.webmanifest "$OUT/"
 # lo que ocupa el .wasm, para la barra de carga: GitHub Pages lo sirve comprimido y su Content-Length no lo dice
 sed -i "s/__WASM_BYTES__/$(wc -c < "$OUT/FPV-PitScope.wasm" | tr -d ' ')/" "$OUT/index.html"
 cp "$ROOT"/assets/icons/app-{64,256,512,maskable-512}.png "$OUT/icons/"
+# las capturas que muestra Android al instalarla (las saca scripts/web-offline-test.py con SHOTS=web/screenshots)
+mkdir -p "$OUT/screenshots"
+cp "$ROOT"/web/screenshots/{narrow,wide}.png "$OUT/screenshots/"
 
 # El instalador del firmware del C5 (web/c5-firmware): su pagina, esptool-js y la release fijada en
 # scripts/c5-firmware.env, bajada una vez a build/c5-firmware/<etiqueta> y comprobada (su SHA256SUMS con el hash fijado,
