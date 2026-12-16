@@ -12,6 +12,7 @@
 #   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app;
 #   7. en espanol, los textos de la pagina y el progreso de la carga (MB), y el error si no llega el .wasm.
 #   8. lo que guarda la app: en Android se comparte; en un ordenador, o si compartir falla, se descarga.
+#   9. con una placa ESP32-C5 simulada, la app la abre, mide (Start) y ve el piloto.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -343,6 +344,105 @@ def saving(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
+# Una placa ESP32-C5 simulada por Web Serial, que contesta como el firmware (src/c5_sweep.h): INFO, CAPS, FWOPT?, GAIN
+# y, por cada SWEEP, un barrido (pasos SWP con su CRC32 y END SWEEP) con el suelo a -60 dB y un piloto en 5800 MHz
+# (F4) 30 dB por encima. Asi la app mide de verdad en el navegador, sin placa. El boton Start se pulsa por la capa de
+# accesibilidad de Qt (su boton "Enable Screen Reader" crea un elemento por control, con su nombre); su sitio en la
+# pagina no es el del control, y las opciones de los menus no llevan nombre: Export no se alcanza asi
+SIM_BOARD = r"""window.sim = {cmds: [], log: [], sweeps: 0};
+  for (const k of ['log', 'info', 'warn', 'error']) {
+    const f = console[k];
+    console[k] = (...a) => { window.sim.log.push(a.map(String).join(' ')); f(...a); };
+  }
+  const crcTable = Array.from({length: 256}, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
+                         return (c ^ 0xffffffff) >>> 0; };
+  const enc = new TextEncoder();
+  let push = null, queue = [], sweeping = null, inbuf = '';
+  const send = (bytes) => { if (push) { const p = push; push = null; p({value: bytes, done: false}); }
+                            else queue.push(bytes); };
+  // un paso de SWEEP: suelo de -60 dB y un piloto en 5800 MHz, 30 dB por encima (unos +-4 MHz)
+  const step = (mhz, nfft, fs) => {
+    const data = new Uint8Array(2 * nfft), dv = new DataView(data.buffer);
+    for (let k = 0; k < nfft; k++) {
+      const f = mhz + (k - nfft / 2) * fs / nfft;
+      const db = -60 + Math.random() + 30 * Math.exp(-(((f - 5800) / 3) ** 2));
+      dv.setInt16(2 * k, Math.round(db * 100), true);
+    }
+    const head = enc.encode(`SWP ${mhz} ${nfft} ${crc32(data).toString(16).padStart(8, '0')} 4321\n`);
+    const out = new Uint8Array(head.length + data.length);
+    out.set(head); out.set(data, head.length);
+    return out;
+  };
+  const reply = (line) => {
+    window.sim.cmds.push(line);
+    const w = line.split(' ');
+    if (w[0] === 'STOP') { clearTimeout(sweeping); sweeping = null; }
+    else if (w[0] === 'INFO') send(enc.encode('C5SDR sim\n'));
+    else if (w[0] === 'CAPS') send(enc.encode('CAPS SWEEP\n'));
+    else if (w[0] === 'FWOPT?') send(enc.encode('FWOPT sim\n'));
+    else if (w[0] === 'GAIN') send(enc.encode('OK\n'));
+    else if (w[0] === 'SWEEP') {
+      const [lo, hi, st, , nfft] = w.slice(1).map(Number);
+      sweeping = setTimeout(() => {  // uno por orden, como el firmware (~95 ms)
+        let n = 0;
+        for (let f = lo; f <= hi; f += st, n++) send(step(f, nfft, 80));
+        send(enc.encode(`END SWEEP ${n} 95000\n`));
+        window.sim.sweeps++;
+      }, 95);
+    }
+  };
+  const port = {
+    getInfo: () => ({usbVendorId: 0x303a, usbProductId: 0x1001}),
+    open: async () => {}, close: async () => { clearTimeout(sweeping); }, setSignals: async () => {},
+    readable: {getReader: () => ({
+      read: () => queue.length ? Promise.resolve({value: queue.shift(), done: false})
+                               : new Promise((r) => { push = r; }),
+      cancel: async () => { if (push) push({done: true}); }, releaseLock: () => {}})},
+    writable: {getWriter: () => ({write: async (b) => {
+      inbuf += new TextDecoder().decode(b);
+      let i;
+      while ((i = inbuf.indexOf('\n')) >= 0) { reply(inbuf.slice(0, i)); inbuf = inbuf.slice(i + 1); }
+    }, close: async () => {}})},
+  };
+  const serial = new EventTarget();
+  serial.getPorts = async () => [port];
+  serial.requestPort = async () => port;
+  Object.defineProperty(navigator, 'serial', {configurable: true, value: serial});"""
+# todos los elementos de la app, tambien los de su shadow DOM (la capa de accesibilidad de Qt va ahi)
+APP_ELEMENTS = """(function all(root) { let out = [];
+  for (const e of root.querySelectorAll('*')) { out.push(e); if (e.shadowRoot) out = out.concat(all(e.shadowRoot)); }
+  return out; })(document.querySelector('#screen'))"""
+
+
+def press(ws, label):  # el primer boton de la app con ese nombre (expresion regular); cuantos hay
+    return evaluate(ws, f"""(() => {{ const b = {APP_ELEMENTS}.filter((e) => e.tagName === 'BUTTON' &&
+      /{label}/.test(e.getAttribute('aria-label') || e.textContent));
+      if (b.length) b[0].click(); return JSON.stringify(b.length); }})()""")
+
+
+def sim_board(ws, url):
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SIM_BOARD})['result']['identifier']
+    ws.send('Page.navigate', {'url': url})
+    seen = 'JSON.stringify(window.sim ? {cmds: window.sim.cmds, sweeps: window.sim.sweeps, log: window.sim.log} : {})'
+    s = until(ws, seen, lambda s: 'GAIN' in ' '.join(s.get('cmds', [])), 60)
+    check([c.split(' ')[0] for c in s.get('cmds', [])] == ['STOP', 'INFO', 'CAPS', 'FWOPT?', 'GAIN'],
+          'placa simulada: la app la abre (INFO, CAPS, FWOPT?, GAIN)', s)
+    press(ws, 'Screen Reader')
+    time.sleep(2)
+    started = press(ws, '^(Start analysis|Empezar el an)')
+    s = until(ws, seen, lambda s: s.get('sweeps', 0) >= 5 and any('en el aire: F4' in l for l in s['log']), 30)
+    check(started and s.get('sweeps', 0) >= 5 and 'SWEEP 5620 5970 20 0 256 8' in s['cmds'],
+          'placa simulada: con Start, la app barre 5,8 GHz', dict(s, started=started))
+    check(any('en el aire: F4 5800' in l for l in s.get('log', [])),
+          'placa simulada: ve el piloto de 5800 MHz (F4)', s.get('log'))
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -473,6 +573,7 @@ try:
     unsupported_browser(ws, url)
     page_texts(ws, url)
     saving(ws, url)
+    sim_board(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
