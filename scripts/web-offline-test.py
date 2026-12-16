@@ -10,12 +10,12 @@
 #      cerrarla se suelta; al enchufarla otra vez, la app la abre sola. Por WebUSB, lo que no se puede escribir queda
 #      en el log;
 #   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app;
-#   7. en espanol, los textos de la pagina, tambien el error si no llega el .wasm.
+#   7. en espanol, los textos de la pagina y el progreso de la carga (MB), y el error si no llega el .wasm.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
 # estandar, para no instalar nada.
-import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
+import base64, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist', 'web')
@@ -266,8 +266,8 @@ def usb_write_errors(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
-# Los textos de la pagina en espanol (con el navegador en espanol): lo que dice #status, en orden, desde que se crea.
-# FAIL_WASM: sin el .wasm (la red se corta a media descarga)
+# Los textos de la pagina en espanol (con el navegador en espanol) y el progreso de la carga de la app, en MB: lo que
+# dice #status, en orden, desde que se crea. FAIL_WASM: sin el .wasm (la red se corta a media descarga)
 SPANISH = """Object.defineProperty(Navigator.prototype, 'language', {configurable: true, get: () => 'es-ES'});
   window.texts = [];
   new MutationObserver(() => {
@@ -282,11 +282,18 @@ TEXTS = """JSON.stringify({texts: window.texts || [],
 
 
 def page_texts(ws, url):
+    # GitHub Pages sirve el .wasm comprimido: su Content-Length no es el tamaño. El total lo pone package-web.sh
+    with open(os.path.join(DIST, 'index.html'), encoding='utf-8') as f:
+        page = f.read()
+    size = os.path.getsize(os.path.join(DIST, 'FPV-PitScope.wasm'))
+    check(f"Number('{size}')" in page, 'empaquetada: la pagina sabe cuanto ocupa el .wasm', size)
     added = [ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SPANISH})['result']['identifier']]
     ws.send('Page.navigate', {'url': url})
     s = until(ws, TEXTS, lambda s: s['app'] == 'block')
     check(s['app'] == 'block' and 'Cargando…' in s['texts'],
           'en espanol: mientras carga, Cargando', s)
+    check(any(re.fullmatch(r'Cargando… \d+ de \d+ MB', x) for x in s['texts']),
+          'en espanol: el progreso de la carga, en MB', s)
     added.append(ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': FAIL_WASM})['result']['identifier'])
     ws.send('Page.navigate', {'url': url})
     s = until(ws, TEXTS, lambda s: any('No se ha podido' in x for x in s['texts']), 20)

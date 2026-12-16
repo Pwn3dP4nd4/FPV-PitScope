@@ -16,6 +16,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT/icons"
 cp "$BUILD"/FPV-PitScope.js "$BUILD"/FPV-PitScope.wasm "$BUILD"/qtloader.js "$OUT/"
 cp "$ROOT"/web/index.html "$ROOT"/web/manifest.webmanifest "$OUT/"
+# lo que ocupa el .wasm, para la barra de carga: GitHub Pages lo sirve comprimido y su Content-Length no lo dice
+sed -i "s/__WASM_BYTES__/$(wc -c < "$OUT/FPV-PitScope.wasm" | tr -d ' ')/" "$OUT/index.html"
 cp "$ROOT"/assets/icons/app-{64,256,512,maskable-512}.png "$OUT/icons/"
 
 # El instalador del firmware del C5 (web/c5-firmware): su pagina, esptool-js y la release fijada en
