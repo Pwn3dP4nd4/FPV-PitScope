@@ -180,6 +180,19 @@ QPixmap markSwatch(Mark m) {
     return px;
 }
 
+// la zona de desvio de un VTX (drawAir y la leyenda): rayada en diagonal y con los bordes marcados. Lisa y
+// translucida no se distinguia del fondo naranja de las rafagas (visto con el adaptador, 4 MHz = unos 20 px)
+void drawDriftZone(QPainter &p, const QRectF &r) {
+    const QColor warn = warnColour();
+    QColor tint = warn;
+    tint.setAlpha(60);
+    p.fillRect(r, tint);
+    p.fillRect(r, QBrush(warn, Qt::BDiagPattern));
+    p.setPen(QPen(warn, 1.5));
+    p.drawLine(r.topLeft(), r.bottomLeft());
+    p.drawLine(r.topRight(), r.bottomRight());
+}
+
 QPixmap swatch(Swatch kind, const QColor &c) {
     QPixmap px(22, 12);
     px.fill(Qt::transparent);
@@ -727,10 +740,8 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const chnames::Drift d = chnames::drift(s);
         const bool hot = chnames::maybeHot(d);
         if (hot) {
-            QColor band = warnColour();
-            band.setAlpha(110);
             const double x0 = g.x(s.freqMHz - d.mhz), x1 = g.x(s.freqMHz);
-            p.fillRect(QRectF(QPointF(std::min(x0, x1), g.top), QPointF(std::max(x0, x1), g.plotBottom)), band);
+            drawDriftZone(p, QRectF(QPointF(std::min(x0, x1), g.top), QPointF(std::max(x0, x1), g.plotBottom)));
         }
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
@@ -1235,9 +1246,7 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
         QPixmap px(22, 12);
         px.fill(Qt::transparent);
         QPainter p(&px);
-        QColor band = warnColour();
-        band.setAlpha(110);
-        p.fillRect(QRectF(0, 0, 9, 12), band);
+        drawDriftZone(p, QRectF(0.75, 0, 8, 12));
         p.drawPixmap(10, 0, icons::make(icons::Kind::Heat, warnColour()).pixmap(12, 12));
         return px;
     });

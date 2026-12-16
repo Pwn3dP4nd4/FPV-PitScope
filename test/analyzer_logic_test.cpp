@@ -822,11 +822,31 @@ int main(int argc, char **argv) {
                 }
             return n;
         };
+        // rayada: sobre el fondo naranja de las rafagas una zona lisa no se distinguia (visto con el adaptador). En
+        // alguna columna, bajando por la grafica, se pasa muchas veces de ambar a otra cosa
+        const auto stripes = [v] {
+            const QImage img = v->grab().toImage();
+            int best = 0;
+            for (int x = 0; x < img.width(); x++) {
+                int n = 0;
+                bool was = false;
+                for (int y = 0; y < img.height() / 2; y++) {
+                    const QColor c = img.pixelColor(x, y), a = warnColour();
+                    const bool amber = std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 120;
+                    n += amber && !was;
+                    was = amber;
+                }
+                best = std::max(best, n);
+            }
+            return best;
+        };
         drive::start(w);
         emit b.surveyUpdated(survey(0, {pilot(5771)}));  // en B3
-        const int onChannel = warnPixels();
+        const int onChannel = warnPixels(), stripesOn = stripes();
         emit b.surveyUpdated(survey(0, {pilot(5775)}));  // a +4 MHz de B3
-        const int drifted = warnPixels();
+        const int drifted = warnPixels(), stripesOff = stripes();
+        std::printf("  rayas ambar: %d en su canal, %d desviado\n", stripesOn, stripesOff);
+        check(stripesOff >= 8 && stripesOn < 4, "grafica: la zona de desvio, rayada (se ve sobre las rafagas)");
         // en Linux (CI) la grafica ya tiene pixeles de ese tono sin desvio (medido: 226 en su canal y 600 desviado;
         // en Windows, 0 y 405): se compara con el mismo piloto en su canal, no con cero
         std::printf("  pixeles ambar: %d en su canal, %d desviado\n", onChannel, drifted);
