@@ -305,8 +305,9 @@ inline int historyWhere(const ChannelAnalyzer &w) {
     return h->isVisibleTo(&w) ? 0 : -1;
 }
 
-// Lo que dice cada evento del Historial (vista cronologica, todas las carreras)
-inline QStringList history(const ChannelAnalyzer &w) {
+// Lo que dice cada evento del Historial (vista cronologica, todas las carreras). Estas del Historial valen para la
+// ventana del analizador o para el Historial solo (RaceHistory)
+inline QStringList history(const QWidget &w) {
     QStringList l;
     const auto *t = find<QTreeWidget>(&w, "historyTimeline");
     for (int i = 0; i < t->topLevelItemCount(); i++) l << t->topLevelItem(i)->text(3);
@@ -331,7 +332,7 @@ inline void chooseRace(ChannelAnalyzer &w, int race) {
     emit c->activated(c->currentIndex());
 }
 // Lo que se puede elegir arriba en el Historial (los textos del desplegable de carreras), y si se puede
-inline QStringList raceChoices(const ChannelAnalyzer &w) {
+inline QStringList raceChoices(const QWidget &w) {
     auto *c = find<QComboBox>(&w, "historyRace");
     QStringList l;
     for (int i = 0; i < c->count(); i++) l << c->itemText(i);
@@ -344,7 +345,7 @@ inline QString copyHistory(ChannelAnalyzer &w) {
     return QApplication::clipboard()->text();
 }
 // "Limpiar historial" y, a la pregunta que hace, si (yes) o no; false si no ha preguntado
-inline bool clearHistory(ChannelAnalyzer &w, bool yes) {
+inline bool clearHistory(QWidget &w, bool yes) {
     find<QPushButton>(&w, "historyClear")->click();
     QMessageBox *ask = nullptr;
     for (QMessageBox *m : w.findChildren<QMessageBox *>())

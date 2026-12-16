@@ -873,6 +873,12 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     tabs_->addTab(buildRacePage(), QString());
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
     tabs_->addTab(buildHistoryPage(), QString());
+#ifdef Q_OS_WASM
+    // en el navegador, el historial se perdia al recargar la pagina (o al cerrarla Android, o con Update): se guarda
+    // en los ajustes (localStorage) y se recupera al abrir. En el escritorio no: las imagenes de los videos flojos
+    // (~60 KB cada una) irian al .ini
+    history_->keepIn(QStringLiteral("history/session"));
+#endif
     main->addWidget(tabs_, 2);
     // las leyendas, encima de su grafica y casi opacas: en la pagina, al final, habia que bajar para encontrarlas,
     // y encima de las pestanas las empujaban fuera de la vista. En este orden: el de sus textos (retranslateLegend)
