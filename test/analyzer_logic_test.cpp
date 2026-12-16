@@ -822,31 +822,31 @@ int main(int argc, char **argv) {
                 }
             return n;
         };
-        // rayada: sobre el fondo naranja de las rafagas una zona lisa no se distinguia (visto con el adaptador). En
-        // alguna columna, bajando por la grafica, se pasa muchas veces de ambar a otra cosa
-        const auto stripes = [v] {
-            const QImage img = v->grab().toImage();
-            int best = 0;
-            for (int x = 0; x < img.width(); x++) {
-                int n = 0;
-                bool was = false;
-                for (int y = 0; y < img.height() / 2; y++) {
-                    const QColor c = img.pixelColor(x, y), a = warnColour();
-                    const bool amber = std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 120;
-                    n += amber && !was;
-                    was = amber;
-                }
-                best = std::max(best, n);
-            }
-            return best;
+        // rayada: sobre el fondo naranja de las rafagas una zona lisa no se distinguia (visto con el adaptador). Se
+        // cuentan los pixeles de ambar nuevo (el que aparece al desviarse: en Linux la grafica ya tiene ese tono en su
+        // canal) que siguen una diagonal: el de arriba a la derecha tambien lo es, y el de la derecha y el de arriba
+        // no. Una zona lisa o un borde vertical no tienen ninguno
+        const auto amberAt = [](const QImage &img, int x, int y) {
+            const QColor c = img.pixelColor(x, y), a = warnColour();
+            return std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 120;
+        };
+        const auto stripes = [&](const QImage &before, const QImage &after) {
+            const auto fresh = [&](int x, int y) { return amberAt(after, x, y) && !amberAt(before, x, y); };
+            int n = 0;
+            for (int y = 1; y < after.height() / 2; y++)
+                for (int x = 0; x + 1 < std::min(before.width(), after.width()); x++)
+                    n += fresh(x, y) && fresh(x + 1, y - 1) && !fresh(x + 1, y) && !fresh(x, y - 1);
+            return n;
         };
         drive::start(w);
         emit b.surveyUpdated(survey(0, {pilot(5771)}));  // en B3
-        const int onChannel = warnPixels(), stripesOn = stripes();
+        const int onChannel = warnPixels();
+        const QImage onImg = v->grab().toImage();
         emit b.surveyUpdated(survey(0, {pilot(5775)}));  // a +4 MHz de B3
-        const int drifted = warnPixels(), stripesOff = stripes();
-        std::printf("  rayas ambar: %d en su canal, %d desviado\n", stripesOn, stripesOff);
-        check(stripesOff >= 8 && stripesOn < 4, "grafica: la zona de desvio, rayada (se ve sobre las rafagas)");
+        const int drifted = warnPixels();
+        const int striped = stripes(onImg, v->grab().toImage());
+        std::printf("  pixeles en diagonal (rayas) al desviarse: %d\n", striped);
+        check(striped >= 40, "grafica: la zona de desvio, rayada (se ve sobre las rafagas)");
         // en Linux (CI) la grafica ya tiene pixeles de ese tono sin desvio (medido: 226 en su canal y 600 desviado;
         // en Windows, 0 y 405): se compara con el mismo piloto en su canal, no con cero
         std::printf("  pixeles ambar: %d en su canal, %d desviado\n", onChannel, drifted);
