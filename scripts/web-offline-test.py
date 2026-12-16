@@ -4,9 +4,10 @@
 #   2. con el servidor parado, al recargar la app sale de la cache;
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
 #      mando y la cache vieja se borra;
-#   4. con una version nueva esperando, la pagina avisa (como Betaflight) y su boton la pone ya: se recarga con ella;
+#   4. con una version nueva esperando, la pagina avisa (como Betaflight; en carrera, al acabar) y su boton la pone ya:
+#      se recarga con ella;
 #   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
-#      cerrarla se suelta.
+#      cerrarla se suelta; al enchufarla otra vez, la app la abre sola.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -160,7 +161,7 @@ def c5_installer(ws, url):
 # Una placa autorizada de antes (Web Serial) que no contesta: la app la abre sola al cargar, le pregunta, la reinicia
 # y, sin respuesta, la cierra (src/c5_backend.cpp, unos 5 s). Y la pantalla encendida (Screen Wake Lock), contada:
 # pedida mientras la placa esta abierta y soltada al cerrarla. Con la placa de verdad se prueba a mano
-BOARD = '''window.board = {locks: 0, held: 0, writes: 0};
+BOARD = '''window.board = {locks: 0, held: 0, writes: 0, opens: 0};
   Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async () => {
     window.board.locks++; window.board.held++;
     const l = new EventTarget();
@@ -174,13 +175,17 @@ BOARD = '''window.board = {locks: 0, held: 0, writes: 0};
   let unplug = null;
   const port = {
     getInfo: () => ({usbVendorId: 0x303a, usbProductId: 0x1001}),
-    open: async () => {}, close: async () => {}, setSignals: async () => {},
+    open: async () => { window.board.opens++; }, close: async () => {}, setSignals: async () => {},
     readable: {getReader: () => ({read: () => new Promise((r) => { unplug = () => r({done: true}); }),
                                   cancel: async () => { if (unplug) unplug(); }, releaseLock: () => {}})},
     writable: {getWriter: () => ({write: async () => { window.board.writes++; }, close: async () => {}})},
   };
-  Object.defineProperty(navigator, 'serial', {configurable: true,
-                                              value: {getPorts: async () => [port], requestPort: async () => port}});'''
+  const serial = new EventTarget();  // el navegador avisa en el de cada placa autorizada que se enchufa
+  serial.getPorts = async () => [port];
+  serial.requestPort = async () => port;
+  Object.defineProperty(navigator, 'serial', {configurable: true, value: serial});
+  // como la avisa el navegador al enchufarla (el evento sale de la placa y llega a navigator.serial)
+  window.board.plug = () => { const e = new Event('connect'); e.port = port; serial.dispatchEvent(e); };'''
 
 
 def board_session(ws, url):
@@ -195,6 +200,9 @@ def board_session(ws, url):
     check(b.get('locks') == 2 and b.get('held') == 1, 'placa abierta: al volver a la pagina, la pide otra vez', b)
     b = until(ws, seen, lambda b: b.get('writes', 0) > 0 and b.get('held') == 0, 30)
     check(b.get('locks', 0) >= 1 and b.get('held') == 0, 'placa cerrada: suelta la pantalla', b)
+    evaluate(ws, 'window.board.plug(); "{}"')
+    b = until(ws, seen, lambda b: b.get('opens', 0) >= 2, 10)
+    check(b.get('opens') == 2, 'placa enchufada otra vez: la app la abre sola', b)
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
@@ -289,6 +297,20 @@ try:
     check(s['waiting'] and s['app'] == 'block' and sorted(s['keys']) == sorted([old, 'fpv-pitscope-nueva']),
           'version nueva: se instala al lado y espera (la vieja tiene ventana)', dict(s, update=update))
     check(s['banner'], 'version nueva: la pagina avisa', s)
+    # actualizar recarga la pagina: en carrera (la app lo dice con pitscope-racing) el aviso espera a que acabe
+    racing = lambda on: evaluate(ws, "window.dispatchEvent(new CustomEvent('pitscope-racing', {detail: %s})); '{}'"
+                                 % ('true' if on else 'false'))
+    racing(True)
+    s = evaluate(ws, STATE)
+    check(not s['banner'] and s['waiting'], 'version nueva, en carrera: el aviso espera', s)
+    racing(False)
+    s = evaluate(ws, STATE)
+    check(s['banner'], 'version nueva, acabada la carrera: avisa', s)
+    evaluate(ws, "document.querySelector('#update-later').click(); '{}'")
+    racing(True)
+    racing(False)
+    s = evaluate(ws, STATE)
+    check(not s['banner'], 'version nueva, con Mas tarde: tras una carrera no vuelve a avisar', s)
     ws.send('Page.navigate', {'url': 'about:blank'})  # se cierra la unica ventana de la version vieja
     time.sleep(3)
     ws.send('Page.navigate', {'url': url})

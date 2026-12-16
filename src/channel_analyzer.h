@@ -183,6 +183,9 @@ public:
 
 signals:
     void runningChanged(bool running);
+    // empieza (o se arma: esperando a los pilotos) o acaba una carrera. La version web lo pasa a la pagina: el aviso
+    // de version nueva espera, porque actualizar recarga la pagina y cortaria la carrera
+    void racingChanged(bool racing);
 
 protected:
     void changeEvent(QEvent *e) override;
@@ -302,6 +305,7 @@ private:
     void checkArmed(const std::vector<advisor::Signal> &now);
     void checkLanded(const std::vector<advisor::Signal> &now);  // fin automatico: ya no queda ningun piloto
     race::AutoRun auto_;  // sin carrera, armada o en marcha, y cuando parar sola (src/race_monitor.h)
+    bool racing_ = false;  // lo ultimo avisado con racingChanged
     QSpinBox *armCount_ = nullptr;  // 1..fijados; el maximo se muestra "todos"
     int armWanted_ = 0;             // los pilotos que se eligio esperar (0 = todos, aunque cambie el numero de fijados)
     int armWant() const;            // pilotos que hacen falta para empezar

@@ -14,6 +14,11 @@ QHash<int, WebSerialLink *> &links() {
 }
 int nextId = 1;
 
+std::function<void()> &pluggedCallback() {
+    static std::function<void()> f;
+    return f;
+}
+
 // el resultado de abrir, como lo manda kp_serial_open_js
 constexpr int kOk = 0, kNotFound = 1, kUnsupported = 2, kFailed = 3;
 }  // namespace
@@ -25,6 +30,10 @@ EMSCRIPTEN_KEEPALIVE char *kp_serial_buffer(int id, int n) {
     if (!l) return nullptr;
     l->scratch().resize(n);
     return l->scratch().data();
+}
+
+EMSCRIPTEN_KEEPALIVE void kp_serial_plugged() {
+    if (pluggedCallback()) pluggedCallback()();
 }
 
 EMSCRIPTEN_KEEPALIVE void kp_serial_event(int id, int kind, int n, int result, int usbId) {
@@ -50,6 +59,13 @@ EM_JS(void, kp_serial_write_js, (int id, const char *p, int n), { kpSerial.write
 EM_JS(void, kp_serial_close_js, (int id), { kpSerial.close(id); });
 
 EM_JS(void, kp_serial_reset_js, (int id), { kpSerial.reset(id); });
+
+EM_JS(void, kp_serial_watch_js, (int vid), { kpSerial.watch(vid, () => _kp_serial_plugged()); });
+
+void webSerialOnPlug(std::function<void()> plugged) {
+    pluggedCallback() = std::move(plugged);
+    kp_serial_watch_js(kEspressifVid);
+}
 
 WebSerialLink::WebSerialLink(QObject *parent) : SerialLink(parent), id_(nextId++) { links().insert(id_, this); }
 

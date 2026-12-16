@@ -192,6 +192,19 @@ var kpSerial = (() => {
     if (!st.closing) send(2, text('closed'), 0, 0);
   }
 
+  // La placa ya autorizada que se enchufa: el navegador lo avisa (Web Serial en navigator.serial, con el evento
+  // saliendo de la placa; WebUSB en navigator.usb), solo de las que ya se eligieron alguna vez. Sin esto, tras
+  // desenchufarla habia que pulsar Conectar otra vez
+  function watch(vid, plugged) {
+    if ('serial' in navigator)
+      navigator.serial.addEventListener('connect', (e) => {
+        const port = e.port || e.target;
+        if (port && port.getInfo && port.getInfo().usbVendorId === vid) plugged();
+      });
+    if ('usb' in navigator)
+      navigator.usb.addEventListener('connect', (e) => { if (e.device && e.device.vendorId === vid) plugged(); });
+  }
+
   function write(id, bytes) {
     const st = live[id];
     if (st) st.t.write(bytes).catch(() => {});
@@ -218,5 +231,5 @@ var kpSerial = (() => {
     awake();
   }
 
-  return {open, write, close, reset, cdcInterfaces};
+  return {open, write, close, reset, watch, cdcInterfaces};
 })();

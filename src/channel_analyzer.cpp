@@ -2523,6 +2523,11 @@ void ChannelAnalyzer::updateShots() {
 }
 
 void ChannelAnalyzer::updateRaceControls() {
+    // aqui pasa cada cambio de la carrera (el boton lo muestra): el aviso, solo si cambia
+    if (const bool racing = auto_.running() || auto_.armed(); racing != racing_) {
+        racing_ = racing;
+        emit racingChanged(racing);
+    }
     unpinBtn_->setEnabled(!pinned_.isEmpty());
     updateClearButton();  // en carrera, no
     raceNotice_->setVisible(auto_.running());

@@ -58,7 +58,16 @@
       const ids = ['update-text', 'update-now', 'update-later'];
       ids.forEach((id, i) => { document.getElementById(id).textContent = text[i]; });
       const banner = document.getElementById('update');
-      document.getElementById('update-later').onclick = () => { banner.hidden = true; };
+      // Se ve con una version esperando, salvo en carrera (actualizar recarga la pagina y la cortaria: la app avisa
+      // con pitscope-racing al empezar y al acabar, y entonces sale) o tras "Mas tarde" (hasta que haya otra)
+      let reg = null, racing = false, later = false;
+      const show = () => {
+        const waiting = reg && reg.waiting && sw.controller ? reg.waiting : null;
+        if (waiting) document.getElementById('update-now').onclick = () => waiting.postMessage('update');
+        banner.hidden = !waiting || racing || later;
+      };
+      window.addEventListener('pitscope-racing', (e) => { racing = !!e.detail; show(); });
+      document.getElementById('update-later').onclick = () => { later = true; show(); };
 
       // la primera vez el service worker tambien toma el mando (clients.claim), y esa pagina ya es la buena
       const hadController = !!sw.controller;
@@ -69,17 +78,16 @@
         location.reload();
       });
 
-      sw.register('sw.js').then((reg) => {
-        const offer = () => {
-          if (!reg.waiting || !sw.controller) return;
-          const waiting = reg.waiting;
-          document.getElementById('update-now').onclick = () => waiting.postMessage('update');
-          banner.hidden = false;
-        };
-        offer();
+      sw.register('sw.js').then((r) => {
+        reg = r;
+        show();
         reg.addEventListener('updatefound', () => {
           const w = reg.installing;
-          w.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
+          w.addEventListener('statechange', () => {
+            if (w.state !== 'installed') return;
+            later = false;  // otra version: se avisa de nuevo
+            show();
+          });
         });
         // la app se deja abierta horas en la pista: mirar si hay version nueva cada hora (sin red, falla y ya esta)
         setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);

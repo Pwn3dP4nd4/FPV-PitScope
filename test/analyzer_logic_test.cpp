@@ -364,6 +364,9 @@ int main(int argc, char **argv) {
         w.setTimeForTest(0);
         drive::start(w);
         emit b.surveyUpdated(survey(0, {}));
+        // en carrera o esperando a los pilotos (la version web lo pasa a la pagina: el aviso de version nueva espera)
+        QList<bool> racing;
+        QObject::connect(&w, &ChannelAnalyzer::racingChanged, [&racing](bool on) { racing << on; });
         drive::arm(w, 0);  // los dos
         check(drive::armed(w) && !drive::raceOn(w), "armado: espera a los pilotos");
         double t = 1;
@@ -388,6 +391,10 @@ int main(int argc, char **argv) {
         feed({}, 70);
         check(!drive::raceOn(w) && drive::history(w).contains(QStringLiteral("Race stopped")),
               "nadie en el aire durante mas de un minuto: para sola");
+        check(racing == QList<bool>{true, false}, "en carrera: desde que espera hasta que para sola, un aviso de cada");
+        drive::setRace(w, true);
+        drive::setRace(w, false);
+        check(racing == QList<bool>{true, false, true, false}, "en carrera: a mano, igual");
     }
 
     {
