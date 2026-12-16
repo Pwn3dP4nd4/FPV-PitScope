@@ -25,6 +25,7 @@
 #include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
+#include "race_history.h"
 #include "wifi_scanner.h"
 
 namespace {
@@ -33,6 +34,11 @@ int failures = 0;
 void check(bool ok, const std::string &what) {
     std::printf("%-72s %s\n", what.c_str(), ok ? "ok" : "FALLO");
     if (!ok) failures++;
+}
+// y, si falla, lo que se veia
+void check(bool ok, const std::string &what, const QString &seen) {
+    check(ok, what);
+    if (!ok) std::printf("    visto: %s\n", qUtf8Printable(seen));
 }
 
 // Backend sin radio: recuerda las ordenes. stopSurvey responde en cola (como el real, en su hilo) si queued
@@ -1668,6 +1674,73 @@ int main(int argc, char **argv) {
         check(l == std::vector<int>({0, 1, 0, 2, 0}),
               "en el aire: la etiqueta que pisaria a otra va en la primera linea libre");
         check(labelLines({}).empty(), "en el aire: sin etiquetas, sin lineas");
+    }
+    // El Historial guardado (la version web: en localStorage, para no perderlo al recargar la pagina). Sin
+    // destructor al recargar: lo que vale es lo que ya se guardo, poco despues de cada cambio
+    {
+        const QString key = QStringLiteral("test/historySession");
+        const auto settle = [] {  // lo que tarda en guardarse: un poco mas que el plazo de RaceHistory
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < 1500) QApplication::processEvents(QEventLoop::AllEvents, 50);
+        };
+        std::vector<race::ChannelHealth> pilots(2);
+        pilots[0].ch = advisor::Candidate{"R1", 5658, false, 0};
+        pilots[1].ch = advisor::Candidate{"R3", 5732, false, 0};
+        for (auto &p : pilots) p.now_seen = true, p.sweeps = p.seen = 1;
+        QStringList before, choices;
+        {
+            RaceHistory h;
+            h.keepIn(key);
+            check(drive::history(h).isEmpty(), "historial guardado: sin nada guardado, vacio");
+            h.beginRace(pilots, {QStringLiteral("R1"), QStringLiteral("R3")});
+            h.addEvent(RaceHistory::Ev::Start, 0, QString(), QStringLiteral("Race started"));
+            h.addSweep(1, pilots);
+            h.addEvent(RaceHistory::Ev::Warn, 1, QStringLiteral("R3"), QStringLiteral("Weak video"), QString(), 1);
+            settle();
+            before = drive::history(h);
+            choices = drive::raceChoices(h);
+        }
+        RaceHistory h2;
+        // Limpiar lo hace quien tiene el Historial (sabe si hay carrera en marcha): aqui, como ChannelAnalyzer sin ella
+        QObject::connect(&h2, &RaceHistory::clearRequested, &h2, [&h2] { h2.clear(false); });
+        h2.keepIn(key);
+        check(drive::history(h2) == before && before.size() == 2, "historial guardado: al recargar, los mismos eventos",
+              drive::history(h2).join(QStringLiteral(", ")));
+        const QStringList again = drive::raceChoices(h2);
+        check(choices.value(1).contains(QStringLiteral("in progress")) && again.size() == 2 &&
+                  again[1].startsWith(QStringLiteral("Race 1 · ")) && !again[1].contains(QStringLiteral("in progress")),
+              "historial guardado: la carrera que iba en marcha, acabada", again.join(QStringLiteral(" / ")));
+        h2.beginRace(pilots, {QStringLiteral("R1"), QStringLiteral("R3")});
+        check(drive::raceChoices(h2).value(1).startsWith(QStringLiteral("Race 2 · ")),
+              "historial guardado: la siguiente carrera sigue la numeracion");
+        check(drive::clearHistory(h2, true), "historial guardado: Limpiar pregunta");
+        settle();
+        RaceHistory h3;
+        h3.keepIn(key);
+        check(drive::history(h3).isEmpty(), "historial guardado: tras Limpiar, nada");
+        {
+            // en carrera los cambios no paran (un barrido cada uno o dos segundos, y sus eventos): se guarda igual
+            RaceHistory busy;
+            busy.keepIn(key);
+            busy.beginRace(pilots, {QStringLiteral("R1"), QStringLiteral("R3")});
+            QElapsedTimer t;
+            t.start();
+            for (int i = 1; t.elapsed() < 2500; i++) {
+                busy.addSweep(i, pilots);
+                const qint64 next = t.elapsed() + 200;
+                while (t.elapsed() < next) QApplication::processEvents(QEventLoop::AllEvents, 20);
+            }
+            RaceHistory reload;
+            reload.keepIn(key);
+            check(drive::raceChoices(reload).size() == 2, "historial guardado: con cambios seguidos, se guarda igual",
+                  drive::raceChoices(reload).join(QStringLiteral(" / ")));
+        }
+        appSettings().setValue(key, QStringLiteral("no es un historial"));
+        RaceHistory h4;
+        h4.keepIn(key);
+        check(drive::history(h4).isEmpty(), "historial guardado: danado, se empieza vacio");
+        appSettings().remove(key);
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

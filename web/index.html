@@ -45,6 +45,9 @@
   <script>
     // sin red: el service worker (sw.js) guarda la pagina y la app la primera vez
     if ('serviceWorker' in navigator) watchVersions(navigator.serviceWorker);
+    // Y que el navegador no lo borre (ni los ajustes ni el historial) cuando le falte sitio: sin eso, en la pista la
+    // app podria no abrir. Chrome lo concede solo si la web se usa (instalada, en marcadores...); si no, nada cambia
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
     // Una version nueva se instala sola y espera a que se cierren las ventanas de la vieja (sw.js). Mientras, se avisa
     // (como Betaflight) con un boton para ponerla ya: el service worker nuevo toma el mando y la pagina se recarga.

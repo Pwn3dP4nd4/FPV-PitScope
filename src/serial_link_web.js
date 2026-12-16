@@ -17,6 +17,38 @@ var kpSerial = (() => {
 
   const usbIdOf = (vid, pid) => ((vid || 0) << 16) | (pid || 0);
 
+  // --- la pantalla encendida (Screen Wake Lock) mientras haya una placa abierta ---
+  // En la pista el movil se deja quieto midiendo durante horas: si la pantalla se apaga, se bloquea y la pagina deja
+  // de medir. El navegador la suelta al ocultar la pagina: al volver a verla se pide otra vez. Un solo pedido a la vez
+  // (busy); al acabar, se mira de nuevo por si algo cambio mientras tanto
+  const awake = (() => {
+    let lock = null, busy = false;
+    const wanted = () => Object.keys(live).length > 0 && document.visibilityState === 'visible';
+    async function sync() {
+      if (!('wakeLock' in navigator) || busy) return;
+      busy = true;
+      try {
+        for (;;) {
+          const held = !!lock && !lock.released;
+          if (wanted() === held) break;
+          if (held) {
+            const l = lock;
+            lock = null;
+            await l.release();
+          } else {
+            lock = await navigator.wakeLock.request('screen');
+          }
+        }
+      } catch (e) {  // denegado (p. ej. con poca bateria): se sigue sin el
+        console.warn('wake lock:', e);
+      } finally {
+        busy = false;
+      }
+    }
+    document.addEventListener('visibilitychange', sync);
+    return sync;
+  })();
+
   // --- Web Serial ---
   function serialTransport(port) {
     const info = port.getInfo();
@@ -145,6 +177,7 @@ var kpSerial = (() => {
       return send(0, text(e), FAILED, t.usbId);
     }
     const st = live[id] = {t, closing: false};
+    awake();
     send(0, null, OK, t.usbId);
     try {
       for (;;) {
@@ -182,6 +215,7 @@ var kpSerial = (() => {
     delete live[id];
     st.closing = true;
     st.t.close();
+    awake();
   }
 
   return {open, write, close, reset, cdcInterfaces};
