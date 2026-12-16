@@ -17,6 +17,38 @@ var kpSerial = (() => {
 
   const usbIdOf = (vid, pid) => ((vid || 0) << 16) | (pid || 0);
 
+  // --- la pantalla encendida (Screen Wake Lock) mientras haya una placa abierta ---
+  // En la pista el movil se deja quieto midiendo durante horas: si la pantalla se apaga, se bloquea y la pagina deja
+  // de medir. El navegador la suelta al ocultar la pagina: al volver a verla se pide otra vez. Un solo pedido a la vez
+  // (busy); al acabar, se mira de nuevo por si algo cambio mientras tanto
+  const awake = (() => {
+    let lock = null, busy = false;
+    const wanted = () => Object.keys(live).length > 0 && document.visibilityState === 'visible';
+    async function sync() {
+      if (!('wakeLock' in navigator) || busy) return;
+      busy = true;
+      try {
+        for (;;) {
+          const held = !!lock && !lock.released;
+          if (wanted() === held) break;
+          if (held) {
+            const l = lock;
+            lock = null;
+            await l.release();
+          } else {
+            lock = await navigator.wakeLock.request('screen');
+          }
+        }
+      } catch (e) {  // denegado (p. ej. con poca bateria): se sigue sin el
+        console.warn('wake lock:', e);
+      } finally {
+        busy = false;
+      }
+    }
+    document.addEventListener('visibilitychange', sync);
+    return sync;
+  })();
+
   // --- Web Serial ---
   function serialTransport(port) {
     const info = port.getInfo();
@@ -89,9 +121,13 @@ var kpSerial = (() => {
           if (r.data && r.data.byteLength) return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
         }
       },
-      write(bytes) {  // en orden: cada envio espera al anterior
-        queue = queue.then(() => device.transferOut(cdc.data.out.endpointNumber, bytes)).catch(() => {});
-        return queue;
+      write(bytes) {  // en orden: cada envio espera al anterior, aunque uno falle (el fallo va a quien escribe)
+        const sent = queue.then(() => device.transferOut(cdc.data.out.endpointNumber, bytes)).then((r) => {
+          if (r.status !== 'ok' || r.bytesWritten !== bytes.length)
+            throw new Error(`USB ${r.status}, ${r.bytesWritten} of ${bytes.length} bytes`);
+        });
+        queue = sent.catch(() => {});
+        return sent;
       },
       async close() {
         try { await queue; } catch (e) {}
@@ -145,6 +181,7 @@ var kpSerial = (() => {
       return send(0, text(e), FAILED, t.usbId);
     }
     const st = live[id] = {t, closing: false};
+    awake();
     send(0, null, OK, t.usbId);
     try {
       for (;;) {
@@ -159,9 +196,25 @@ var kpSerial = (() => {
     if (!st.closing) send(2, text('closed'), 0, 0);
   }
 
+  // La placa ya autorizada que se enchufa: el navegador lo avisa (Web Serial en navigator.serial, con el evento
+  // saliendo de la placa; WebUSB en navigator.usb), solo de las que ya se eligieron alguna vez. Sin esto, tras
+  // desenchufarla habia que pulsar Conectar otra vez
+  function watch(vid, plugged) {
+    if ('serial' in navigator)
+      navigator.serial.addEventListener('connect', (e) => {
+        const port = e.port || e.target;
+        if (port && port.getInfo && port.getInfo().usbVendorId === vid) plugged();
+      });
+    if ('usb' in navigator)
+      navigator.usb.addEventListener('connect', (e) => { if (e.device && e.device.vendorId === vid) plugged(); });
+  }
+
+  // Lo que no se puede escribir, al log (la consola, en la web): antes se perdia sin decir nada, y una orden perdida
+  // (p. ej. un STOP) deja la placa en otro estado sin que se sepa por que
   function write(id, bytes) {
     const st = live[id];
-    if (st) st.t.write(bytes).catch(() => {});
+    if (!st) return;
+    st.t.write(bytes).catch((e) => { if (!st.closing) console.warn('c5: escritura perdida:', e && e.message || e); });
   }
 
   // Reiniciar la placa en modo normal (SerialLink::resetBoard): DTR bajo, RTS 100 ms y suelto. Nunca DTR alto al
@@ -182,7 +235,8 @@ var kpSerial = (() => {
     delete live[id];
     st.closing = true;
     st.t.close();
+    awake();
   }
 
-  return {open, write, close, reset, cdcInterfaces};
+  return {open, write, close, reset, watch, cdcInterfaces};
 })();

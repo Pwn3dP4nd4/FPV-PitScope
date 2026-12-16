@@ -214,6 +214,7 @@ void MainWindow::buildPages() {
     analyzer_ = new ChannelAnalyzer(backend_);
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
+    connect(analyzer_, &ChannelAnalyzer::racingChanged, this, &MainWindow::racingChanged);
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
@@ -1577,6 +1578,11 @@ void MainWindow::startup(bool autoConnect, double watchMHz, bool forceScan) {
     }
     if (watchMHz > 0 || forceScan) showSection(Section::Video);  // se ha pedido ver o escanear: a la vista
     connectAdapter(false);
+}
+
+void MainWindow::boardPlugged() {
+    if (open_ || opening_) return;
+    startup(false, 0, false);
 }
 
 void MainWindow::connectAdapter(bool userInitiated) {

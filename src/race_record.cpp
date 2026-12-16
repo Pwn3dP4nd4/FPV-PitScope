@@ -1,8 +1,102 @@
 #include "race_record.h"
 
+#include <QDataStream>
+#include <QIODevice>
+
 #include <algorithm>
 
 namespace racerec {
+
+// ---- pack / unpack: QDataStream, comprimido. Lo guarda la propia app: si algo no cuadra, no se recupera nada.
+// Los operadores, aqui (no en un espacio anonimo): QList los busca en el espacio de nombres de lo que guarda ----
+constexpr quint32 kMagic = 0x50534832;  // "PSH2": cambiarlo si cambia lo que se guarda (lo de antes no se recupera)
+
+template <class E>
+static void putEnum(QDataStream &d, E v) { d << qint32(v); }
+template <class E>
+static void getEnum(QDataStream &d, E &v) {
+    qint32 x = 0;
+    d >> x;
+    v = static_cast<E>(x);
+}
+
+static QDataStream &operator<<(QDataStream &d, const advisor::Candidate &c) {
+    return d << QString::fromStdString(c.name) << c.mhz << c.hdzero << c.bw_mhz;
+}
+static QDataStream &operator>>(QDataStream &d, advisor::Candidate &c) {
+    QString name;
+    d >> name >> c.mhz >> c.hdzero >> c.bw_mhz;
+    c.name = name.toStdString();
+    return d;
+}
+
+static QDataStream &operator<<(QDataStream &d, const race::ChannelHealth &h) {
+    d << h.ch << h.sweeps << h.seen << h.lost << h.snr_med << h.snr_low << h.intruders << h.channel_cost
+      << h.penalty << h.quality;
+    putEnum(d, h.now);
+    return d << h.now_db << h.now_seen << h.now_snr << h.drifted << h.drift_mhz;
+}
+static QDataStream &operator>>(QDataStream &d, race::ChannelHealth &h) {
+    d >> h.ch >> h.sweeps >> h.seen >> h.lost >> h.snr_med >> h.snr_low >> h.intruders >> h.channel_cost
+      >> h.penalty >> h.quality;
+    getEnum(d, h.now);
+    return d >> h.now_db >> h.now_seen >> h.now_snr >> h.drifted >> h.drift_mhz;
+}
+
+static QDataStream &operator<<(QDataStream &d, const Sample &x) {
+    return d << x.raceS << x.seen << x.measured << x.snr << x.intruder;
+}
+static QDataStream &operator>>(QDataStream &d, Sample &x) {
+    return d >> x.raceS >> x.seen >> x.measured >> x.snr >> x.intruder;
+}
+
+static QDataStream &operator<<(QDataStream &d, const Pilot &p) { return d << p.channels << p.health << p.samples; }
+static QDataStream &operator>>(QDataStream &d, Pilot &p) { return d >> p.channels >> p.health >> p.samples; }
+
+static QDataStream &operator<<(QDataStream &d, const Race &r) { return d << r.no << r.start << r.end << r.pilots; }
+static QDataStream &operator>>(QDataStream &d, Race &r) { return d >> r.no >> r.start >> r.end >> r.pilots; }
+
+static QDataStream &operator<<(QDataStream &d, const Event &e) {
+    d << e.when << e.raceS << e.sweep;
+    putEnum(d, e.kind);
+    return d << e.channel << e.what << e.detail << e.to << e.stats << e.race << e.pilot << e.episode << e.jpeg
+             << e.thumb << e.fromS;
+}
+static QDataStream &operator>>(QDataStream &d, Event &e) {
+    d >> e.when >> e.raceS >> e.sweep;
+    getEnum(d, e.kind);
+    return d >> e.channel >> e.what >> e.detail >> e.to >> e.stats >> e.race >> e.pilot >> e.episode >> e.jpeg
+           >> e.thumb >> e.fromS;
+}
+
+static QDataStream &operator<<(QDataStream &d, const Episode &e) {
+    return d << e.race << e.pilot << e.episode << e.start << e.end << e.startS << e.endS;
+}
+static QDataStream &operator>>(QDataStream &d, Episode &e) {
+    return d >> e.race >> e.pilot >> e.episode >> e.start >> e.end >> e.startS >> e.endS;
+}
+
+QByteArray pack(const Session &s) {
+    QByteArray raw;
+    QDataStream d(&raw, QIODevice::WriteOnly);
+    d.setVersion(QDataStream::Qt_6_0);
+    d << kMagic << s.events << s.races << s.episodes;
+    return qCompress(raw);
+}
+
+std::optional<Session> unpack(const QByteArray &data) {
+    const QByteArray raw = qUncompress(data);
+    if (raw.isEmpty()) return std::nullopt;
+    QDataStream d(raw);
+    d.setVersion(QDataStream::Qt_6_0);
+    quint32 magic = 0;
+    d >> magic;
+    if (magic != kMagic) return std::nullopt;
+    Session s;
+    d >> s.events >> s.races >> s.episodes;
+    if (d.status() != QDataStream::Ok || !d.atEnd()) return std::nullopt;
+    return s;
+}
 
 QString raceTime(double s) {
     const int t = std::max(0, static_cast<int>(s));

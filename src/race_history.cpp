@@ -5,6 +5,9 @@
 #include "app_settings.h"
 #include "log.h"
 #include "race_report.h"
+#ifdef Q_OS_WASM
+#include "web_save.h"
+#endif
 
 #include <QApplication>
 #include <QBuffer>
@@ -30,6 +33,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QUrl>
@@ -39,6 +43,11 @@
 #include <optional>
 
 namespace {
+// lo que se guarda a mano (informe, datos): "carrera-20261216-1830.html"
+QString savedName(const char *ext) {
+    return QStringLiteral("carrera-%1.%2")
+        .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")), QLatin1String(ext));
+}
 using racerec::raceTime;
 
 // la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
@@ -46,6 +55,8 @@ const QSize kThumb(64, 48);
 // la imagen de un video flojo que se guarda (para verla en grande, el informe y los datos): como mucho este ancho y
 // esta calidad JPEG (addShot)
 constexpr int kShotWidth = 640, kShotQuality = 60;
+// lo mas que se guarda del historial en los ajustes (keepIn), en caracteres: de sobra por debajo de localStorage
+constexpr int kKeepMaxBytes = 3000000;
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     const QColor cs[] = {badColour(), warnColour(), kInfoColour, kNeutralColour};
@@ -277,6 +288,7 @@ void RaceHistory::beginRace(const std::vector<race::ChannelHealth> &pilots, cons
     }
     races_.push_back(r);
     pilotPicked_ = false;
+    changed();
     rebuild();
     // la nueva, elegida (si se estaba viendo una concreta)
     if (histRace_->currentIndex() > 0) {
@@ -289,6 +301,7 @@ void RaceHistory::syncHealth(const std::vector<race::ChannelHealth> &hs) {
     if (races_.isEmpty()) return;
     auto &ps = races_.back().pilots;
     for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) ps[i].health = hs[i];
+    changed();
 }
 
 void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs) {
@@ -307,6 +320,7 @@ void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs
         ps[i].samples << x;
         if (x.seen) addDropout(sweep, i);
     }
+    changed();
 }
 
 void RaceHistory::addDropout(int sweep, int pilot) {
@@ -338,6 +352,7 @@ void RaceHistory::clear(bool keepCurrent) {
     episodes_.erase(std::remove_if(episodes_.begin(), episodes_.end(),
                                    [&](const racerec::Episode &e) { return e.race != keep; }),
                     episodes_.end());
+    changed();
     rebuild();
 }
 
@@ -388,6 +403,7 @@ RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString 
 
 void RaceHistory::pushEvent(const RaceEvent &e) {
     events_.push_back(e);
+    changed();
     if (histShows(e)) {
         addHistRow(events_.size() - 1);
         histTable_->scrollToItem(histTable_->topLevelItem(histTable_->topLevelItemCount() - 1));
@@ -427,6 +443,7 @@ void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &chan
     if (std::any_of(events_.begin(), events_.end(), same)) {
         events_.erase(std::remove_if(events_.begin(), events_.end(), same), events_.end());
         events_.push_back(e);
+        changed();
         rebuild();
         return;
     }
@@ -442,6 +459,7 @@ void RaceHistory::episodeStarted(int pilot, int episode) {
     e.start = QDateTime::currentDateTime();
     e.startS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
     episodes_.push_back(e);
+    changed();
 }
 
 void RaceHistory::episodeEnded(int pilot, int episode) {
@@ -451,6 +469,56 @@ void RaceHistory::episodeEnded(int pilot, int episode) {
             e.end = QDateTime::currentDateTime();
             e.endS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
         }
+    changed();
+}
+
+void RaceHistory::keepIn(const QString &key) {
+    keptIn_ = key;
+    if (!keepTimer_) {
+        keepTimer_ = new QTimer(this);
+        keepTimer_->setSingleShot(true);
+        // como mucho una vez por segundo, todo de una vez (changed)
+        keepTimer_->setInterval(1000);
+        connect(keepTimer_, &QTimer::timeout, this, &RaceHistory::keepNow);
+    }
+    const QString kept = appSettings().value(key).toString();
+    if (kept.isEmpty()) return;
+    const std::optional<racerec::Session> s = racerec::unpack(QByteArray::fromBase64(kept.toLatin1()));
+    if (!s) {
+        KP_LOGW("carrera: el historial guardado no se puede leer; se empieza vacio");
+        return;
+    }
+    events_ = s->events;
+    races_ = s->races;
+    episodes_ = s->episodes;
+    // la que iba en marcha ya no sigue (se ha recargado la pagina): acabada en lo ultimo que se apunto de ella
+    for (RaceRec &r : races_) {
+        if (r.end.isValid()) continue;
+        r.end = r.start;
+        for (const PilotRec &p : r.pilots)
+            if (!p.samples.isEmpty()) r.end = std::max(r.end, r.start.addMSecs(qint64(p.samples.back().raceS * 1000)));
+        for (const RaceEvent &e : events_)
+            if (e.race == r.no) r.end = std::max(r.end, e.when);
+    }
+    rebuild();
+}
+
+void RaceHistory::changed() {
+    // desde el primer cambio, no desde el ultimo: en carrera los cambios no paran y no se guardaria nunca
+    if (keepTimer_ && !keepTimer_->isActive()) keepTimer_->start();
+}
+
+void RaceHistory::keepNow() {
+    const QByteArray packed = racerec::pack({events_, races_, episodes_}).toBase64();
+    // localStorage admite unos 5 millones de caracteres por web: mas, y el navegador lo rechaza. Una carrera de 8
+    // pilotos y 342 barridos son unos 64 KB sin comprimir (racerec::Pilot: 24 B por barrido); sin imagenes en la web
+    // (las saca el RTL8812BU), hacen falta muchas carreras para llegar
+    if (packed.size() > kKeepMaxBytes) {
+        KP_LOGW("carrera: historial de %d KB, demasiado para guardarlo", int(packed.size() / 1024));
+        return;
+    }
+    appSettings().setValue(keptIn_, QString::fromLatin1(packed));
+    appSettings().sync();
 }
 
 void RaceHistory::setInWindow(bool on) {
@@ -485,15 +553,11 @@ bool RaceHistory::writeReport(const QString &fn, int race, const QString &export
 
 void RaceHistory::saveReport() {
 #ifdef Q_OS_WASM
-    // en el navegador, una descarga, con las imagenes dentro (no hay carpeta al lado)
-    QFileDialog::saveFileContent(racereport::html(races_, events_, episodes_, histRace()).toUtf8(),
-                                 QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(
-                                     QStringLiteral("yyyyMMdd-HHmm"))),
-                                 this);
+    // en el navegador, con las imagenes dentro (no hay carpeta al lado): en Android se comparte, si no se descarga
+    webSave(racereport::html(races_, events_, episodes_, histRace()).toUtf8(), savedName("html"), "text/html");
     return;
 #endif
-    const QString def = QDir::home().filePath(
-        QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
+    const QString def = QDir::home().filePath(savedName("html"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
     if (fn.isEmpty() || !writeReport(fn, histRace())) return;
     histHint_->setText(tr("Report saved to %1.").arg(QDir::toNativeSeparators(fn)));
@@ -542,6 +606,7 @@ void RaceHistory::chooseAutosaveDir() {
 void RaceHistory::raceEnded() {
     if (races_.isEmpty()) return;
     races_.back().end = QDateTime::currentDateTime();
+    changed();
     rebuild();  // en el desplegable de arriba, de cuando a cuando
     if (!autoReport_->isChecked() && !autoCsv_->isChecked()) return;
     const RaceRec &r = races_.back();
@@ -990,15 +1055,12 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
 
 void RaceHistory::save() {
 #ifdef Q_OS_WASM
-    // en el navegador, el CSV como descarga. Sin imagenes: las saca el RTL8812BU, y aqui solo hay el ESP32-C5
-    QFileDialog::saveFileContent(historyText(true).toUtf8(),
-                                 QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(
-                                     QStringLiteral("yyyyMMdd-HHmm"))),
-                                 this);
+    // en el navegador, el CSV (en Android se comparte, si no se descarga). Sin imagenes: las saca el RTL8812BU, y
+    // aqui solo hay el ESP32-C5
+    webSave(historyText(true).toUtf8(), savedName("csv"), "text/csv");
     return;
 #endif
-    const QString def = QDir::home().filePath(
-        QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
+    const QString def = QDir::home().filePath(savedName("csv"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Export race history"), def,
                                                     tr("CSV (*.csv);;Text (*.txt)"));
     if (fn.isEmpty() || !writeExport(fn, 0)) return;

@@ -219,6 +219,14 @@
         <translation>Discontinua: los bordes de un canal fijado</translation>
     </message>
     <message>
+        <source>Data (CSV)</source>
+        <translation>Datos (CSV)</translation>
+    </message>
+    <message>
+        <source>Picture of the graph (PNG)</source>
+        <translation>Imagen de la gráfica (PNG)</translation>
+    </message>
+    <message>
         <source>Spectrum: level over the noise floor, and the channels</source>
         <translation>Espectro: nivel sobre el ruido, y los canales</translation>
     </message>

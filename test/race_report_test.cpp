@@ -396,6 +396,28 @@ int main(int argc, char **argv) {
         check(all.mid(r1, r2 - r1).contains(QStringLiteral("→ R2")), "dia: R1 movido a R2 en la ultima");
     }
 
+    {
+        // Guardar y recuperar todo lo apuntado (la version web, al recargar): lo mismo en el informe
+        racerec::Session s{ev, {race}, eps};
+        s.races[0].pilots[0].health.ch = advisor::Candidate{"R1", 5658, false, 0};
+        s.events[2].thumb = QImage::fromData(jpeg()).scaled(36, 24);
+        const QByteArray packed = racerec::pack(s);
+        const std::optional<racerec::Session> back = racerec::unpack(packed);
+        check(back.has_value(), "guardado: se recupera");
+        if (back) {
+            check(racereport::html(back->races, back->events, back->episodes, 0) == h, "guardado: el mismo informe");
+            check(back->races[0].pilots[0].health.ch.name == "R1" && back->races[0].pilots[0].health.ch.mhz == 5658 &&
+                      back->races[0].pilots[1].samples.size() == race.pilots[1].samples.size() &&
+                      back->events[2].thumb.size() == QSize(36, 24) && back->events[5].fromS == 96 &&
+                      !back->episodes[1].end.isValid(),
+                  "guardado: canal, barridos, miniatura, corte y empeoramiento sin cerrar");
+            check(racerec::pack(*back) == packed, "guardado: todo igual (se guarda otra vez igual)");
+        }
+        check(!racerec::unpack(QByteArray()).has_value() && !racerec::unpack("no es esto").has_value(),
+              "guardado: nada, o otra cosa, no se recupera");
+        check(!racerec::unpack(packed.left(packed.size() / 2)).has_value(), "guardado: cortado, no se recupera");
+    }
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

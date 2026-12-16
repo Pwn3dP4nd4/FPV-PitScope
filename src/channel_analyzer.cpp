@@ -13,6 +13,9 @@
 #include "waterfall_view.h"
 #include "wifi_scanner.h"
 #include "wrap_label.h"
+#ifdef Q_OS_WASM
+#include "web_save.h"
+#endif
 
 #include <QApplication>
 #include <QCheckBox>
@@ -23,6 +26,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
+#include <QBuffer>
 #include <QFile>
 #include <QFontMetrics>
 #include <QFrame>
@@ -887,6 +891,12 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     tabs_->addTab(buildRacePage(), QString());
     // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
     tabs_->addTab(buildHistoryPage(), QString());
+#ifdef Q_OS_WASM
+    // en el navegador, el historial se perdia al recargar la pagina (o al cerrarla Android, o con Update): se guarda
+    // en los ajustes (localStorage) y se recupera al abrir. En el escritorio no: las imagenes de los videos flojos
+    // (~60 KB cada una) irian al .ini
+    history_->keepIn(QStringLiteral("history/session"));
+#endif
     main->addWidget(tabs_, 2);
     // las leyendas, encima de su grafica y casi opacas: en la pagina, al final, habia que bajar para encontrarlas,
     // y encima de las pestanas las empujaban fuera de la vista. En este orden: el de sus textos (retranslateLegend)
@@ -903,7 +913,15 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
+#ifdef Q_OS_WASM
+    auto *exportMenu = new QMenu(exportBtn_);
+    exportCsvAct_ = exportMenu->addAction(QString(), this, [this] { downloadSpectrum(false); });
+    exportPngAct_ = exportMenu->addAction(QString(), this, [this] { downloadSpectrum(true); });
+    exportBtn_->setMenu(exportMenu);
+    exportBtn_->setPopupMode(QToolButton::InstantPopup);
+#else
     connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
+#endif
     connect(clearBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::clearGraphs);
     connect(this, &ChannelAnalyzer::runningChanged, this, &ChannelAnalyzer::updateClearButton);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
@@ -1511,6 +1529,10 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
     exportBtn_->setText(tr("Export..."));
+#ifdef Q_OS_WASM
+    exportCsvAct_->setText(tr("Data (CSV)"));
+    exportPngAct_->setText(tr("Picture of the graph (PNG)"));
+#endif
     updateExportButton();
     clearBtn_->setText(tr("Clear"));
     updateClearButton();
@@ -1984,26 +2006,35 @@ void ChannelAnalyzer::clearGraphs() {
     updateRace();
 }
 
-void ChannelAnalyzer::exportSpectrum() {
-    const QString name = QStringLiteral("espectro-%1").arg(
-        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")));
+QString ChannelAnalyzer::spectrumName() {
+    return QStringLiteral("espectro-%1").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")));
+}
+
+QByteArray ChannelAnalyzer::spectrumFile(bool png) const {
+    if (!png) return spectrumCsv(last_.bins).toUtf8();
+    QByteArray bytes;
+    QBuffer buf(&bytes);
+    buf.open(QIODevice::WriteOnly);
+    view_->grab().save(&buf, "PNG");
+    return bytes;
+}
+
 #ifdef Q_OS_WASM
-    // en el navegador, el CSV como descarga
-    QFileDialog::saveFileContent(spectrumCsv(last_.bins).toUtf8(), name + QStringLiteral(".csv"), this);
-    return;
+void ChannelAnalyzer::downloadSpectrum(bool png) {
+    webSave(spectrumFile(png), spectrumName() + (png ? QStringLiteral(".png") : QStringLiteral(".csv")),
+            png ? "image/png" : "text/csv");
+}
 #endif
+
+void ChannelAnalyzer::exportSpectrum() {
     const QString fn = QFileDialog::getSaveFileName(this, tr("Export spectrum"),
-                                                    QDir::home().filePath(name + QStringLiteral(".csv")),
+                                                    QDir::home().filePath(spectrumName() + QStringLiteral(".csv")),
                                                     tr("CSV (*.csv);;PNG picture (*.png)"));
     if (fn.isEmpty()) return;
-    bool ok;
-    if (fn.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)) {
-        ok = view_->grab().save(fn, "PNG");
-    } else {
-        QFile f(fn);
-        const QByteArray text = spectrumCsv(last_.bins).toUtf8();
-        ok = f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(text) == text.size() && f.flush();
-    }
+    QFile f(fn);
+    const QByteArray bytes = spectrumFile(fn.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive));
+    const bool ok = !bytes.isEmpty() && f.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
+                    f.write(bytes) == bytes.size() && f.flush();
     if (!ok) {
         KP_LOGW("analizador: no se puede guardar el espectro en %s", qUtf8Printable(fn));
         state_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
@@ -2558,6 +2589,11 @@ void ChannelAnalyzer::updateShots() {
 }
 
 void ChannelAnalyzer::updateRaceControls() {
+    // aqui pasa cada cambio de la carrera (el boton lo muestra): el aviso, solo si cambia
+    if (const bool racing = auto_.running() || auto_.armed(); racing != racing_) {
+        racing_ = racing;
+        emit racingChanged(racing);
+    }
     unpinBtn_->setEnabled(!pinned_.isEmpty());
     updateClearButton();  // en carrera, no
     raceNotice_->setVisible(auto_.running());

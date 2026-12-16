@@ -6,6 +6,8 @@
 #include <QStringList>
 #include <QVector>
 
+#include <optional>
+
 #include "race_monitor.h"
 
 // Lo que se apunta de las carreras de una ventana del analizador, sin widgets: los eventos, los pilotos y las
@@ -94,6 +96,16 @@ inline int lostOf(const race::ChannelHealth &h) { return h.seen + h.lost; }
 inline int lostPercent(const race::ChannelHealth &h) {
     return lostOf(h) > 0 ? qRound(100.0 * h.lost / lostOf(h)) : 0;
 }
+
+// Todo lo apuntado en el Historial de una ventana, para guardarlo y recuperarlo (la version web, al recargar la pagina)
+struct Session {
+    QVector<Event> events;
+    QVector<Race> races;
+    QVector<Episode> episodes;
+};
+QByteArray pack(const Session &s);
+// nada si no es lo que da pack (vacio, de otra version, cortado o danado)
+std::optional<Session> unpack(const QByteArray &data);
 
 // su detalle con sus estadisticas detras, como se muestra en el Historial y en los datos exportados
 QString detailWithStats(const Event &e);

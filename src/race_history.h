@@ -23,6 +23,7 @@ class QMenu;
 class QStackedWidget;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QTimer;
 class QFont;
 
 // Historial de las carreras de una ventana del analizador (src/channel_analyzer.h, pestana Historial): lo que ha ido
@@ -68,6 +69,10 @@ public:
     int eventCount() const { return events_.size(); }
     // la tabla por piloto otra vez (su video, en vivo, con la pestana a la vista)
     void refreshPilots() { rebuildPilotView(); }
+
+    // Guardar lo apuntado en los ajustes, en key (poco despues de cada cambio), y recuperar ya lo que hubiera: la
+    // version web, que lo pierde al recargar la pagina. Una carrera que iba en marcha se da por acabada
+    void keepIn(const QString &key);
 
     // SNR, calidad, cortes...; summary: con los barridos (para el resumen)
     static QString healthText(const race::ChannelHealth &h, bool summary);
@@ -166,6 +171,11 @@ private:
     bool writeReport(const QString &fn, int race, const QString &exported = QString());
     bool writeExport(const QString &fn, int race);
     static QString imagesDir(const QString &exported);  // la carpeta de las imagenes de unos datos exportados
+    // ---- lo apuntado, guardado en los ajustes (keepIn) ----
+    QString keptIn_;
+    QTimer *keepTimer_ = nullptr;
+    void changed();  // algo apuntado ha cambiado: se guardara en un momento
+    void keepNow();
     QToolButton *histWindow_ = nullptr;  // solo icono: con texto, la ventana mas estrecha no cabia
     bool inWindow_ = false;
 };
