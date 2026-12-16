@@ -367,6 +367,10 @@
         <translation>Estimación de su vídeo en dB (más es mejor): la peor SNR menos lo que quitan el canal y los cortes. El peor aparece resaltado.</translation>
     </message>
     <message>
+        <source>Waterfall</source>
+        <translation>Cascada</translation>
+    </message>
+    <message>
         <source>The adapter was disconnected</source>
         <translation>Se ha desconectado el adaptador</translation>
     </message>

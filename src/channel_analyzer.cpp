@@ -834,6 +834,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // encima de cada grafica, su linea: el titulo y, a la derecha, el boton de su leyenda (se abre encima de ella)
     auto *specHead = new QHBoxLayout;
     spectrumTitle_ = new QLabel;
+    spectrumTitle_->setObjectName(QStringLiteral("spectrumTitle"));  // las pruebas
     // como el titulo de la cascada (Collapsible): no impone su ancho; en una pantalla estrecha se recorta el final
     spectrumTitle_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     specHead->addWidget(spectrumTitle_, 1);
@@ -1118,6 +1119,8 @@ QWidget *ChannelAnalyzer::buildSide() {
 // En compacto, la columna de la grafica arriba (Empezar y la recomendacion se ven al abrir) y los ajustes debajo, a
 // todo el ancho: BottomToTop pone el primero (los ajustes) abajo
 void ChannelAnalyzer::setCompact(bool on) {
+    compact_ = on;
+    retitleGraphs();
     body_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);  // en compacto, encima
     settings_->setFoldable(on);
     side_->setMinimumWidth(on ? 0 : kSideWidth);
@@ -1474,7 +1477,7 @@ void ChannelAnalyzer::retranslateLegend() {
                         tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
                         tr("Dashed: the edges of a pinned channel")};
     for (int i = 0; i < legendText_.size() && i < t.size(); i++) legendText_[i]->setText(t[i]);
-    spectrumTitle_->setText(tr("Spectrum: level over the noise floor, and the channels"));
+    retitleGraphs();
     holdBtn_->setText(tr("Max hold"));
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
@@ -1486,7 +1489,16 @@ void ChannelAnalyzer::retranslateLegend() {
         l.button->setText(tr("Legend"));
         l.button->setToolTip(tr("What each colour and mark on the graph means"));
     }
-    waterfallBox_->setTitle(tr("Waterfall: one row per sweep, newest on top"));
+}
+
+// los titulos de las graficas: en un movil la frase no cabe (se cortaba a media palabra); ahi el nombre y la frase en
+// su tooltip, como el texto de los botones de la linea
+void ChannelAnalyzer::retitleGraphs() {
+    const QString spectrum = tr("Spectrum: level over the noise floor, and the channels");
+    const QString waterfall = tr("Waterfall: one row per sweep, newest on top");
+    spectrumTitle_->setText(compact_ ? tr("Spectrum") : spectrum);
+    spectrumTitle_->setToolTip(compact_ ? spectrum : QString());
+    waterfallBox_->setTitle(compact_ ? tr("Waterfall") : waterfall, compact_ ? waterfall : QString());
 }
 
 // el boton de una leyenda (que la abre y la cierra: hundido mientras esta abierta)

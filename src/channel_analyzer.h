@@ -382,6 +382,7 @@ private:
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     void redrawSwatches();
     void retranslateLegend();
+    void retitleGraphs();  // los titulos del espectro y la cascada (cortos en un movil: setCompact)
     // las leyendas: una por grafica, encima de ella al abrirla con su boton
     struct Legend {
         QToolButton *button = nullptr;  // en la linea de encima de la grafica
@@ -398,6 +399,7 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
+    bool compact_ = false;              // setCompact: en un movil
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)
     // las dos lineas de la cabecera: titulo y botones; estado. raceNotice_ va en una u otra (setCompact)

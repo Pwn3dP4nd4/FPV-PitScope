@@ -798,7 +798,19 @@ int main(int argc, char **argv) {
             check(cm.height() == sm.height() && cm.center().y() == sm.center().y(),
                   "limpiar: en el movil, a la altura del boton de empezar, no a la de la fila");
             w.setStyleSheet(QString());
+            // los titulos de las graficas: en el movil salian cortados ("Espectro: nivel sobre el ruido, y lo"). Ahi,
+            // el nombre corto entero, y la frase en su tooltip
+            auto *specTitle = drive::find<QLabel>(&w, "spectrumTitle");
+            auto *wfTitle = drive::find<QToolButton>(&w, "waterfallBoxToggle");
+            check(specTitle->fontMetrics().horizontalAdvance(specTitle->text()) <= specTitle->width() &&
+                      wfTitle->sizeHint().width() <= wfTitle->width() &&
+                      specTitle->toolTip().contains(QStringLiteral("noise floor")) &&
+                      wfTitle->toolTip().contains(QStringLiteral("newest on top")),
+                  "titulos de las graficas: en el movil caben enteros, y la frase en su tooltip");
             w.setCompact(false);
+            check(specTitle->text().contains(QStringLiteral("noise floor")) &&
+                      wfTitle->text().contains(QStringLiteral("newest on top")),
+                  "titulos de las graficas: en escritorio, la frase entera");
         }
         const auto upper = [v] {
             v->grab();
