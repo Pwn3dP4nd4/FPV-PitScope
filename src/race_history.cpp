@@ -5,6 +5,9 @@
 #include "app_settings.h"
 #include "log.h"
 #include "race_report.h"
+#ifdef Q_OS_WASM
+#include "web_save.h"
+#endif
 
 #include <QApplication>
 #include <QBuffer>
@@ -40,6 +43,11 @@
 #include <optional>
 
 namespace {
+// lo que se guarda a mano (informe, datos): "carrera-20261216-1830.html"
+QString savedName(const char *ext) {
+    return QStringLiteral("carrera-%1.%2")
+        .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm")), QLatin1String(ext));
+}
 using racerec::raceTime;
 
 // la miniatura de la imagen de un video flojo en las listas (4:3, como el video analogico)
@@ -545,15 +553,11 @@ bool RaceHistory::writeReport(const QString &fn, int race, const QString &export
 
 void RaceHistory::saveReport() {
 #ifdef Q_OS_WASM
-    // en el navegador, una descarga, con las imagenes dentro (no hay carpeta al lado)
-    QFileDialog::saveFileContent(racereport::html(races_, events_, episodes_, histRace()).toUtf8(),
-                                 QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(
-                                     QStringLiteral("yyyyMMdd-HHmm"))),
-                                 this);
+    // en el navegador, con las imagenes dentro (no hay carpeta al lado): en Android se comparte, si no se descarga
+    webSave(racereport::html(races_, events_, episodes_, histRace()).toUtf8(), savedName("html"), "text/html");
     return;
 #endif
-    const QString def = QDir::home().filePath(
-        QStringLiteral("carrera-%1.html").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
+    const QString def = QDir::home().filePath(savedName("html"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
     if (fn.isEmpty() || !writeReport(fn, histRace())) return;
     histHint_->setText(tr("Report saved to %1.").arg(QDir::toNativeSeparators(fn)));
@@ -1051,15 +1055,12 @@ QString RaceHistory::historyText(bool csv, const QString &imagesDir, int race) c
 
 void RaceHistory::save() {
 #ifdef Q_OS_WASM
-    // en el navegador, el CSV como descarga. Sin imagenes: las saca el RTL8812BU, y aqui solo hay el ESP32-C5
-    QFileDialog::saveFileContent(historyText(true).toUtf8(),
-                                 QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(
-                                     QStringLiteral("yyyyMMdd-HHmm"))),
-                                 this);
+    // en el navegador, el CSV (en Android se comparte, si no se descarga). Sin imagenes: las saca el RTL8812BU, y
+    // aqui solo hay el ESP32-C5
+    webSave(historyText(true).toUtf8(), savedName("csv"), "text/csv");
     return;
 #endif
-    const QString def = QDir::home().filePath(
-        QStringLiteral("carrera-%1.csv").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmm"))));
+    const QString def = QDir::home().filePath(savedName("csv"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Export race history"), def,
                                                     tr("CSV (*.csv);;Text (*.txt)"));
     if (fn.isEmpty() || !writeExport(fn, 0)) return;

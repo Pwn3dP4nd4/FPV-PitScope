@@ -218,7 +218,16 @@ private:
     void updateAir();     // lista de pilotos en el aire
     void onSurvey(const SurveyData &d);
     // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
+    // (el escritorio: su dialogo de guardar elige el tipo)
     void exportSpectrum();
+    QByteArray spectrumFile(bool png) const;  // lo que se guarda: el CSV de lo medido o la grafica en PNG
+    static QString spectrumName();            // sin extension: "espectro-20261216-1830"
+#ifdef Q_OS_WASM
+    // el navegador no tiene dialogo de guardar con tipos: el boton despliega los dos y el elegido se guarda (webSave:
+    // en Android se comparte, si no se descarga)
+    void downloadSpectrum(bool png);
+    QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr;
+#endif
     // encendido con algo medido (last_); apagado, el tooltip dice por que
     void updateExportButton();
     // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
