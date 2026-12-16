@@ -1719,6 +1719,23 @@ int main(int argc, char **argv) {
         RaceHistory h3;
         h3.keepIn(key);
         check(drive::history(h3).isEmpty(), "historial guardado: tras Limpiar, nada");
+        {
+            // en carrera los cambios no paran (un barrido cada uno o dos segundos, y sus eventos): se guarda igual
+            RaceHistory busy;
+            busy.keepIn(key);
+            busy.beginRace(pilots, {QStringLiteral("R1"), QStringLiteral("R3")});
+            QElapsedTimer t;
+            t.start();
+            for (int i = 1; t.elapsed() < 2500; i++) {
+                busy.addSweep(i, pilots);
+                const qint64 next = t.elapsed() + 200;
+                while (t.elapsed() < next) QApplication::processEvents(QEventLoop::AllEvents, 20);
+            }
+            RaceHistory reload;
+            reload.keepIn(key);
+            check(drive::raceChoices(reload).size() == 2, "historial guardado: con cambios seguidos, se guarda igual",
+                  drive::raceChoices(reload).join(QStringLiteral(" / ")));
+        }
         appSettings().setValue(key, QStringLiteral("no es un historial"));
         RaceHistory h4;
         h4.keepIn(key);

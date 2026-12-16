@@ -469,7 +469,7 @@ void RaceHistory::keepIn(const QString &key) {
     if (!keepTimer_) {
         keepTimer_ = new QTimer(this);
         keepTimer_->setSingleShot(true);
-        // en carrera llega un barrido cada ~2 s: se guarda como mucho una vez por segundo, todo de una vez
+        // como mucho una vez por segundo, todo de una vez (changed)
         keepTimer_->setInterval(1000);
         connect(keepTimer_, &QTimer::timeout, this, &RaceHistory::keepNow);
     }
@@ -496,7 +496,8 @@ void RaceHistory::keepIn(const QString &key) {
 }
 
 void RaceHistory::changed() {
-    if (keepTimer_) keepTimer_->start();
+    // desde el primer cambio, no desde el ultimo: en carrera los cambios no paran y no se guardaria nunca
+    if (keepTimer_ && !keepTimer_->isActive()) keepTimer_->start();
 }
 
 void RaceHistory::keepNow() {
