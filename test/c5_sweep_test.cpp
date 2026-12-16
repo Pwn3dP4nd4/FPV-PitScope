@@ -76,6 +76,17 @@ void protocol() {
     const auto j = feedAll(junk, "SWP 5640 99999 00000000 1\nOK\n" + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
     check(j.size() == 1 && j[0].steps.size() == 1 && j[0].badSteps == 1, "una cabecera imposible no se lee");
 
+    // una frecuencia que no puede ser (el fuzzing: -9,2e18 MHz desbordaba la cuenta de SurveyGrid) se descarta y se
+    // cuenta, como un CRC mal
+    for (const char *mhz : {"-9223372036854775808", "0", "1e30", "nan", "inf"}) {
+        SweepReader far;
+        std::string f = frame(5640, flat(-20));
+        f.replace(4, 4, mhz);  // "SWP 5640 ..." -> "SWP <mhz> ..."
+        const auto x = feedAll(far, f + frame(5660, flat(-19)) + "END SWEEP 2 9400\n");
+        check(x.size() == 1 && x[0].steps.size() == 1 && x[0].badSteps == 1 && x[0].steps[0].centreMhz == 5660,
+              (std::string("una frecuencia imposible (") + mhz + " MHz) se descarta y se cuenta").c_str());
+    }
+
     SweepReader tail;  // lo ultimo del video (sin \n) pegado delante del primer paso del barrido siguiente
     const auto t = feedAll(tail, std::string("\xd5\x11\x01video") + frame(5660, flat(-19)) + "END SWEEP 1 1\n");
     check(t.size() == 1 && t[0].steps.size() == 1, "lo que queda de otra cosa delante de una cabecera no la tapa");

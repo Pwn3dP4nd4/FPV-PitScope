@@ -12,6 +12,9 @@ namespace c5 {
 namespace {
 
 constexpr size_t kMaxLine = 1024;  // una linea de texto mas larga es basura: se tira
+// el centro de un paso: el C5 sintoniza 2,4 y 5 GHz; fuera de esto (con margen) la cabecera esta rota. Sin este
+// limite, una frecuencia absurda (el fuzzing: -9,2e18 MHz) desbordaba las cuentas de SurveyGrid
+constexpr double kMinStepMhz = 2000, kMaxStepMhz = 7000;
 
 float median(std::vector<float> v) {
     const size_t m = v.size() / 2;
@@ -101,7 +104,8 @@ void SweepReader::line(const std::string &l) {
         double mhz = 0;
         int nfft = 0;
         unsigned crc = 0;
-        if (std::sscanf(l.c_str(), "SWP %lf %d %x", &mhz, &nfft, &crc) == 3 && nfft > 0 && nfft <= kMaxNfft) {
+        if (std::sscanf(l.c_str(), "SWP %lf %d %x", &mhz, &nfft, &crc) == 3 && nfft > 0 && nfft <= kMaxNfft &&
+            mhz >= kMinStepMhz && mhz <= kMaxStepMhz) {  // NaN tampoco pasa
             wantPayload_ = true;
             payloadMhz_ = mhz;
             payloadNfft_ = nfft;
