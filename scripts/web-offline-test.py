@@ -13,7 +13,9 @@
 #   7. en espanol, los textos de la pagina y el progreso de la carga (MB), y el error si no llega el .wasm.
 #   8. lo que guarda la app: en Android se comparte; en un ordenador, o si compartir falla, se descarga.
 #   9. con una placa ESP32-C5 simulada, la app la abre, mide (Start) y ve el piloto.
+#  10. el manifiesto: capturas para instalarla y el acceso directo al instalador del firmware.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
+# Con SHOTS=carpeta, guarda alli las capturas del manifiesto (narrow.png y wide.png; van en web/screenshots).
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
 # estandar, para no instalar nada.
@@ -23,6 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist', 'web')
 CHROME = os.environ.get('CHROME') or shutil.which('chromium') or shutil.which('google-chrome')
 PORT, DBG = 8767, 9333
+SHOTS = os.environ.get('SHOTS')  # una carpeta: guarda ahi las capturas del manifiesto (sim_board)
 failed = False
 
 
@@ -350,6 +353,10 @@ def saving(ws, url):
 # accesibilidad de Qt (su boton "Enable Screen Reader" crea un elemento por control, con su nombre); su sitio en la
 # pagina no es el del control, y las opciones de los menus no llevan nombre: Export no se alcanza asi
 SIM_BOARD = r"""window.sim = {cmds: [], log: [], sweeps: 0};
+  // la app en ingles (Emscripten le da el idioma de navigator.languages): como el manifiesto y los nombres de los
+  // botones que se pulsan
+  Object.defineProperty(Navigator.prototype, 'languages', {configurable: true, get: () => ['en-US']});
+  Object.defineProperty(Navigator.prototype, 'language', {configurable: true, get: () => 'en-US'});
   for (const k of ['log', 'info', 'warn', 'error']) {
     const f = console[k];
     console[k] = (...a) => { window.sim.log.push(a.map(String).join(' ')); f(...a); };
@@ -425,6 +432,30 @@ def press(ws, label):  # el primer boton de la app con ese nombre (expresion reg
       if (b.length) b[0].click(); return JSON.stringify(b.length); }})()""")
 
 
+def png_size(path):  # ancho y alto de un PNG (su cabecera IHDR)
+    with open(path, 'rb') as f:
+        head = f.read(24)
+    return struct.unpack('>II', head[16:24]) if head[:8] == b'\x89PNG\r\n\x1a\n' else None
+
+
+# El manifiesto, empaquetado: lo que muestra Android al instalarla (capturas, de movil y de ordenador, del tamano que
+# dicen) y su acceso directo al instalador del firmware, que esta en dist y en la lista del service worker (sin red)
+def manifest():
+    with open(os.path.join(DIST, 'manifest.webmanifest'), encoding='utf-8') as f:
+        m = json.load(f)
+    with open(os.path.join(DIST, 'sw.js'), encoding='utf-8') as f:
+        sw = f.read()
+    shots = m.get('screenshots', [])
+    seen = {s.get('form_factor'): (s.get('sizes'), png_size(os.path.join(DIST, s['src'])) and
+                                   'x'.join(map(str, png_size(os.path.join(DIST, s['src'])))))
+            for s in shots if os.path.isfile(os.path.join(DIST, s.get('src', '')))}
+    check(len(shots) == 2 and set(seen) == {'narrow', 'wide'} and all(a == b for a, b in seen.values()),
+          'manifiesto: capturas de movil y de ordenador, del tamano que dicen', seen or shots)
+    urls = [s.get('url', '') for s in m.get('shortcuts', [])]
+    check('c5-firmware/' in urls and os.path.isfile(os.path.join(DIST, 'c5-firmware', 'index.html'))
+          and '"c5-firmware/"' in sw, 'manifiesto: acceso directo al instalador del firmware (sin red)', urls)
+
+
 def sim_board(ws, url):
     added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SIM_BOARD})['result']['identifier']
     ws.send('Page.navigate', {'url': url})
@@ -434,12 +465,21 @@ def sim_board(ws, url):
           'placa simulada: la app la abre (INFO, CAPS, FWOPT?, GAIN)', s)
     press(ws, 'Screen Reader')
     time.sleep(2)
-    started = press(ws, '^(Start analysis|Empezar el an)')
+    started = press(ws, '^Start analysis$')
     s = until(ws, seen, lambda s: s.get('sweeps', 0) >= 5 and any('en el aire: F4' in l for l in s['log']), 30)
     check(started and s.get('sweeps', 0) >= 5 and 'SWEEP 5620 5970 20 0 256 8' in s['cmds'],
           'placa simulada: con Start, la app barre 5,8 GHz', dict(s, started=started))
     check(any('en el aire: F4 5800' in l for l in s.get('log', [])),
           'placa simulada: ve el piloto de 5800 MHz (F4)', s.get('log'))
+    if SHOTS:  # las capturas del manifiesto (web/screenshots): un movil en vertical y un ordenador
+        for name, w, h in (('narrow', 412, 860), ('wide', 1280, 760)):
+            ws.send('Emulation.setDeviceMetricsOverride', {'width': w, 'height': h, 'deviceScaleFactor': 1,
+                                                           'mobile': name == 'narrow'})
+            time.sleep(6)  # que se recoloque y lleve unos barridos
+            png = ws.send('Page.captureScreenshot', {'format': 'png'})['result']['data']
+            with open(os.path.join(SHOTS, f'{name}.png'), 'wb') as f:
+                f.write(base64.b64decode(png))
+        ws.send('Emulation.clearDeviceMetricsOverride')
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
@@ -574,6 +614,7 @@ try:
     page_texts(ws, url)
     saving(ws, url)
     sim_board(ws, url)
+    manifest()
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
