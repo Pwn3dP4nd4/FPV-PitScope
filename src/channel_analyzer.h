@@ -223,7 +223,8 @@ private:
     QByteArray spectrumFile(bool png) const;  // lo que se guarda: el CSV de lo medido o la grafica en PNG
     static QString spectrumName();            // sin extension: "espectro-20261216-1830"
 #ifdef Q_OS_WASM
-    // el navegador no tiene dialogo de guardar con tipos: el boton despliega los dos y el elegido se descarga
+    // el navegador no tiene dialogo de guardar con tipos: el boton despliega los dos y el elegido se guarda (webSave:
+    // en Android se comparte, si no se descarga)
     void downloadSpectrum(bool png);
     QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr;
 #endif

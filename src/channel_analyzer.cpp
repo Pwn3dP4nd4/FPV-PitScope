@@ -13,6 +13,9 @@
 #include "waterfall_view.h"
 #include "wifi_scanner.h"
 #include "wrap_label.h"
+#ifdef Q_OS_WASM
+#include "web_save.h"
+#endif
 
 #include <QApplication>
 #include <QCheckBox>
@@ -1977,8 +1980,8 @@ QByteArray ChannelAnalyzer::spectrumFile(bool png) const {
 
 #ifdef Q_OS_WASM
 void ChannelAnalyzer::downloadSpectrum(bool png) {
-    QFileDialog::saveFileContent(spectrumFile(png), spectrumName() + (png ? QStringLiteral(".png")
-                                                                           : QStringLiteral(".csv")), this);
+    webSave(spectrumFile(png), spectrumName() + (png ? QStringLiteral(".png") : QStringLiteral(".csv")),
+            png ? "image/png" : "text/csv");
 }
 #endif
 

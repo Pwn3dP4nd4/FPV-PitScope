@@ -11,6 +11,7 @@
 #      en el log;
 #   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app;
 #   7. en espanol, los textos de la pagina y el progreso de la carga (MB), y el error si no llega el .wasm.
+#   8. lo que guarda la app: en Android se comparte; en un ordenador, o si compartir falla, se descarga.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -303,6 +304,45 @@ def page_texts(ws, url):
         ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': a})
 
 
+# Guardar desde la app (window.pitscopeSave: el informe, los datos, el espectro): en Android, el menu de compartir del
+# sistema (WhatsApp, Telegram...); en un ordenador, o si compartir falla, una descarga. Cancelar al compartir no
+# descarga nada. navigator.share y las descargas (el clic en un enlace), falsos y contados
+SAVING = """window.saving = {shared: [], downloaded: [], fail: null, android: true};
+  Object.defineProperty(Navigator.prototype, 'userAgent', {configurable: true,
+    get: () => window.saving.android ? 'Mozilla/5.0 (Linux; Android 16; Pixel 10)' : 'Mozilla/5.0 (Windows NT 10.0)'});
+  Navigator.prototype.canShare = (d) => !!(d && d.files && d.files.length);
+  Navigator.prototype.share = async (d) => {
+    if (window.saving.fail) throw new DOMException('fake', window.saving.fail);
+    window.saving.shared.push(d.files.map((f) => `${f.name} ${f.type} ${f.size}`).join());
+  };
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download) window.saving.downloaded.push(this.download);
+  };"""
+
+
+def saving(ws, url):
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SAVING})['result']['identifier']
+    ws.send('Page.navigate', {'url': url})
+    until(ws, STATE, lambda s: s['app'] == 'block')
+    save = lambda fail, android: evaluate(ws, f"""(async () => {{
+      window.saving.fail = {json.dumps(fail)}; window.saving.android = {json.dumps(android)};
+      window.saving.shared = []; window.saving.downloaded = [];
+      window.pitscopeSave(new TextEncoder().encode('<p>1</p>'), 'carrera-1.html', 'text/html');
+      await new Promise((r) => setTimeout(r, 300));
+      return JSON.stringify({{shared: window.saving.shared, downloaded: window.saving.downloaded}}); }})()""")
+    s = save(None, True)
+    check(s.get('shared') == ['carrera-1.html text/html 8'] and s.get('downloaded') == [],
+          'guardar en Android: se comparte (el fichero, con su nombre y tipo)', s)
+    s = save('AbortError', True)
+    check(s.get('shared') == [] and s.get('downloaded') == [], 'guardar en Android: cancelado, nada', s)
+    s = save('NotAllowedError', True)
+    check(s.get('downloaded') == ['carrera-1.html'], 'guardar en Android: si compartir falla, se descarga', s)
+    s = save(None, False)
+    check(s.get('shared') == [] and s.get('downloaded') == ['carrera-1.html'],
+          'guardar en un ordenador: se descarga', s)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -432,6 +472,7 @@ try:
     usb_write_errors(ws, url)
     unsupported_browser(ws, url)
     page_texts(ws, url)
+    saving(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
