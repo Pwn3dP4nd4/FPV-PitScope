@@ -9,7 +9,8 @@
 #   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
 #      cerrarla se suelta; al enchufarla otra vez, la app la abre sola. Por WebUSB, lo que no se puede escribir queda
 #      en el log;
-#   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app.
+#   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app;
+#   7. en espanol, los textos de la pagina, tambien el error si no llega el .wasm.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -265,6 +266,36 @@ def usb_write_errors(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
+# Los textos de la pagina en espanol (con el navegador en espanol): lo que dice #status, en orden, desde que se crea.
+# FAIL_WASM: sin el .wasm (la red se corta a media descarga)
+SPANISH = """Object.defineProperty(Navigator.prototype, 'language', {configurable: true, get: () => 'es-ES'});
+  window.texts = [];
+  new MutationObserver(() => {
+    const s = document.getElementById('status');
+    if (s && window.texts[window.texts.length - 1] !== s.textContent) window.texts.push(s.textContent);
+  }).observe(document, {subtree: true, childList: true, characterData: true});"""
+FAIL_WASM = """const fetchFirst = window.fetch;
+  window.fetch = (u, ...a) => String(u.url || u).endsWith('.wasm') ? Promise.reject(new TypeError('sin red'))
+                                                                     : fetchFirst(u, ...a);"""
+TEXTS = """JSON.stringify({texts: window.texts || [],
+  app: getComputedStyle(document.querySelector('#screen')).display})"""
+
+
+def page_texts(ws, url):
+    added = [ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SPANISH})['result']['identifier']]
+    ws.send('Page.navigate', {'url': url})
+    s = until(ws, TEXTS, lambda s: s['app'] == 'block')
+    check(s['app'] == 'block' and 'Cargando…' in s['texts'],
+          'en espanol: mientras carga, Cargando', s)
+    added.append(ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': FAIL_WASM})['result']['identifier'])
+    ws.send('Page.navigate', {'url': url})
+    s = until(ws, TEXTS, lambda s: any('No se ha podido' in x for x in s['texts']), 20)
+    check(any(x.startswith('No se ha podido iniciar la app') for x in s['texts']) and s['app'] != 'block',
+          'en espanol: sin el .wasm, no se ha podido iniciar', s)
+    for a in added:
+        ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': a})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -393,6 +424,7 @@ try:
     board_session(ws, url)
     usb_write_errors(ws, url)
     unsupported_browser(ws, url)
+    page_texts(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
