@@ -897,6 +897,34 @@ void mosaic() {
 }
 }  // namespace
 
+// Version web: al enchufar una placa ya autorizada (el navegador lo avisa), se conecta sola, como al abrir la pagina
+// (con "Conectar al abrir"); no si ya esta conectada o conectandose
+void boardPlugged() {
+    appSettings().setValue("autoConnect", true);
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.boardPlugged();
+        check(b.opens == 1, "placa enchufada: conecta");
+        w.boardPlugged();
+        check(b.opens == 1, "placa enchufada: conectando, no se repite");
+        b.connectAdapter();
+        w.boardPlugged();
+        check(b.opens == 1, "placa enchufada: ya conectada, nada");
+        emit b.lost(QStringLiteral("ESP32-C5 disconnected"));
+        w.boardPlugged();
+        check(b.opens == 2, "placa enchufada: tras perderla, conecta otra vez");
+    }
+    appSettings().setValue("autoConnect", false);
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.boardPlugged();
+        check(b.opens == 0, "placa enchufada: sin Conectar al abrir, nada");
+    }
+    appSettings().remove("autoConnect");
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -1286,6 +1314,7 @@ int main(int argc, char **argv) {
     broughtToFront();
     smallScreen();
     touchScroll();
+    boardPlugged();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

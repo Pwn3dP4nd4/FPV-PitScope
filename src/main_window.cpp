@@ -1518,6 +1518,11 @@ void MainWindow::startup(bool autoConnect, double watchMHz, bool forceScan) {
     connectAdapter(false);
 }
 
+void MainWindow::boardPlugged() {
+    if (open_ || opening_) return;
+    startup(false, 0, false);
+}
+
 void MainWindow::connectAdapter(bool userInitiated) {
     userConnect_ = userInitiated;
     opening_ = true;

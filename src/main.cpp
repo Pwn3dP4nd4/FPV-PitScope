@@ -279,6 +279,11 @@ int main(int argc, char **argv) {
         w.bringToFront();
     });
 #endif
+#ifdef Q_OS_WASM
+    // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
+    // llega del JavaScript, fuera del bucle de eventos
+    webSerialOnPlug([&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); });
+#endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
     if (opt.fullscreen) w.toggleFullScreen();

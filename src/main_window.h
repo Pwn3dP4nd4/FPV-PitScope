@@ -58,6 +58,9 @@ public:
     // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el
     // ultimo canal visto o el escaneo esperan a la primera vez que se entra en Video (la radio no trabaja sin verse).
     void startup(bool autoConnect, double watchMHz, bool forceScan);
+    // Se ha enchufado una placa ya autorizada (la version web: el navegador lo avisa, webSerialOnPlug): como al
+    // abrir, si no esta ya conectada o conectandose
+    void boardPlugged();
     void toggleFullScreen();
 
 signals:

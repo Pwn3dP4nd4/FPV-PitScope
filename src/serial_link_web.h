@@ -1,4 +1,6 @@
 #pragma once
+#include <functional>
+
 #include "serial_link.h"
 
 // SerialLink en el navegador (Qt for WebAssembly): Web Serial en Chrome y Edge de escritorio, WebUSB en Android
@@ -35,3 +37,7 @@ private:
     QString name_, error_;
     QByteArray rx_, scratch_;
 };
+
+// Cada vez que se enchufa una placa ya autorizada antes (el navegador lo avisa: el evento connect de Web Serial o de
+// WebUSB), plugged. Una vez, al arrancar
+void webSerialOnPlug(std::function<void()> plugged);
