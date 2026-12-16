@@ -19,6 +19,8 @@
     #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
                gap: 12px; text-align: center; }
     #loading img { width: 96px; height: 96px; }
+    #progress { width: min(320px, 80%); }
+    #progress[hidden] { display: none; }
     /* el aviso de version nueva, encima de la app (abajo a la derecha, donde tapa menos) */
     #update { position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; align-items: center; gap: 10px;
               max-width: calc(100% - 64px); padding: 10px 12px; border-radius: 6px; background: #2c3e5c;
@@ -34,6 +36,7 @@
     <img src="icons/app-256.png" alt="">
     <strong>FPV-PitScope</strong>
     <div id="status">Loading…</div>
+    <progress id="progress" hidden></progress>
     <noscript>FPV-PitScope needs JavaScript.</noscript>
   </div>
   <div id="screen"></div>
@@ -43,25 +46,46 @@
     <button id="update-later"></button>
   </div>
   <script>
+    // Los textos de la pagina, en ingles o en espanol segun el navegador (los de la app los traduce Qt)
+    const T = (navigator.language || '').toLowerCase().startsWith('es') ? {
+      loading: 'Cargando…',
+      loadingMB: (got, total) => total ? `Cargando… ${got} de ${total} MB` : `Cargando… ${got} MB`,
+      failed: (e) => 'No se ha podido iniciar la app: ' + e,
+      stopped: (why) => `La app se ha detenido${why}. Recarga la página para iniciarla de nuevo.`,
+      unsupported: 'Este navegador no puede hablar con la placa ESP32-C5 (no tiene Web Serial ni WebUSB). Abre esta ' +
+        'página en Chrome o Edge en un ordenador, o en Chrome en Android.',
+      update: ['Hay una versión nueva de FPV-PitScope.', 'Actualizar', 'Más tarde'],
+    } : {
+      loading: 'Loading…',
+      loadingMB: (got, total) => total ? `Loading… ${got} of ${total} MB` : `Loading… ${got} MB`,
+      failed: (e) => 'Could not start the app: ' + e,
+      stopped: (why) => `The app stopped${why}. Reload the page to start it again.`,
+      unsupported: 'This browser cannot talk to the ESP32-C5 board (it has no Web Serial or WebUSB). Open this page ' +
+        'in Chrome or Edge on a computer, or in Chrome on Android.',
+      update: ['A new version of FPV-PitScope is available.', 'Update', 'Later'],
+    };
+    const status = document.getElementById('status');
+    const bar = document.getElementById('progress');
+    // lo que ocupa el .wasm, en bytes: lo pone scripts/package-web.sh (sin empaquetar, 0: lo que diga el servidor)
+    const kWasmBytes = Number('__WASM_BYTES__') || 0;
+
     // Sin Web Serial ni WebUSB (Firefox, Safari, iPhone) la app no puede hablar con la placa: se dice ya, sin
     // descargarla (unos 20 MB) ni guardarla para usarla sin red
     if (!('serial' in navigator) && !('usb' in navigator)) {
-      const es = (navigator.language || '').toLowerCase().startsWith('es');
-      document.getElementById('status').textContent = es
-        ? 'Este navegador no puede hablar con la placa ESP32-C5 (no tiene Web Serial ni WebUSB). Abre esta página ' +
-          'en Chrome o Edge en un ordenador, o en Chrome en Android.'
-        : 'This browser cannot talk to the ESP32-C5 board (it has no Web Serial or WebUSB). Open this page in ' +
-          'Chrome or Edge on a computer, or in Chrome on Android.';
+      status.textContent = T.unsupported;
     } else {
+      status.textContent = T.loading;
       // sin red: el service worker (sw.js) guarda la pagina y la app la primera vez
       if ('serviceWorker' in navigator) watchVersions(navigator.serviceWorker);
       // Y que el navegador no lo borre (ni los ajustes ni el historial) cuando le falte sitio: sin eso, en la pista
       // la app podria no abrir. Chrome lo concede solo si la web se usa (instalada, en marcadores...); si no, nada
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      // la app (Qt): su modulo y luego qtloader.js, en orden
-      load('FPV-PitScope.js').then(() => load('qtloader.js')).then(init).catch((e) => {
+      // la app (Qt): el .wasm, que es casi todo, a la vez que su .js y qtloader.js (estos, en orden)
+      const module = loadWasm('FPV-PitScope.wasm');
+      module.catch(() => {});  // su error lo dice init (qtLoad)
+      load('FPV-PitScope.js').then(() => load('qtloader.js')).then(() => init(module)).catch((e) => {
         console.error(e);
-        document.getElementById('status').textContent = 'Could not load the app: ' + e;
+        status.textContent = T.failed(e.message || e);
       });
     }
 
@@ -75,14 +99,42 @@
       });
     }
 
+    // El .wasm (~20 MB; la primera vez, con datos moviles, tarda): se compila segun llega y, a la vez, se cuenta lo
+    // que ha llegado para mostrarlo. qtLoad lo recibe ya compilado (qt.module). El total, kWasmBytes: GitHub Pages
+    // lo sirve comprimido y su Content-Length no es el tamano (medido: 7 MB de 20). Sin el, el del servidor si no
+    // lo comprime
+    async function loadWasm(src) {
+      const r = await fetch(src);
+      if (!r.ok) throw new Error(`${src}: HTTP ${r.status}`);
+      const total = kWasmBytes ||
+        (r.headers.get('Content-Encoding') ? 0 : Number(r.headers.get('Content-Length')) || 0);
+      const [counted, compiled] = r.body.tee();
+      (async () => {
+        const reader = counted.getReader();
+        for (let got = 0;;) {
+          const {done, value} = await reader.read();
+          if (done) return;
+          got += value.length;
+          const mb = (n) => Math.round(n / 1e6);
+          const known = total >= got;
+          status.textContent = T.loadingMB(mb(got), known ? mb(total) : 0);
+          bar.hidden = false;
+          if (known) {
+            bar.max = total;
+            bar.value = got;
+          } else {
+            bar.removeAttribute('value');  // sin total: barra sin fin
+          }
+        }
+      })().catch(() => {});
+      return WebAssembly.compileStreaming(new Response(compiled, {headers: {'Content-Type': 'application/wasm'}}));
+    }
+
     // Una version nueva se instala sola y espera a que se cierren las ventanas de la vieja (sw.js). Mientras, se avisa
     // (como Betaflight) con un boton para ponerla ya: el service worker nuevo toma el mando y la pagina se recarga.
     function watchVersions(sw) {
-      const es = (navigator.language || '').toLowerCase().startsWith('es');
-      const text = es ? ['Hay una versión nueva de FPV-PitScope.', 'Actualizar', 'Más tarde']
-                      : ['A new version of FPV-PitScope is available.', 'Update', 'Later'];
       const ids = ['update-text', 'update-now', 'update-later'];
-      ids.forEach((id, i) => { document.getElementById(id).textContent = text[i]; });
+      ids.forEach((id, i) => { document.getElementById(id).textContent = T.update[i]; });
       const banner = document.getElementById('update');
       // Se ve con una version esperando, salvo en carrera (actualizar recarga la pagina y la cortaria: la app avisa
       // con pitscope-racing al empezar y al acabar, y entonces sale) o tras "Mas tarde" (hasta que haya otra)
@@ -120,10 +172,9 @@
       }).catch((e) => console.warn('service worker:', e));
     }
 
-    async function init() {
+    async function init(module) {
       const loading = document.querySelector('#loading');
       const screen = document.querySelector('#screen');
-      const status = document.querySelector('#status');
       const show = (ui) => {
         loading.style.display = ui === loading ? 'flex' : 'none';
         screen.style.display = ui === screen ? 'block' : 'none';
@@ -133,17 +184,17 @@
           qt: {
             onLoaded: () => show(screen),
             onExit: (exit) => {
-              status.textContent = 'The app stopped' + (exit.text !== undefined ? ` (${exit.text})` : '') +
-                '. Reload the page to start it again.';
+              status.textContent = T.stopped(exit.text !== undefined ? ` (${exit.text})` : '');
               show(loading);
             },
+            module,
             entryFunction: window.FPV_PitScope_entry,
             containerElements: [screen],
           },
         });
       } catch (e) {
         console.error(e);
-        status.textContent = 'Could not start the app: ' + e;
+        status.textContent = T.failed(e);
       }
     }
   </script>
