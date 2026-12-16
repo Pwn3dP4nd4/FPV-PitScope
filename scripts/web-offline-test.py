@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # La version web sin red y al actualizarse (lo que hace web/sw.js), en un Chromium headless con un perfil temporal:
-#   1. con red, el service worker guarda todos los ficheros y la app arranca;
+#   1. con red, el service worker guarda todos los ficheros y la app arranca, y pide que no se borren;
 #   2. con el servidor parado, al recargar la app sale de la cache;
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
 #      mando y la cache vieja se borra;
@@ -103,6 +103,14 @@ STATE = '''(async () => { const sw = navigator.serviceWorker;
     banner: !(document.querySelector('#update') || {hidden: true}).hidden,
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
+# Lo que la pagina pide al navegador y aqui no se ve de otra forma, contado en window.spy antes de que cargue: el
+# almacenamiento persistente (Chrome lo concede o no segun lo que se use la web, y headless no lo concede nunca)
+SPY = '''window.spy = {persist: 0};
+  if (navigator.storage && navigator.storage.persist) {
+    const persist = navigator.storage.persist.bind(navigator.storage);
+    navigator.storage.persist = () => { window.spy.persist++; return persist(); };
+  }'''
+
 
 # El instalador del firmware del C5 (web/c5-firmware), sin red: sale de la cache, lee la release (la version en la
 # pagina, las imagenes con su SHA256) y rechaza un manifiesto o una imagen que no son los suyos. Sin placa: el
@@ -197,6 +205,8 @@ try:
     url = f'http://127.0.0.1:{PORT}/'
     old = 'fpv-pitscope-' + build
 
+    ws.send('Page.enable')
+    ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SPY})
     ws.send('Page.navigate', {'url': url})
     # espera a todo lo que se comprueba: los ficheros pueden estar ya en la cache antes de que el worker se active
     installed = lambda s: s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1
@@ -208,6 +218,8 @@ try:
     time.sleep(2)
     s = evaluate(ws, STATE)
     check(not s['banner'], 'con red: la primera vez no avisa de version nueva', s)
+    asked = evaluate(ws, 'JSON.stringify(window.spy.persist)')
+    check(isinstance(asked, int) and asked >= 1, 'con red: pide almacenamiento persistente (que no se borre)', asked)
 
     server.terminate(); server.wait()
     ws.send('Page.reload', {})
