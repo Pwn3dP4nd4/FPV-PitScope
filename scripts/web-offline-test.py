@@ -7,7 +7,8 @@
 #   4. con una version nueva esperando, la pagina avisa (como Betaflight; en carrera, al acabar) y su boton la pone ya:
 #      se recarga con ella;
 #   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
-#      cerrarla se suelta; al enchufarla otra vez, la app la abre sola.
+#      cerrarla se suelta; al enchufarla otra vez, la app la abre sola. Por WebUSB, lo que no se puede escribir queda
+#      en el log.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -206,6 +207,42 @@ def board_session(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
+# La placa por WebUSB (Android) que rechaza lo que se le escribe (stall): antes se perdia sin decir nada; ahora queda
+# en la consola (el log de la web). Sin Web Serial que ofrezca placa: la app va a WebUSB
+USB_BOARD = """window.usbFake = {outs: 0, warns: []};
+  const warn = console.warn;
+  console.warn = (...a) => { window.usbFake.warns.push(a.map(String).join(' ')); warn(...a); };
+  let pending = null;
+  const ep = (dir, n) => ({endpointNumber: n, direction: dir, type: 'bulk'});
+  const device = {vendorId: 0x303a, productId: 0x1001,
+    configuration: {interfaces: [
+      {interfaceNumber: 0, alternates: [{interfaceClass: 0x02, endpoints: []}]},
+      {interfaceNumber: 1, alternates: [{interfaceClass: 0x0a, endpoints: [ep('in', 1), ep('out', 2)]}]}]},
+    open: async () => {}, selectConfiguration: async () => {}, claimInterface: async () => {},
+    controlTransferOut: async () => ({status: 'ok', bytesWritten: 0}),
+    clearHalt: async () => {},
+    transferIn: () => new Promise((ok, fail) => { pending = fail; }),
+    transferOut: async () => { window.usbFake.outs++; return {status: 'stall', bytesWritten: 0}; },
+    close: async () => { if (pending) pending(new Error('closed')); }};
+  const usb = new EventTarget();
+  usb.getDevices = async () => [device];
+  usb.requestDevice = async () => device;
+  Object.defineProperty(navigator, 'usb', {configurable: true, value: usb});
+  const serial = new EventTarget();
+  serial.getPorts = async () => [];
+  Object.defineProperty(navigator, 'serial', {configurable: true, value: serial});"""
+
+
+def usb_write_errors(ws, url):
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': USB_BOARD})['result']['identifier']
+    ws.send('Page.navigate', {'url': url})
+    seen = 'JSON.stringify(window.usbFake || {})'
+    u = until(ws, seen, lambda u: u.get('outs', 0) > 0 and any('stall' in w for w in u.get('warns', [])), 30)
+    check(u.get('outs', 0) > 0 and any('stall' in w for w in u.get('warns', [])),
+          'WebUSB: una escritura rechazada queda en el log', u)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -332,6 +369,7 @@ try:
           'otra version: el boton la pone ya y recarga; borra la cache vieja', s)
 
     board_session(ws, url)
+    usb_write_errors(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
