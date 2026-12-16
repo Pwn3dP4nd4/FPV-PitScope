@@ -4,7 +4,9 @@
 #   2. con el servidor parado, al recargar la app sale de la cache;
 #   3. una version nueva se instala al lado y espera mientras la vieja tiene ventana; al cerrarla, la nueva toma el
 #      mando y la cache vieja se borra;
-#   4. con una version nueva esperando, la pagina avisa (como Betaflight) y su boton la pone ya: se recarga con ella.
+#   4. con una version nueva esperando, la pagina avisa (como Betaflight) y su boton la pone ya: se recarga con ella;
+#   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
+#      cerrarla se suelta.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -155,6 +157,47 @@ def c5_installer(ws, url):
     until(ws, STATE, lambda s: s['app'] == 'block')
 
 
+# Una placa autorizada de antes (Web Serial) que no contesta: la app la abre sola al cargar, le pregunta, la reinicia
+# y, sin respuesta, la cierra (src/c5_backend.cpp, unos 5 s). Y la pantalla encendida (Screen Wake Lock), contada:
+# pedida mientras la placa esta abierta y soltada al cerrarla. Con la placa de verdad se prueba a mano
+BOARD = '''window.board = {locks: 0, held: 0, writes: 0};
+  Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async () => {
+    window.board.locks++; window.board.held++;
+    const l = new EventTarget();
+    l.type = 'screen'; l.released = false;
+    l.release = async () => { if (l.released) return; l.released = true; window.board.held--;
+                              l.dispatchEvent(new Event('release')); };
+    return window.board.last = l; }}});
+  // lo que hace el navegador al ocultar la pagina (la suelta) y al volver a verla
+  window.board.hideAndBack = async () => {
+    await window.board.last.release(); document.dispatchEvent(new Event('visibilitychange')); };
+  let unplug = null;
+  const port = {
+    getInfo: () => ({usbVendorId: 0x303a, usbProductId: 0x1001}),
+    open: async () => {}, close: async () => {}, setSignals: async () => {},
+    readable: {getReader: () => ({read: () => new Promise((r) => { unplug = () => r({done: true}); }),
+                                  cancel: async () => { if (unplug) unplug(); }, releaseLock: () => {}})},
+    writable: {getWriter: () => ({write: async () => { window.board.writes++; }, close: async () => {}})},
+  };
+  Object.defineProperty(navigator, 'serial', {configurable: true,
+                                              value: {getPorts: async () => [port], requestPort: async () => port}});'''
+
+
+def board_session(ws, url):
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': BOARD})['result']['identifier']
+    ws.send('Page.navigate', {'url': url})
+    seen = 'JSON.stringify(window.board || {})'
+    b = until(ws, seen, lambda b: b.get('held', 0) > 0, 30)
+    check(b.get('writes', 0) > 0 and b.get('held') == 1,
+          'placa abierta: pide la pantalla encendida (una vez)', b)
+    evaluate(ws, '(async () => { await window.board.hideAndBack(); return "{}"; })()')
+    b = until(ws, seen, lambda b: b.get('held') == 1, 3)
+    check(b.get('locks') == 2 and b.get('held') == 1, 'placa abierta: al volver a la pagina, la pide otra vez', b)
+    b = until(ws, seen, lambda b: b.get('writes', 0) > 0 and b.get('held') == 0, 30)
+    check(b.get('locks', 0) >= 1 and b.get('held') == 0, 'placa cerrada: suelta la pantalla', b)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -265,6 +308,8 @@ try:
     s = until(ws, STATE, done)
     check(done(s) and not s['waiting'] and not s['banner'],
           'otra version: el boton la pone ya y recarga; borra la cache vieja', s)
+
+    board_session(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
