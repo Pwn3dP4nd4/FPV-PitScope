@@ -8,7 +8,8 @@
 #      se recarga con ella;
 #   5. con una placa (falsa) abierta, la pantalla se mantiene encendida (tambien al volver a la pagina), y al
 #      cerrarla se suelta; al enchufarla otra vez, la app la abre sola. Por WebUSB, lo que no se puede escribir queda
-#      en el log.
+#      en el log;
+#   6. un navegador sin Web Serial ni WebUSB lo dice y no carga la app.
 #   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -207,6 +208,27 @@ def board_session(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
+# Un navegador sin Web Serial ni WebUSB (Firefox, Safari, iPhone): no puede hablar con la placa. Lo dice antes de
+# cargar la app (unos 20 MB) y no la carga
+NO_SERIAL = """delete Navigator.prototype.serial; delete Navigator.prototype.usb;"""
+SHOWN = """JSON.stringify({status: document.querySelector('#status').textContent, qt: typeof qtLoad,
+  loaded: performance.getEntriesByType('resource').map((r) => r.name.split('/').pop())
+    .filter((n) => n.startsWith('FPV-PitScope') || n === 'qtloader.js')})"""
+
+
+def unsupported_browser(ws, url):
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': NO_SERIAL})['result']['identifier']
+    ws.send('Page.navigate', {'url': url})
+    s = until(ws, SHOWN, lambda s: 'Chrome' in s.get('status', ''), 10)
+    time.sleep(2)  # lo que se fuera a cargar, ya pedido
+    s = evaluate(ws, SHOWN)
+    check('Chrome' in s.get('status', '') and 'Web Serial' in s.get('status', ''),
+          'navegador sin Web Serial ni WebUSB: lo dice, con donde abrirla', s)
+    check(s.get('qt') == 'undefined' and s.get('loaded') == [],
+          'navegador sin Web Serial ni WebUSB: no carga la app', s)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 # La placa por WebUSB (Android) que rechaza lo que se le escribe (stall): antes se perdia sin decir nada; ahora queda
 # en la consola (el log de la web). Sin Web Serial que ofrezca placa: la app va a WebUSB
 USB_BOARD = """window.usbFake = {outs: 0, warns: []};
@@ -370,6 +392,7 @@ try:
 
     board_session(ws, url)
     usb_write_errors(ws, url)
+    unsupported_browser(ws, url)
 finally:
     chrome.terminate(); chrome.wait()
     if server.poll() is None: server.terminate()
