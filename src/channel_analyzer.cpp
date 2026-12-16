@@ -380,8 +380,12 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     g.barH = 7;
     g.top = g.barTop + g.barH + 14;
     // debajo de la grafica: los MHz, los nombres de los analogicos, sus dos filas y los nombres de los HDZero (cada
-    // nombre en su franja: encima de su fila pisaba los MHz del eje, y los de HDZero, la fila de los analogicos)
-    g.plotBottom = height() - 2 * g.rowH - 3 * fm.height() - 12;
+    // nombre en su franja: encima de su fila pisaba los MHz del eje, y los de HDZero, la fila de los analogicos).
+    // Solo las filas que hay: sin recomendacion (antes de medir) quedaba un hueco vacio, en un movil de casi un tercio
+    // de la grafica. La de HDZero va bajo la de los analogicos (drawChannelRows): con ella, las dos
+    const bool hdzRow = !advice_.hdzero.empty(), analogRow = hdzRow || !advice_.analog.empty();
+    g.plotBottom = height() - fm.height() - 12 - (analogRow ? fm.height() + g.rowH : 0) -
+                   (hdzRow ? g.rowH + fm.height() : 0);
     g.lo = lo_;
     g.hi = hi_;
     // geometria del ultimo pintado (menu contextual): eje x y filas de canales

@@ -767,6 +767,23 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
+        // sin filas de canales (antes de medir, sin recomendacion) no se les guarda sitio: en el movil quedaba un
+        // hueco vacio bajo los MHz del eje. Lo ultimo pintado, cerca del borde de abajo
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        const QImage img = v->grab().toImage();
+        const QRgb base = v->palette().color(QPalette::Base).rgb();
+        int last = 0;
+        for (int y = 0; y < img.height(); y++)
+            for (int x = 0; x < img.width(); x++)
+                if (img.pixel(x, y) != base) last = y;
+        check(img.height() - 1 - last < 2 * v->fontMetrics().height(),
+              "sin filas de canales, la grafica llega hasta abajo (sin hueco bajo el eje)");
+    }
+    {
         // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
         // media y se olvida lo pintado: espectro, retencion de picos y cascada
         FakeBackend b;
