@@ -616,6 +616,19 @@ void smallScreen() {
     const auto *video = w.findChild<VideoWidget *>();
     check(video->isVisible() && w.width() <= 375 && at(video).y() > at(drive::find<QWidget>(&w, "pilots")).y(),
           qPrintable(QStringLiteral("pantalla pequena, Video: la imagen debajo, en 375 px (%1)").arg(w.width())));
+    // los mensajes de la barra de estado: en una linea se cortaban (visto en Android: "Conectalo por" y nada mas)
+    const QString msg = QStringLiteral("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).");
+    w.statusBar()->showMessage(msg);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *status = drive::find<QLabel>(&w, "statusText");
+    check(status->isVisible() && status->text() == msg && status->width() <= w.width() &&
+              status->height() >= status->heightForWidth(status->width()) &&
+              status->height() > 3 * status->fontMetrics().height() / 2,
+          "pantalla pequena: el mensaje de la barra de estado, entero (en varias lineas)");
+    w.statusBar()->clearMessage();
+    QCoreApplication::processEvents();
+    check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
     QApplication::setFont(before);
 }
 

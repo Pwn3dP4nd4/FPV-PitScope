@@ -85,6 +85,23 @@ constexpr int kCompactHeight = 500;
 constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
 // compacta, la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
 constexpr int kCompactVideoHeight = 180;
+
+// La barra de estado, con el mensaje en una etiqueta que parte las lineas: QStatusBar lo pinta en una sola y en un
+// movil se cortaba ("No se encuentra ningun ESP32-C5. Conectalo por"). Los showMessage de siempre llegan por
+// messageChanged; QStatusBar ya no pinta el suyo (paintEvent)
+class WrappingStatusBar : public QStatusBar {
+public:
+    WrappingStatusBar() {
+        auto *text = new QLabel;
+        text->setObjectName(QStringLiteral("statusText"));  // las pruebas
+        text->setWordWrap(true);
+        addPermanentWidget(text, 1);  // permanente: los normales se ocultan mientras hay mensaje
+        connect(this, &QStatusBar::messageChanged, text, &QLabel::setText);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override {}
+};
 }  // namespace
 
 namespace {
@@ -126,6 +143,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     buildPages();
     h->addWidget(pages_, 1);
     setCentralWidget(central);
+    setStatusBar(new WrappingStatusBar);
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
