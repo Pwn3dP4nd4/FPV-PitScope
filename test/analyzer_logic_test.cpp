@@ -787,6 +787,18 @@ int main(int argc, char **argv) {
             const QRect c(clear->mapTo(&w, QPoint()), clear->size()), s(startBtn->mapTo(&w, QPoint()), startBtn->size());
             check(c.right() < s.left() && s.left() - c.right() < 30 && c.center().y() == s.center().y(),
                   "limpiar: junto al boton de empezar el analisis, a su izquierda");
+            // en un movil el titulo se parte en dos lineas y la fila crece: Clear seguia la fila y salia alto y
+            // estrecho (visto en Android); va a la altura de Start
+            // (la fuente de offscreen es estrecha y aqui cabria en una linea: una letra grande hace la fila igual de alta)
+            w.setCompact(true);
+            w.setStyleSheet(QStringLiteral("QLabel { font-size: 40px; }"));
+            w.resize(375, 900);
+            w.grab();
+            const QRect cm(clear->mapTo(&w, QPoint()), clear->size()), sm(startBtn->mapTo(&w, QPoint()), startBtn->size());
+            check(cm.height() == sm.height() && cm.center().y() == sm.center().y(),
+                  "limpiar: en el movil, a la altura del boton de empezar, no a la de la fila");
+            w.setStyleSheet(QString());
+            w.setCompact(false);
         }
         const auto upper = [v] {
             v->grab();

@@ -920,7 +920,8 @@ QLayout *ChannelAnalyzer::buildHeader() {
     clearBtn_ = new QToolButton;
     clearBtn_->setObjectName(QStringLiteral("clearGraphs"));
     clearBtn_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    clearBtn_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);  // la altura de la fila (la de Start)
+    // la de Start, no la de la fila: en un movil el titulo se parte en dos lineas y Clear salia alto y estrecho
+    clearBtn_->setFixedHeight(kButtonHeight);
     // carrera en curso: se ve en la cabecera, este la pestana que este (en otra, no se notaba). Un estado, no una
     // orden: una etiqueta junto al titulo, con fondo rojo tenue y sin marco (como boton parecia algo que pulsar). Un
     // clic lleva a la pestana de la carrera (eventFilter)
