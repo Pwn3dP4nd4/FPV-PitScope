@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QSettings>
 
+#include <cmath>
 #include <cstdio>
 
 #include "backend.h"
@@ -64,6 +65,28 @@ int main(int argc, char **argv) {
     check(watchable("hdzero_narrow", 5740.8, "F1") == 0, "HDZero estrecho: no (sin probar)");
     check(watchable("hdzero", 5780, "") == 0, "HDZero sin canal: no");
     check(watchable("dji", 5768.5, "") == 0 && watchable("", 5769, "R4") == 0, "DJI y analogico: no");
+
+    // desviado de su canal: el VTX puede haberse calentado (mas de kDriftMHz del elegido o del mas cercano)
+    const auto drift = [](double mhz, const char *digital = "") {
+        Pilot p;
+        p.freqMHz = mhz;
+        p.digital = QString::fromLatin1(digital);
+        chnames::apply(p);
+        return chnames::drift(p);
+    };
+    check(!chnames::maybeHot(drift(5769)) && drift(5769).channel == QLatin1String("R4"),
+          "desvio: en R4, nada");
+    check(!chnames::maybeHot(drift(5809.5)), "desvio: a 0,5 MHz de B5, nada");
+    check(!chnames::maybeHot(drift(5774)), "desvio: a 3 MHz de B3, aun nada");
+    const chnames::Drift b3 = drift(5775);
+    check(chnames::maybeHot(b3) && b3.channel == QLatin1String("B3") && std::abs(b3.mhz - 4) < 1e-9,
+          "desvio: a +4 MHz de B3, puede estar caliente");
+    check(!chnames::maybeHot(drift(5775, "hdzero")) && !chnames::maybeHot(drift(5775, "dji")),
+          "desvio: solo analogico");
+    chnames::choose(QStringLiteral("F4"));
+    const chnames::Drift f4 = drift(5804);
+    check(chnames::maybeHot(f4) && f4.channel == QLatin1String("F4"),
+          "desvio: respecto al canal elegido (F4, 5800), no al mas cercano (A4, 5805)");
 
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

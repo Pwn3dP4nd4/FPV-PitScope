@@ -40,6 +40,22 @@ double channelMHz(const QString &name) {
     return 0;
 }
 
+Drift drift(const Pilot &p) {
+    Drift d;
+    if (p.system() != VideoSystem::Analog || p.freqMHz <= 0) return d;
+    const Resolved r = resolved(p);
+    double best = r.chosen ? channelMHz(r.name) : 0;
+    if (best > 0) d.channel = r.name;
+    else
+        for (const auto &c : kp::fpv_channels())
+            if (d.channel.isEmpty() || std::fabs(c.mhz - p.freqMHz) < std::fabs(best - p.freqMHz)) {
+                best = c.mhz;
+                d.channel = QString::fromLatin1(c.name);
+            }
+    if (!d.channel.isEmpty()) d.mhz = p.freqMHz - best;
+    return d;
+}
+
 double hdzeroWatchMHz(const Pilot &p) {
     if (p.digital != QLatin1String("hdzero")) return 0;
     return channelMHz(resolve(p.freqMHz, VideoSystem::HDZero).name);

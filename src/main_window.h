@@ -3,6 +3,7 @@
 #include "nav_bar.h"
 #include "receivers.h"
 #include "survey_link.h"
+#include "tuning_hint.h"
 #include <QDateTime>
 #include <QHash>
 #include <QElapsedTimer>
@@ -87,6 +88,9 @@ private:
     QWidget *buildAlert();
     void updateAlert();
     QWidget *buildVideoPage();
+    QWidget *buildTuningHint();
+    void updateTuningHint();
+    void forgetTuning();  // los 5 s del aviso de sintonia empiezan otra vez
     void buildPages();
     QWidget *buildSide();
     QComboBox *buildChannelPicker();
@@ -219,6 +223,11 @@ private:
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
     ActionButton *busyStopBtn_;
+    QWidget *tuningHint_;  // en Video: el VTX parece estar en otra frecuencia, y sintonizarla
+    QLabel *tuningHeat_ = nullptr, *tuningText_;
+    QPushButton *tuneBtn_, *ignoreTuningBtn_;
+    tuning::Hint tuning_;
+    std::optional<double> vtxMHz_;  // con aviso, donde parece estar el VTX
     QList<QAction *> videoShortcuts_;  // los atajos de una tecla: solo en Video
     QWidget *devBox_;  // muestreo y ganancia (solo en modo desarrollador)
     bool devMode_ = false;

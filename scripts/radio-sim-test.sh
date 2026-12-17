@@ -38,6 +38,12 @@ run() {
 }
 # FM en R4: el escaneo lo lista (sincronismo de video) y se queda viendolo, enganchado
 run "escaneo: FM en R4" fm.cs16 20 '"mode":"watch".*"locked":true.*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' --scan
+# el VTX, en 5769 (R4): su desplazamiento, sintonizado ahi, 4,5 MHz por debajo y 3,5 por encima (src/tuning_hint.h).
+# Por encima no mas: con 4,5 el sincronismo de esta senal (8 MHz de desviacion) queda a -8,5 y no engancha
+run "sintonia: en su sitio" fm.cs16 6 '"locked":true.*"off_mhz":-?[01][.]' --watch 5769
+run "sintonia: el VTX, por encima" fm.cs16 6 '"locked":true.*"off_mhz":[45][.]' --watch 5764.5
+run "sintonia: el VTX, por debajo" fm.cs16 6 '"locked":true.*"off_mhz":-3[.]' --watch 5772.5
+run "sintonia: sin video no se sabe" hdz.cs16 6 '"locked":false[^}]*"colour":(true|false)[}]' --watch 5769
 # el analizador lo lista sin sintonizarlo (el paso, otra vez sin huecos para el sincronismo)
 run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' \
   --survey 5640 5950

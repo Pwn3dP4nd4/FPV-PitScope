@@ -180,6 +180,19 @@ QPixmap markSwatch(Mark m) {
     return px;
 }
 
+// la zona de desvio de un VTX (drawAir y la leyenda): rayada en diagonal y con los bordes marcados. Lisa y
+// translucida no se distinguia del fondo naranja de las rafagas (visto con el adaptador, 4 MHz = unos 20 px)
+void drawDriftZone(QPainter &p, const QRectF &r) {
+    const QColor warn = warnColour();
+    QColor tint = warn;
+    tint.setAlpha(60);
+    p.fillRect(r, tint);
+    p.fillRect(r, QBrush(warn, Qt::BDiagPattern));
+    p.setPen(QPen(warn, 1.5));
+    p.drawLine(r.topLeft(), r.bottomLeft());
+    p.drawLine(r.topRight(), r.bottomRight());
+}
+
 QPixmap swatch(Swatch kind, const QColor &c) {
     QPixmap px(22, 12);
     px.fill(Qt::transparent);
@@ -703,13 +716,17 @@ void SpectrumView::drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const
     }
 }
 
-// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines)
+// lo que hay en el aire; una etiqueta que pisaria a otra baja una linea (labelLines). Un VTX desviado de su canal
+// (chnames::maybeHot): la zona entre su canal y donde esta, en el color de aviso, y un termometro tras su etiqueta
 void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
     struct Label {
         double x;
         QString text;
         QColor colour;
+        bool hot;
     };
+    const int iconSide = g.fm.height();
+    const QPixmap heat = icons::make(icons::Kind::Heat, warnColour()).pixmap(iconSide, iconSide);
     std::vector<Label> labels;
     std::vector<std::pair<double, double>> spans;
     for (const auto &s : data_.pilots) {
@@ -720,15 +737,23 @@ void SpectrumView::drawAir(QPainter &p, const Geometry &g) const {
         const QString t = shown + (s.isDigital() ? QLatin1Char(' ') + digitalTag(s, true) : QString()) +
                           (mine ? QStringLiteral(" \u2713") : QString());
         const QColor c = mine ? goodColour() : badColour();  // tuyo: verde
+        const chnames::Drift d = chnames::drift(s);
+        const bool hot = chnames::maybeHot(d);
+        if (hot) {
+            const double x0 = g.x(s.freqMHz - d.mhz), x1 = g.x(s.freqMHz);
+            drawDriftZone(p, QRectF(QPointF(std::min(x0, x1), g.top), QPointF(std::max(x0, x1), g.plotBottom)));
+        }
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(QPointF(g.x(s.freqMHz), g.top), QPointF(g.x(s.freqMHz), g.plotBottom));
-        labels.push_back({g.x(s.freqMHz) + 3, t, c});
-        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t));
+        labels.push_back({g.x(s.freqMHz) + 3, t, c, hot});
+        spans.emplace_back(labels.back().x, g.fm.horizontalAdvance(t) + (hot ? iconSide + 2 : 0));
     }
     const std::vector<int> lines = labelLines(spans);
     for (size_t i = 0; i < labels.size(); i++) {
+        const double y = g.top + lines[i] * g.fm.height();
         p.setPen(labels[i].colour);
-        p.drawText(QPointF(labels[i].x, g.top + g.fm.ascent() + lines[i] * g.fm.height()), labels[i].text);
+        p.drawText(QPointF(labels[i].x, y + g.fm.ascent()), labels[i].text);
+        if (labels[i].hot) p.drawPixmap(QPointF(labels[i].x + g.fm.horizontalAdvance(labels[i].text) + 2, y), heat);
     }
 }
 
@@ -1217,6 +1242,14 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
     add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
     add(6, 0, fixed(Swatch::Sweep, kSweepColour));
     add(7, 0, fixed(Swatch::Held, kHoldColour));
+    add(8, 0, [] {  // VTX desviado de su canal (drawAir): la zona de desvio y el termometro
+        QPixmap px(22, 12);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        drawDriftZone(p, QRectF(0.75, 0, 8, 12));
+        p.drawPixmap(10, 0, icons::make(icons::Kind::Heat, warnColour()).pixmap(12, 12));
+        return px;
+    });
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -1494,6 +1527,7 @@ void ChannelAnalyzer::retranslateLegend() {
                         tr("Pinned channel (right-click a mark to pin)"),
                         tr("Sweep: just measured (bright), fading until the next pass"),
                         tr("Max hold: the highest level seen at each frequency"),
+                        tr("VTX off its channel, from the channel to where it is (it may be overheating)"),
                         // la de la cascada
                         tr("Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)"),
                         tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
@@ -1870,6 +1904,7 @@ void ChannelAnalyzer::updateAir() {
     QStringList keys, texts;
     QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
     QVector<QColor> pinColour;  // el de su chincheta: el de su sistema, como en la grafica
+    QStringList driftTips;      // desviado de su canal (src/channel_names.h): por que, o vacio
     for (const auto &p : last_.pilots) {
         if (!onAir(p)) continue;
         const QString key = p.airId;
@@ -1877,6 +1912,12 @@ void ChannelAnalyzer::updateAir() {
         keys << key;
         onPin << pinnedMine(p);
         pinColour << (p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour);
+        const chnames::Drift d = chnames::drift(p);
+        driftTips << (chnames::maybeHot(d) ? tr("%1 MHz from %2: the VTX may be drifting because it is overheating.")
+                                                 .arg((d.mhz > 0 ? QStringLiteral("+") : QString()) +
+                                                          QLocale().toString(d.mhz, 'f', 1),
+                                                      d.channel)
+                                           : QString());
         texts << QStringLiteral("%1%2 MHz%3")
                      .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
                           p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
@@ -1896,11 +1937,20 @@ void ChannelAnalyzer::updateAir() {
             it->setCheckState(mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked);
         }
         if (it->text() != texts[k]) it->setText(texts[k]);
-        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel)
-        if (onPin[k] != !it->icon().isNull()) {
-            it->setIcon(onPin[k] ? pinIcon(pinColour[k]) : QIcon());
-            it->setToolTip(onPin[k] ? tr("On a pinned channel: counts as yours") : QString());
+        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel).
+        // Desviado de su canal: el termometro, que manda sobre la chincheta (cabe un icono); al pasar, las dos cosas
+        enum IconKind { NoIcon, PinIcon, HeatIcon };
+        const int kind = !driftTips[k].isEmpty() ? HeatIcon : onPin[k] ? PinIcon : NoIcon;
+        if (it->data(Qt::UserRole + 1).toInt() != kind) {
+            it->setData(Qt::UserRole + 1, kind);
+            it->setIcon(kind == HeatIcon  ? icons::make(icons::Kind::Heat, warnColour())
+                        : kind == PinIcon ? pinIcon(pinColour[k])
+                                          : QIcon());
         }
+        QStringList tip;
+        if (onPin[k]) tip << tr("On a pinned channel: counts as yours");
+        if (!driftTips[k].isEmpty()) tip << driftTips[k];
+        if (it->toolTip() != tip.join(QLatin1Char('\n'))) it->setToolTip(tip.join(QLatin1Char('\n')));
         const Qt::ItemFlags f =
             onPin[k] ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
         if (f != it->flags()) it->setFlags(f);

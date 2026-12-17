@@ -13,6 +13,10 @@ public:
     // el barrido 5, un VTX ajeno encima de R3 (y desde el 8 otro encima de R6); un barrido cada 200 ms. Antes de startSurvey.
     void setRaceDemo(bool on) { race_ = on; }
 
+    // El VTX de demostracion, en esta frecuencia aunque se sintonice otra (test/main_window_shot.cpp --vtx); 0: donde
+    // se sintonice. Antes de conectar.
+    void setVtx(double mhz) { vtxMHz_ = mhz; }
+
 public slots:
     void openDevice() override;
     void closeDevice() override;
@@ -32,6 +36,7 @@ private:
     QTimer *timer_ = nullptr;
     int n_ = 0;
     double watching_ = 0;
+    double vtxMHz_ = 0;
     QVector<double> scanMHz_;  // vacio = todos
     QTimer *survey_ = nullptr;  // analizador simulado: un barrido por segundo
     double surveyLo_ = 0, surveyHi_ = 0;

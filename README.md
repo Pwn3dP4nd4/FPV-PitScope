@@ -247,6 +247,10 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
   the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
+  If the analog picture stays locked for 5 s with the VTX **3 MHz or more** away from the tuned frequency (F4 and
+  R5, say, are 6 MHz apart and one can lock on the other), a notice over the video says where it seems to be.
+  A thermometer reminds you that a VTX can also drift that far when it overheats. **Tune** goes there; **Ignore**
+  hides it until another frequency is tuned. It never retunes by itself.
   **Digital signals** are listed too, in italics: *HDZero* (27 MHz) always; with **Options → Experimental mode** on,
   also *HDZero narrow* (17 MHz, 540p60 mode) or another digital signal with its width (DJI, Walksnail...). Only
   HDZero ones get a channel name; the others show their MHz. Clicking an *HDZero* one shows its video (see [HDZero](#hdzero)); the others' can't be
@@ -301,7 +305,9 @@ that graph; a click on it, or the button again, closes it:
    unticks the band.
 2. **Start analysis**: the adapter sweeps those bands continuously (no video meanwhile). Anything on the air is
    treated as taken, except pilots on a pinned channel (step 4): switch your other VTXs off or tick them in the
-   **On the air** list (for that analysis only): their signal and sidebands do not count as interference.
+   **On the air** list (for that analysis only): their signal and sidebands do not count as interference. An analog
+   pilot more than 3 MHz from its channel gets a thermometer there and on the graph, where the gap from its channel
+   is shaded: it may be on a nearby channel, or its VTX may be drifting because it is overheating.
 3. The graph shows the average level over the noise floor, the strongest recent burst and the areas with bursty
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
@@ -321,8 +327,9 @@ that graph; a click on it, or the button again, closes it:
    would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
    pilot's weak video and its dropouts. After the race, the *Report...* button makes a web page with an SNR chart per
-   pilot, its weak-video episodes and dropouts, the channel changes for the next race, and a day summary by channel; the
-   report and the data (CSV and pictures) can also be saved by themselves after each race
+   pilot, its weak-video episodes and dropouts, a thermometer on the pilots that flew off their channel (an
+   overheating VTX drifts), the channel changes for the next race, and a day summary by channel; the report and the
+   data (CSV and pictures) can also be saved by themselves after each race
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a

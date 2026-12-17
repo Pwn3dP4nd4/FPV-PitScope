@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -67,6 +68,12 @@ constexpr int kStepRestarts = 3;
 // transfers/s against the 24.4k needed); a healthy one runs minutes without one.
 constexpr int64_t kSnrEveryMs = 500;  // live SNR while watching (~2 % of a core at 20 MS/s)
 constexpr double kSnrSpan = 8e6;      // +- span the BW20 RX filter passes flat (-3 dB at ~9.2 MHz)
+// How far the video is above the tuned frequency: the middle of the FM swing, sync tip to white, from the sync
+// levels (white is 2.5 sync depths over blanking). Measured on synthetic NTSC and PAL, while firmly locked: within
+// 0.2 MHz; on real ones, well tuned, -0.6 to +1.6 MHz. Not from stats older than kStatsFreshMs (they are taken
+// once a second): the stream has stalled.
+constexpr double kSwingMiddle = 1.75;  // in sync depths above the tip
+constexpr int64_t kStatsFreshMs = 2500;
 constexpr int kFallbackFaults = 3;
 // HDZero: the gain follows the level (HdzGain) in ~100 ms windows, from 12 dB (kepyur native/dsp/hdz/README.md "Gain": a weak signal at
 // 12 dB sits deeper in the ADC's noise than it has to, 29 dB overloads a VTX 3 m away)
@@ -854,6 +861,7 @@ void Radio::decode_loop() {
       const auto s = cur->stats();
       std::lock_guard<std::mutex> l(_m);
       _vstats = s;
+      _vstats_ms = t;
       _fps = static_cast<float>((s.frames - _frames_at_last) * 1000.0 / (t - _fps_t0_ms));
       _frames_at_last = s.frames;
       _fps_t0_ms = t;
@@ -1371,7 +1379,13 @@ std::string Radio::status_json() {
     o << ",\"video\":{\"locked\":" << (locked(_vstats) ? "true" : "false")
       << ",\"holding\":" << (_vstats.holding ? "true" : "false") << ",\"lock\":" << _vstats.lock_recent << ",\"std\":" << jstr(_vstats.std_name) << ",\"fps\":" << _fps
       << ",\"acquisitions\":" << _vstats.acquisitions << ",\"losses\":" << _vstats.losses
-      << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false") << "}";
+      << ",\"rephases\":" << _vstats.rephases << ",\"colour\":" << (_vstats.colour ? "true" : "false");
+    if (_mode == Mode::Watch && locked(_vstats) && now_ms() - _vstats_ms < kStatsFreshMs)
+      // fixed, to the 0.01 MHz it is good for: near 0 the default format gave 8.55923e-05
+      o << ",\"off_mhz\":" << std::fixed << std::setprecision(2)
+        << _vstats.sign * (_vstats.tip + kSwingMiddle * (_vstats.blank - _vstats.tip)) << std::defaultfloat
+        << std::setprecision(6);
+    o << "}";
   }
   o << ",\"test\":" << (_test_result.empty() ? "null" : _test_result);
   o << ",\"pilots\":[";

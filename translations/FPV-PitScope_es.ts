@@ -203,6 +203,10 @@
         <translation>Retener máximos: el nivel más alto visto en cada frecuencia</translation>
     </message>
     <message>
+        <source>VTX off its channel, from the channel to where it is (it may be overheating)</source>
+        <translation>VTX fuera de su canal, desde el canal hasta donde está (puede estar demasiado caliente)</translation>
+    </message>
+    <message>
         <source>Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
         <translation>Momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
     </message>
@@ -257,6 +261,10 @@
     <message>
         <source>Connect the ESP32-C5 first.</source>
         <translation>Conecta antes el ESP32-C5.</translation>
+    </message>
+    <message>
+        <source>%1 MHz from %2: the VTX may be drifting because it is overheating.</source>
+        <translation>%1 MHz de %2: puede que el VTX se esté desviando porque se ha calentado demasiado.</translation>
     </message>
     <message>
         <source>On a pinned channel: counts as yours</source>
@@ -1385,6 +1393,14 @@ Toca para controlarla</translation>
         <translation>Se ha vuelto a abrir %1: esta es su ventana.</translation>
     </message>
     <message>
+        <source>The VTX seems to be at about %1 MHz, but %2 MHz is tuned: the picture may be worse.</source>
+        <translation>El VTX parece estar a unos %1 MHz, pero están sintonizados %2 MHz: la imagen puede verse peor.</translation>
+    </message>
+    <message>
+        <source>It may be set to a nearby channel, or drifting because it is overheating.</source>
+        <translation>Puede estar en un canal cercano, o desviándose porque se ha calentado demasiado.</translation>
+    </message>
+    <message>
         <source>Stopped: the 2.4 GHz analyzer (ELRS) is using the adapter.</source>
         <translation>Parado: el analizador de 2,4 GHz (ELRS) está usando el adaptador.</translation>
     </message>
@@ -1595,6 +1611,22 @@ Toca para controlarla</translation>
     <message>
         <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Tune</source>
+        <translation>Sintonizar</translation>
+    </message>
+    <message>
+        <source>Tune to where the VTX seems to be</source>
+        <translation>Sintonizar la frecuencia donde parece estar el VTX</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>Ignorar</translation>
+    </message>
+    <message>
+        <source>Hide this notice until another frequency is tuned</source>
+        <translation>Quitar este aviso hasta que se sintonice otra frecuencia</translation>
     </message>
     <message>
         <source>No adapter connected</source>
@@ -2501,12 +2533,20 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>SNR %1 / %2 dB · calidad %3 dB · %4 de %5 barridos sin verlo (%6 %) · intrusos %7 % · interferencia %8 dB</translation>
     </message>
     <message>
+        <source>%1 MHz off its channel in %2 of %3 sweeps: the VTX may be drifting because it is overheating, or be on a nearby channel.</source>
+        <translation>%1 MHz fuera de su canal en %2 de %3 barridos: puede que el VTX se esté desviando porque se ha calentado demasiado, o que esté en un canal cercano.</translation>
+    </message>
+    <message>
         <source>no data</source>
         <translation>sin datos</translation>
     </message>
     <message>
         <source>never seen</source>
         <translation>nunca visto</translation>
+    </message>
+    <message>
+        <source>off channel</source>
+        <translation>fuera de canal</translation>
     </message>
     <message numerus="yes">
         <source>%n serious</source>

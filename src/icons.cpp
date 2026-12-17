@@ -139,6 +139,17 @@ void save(QPainter &p) {  // una flecha que baja a una bandeja: guardar en un fi
     p.drawPolyline(QPolygonF{QPointF(4, 15), QPointF(4, 20), QPointF(20, 20), QPointF(20, 15)});
 }
 
+void heat(QPainter &p) {  // termometro: tubo y bulbo, lleno hasta arriba, con tres marcas al lado
+    QPainterPath glass;
+    glass.addRoundedRect(QRectF(7.5, 2.5, 5, 14), 2.5, 2.5);
+    glass.addEllipse(QPointF(10, 17.5), 4, 4);
+    p.drawPath(glass.simplified());
+    p.drawLine(QPointF(10, 7), QPointF(10, 16));
+    p.setBrush(p.pen().color());
+    p.drawEllipse(QPointF(10, 17.5), 1.8, 1.8);
+    for (double y : {5.0, 9.0, 13.0}) p.drawLine(QPointF(16, y), QPointF(19, y));
+}
+
 void clear(QPainter &p) {  // una flecha en circulo: volver a empezar (borrar lo medido y barrer de nuevo)
     p.drawArc(QRectF(4.5, 4.5, 15, 15), 100 * 16, 290 * 16);
     p.drawPolyline(QPolygonF{QPointF(9.5, 2.5), QPointF(13, 5.2), QPointF(9.8, 8.4)});
@@ -171,6 +182,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Legend: legend(p); break;
     case Kind::Hold: hold(p); break;
     case Kind::Save: save(p); break;
+    case Kind::Heat: heat(p); break;
     case Kind::Clear: clear(p); break;
     }
     return px;

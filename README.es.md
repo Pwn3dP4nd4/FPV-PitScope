@@ -249,6 +249,11 @@ español, inglés en otro caso).
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero
   y el analizador). Elegir un canal en el desplegable cuenta igual.
+  Si la imagen analógica sigue enganchada 5 s con el VTX a **3 MHz o más** de la frecuencia sintonizada (F4 y R5,
+  por ejemplo, están a 6 MHz y uno puede engancharse en el otro), un aviso encima del vídeo dice dónde parece
+  estar. Un termómetro recuerda que un VTX también puede desviarse tanto si se calienta demasiado.
+  **Sintonizar** va a esa frecuencia; **Ignorar** lo quita hasta que se sintonice otra. Nunca cambia de
+  frecuencia por su cuenta.
   Las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz) siempre; con **Opciones → Modo
   experimental** activado, además *HDZero estrecho* (17 MHz, modo 540p60) u otra señal digital con su ancho (DJI,
   Walksnail...). Solo las HDZero llevan nombre de canal; de las
@@ -301,7 +306,9 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
 2. **Empezar el análisis**: el adaptador barre esas bandas sin parar (no se ve vídeo mientras tanto). Todo lo que
    esté en el aire se toma como ocupado, salvo los pilotos en un canal fijado (paso 4): apaga tus otros VTX o
    márcalos en la lista **En el aire** (solo para ese análisis): su señal y sus bandas laterales no cuentan como
-   interferencia.
+   interferencia. Un piloto analógico a más de 3 MHz de su canal lleva ahí y en la gráfica un termómetro, y en la
+   gráfica se sombrea lo que se aparta de su canal: puede estar en un canal cercano, o su VTX desviándose porque se ha
+   calentado demasiado.
 3. La gráfica muestra el nivel medio sobre el ruido, la ráfaga más fuerte reciente y las zonas con interferencia a
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
    limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con
@@ -322,8 +329,9 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
    canal libre sería claramente mejor, y *Aplicar* lo fija (en plena carrera no se mueve a nadie). Puede empezar
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes. Al acabar, el botón *Informe...* crea una página web con
-   una gráfica de SNR por piloto, sus vídeos degradados y cortes, los cambios de canal para la próxima carrera, y un
-   resumen del día por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
+   una gráfica de SNR por piloto, sus vídeos degradados y cortes, un termómetro en los pilotos que volaron fuera de
+   su canal (un VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día
+   por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
    carrera ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura

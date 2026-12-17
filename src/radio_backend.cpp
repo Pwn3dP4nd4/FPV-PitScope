@@ -314,7 +314,8 @@ void RadioBackend::poll() {
     const QByteArray js = QByteArray::fromStdString(radio_->status_json());
     if (++polls_ % 20 == 0) KP_LOGD("status %s", js.constData());  // cada 5 s con --verbose
     const QJsonObject o = QJsonDocument::fromJson(js).object();
-    const RadioStatus s = radio::parseStatus(o);
+    RadioStatus s = radio::parseStatus(o);
+    s.atMs = perf_now_ns() / 1000000;
     emit statusChanged(s);
     logFault(o.value("last_fault").toString(), s.restarts);
     if (handleFailure(s)) return;

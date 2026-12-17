@@ -41,6 +41,10 @@ struct Candidate {
 };
 
 constexpr double kAnalogBw = 20, kHdzBw = 27;  // MHz que ocupa cada sistema
+// Un VTX analogico a mas de esto de su canal no es solo el error de la medida (1-3 MHz, src/channel_names.h): esta en
+// un canal vecino (F4 y R5 a 6 MHz) o se desvia al calentarse. Como el aviso de sintonia (src/tuning_hint.h); sin
+// medir con la portadora del barrido. Lo usan "En el aire" (chnames::drift) y la carrera (race::ChannelHealth)
+constexpr double kDriftMHz = 3;
 // HDZero en modo estrecho: unos 17 MHz segun lo que publica HDZero (aqui no se ha medido; el ancho de los que
 // estan en el aire si se mide, src/kp_ext/digital_scan.cpp, y llega en Signal::bw_mhz)
 constexpr double kHdzNarrowBw = 17;

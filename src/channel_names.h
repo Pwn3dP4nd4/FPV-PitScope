@@ -6,6 +6,7 @@
 #include <QString>
 #include <QStringList>
 
+#include "channel_advisor.h"  // advisor::kDriftMHz
 #include "video_system.h"
 
 struct Pilot;
@@ -36,6 +37,16 @@ Resolved resolved(const Pilot &p);
 void choose(const QString &name);
 // Frecuencia nominal de un canal estandar, 0 si no existe
 double channelMHz(const QString &name);
+// Cuanto se aparta un VTX analogico de su canal: del elegido por el usuario o, sin eleccion, del estandar mas
+// cercano. Mas de advisor::kDriftMHz: un canal vecino o un VTX que se desvia al calentarse
+struct Drift {
+    QString channel;  // vacio: no es analogico
+    double mhz = 0;   // lo medido menos el canal
+};
+Drift drift(const Pilot &p);
+inline bool maybeHot(const Drift &d) {
+    return !d.channel.isEmpty() && (d.mhz > advisor::kDriftMHz || d.mhz < -advisor::kDriftMHz);
+}
 // Donde ver un piloto HDZero (fpv::VideoKind::Hdzero): la frecuencia de su canal, que el decodificador necesita a
 // 1-2 MHz (la medida se desvia). 0 si no se puede: el modo estrecho (sin probar), otra digital, o sin canal de HDZero
 double hdzeroWatchMHz(const Pilot &p);

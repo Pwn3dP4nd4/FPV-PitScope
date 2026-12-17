@@ -9,7 +9,7 @@ namespace racerec {
 
 // ---- pack / unpack: QDataStream, comprimido. Lo guarda la propia app: si algo no cuadra, no se recupera nada.
 // Los operadores, aqui (no en un espacio anonimo): QList los busca en el espacio de nombres de lo que guarda ----
-constexpr quint32 kMagic = 0x50534831;  // "PSH1": cambiarlo si cambia lo que se guarda (lo de antes no se recupera)
+constexpr quint32 kMagic = 0x50534832;  // "PSH2": cambiarlo si cambia lo que se guarda (lo de antes no se recupera)
 
 template <class E>
 static void putEnum(QDataStream &d, E v) { d << qint32(v); }
@@ -34,13 +34,13 @@ static QDataStream &operator<<(QDataStream &d, const race::ChannelHealth &h) {
     d << h.ch << h.sweeps << h.seen << h.lost << h.snr_med << h.snr_low << h.intruders << h.channel_cost
       << h.penalty << h.quality;
     putEnum(d, h.now);
-    return d << h.now_db << h.now_seen << h.now_snr;
+    return d << h.now_db << h.now_seen << h.now_snr << h.drifted << h.drift_mhz;
 }
 static QDataStream &operator>>(QDataStream &d, race::ChannelHealth &h) {
     d >> h.ch >> h.sweeps >> h.seen >> h.lost >> h.snr_med >> h.snr_low >> h.intruders >> h.channel_cost
       >> h.penalty >> h.quality;
     getEnum(d, h.now);
-    return d >> h.now_db >> h.now_seen >> h.now_snr;
+    return d >> h.now_db >> h.now_seen >> h.now_snr >> h.drifted >> h.drift_mhz;
 }
 
 static QDataStream &operator<<(QDataStream &d, const Sample &x) {

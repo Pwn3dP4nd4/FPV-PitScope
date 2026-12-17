@@ -59,6 +59,7 @@ void Monitor::start(const std::vector<advisor::Candidate> &pinned) {
     }
     const size_t n = health_.size();
     snr_.assign(n, {});
+    drift_.assign(n, {});
     first_.assign(n, -1);
     last_.assign(n, -1);
     cost_sum_.assign(n, 0);
@@ -75,6 +76,7 @@ void Monitor::reset(size_t i) {
     h.ch = health_[i].ch;
     health_[i] = h;
     snr_[i].clear();
+    drift_[i].clear();
     first_[i] = last_[i] = -1;
     cost_sum_[i] = 0;
     held_[i].reset();
@@ -138,6 +140,14 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
         // la SNR, solo de una medida de este barrido: la de un piloto que sigue en el aire sin medirse de nuevo
         // es la de antes (o 0, segun el backend) y contaria otra vez
         if (now[pilot].fresh) snr_[i].push_back(now[pilot].snr_db);
+        const double off = now[pilot].mhz - h.ch.mhz;
+        if (now[pilot].fresh && !now[pilot].digital() && std::fabs(off) > advisor::kDriftMHz) {
+            drift_[i].push_back(static_cast<float>(off));
+            h.drifted++;
+            auto d = drift_[i];
+            std::sort(d.begin(), d.end());
+            h.drift_mhz = percentile(d, 0.5);
+        }
         if (first_[i] < 0) first_[i] = sw;
         last_[i] = sw;
     }

@@ -110,6 +110,24 @@ int main() {
               race::look(30, false) == race::Look::Good,
           "video flojo: 20 dB flojo, 26 regular, 30 bueno");
     {
+        // un VTX que se va calentando: R1 se aparta 4,5 MHz de su canal desde el barrido 10; R3, una sola vez
+        // (un barrido suelto puede medir mal: no basta)
+        race::Monitor m;
+        m.start(kRace);
+        run(m, 20, [](int sw, auto &b, auto &now, auto &) {
+            fly(b, now, R1.mhz + (sw >= 10 ? 4.5 : 0.5), 25);
+            fly(b, now, R3.mhz + (sw == 5 ? 4 : 0), 25);
+            fly(b, now, R6.mhz, 25);
+            fly(b, now, R8.mhz - 2, 25);
+        });
+        const auto &r1 = m.health()[index_of(m, "R1")], &r3 = m.health()[index_of(m, "R3")],
+                   &r8 = m.health()[index_of(m, "R8")];
+        check(r1.drifted == 10 && std::abs(r1.drift_mhz - 4.5) < 0.01 && race::maybeHot(r1),
+              "desvio: R1 a +4,5 MHz en 10 barridos, puede estar caliente");
+        check(r3.drifted == 1 && !race::maybeHot(r3), "desvio: un barrido suelto no basta");
+        check(r8.drifted == 0 && !race::maybeHot(r8), "desvio: a 2 MHz, nada");
+    }
+    {
         // carrera limpia: los cuatro se ven siempre, SNR 25; nada que mover
         race::Monitor m;
         m.start(kRace);

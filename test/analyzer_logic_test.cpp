@@ -324,6 +324,30 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
+        // un VTX a 4 MHz de su canal (B3, 5771): en el aire, con el termometro y por que (puede estar caliente)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("E4")});  // 5645: ningun otro canal a menos de 13 MHz
+        drive::start(w);
+        emit b.surveyUpdated(survey(1, {pilot(kR1), pilot(5775), pilot(5649)}));
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        const auto item = [air](const char *mhz) -> QListWidgetItem * {
+            for (int i = 0; i < air->count(); i++)
+                if (air->item(i)->text().contains(QLatin1String(mhz))) return air->item(i);
+            return nullptr;
+        };
+        const auto *hot = item("5775"), *ok = item("5658"), *pinned = item("5649");
+        check(hot && !hot->icon().isNull() && hot->toolTip().contains(QStringLiteral("overheating")) &&
+                  hot->toolTip().contains(QStringLiteral("B3")),
+              "en el aire: desviado de su canal, termometro y el porque");
+        check(ok && ok->icon().isNull() && ok->toolTip().isEmpty(), "en el aire: en su canal, sin termometro");
+        check(pinned && pinned->toolTip().contains(QStringLiteral("pinned")) &&
+                  pinned->toolTip().contains(QStringLiteral("overheating")),
+              "en el aire: fijado y desviado, las dos cosas al pasar");
+        drive::stop(w);
+    }
+    {
         // parar y volver a empezar antes de que llegue la respuesta del backend: sigue en marcha
         FakeBackend b;
         ChannelAnalyzer w(&b);
@@ -777,6 +801,56 @@ int main(int argc, char **argv) {
         check(noticePixels() == 0, "esperando: con el primer barrido, el aviso se va");
         drive::find<QToolButton>(&w, "clearGraphs")->click();
         check(noticePixels() > 0, "esperando: tras Clear, otra vez el aviso");
+        drive::stop(w);
+    }
+    {
+        // un VTX desviado de su canal: en la grafica, la zona entre su canal y donde esta, y el termometro junto a
+        // su etiqueta, en el color de aviso (ambar); en su canal, nada de eso
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        const auto warnPixels = [v] {
+            v->grab();
+            const QImage img = v->grab().toImage();
+            int n = 0;
+            for (int y = 0; y < img.height() / 2; y++)  // la grafica: sin las filas de canales de abajo
+                for (int x = 0; x < img.width(); x++) {
+                    const QColor c = img.pixelColor(x, y), a = warnColour();
+                    n += std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 40;  // la zona, translucida, mas palida
+                }
+            return n;
+        };
+        // rayada: sobre el fondo naranja de las rafagas una zona lisa no se distinguia (visto con el adaptador). Se
+        // cuentan los pixeles de ambar nuevo (el que aparece al desviarse: en Linux la grafica ya tiene ese tono en su
+        // canal) que siguen una diagonal: el de arriba a la derecha tambien lo es, y el de la derecha y el de arriba
+        // no. Una zona lisa o un borde vertical no tienen ninguno
+        const auto amberAt = [](const QImage &img, int x, int y) {
+            const QColor c = img.pixelColor(x, y), a = warnColour();
+            return std::abs(c.hue() - a.hue()) < 12 && c.saturation() > 120;
+        };
+        const auto stripes = [&](const QImage &before, const QImage &after) {
+            const auto fresh = [&](int x, int y) { return amberAt(after, x, y) && !amberAt(before, x, y); };
+            int n = 0;
+            for (int y = 1; y < after.height() / 2; y++)
+                for (int x = 0; x + 1 < std::min(before.width(), after.width()); x++)
+                    n += fresh(x, y) && fresh(x + 1, y - 1) && !fresh(x + 1, y) && !fresh(x, y - 1);
+            return n;
+        };
+        drive::start(w);
+        emit b.surveyUpdated(survey(0, {pilot(5771)}));  // en B3
+        const int onChannel = warnPixels();
+        const QImage onImg = v->grab().toImage();
+        emit b.surveyUpdated(survey(0, {pilot(5775)}));  // a +4 MHz de B3
+        const int drifted = warnPixels();
+        const int striped = stripes(onImg, v->grab().toImage());
+        std::printf("  pixeles en diagonal (rayas) al desviarse: %d\n", striped);
+        check(striped >= 40, "grafica: la zona de desvio, rayada (se ve sobre las rafagas)");
+        // en Linux (CI) la grafica ya tiene pixeles de ese tono sin desvio (medido: 226 en su canal y 600 desviado;
+        // en Windows, 0 y 405): se compara con el mismo piloto en su canal, no con cero
+        std::printf("  pixeles ambar: %d en su canal, %d desviado\n", onChannel, drifted);
+        check(drifted > onChannel + 150, "grafica: desviado, zona de desvio y termometro en ambar; en su canal, no");
         drive::stop(w);
     }
     {
@@ -1586,6 +1660,7 @@ int main(int argc, char **argv) {
         const QStringList spec = texts(specLegend);
         check(has(spec, "Clean") && has(spec, "Average level") && !has(spec, "Waterfall"),
               "leyenda del espectro: el espectro y las marcas de canal, no la cascada");
+        check(has(spec, "VTX off its channel"), "leyenda del espectro: la zona de desvio con el termometro");
         const int alpha = specLegend->palette().color(specLegend->backgroundRole()).alpha();
         check(specLegend->autoFillBackground() && alpha > 200 && alpha < 255,
               "leyendas: casi opacas, se entreve la grafica");

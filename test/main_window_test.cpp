@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "analyzer_driver.h"
@@ -80,6 +81,20 @@ public:
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
     int color = -1;  // lo ultimo de setColorVideo (-1: nada)
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
+    qint64 atMs = 0;
+    // viendo un canal durante s segundos, con el VTX off MHz por encima (sin valor: sin imagen enganchada)
+    void watching(double mhz, double s, std::optional<double> off) {
+        for (int k = 0; k <= int(s * 4); k++) {
+            RadioStatus st;
+            st.open = true;
+            st.mode = RadioMode::Watch;
+            st.watchMHz = mhz;
+            st.locked = off.has_value();
+            st.offMHz = off;
+            st.atMs = atMs += 250;
+            emit statusChanged(st);
+        }
+    }
 };
 
 
@@ -895,6 +910,63 @@ void mosaic() {
     appSettings().remove("video/mosaic");
     appSettings().remove("video/receiver");
 }
+
+// Aviso de sintonia desplazada (src/tuning_hint.h): sale encima del video, sintoniza o se ignora
+void tuningHint() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    auto *hint = drive::find<QWidget>(&w, "tuningHint");
+    const auto text = [&] { return drive::find<QLabel>(hint, "tuningText")->text(); };
+    b.watching(5800, 20, 0.5);
+    check(!hint->isVisible(), "bien sintonizado: sin aviso de sintonia");
+    b.watching(5800, 4, 5.5);
+    check(!hint->isVisible(), "VTX desplazado menos de 5 s: sin aviso");
+    b.watching(5800, 2, 5.5);
+    w.grab();  // coloca la ventana
+    const auto *video = w.findChild<VideoWidget *>();
+    const auto top = [&w](const QWidget *c) { return c->mapTo(&w, QPoint(0, 0)).y(); };
+    check(hint->isVisible() && text().contains(QStringLiteral("5806")) && text().contains(QStringLiteral("5800")),
+          "VTX desplazado 5 s: el aviso dice donde esta y lo sintonizado");
+    check(b.watched.isEmpty(), "el aviso no sintoniza por su cuenta");
+    const auto *heat = hint->findChild<QLabel *>(QStringLiteral("tuningHeat"));
+    check(heat && heat->isVisible() && !heat->pixmap().isNull() && text().contains(QStringLiteral("overheating")),
+          "el aviso dice, con un termometro, que puede ser el VTX caliente");
+    check(top(hint) + hint->height() <= top(video), "encima del video, sin taparlo");
+    w.toggleFullScreen();
+    check(!hint->isVisible(), "en pantalla completa, solo el video");
+    w.toggleFullScreen();
+    check(hint->isVisible(), "al salir de pantalla completa, vuelve el aviso");
+
+    drive::find<QPushButton>(hint, "tuneToVtx")->click();
+    check(!b.watched.isEmpty() && std::abs(b.watched.last() - 5805.5) < 0.01, "Sintonizar: donde esta el VTX");
+    b.watching(5805.5, 10, 0.1);
+    check(!hint->isVisible(), "y ya sintonizado, el aviso se va");
+
+    b.watching(5740, 6, -4);
+    check(hint->isVisible() && text().contains(QStringLiteral("5736")), "VTX por debajo: tambien avisa");
+    b.watched.clear();
+    drive::find<QPushButton>(hint, "ignoreTuning")->click();
+    check(!hint->isVisible() && b.watched.isEmpty(), "Ignorar: quita el aviso sin sintonizar");
+    b.watching(5740, 10, -4);
+    check(!hint->isVisible(), "y no vuelve en ese canal");
+
+    b.watching(5800, 6, 5.5);
+    const bool shown = hint->isVisible();
+    b.watching(5800, 0, std::nullopt);
+    check(shown && !hint->isVisible(), "sin imagen: se va el aviso");
+    b.watching(5800, 6, 5.5);
+    RadioStatus idle;
+    idle.open = true;
+    idle.mode = RadioMode::Idle;
+    emit b.statusChanged(idle);
+    check(!hint->isVisible(), "al parar: se va el aviso");
+    b.watching(5800, 6, 5.5);
+    emit b.lost(QStringLiteral("desconectado"));
+    check(!hint->isVisible(), "adaptador desconectado: se va el aviso");
+}
 }  // namespace
 
 // Version web: al enchufar una placa ya autorizada (el navegador lo avisa), se conecta sola, como al abrir la pagina
@@ -1331,6 +1403,7 @@ int main(int argc, char **argv) {
     broughtToFront();
     smallScreen();
     touchScroll();
+    tuningHint();
     boardPlugged();
     racing();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
