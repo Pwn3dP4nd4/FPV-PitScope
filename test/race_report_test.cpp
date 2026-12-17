@@ -2,9 +2,12 @@
 //   race_report_test        todos los casos; sale con 1 si alguno falla
 //   race_report_test --write informe.html     ademas, escribe el informe de prueba (para verlo en el navegador)
 #include <QBuffer>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QTemporaryDir>
 
 #include <cstdio>
 #include <string>
@@ -416,6 +419,38 @@ int main(int argc, char **argv) {
         check(!racerec::unpack(QByteArray()).has_value() && !racerec::unpack("no es esto").has_value(),
               "guardado: nada, o otra cosa, no se recupera");
         check(!racerec::unpack(packed.left(packed.size() / 2)).has_value(), "guardado: cortado, no se recupera");
+    }
+
+    {
+        // los informes guardados, para abrirlos desde la app: el nombre del autoguardado, en un solo sitio
+        racerec::Race r;
+        r.no = 2;
+        r.start = kStart;
+        check(racereport::autosaveName(r) == QStringLiteral("carrera-20261203-183012-2"),
+              "guardados: el nombre del autoguardado, cuando empezo y su numero");
+        QTemporaryDir dir, other;
+        const auto write = [](const QString &fn, int minutesAgo) {
+            QFile f(fn);
+            if (!f.open(QIODevice::WriteOnly)) return;
+            f.write("<html></html>");
+            f.setFileTime(QDateTime::currentDateTime().addSecs(-60 * minutesAgo), QFileDevice::FileModificationTime);
+        };
+        const QString oldest = QDir(dir.path()).filePath(QStringLiteral("carrera-1.html"));
+        const QString newest = QDir(dir.path()).filePath(QStringLiteral("carrera-2.html"));
+        const QString manual = QDir(other.path()).filePath(QStringLiteral("mio.html"));
+        write(oldest, 30);
+        write(newest, 1);
+        write(manual, 10);
+        write(QDir(dir.path()).filePath(QStringLiteral("carrera-2.csv")), 0);  // los datos no son un informe
+        const QString gone = QDir(other.path()).filePath(QStringLiteral("borrado.html"));
+        const QStringList got = racereport::savedReports(dir.path(), {manual, gone, oldest}, 10);
+        for (const QString &g : got) std::printf("    %s\n", qUtf8Printable(QFileInfo(g).fileName()));
+        check(got.size() == 3 && QFileInfo(got.value(0)) == QFileInfo(newest) &&
+                  QFileInfo(got.value(1)) == QFileInfo(manual) && QFileInfo(got.value(2)) == QFileInfo(oldest),
+              "guardados: los de la carpeta y los guardados a mano, del mas reciente, sin repetir ni borrados");
+        check(racereport::savedReports(dir.path(), {manual}, 2).size() == 2, "guardados: como mucho los pedidos");
+        check(racereport::savedReports(QDir(dir.path()).filePath(QStringLiteral("no-existe")), {}, 10).isEmpty(),
+              "guardados: sin carpeta ni guardados a mano, ninguno");
     }
 
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
