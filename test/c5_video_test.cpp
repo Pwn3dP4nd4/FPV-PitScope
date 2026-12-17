@@ -276,7 +276,8 @@ void picture() {
 }  // namespace
 
 // Cuanto se aparta el VTX del canal visto, con los niveles de la trama (como el off_mhz del RTL8812BU): el centro de la
-// excursion, a 1,75 profundidades de sincronismo sobre el, respecto al LO (tuneCommand: los MHz enteros del canal menos 2)
+// excursion, a 1,75 profundidades de sincronismo sobre el, respecto al LO (tuneCommand: los MHz enteros del canal
+// menos 2)
 void offset() {
     c5::VideoReader r;
     const std::string f = vfl::frame(1, {{23, 0, 64}}, 3, true, -695, 845);
