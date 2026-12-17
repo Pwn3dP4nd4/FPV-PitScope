@@ -55,17 +55,17 @@ void assets() {
             {"name":"FPV-PitScope-v0.20.0-linux-x64.tar.gz","browser_download_url":"%2","digest":"%4"}]})")
             .arg(base, url, sha, digest).toUtf8();
     };
-    const QString linux = base + QStringLiteral("FPV-PitScope-v0.20.0-linux-x64.tar.gz");
-    const auto good = updates::latestRelease(json(linux, QStringLiteral("sha256:") + sha),
+    const QString linuxPkg = base + QStringLiteral("FPV-PitScope-v0.20.0-linux-x64.tar.gz");
+    const auto good = updates::latestRelease(json(linuxPkg, QStringLiteral("sha256:") + sha),
                                              QStringLiteral("-linux-x64.tar.gz"));
-    check(good && good->asset == QUrl(linux) && good->sha256 == QByteArray::fromHex(sha.toLatin1()),
+    check(good && good->asset == QUrl(linuxPkg) && good->sha256 == QByteArray::fromHex(sha.toLatin1()),
           "paquete: el de este sistema, con su SHA-256");
-    const auto win = updates::latestRelease(json(linux, QString()), QStringLiteral("-windows-x64.zip"));
+    const auto win = updates::latestRelease(json(linuxPkg, QString()), QStringLiteral("-windows-x64.zip"));
     check(win && win->asset.toString().endsWith(QStringLiteral("windows-x64.zip")), "paquete: el de Windows");
-    const auto noHash = updates::latestRelease(json(linux, QString()), QStringLiteral("-linux-x64.tar.gz"));
+    const auto noHash = updates::latestRelease(json(linuxPkg, QString()), QStringLiteral("-linux-x64.tar.gz"));
     check(noHash && noHash->version == QStringLiteral("0.20.0") && noHash->asset.isEmpty(),
           "paquete: sin SHA-256, la version pero sin paquete");
-    const auto badHash = updates::latestRelease(json(linux, QStringLiteral("sha256:1234")),
+    const auto badHash = updates::latestRelease(json(linuxPkg, QStringLiteral("sha256:1234")),
                                                 QStringLiteral("-linux-x64.tar.gz"));
     check(badHash && badHash->asset.isEmpty(), "paquete: SHA-256 mal formado, sin paquete");
     const QString digest = QStringLiteral("sha256:") + sha;
@@ -73,7 +73,7 @@ void assets() {
         json(QStringLiteral("https://example.com/FPV-PitScope-v0.20.0-linux-x64.tar.gz"), digest),
         QStringLiteral("-linux-x64.tar.gz"));
     check(foreign && foreign->asset.isEmpty(), "paquete: de otra web, sin paquete");
-    const QString plain = QString(linux).replace(QStringLiteral("https:"), QStringLiteral("http:"));
+    const QString plain = QString(linuxPkg).replace(QStringLiteral("https:"), QStringLiteral("http:"));
     const auto http = updates::latestRelease(json(plain, digest), QStringLiteral("-linux-x64.tar.gz"));
     check(http && http->asset.isEmpty(), "paquete: sin https, sin paquete");
     const QString mine = updates::assetSuffix();
