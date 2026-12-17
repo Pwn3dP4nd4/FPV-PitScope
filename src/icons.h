@@ -13,7 +13,7 @@ namespace icons {
 // barrer
 enum class Kind {
     Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down,
-    Legend, Hold, Save, Heat, Clear
+    Legend, Hold, Save, Heat, Clear, Folder
 };
 
 QIcon make(Kind k, const QColor &colour);

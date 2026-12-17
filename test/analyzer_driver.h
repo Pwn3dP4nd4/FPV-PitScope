@@ -45,21 +45,26 @@ T *find(const QWidget *w, const char *name) {
     return c;
 }
 
-// Pulsar b, que abre el dialogo de guardar (QFileDialog::getSaveFileName), y guardar con el nombre fn. Sin dialogos
-// nativos (offscreen) es el de Qt y se llena como lo haria el usuario. Sin nombre, se cancela: guardar aceptaria el
-// que propone el dialogo, en la carpeta del usuario
-inline void saveAs(QAbstractButton *b, const QString &fn) {
+// El proximo dialogo de ficheros que se abra (QFileDialog::getSaveFileName / getOpenFileName), con el nombre fn. Sin
+// dialogos nativos (offscreen) es el de Qt y se llena como lo haria el usuario. Sin nombre, se cancela: aceptar
+// tomaria el que propone el dialogo, en la carpeta del usuario
+inline void answerFileDialog(const QString &fn) {
     QTimer::singleShot(0, [fn] {
         if (auto *d = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
             if (fn.isEmpty()) {
-                std::fprintf(stderr, "analyzer_driver: saveAs sin nombre de fichero, se cancela\n");
                 d->reject();
                 return;
             }
             d->selectFile(fn);
-            QMetaObject::invokeMethod(d, "accept");  // el boton Guardar (accept es protegido)
+            QMetaObject::invokeMethod(d, "accept");  // el boton Guardar / Abrir (accept es protegido)
         }
     });
+}
+
+// Pulsar b, que abre el dialogo de guardar, y guardar con el nombre fn (vacio: se cancela)
+inline void saveAs(QAbstractButton *b, const QString &fn) {
+    if (fn.isEmpty()) std::fprintf(stderr, "analyzer_driver: saveAs sin nombre de fichero, se cancela\n");
+    answerFileDialog(fn);
     b->click();
 }
 
@@ -359,6 +364,37 @@ inline bool clearHistory(QWidget &w, bool yes) {
 // Autoguardado al acabar cada carrera (el desplegable de Generar informe): una de sus opciones, por objectName
 // ("autosaveReport", "autosaveCsv")
 inline QAction *autosaveOption(ChannelAnalyzer &w, const char *name) { return find<QAction>(&w, name); }
+// "Report...". Si ya hay un informe de esa carrera, pregunta: answer es la respuesta (QMessageBox::Open, abrirlo;
+// Save, generar otro; Cancel). Al generarlo, en el dialogo de guardar se escribe fn (vacio: se cancela). Devuelve si
+// ha preguntado
+inline bool generateReport(QWidget &w, QMessageBox::StandardButton answer, const QString &fn = QString()) {
+    answerFileDialog(fn);  // si no pregunta, el dialogo de guardar sale ya
+    find<QPushButton>(&w, "historyReport")->click();
+    QApplication::processEvents();
+    QMessageBox *ask = nullptr;
+    for (QMessageBox *m : w.findChildren<QMessageBox *>())
+        if (m->isVisible() && m->button(QMessageBox::Open)) ask = m;
+    if (!ask) return false;
+    answerFileDialog(fn);
+    ask->button(answer)->click();
+    QApplication::processEvents();
+    return true;
+}
+// El boton de los informes guardados (junto a "Report..."): las entradas de su menu al abrirlo, una por informe
+inline QList<QAction *> savedReports(QWidget &w) {
+    QMenu *m = find<QToolButton>(&w, "historyReports")->menu();
+    emit m->aboutToShow();
+    QList<QAction *> l;
+    for (QAction *a : m->actions())
+        if (a->objectName() == QLatin1String("savedReport")) l << a;
+    return l;
+}
+// Del mismo menu, "Other report...": abrir uno cualquiera, el fichero fn (vacio: se cancela)
+inline void openOtherReport(QWidget &w, const QString &fn) {
+    savedReports(w);
+    answerFileDialog(fn);
+    find<QAction>(&w, "otherReport")->trigger();
+}
 // Los ficheros de una carpeta con esta extension ("html", "csv")
 inline QStringList filesIn(const QString &dir, const QString &ext) {
     return QDir(dir).entryList({QStringLiteral("*.") + ext}, QDir::Files);

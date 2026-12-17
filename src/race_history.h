@@ -141,7 +141,14 @@ private:
     QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
     void askClear();  // el boton Limpiar: pregunta antes (se lleva las imagenes y no se puede deshacer)
     void save();
-    void saveReport();  // el boton Informe: escribirlo y abrirlo en el navegador
+    // el boton Informe: escribirlo y abrirlo en el navegador; si la carrera ya tiene el suyo, pregunta si abrirlo
+    void saveReport();
+    void saveNewReport();  // preguntar donde, escribirlo, recordarlo (los guardados) y abrirlo
+    int reportRace() const;  // la carrera del informe: la elegida arriba o, con todas, si solo hay una, esa; 0 si no
+    QString existingReport() const;  // el informe que se guardo solo al acabar reportRace(); vacio si no lo hay
+    void openReport(const QString &fn);  // en el navegador
+    static void rememberReport(const QString &fn);  // uno guardado a mano, para la lista de los guardados
+    void fillReportsMenu();  // la lista de los guardados (histReports_), al abrirla: los que haya en ese momento
 
     QVector<RaceEvent> events_;  // de todas las carreras de esta ventana (Limpiar las quita)
     QVector<RaceRec> races_;
@@ -159,6 +166,7 @@ private:
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
     QPushButton *histReport_ = nullptr;
     QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
+    QToolButton *histReports_ = nullptr;  // carpeta, al lado: abrir los informes ya guardados (solo icono)
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
     QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
             *autoOpen_ = nullptr;

@@ -57,6 +57,8 @@ const QSize kThumb(64, 48);
 constexpr int kShotWidth = 640, kShotQuality = 60;
 // lo mas que se guarda del historial en los ajustes (keepIn), en caracteres: de sobra por debajo de localStorage
 constexpr int kKeepMaxBytes = 3000000;
+// los informes guardados a mano que se recuerdan (ajustes) y los que se listan para abrirlos (con los autoguardados)
+constexpr int kRememberedReports = 10, kListedReports = 12;
 
 QColor catColour(int c) {  // Cat: graves, avisos, cambios, informacion
     const QColor cs[] = {badColour(), warnColour(), kInfoColour, kNeutralColour};
@@ -123,8 +125,16 @@ QHBoxLayout *RaceHistory::buildTop() {
     histAuto_->setPopupMode(QToolButton::InstantPopup);
     histAuto_->setMenu(buildAutosaveMenu());
     top->addWidget(histAuto_, 0, Qt::AlignTop);
+    histReports_ = new QToolButton;  // y los ya guardados, para abrirlos sin ir a buscarlos a la carpeta
+    histReports_->setObjectName(QStringLiteral("historyReports"));
+    histReports_->setAutoRaise(true);
+    histReports_->setPopupMode(QToolButton::InstantPopup);
+    histReports_->setMenu(new QMenu(this));
+    connect(histReports_->menu(), &QMenu::aboutToShow, this, &RaceHistory::fillReportsMenu);
+    top->addWidget(histReports_, 0, Qt::AlignTop);
 #ifdef Q_OS_WASM
     histAuto_->hide();  // en el navegador no hay carpeta donde guardar solo: se descarga a mano (saveReport, save)
+    histReports_->hide();  // ni donde buscar los guardados: estan en las descargas
 #endif
     histWindow_ = new QToolButton;
     histWindow_->setObjectName(QStringLiteral("historyDetach"));
@@ -259,6 +269,9 @@ void RaceHistory::retranslate() {
     const QString autoTip = tr("Automatic saving: the report and/or the data of each race, when it ends.");
     histAuto_->setText(autoTip);  // lo que lee un lector de pantalla
     histAuto_->setToolTip(autoTip);
+    const QString openTip = tr("Open a report already saved: automatically when each race ended, or by hand.");
+    histReports_->setText(openTip);
+    histReports_->setToolTip(openTip);
     histClear_->setText(tr("Clear history"));
     histClear_->setToolTip(tr("Removes the events and pictures of the races already finished, and the events so far "
                               "of the one running (it carries on)."));
@@ -527,6 +540,7 @@ void RaceHistory::setInWindow(bool on) {
     const QColor ink = palette().color(QPalette::ButtonText);
     histWindow_->setIcon(icons::make(on ? icons::Kind::PopIn : icons::Kind::PopOut, ink));
     if (histAuto_) histAuto_->setIcon(icons::make(icons::Kind::Gear, ink));
+    if (histReports_) histReports_->setIcon(icons::make(icons::Kind::Folder, ink));
     histWindow_->setText(what);  // lo que lee un lector de pantalla
     histWindow_->setToolTip(on ? what : what + QStringLiteral(": ") +
                                             tr("The history in a window of its own: more room for the pictures."));
@@ -557,11 +571,81 @@ void RaceHistory::saveReport() {
     webSave(racereport::html(races_, events_, episodes_, histRace()).toUtf8(), savedName("html"), "text/html");
     return;
 #endif
+    const QString existing = existingReport();
+    if (existing.isEmpty()) {
+        saveNewReport();
+        return;
+    }
+    // la carrera ya tiene el suyo (guardado solo al acabar): lo normal es querer verlo, no guardar otro igual
+    auto *ask = new QMessageBox(QMessageBox::Question, tr("Race report"),
+                                tr("Race %1 already has a report.").arg(reportRace()),
+                                QMessageBox::Open | QMessageBox::Save | QMessageBox::Cancel, this);
+    ask->setInformativeText(tr("It was saved automatically when the race ended: %1")
+                                .arg(QDir::toNativeSeparators(existing)));
+    ask->button(QMessageBox::Open)->setText(tr("Open it"));
+    ask->button(QMessageBox::Save)->setText(tr("Generate a new one..."));
+    ask->setDefaultButton(QMessageBox::Open);
+    ask->setAttribute(Qt::WA_DeleteOnClose);
+    connect(ask, &QMessageBox::finished, this, [this, ask, existing] {
+        const QAbstractButton *b = ask->clickedButton();
+        if (b == ask->button(QMessageBox::Open)) openReport(existing);
+        else if (b == ask->button(QMessageBox::Save)) saveNewReport();
+    });
+    ask->open();
+}
+
+void RaceHistory::saveNewReport() {
     const QString def = QDir::home().filePath(savedName("html"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
     if (fn.isEmpty() || !writeReport(fn, histRace())) return;
     histHint_->setText(tr("Report saved to %1.").arg(QDir::toNativeSeparators(fn)));
-    QDesktopServices::openUrl(QUrl::fromLocalFile(fn));
+    rememberReport(fn);
+    openReport(fn);
+}
+
+int RaceHistory::reportRace() const {
+    if (histRace() > 0) return histRace();
+    return races_.size() == 1 ? races_[0].no : 0;  // todas, si solo hay una, es esa
+}
+
+QString RaceHistory::existingReport() const {
+    const RaceRec *r = raceRec(reportRace());
+    if (!r || !r->end.isValid()) return QString();  // la que va en marcha aun no se ha guardado
+    const QString fn = QDir(autosaveDir()).filePath(racereport::autosaveName(*r) + QStringLiteral(".html"));
+    return QFileInfo::exists(fn) ? fn : QString();
+}
+
+void RaceHistory::openReport(const QString &fn) { QDesktopServices::openUrl(QUrl::fromLocalFile(fn)); }
+
+void RaceHistory::rememberReport(const QString &fn) {
+    QStringList l = appSettings().value("history/savedReports").toStringList();
+    l.removeAll(fn);
+    l.prepend(fn);
+    appSettings().setValue("history/savedReports", l.mid(0, kRememberedReports));
+}
+
+void RaceHistory::fillReportsMenu() {
+    QMenu *m = histReports_->menu();
+    m->clear();
+    const QStringList saved = racereport::savedReports(
+        autosaveDir(), appSettings().value("history/savedReports").toStringList(), kListedReports);
+    for (const QString &fn : saved) {
+        const QFileInfo f(fn);
+        QAction *a = m->addAction(QStringLiteral("%1   %2").arg(
+            QLocale().toString(f.lastModified(), QLocale::ShortFormat), f.fileName()));
+        a->setObjectName(QStringLiteral("savedReport"));
+        a->setToolTip(QDir::toNativeSeparators(fn));
+        connect(a, &QAction::triggered, this, [this, fn] { openReport(fn); });
+    }
+    if (saved.isEmpty()) m->addAction(tr("No reports saved yet"))->setEnabled(false);
+    m->setToolTipsVisible(true);  // donde esta cada uno
+    m->addSeparator();
+    QAction *other = m->addAction(tr("Other report..."), this, [this] {
+        const QString fn = QFileDialog::getOpenFileName(this, tr("Open race report"), autosaveDir(),
+                                                        tr("Web page (*.html)"));
+        if (!fn.isEmpty()) openReport(fn);
+    });
+    other->setObjectName(QStringLiteral("otherReport"));
 }
 
 QMenu *RaceHistory::buildAutosaveMenu() {
@@ -617,10 +701,7 @@ void RaceHistory::raceEnded() {
         histHint_->setText(tr("Could not create the folder %1.").arg(QDir::toNativeSeparators(dir)));
         return;
     }
-    // "carrera-20261203-183012-1": cuando empezo y su numero (dos en el mismo segundo, al cambiar los fijados)
-    const QString base = QDir(dir).filePath(QStringLiteral("carrera-%1-%2")
-                                                .arg(r.start.toString(QStringLiteral("yyyyMMdd-HHmmss")))
-                                                .arg(r.no));
+    const QString base = QDir(dir).filePath(racereport::autosaveName(r));
     QStringList saved;
     const QString name = QFileInfo(base).fileName();
     bool ok = true;  // si algo falla, se queda el aviso de que fallo (writeReport / writeExport)
