@@ -2,12 +2,12 @@
 // escanea y se queda viendo el piloto de demo, como al abrir la app con --demo.
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
-//                    [--no-adapter] [--c5-only] [--mosaic N] [--vtx MHZ]
+//                    [--no-adapter] [--c5-only] [--mosaic N] [--vtx MHZ] [--update VERSION]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
 // --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
 // ESP32-C5 (como la version web: solo el analizador de 5,8 GHz); --mosaic N: Ver > Mosaico con N radios de demo (la
 // primera hace de RTL8812BU y las demas de placas ESP32-C5, cada una viendo un canal); --vtx: el VTX esta en MHZ y
-// se ve el 5769 (a los ~7 s, con 3 MHz o mas, sale el aviso de sintonia).
+// se ve el 5769 (a los ~7 s, con 3 MHz o mas, sale el aviso de sintonia); --update: hay una version nueva.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
@@ -42,6 +42,7 @@ int main(int argc, char **argv) {
     int mosaic = 1;
     QSize size(1280, 760);
     double vtx = 0;
+    QString update;
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
@@ -55,6 +56,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--c5-only")) c5Only = true;
         else if (a == QLatin1String("--mosaic")) mosaic = qBound(1, next.toInt(), 5);
         else if (a == QLatin1String("--vtx")) vtx = next.toDouble();
+        else if (a == QLatin1String("--update")) update = next;
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);
         else if (a == QLatin1String("--size"))
             size = QSize(next.section(QLatin1Char('x'), 0, 0).toInt(), next.section(QLatin1Char('x'), 1, 1).toInt());
@@ -94,6 +96,7 @@ int main(int argc, char **argv) {
             drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();
         });
         if (why) drive::find<QToolButton>(&w, "whyToggle")->click();
+        if (!update.isEmpty()) w.offerUpdate(update);
         if (measure) QTimer::singleShot(1500, &w, [&] {  // ya conectado
             if (section == QLatin1String("channels")) drive::start(*w.findChild<ChannelAnalyzer *>());
             else drive::start(*w.findChild<ElrsAnalyzer *>());

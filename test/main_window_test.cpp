@@ -1014,6 +1014,49 @@ void racing() {
     check(said == QList<bool>{true, false}, "carrera: la ventana avisa al empezar y al acabar");
 }
 
+// Version nueva (src/update_check.h la busca en GitHub): un aviso de lado a lado, como en la web, con Descargar (la
+// pagina de la release) y Mas tarde (hasta que haya otra). En carrera y en pantalla completa no se ve
+void updateBanner() {
+    UrlCatcher urls;
+    QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+    FakeBackend b;
+    MainWindow w(&b);
+    w.startup(false, 0, false);
+    b.connectAdapter();
+    w.show();
+    auto *banner = drive::find<QWidget>(&w, "updateBanner");
+    auto *text = drive::find<QLabel>(&w, "updateText");
+    check(!banner->isVisible(), "version nueva: sin ella, sin aviso");
+    w.offerUpdate(QStringLiteral("0.20.0"));
+    QCoreApplication::processEvents();
+    check(banner->isVisible() && banner->width() == w.width() && text->text().contains(QStringLiteral("0.20.0")),
+          "version nueva: aviso de lado a lado con la version");
+    drive::find<QPushButton>(&w, "updateLater")->click();
+    check(!banner->isVisible(), "version nueva: Mas tarde lo quita");
+    w.offerUpdate(QStringLiteral("0.20.1"));
+    check(banner->isVisible() && text->text().contains(QStringLiteral("0.20.1")), "version nueva: otra, otra vez");
+
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::setPinned(*channels, {QStringLiteral("R1")});
+    drive::start(*channels);
+    drive::setRace(*channels, true);
+    check(!banner->isVisible(), "version nueva: en carrera no se ve");
+    drive::setRace(*channels, false);
+    check(banner->isVisible(), "version nueva: al acabar la carrera, otra vez");
+    drive::stop(*channels);
+    w.toggleFullScreen();
+    check(!banner->isVisible(), "version nueva: en pantalla completa no se ve");
+    w.toggleFullScreen();
+    check(banner->isVisible(), "version nueva: al salir de pantalla completa, otra vez");
+
+    drive::find<QPushButton>(&w, "updateDownload")->click();
+    const QUrl release(QStringLiteral("https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest"));
+    check(urls.opened == QList<QUrl>{release},
+          "version nueva: Descargar abre la pagina de la release");
+    check(!banner->isVisible(), "version nueva: tras Descargar, sin aviso");
+    QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -1406,6 +1449,7 @@ int main(int argc, char **argv) {
     tuningHint();
     boardPlugged();
     racing();
+    updateBanner();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

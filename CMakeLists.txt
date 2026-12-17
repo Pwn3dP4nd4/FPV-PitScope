@@ -194,7 +194,7 @@ set(KP_GUI_SRC
   src/race_report.cpp src/race_report.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
-  src/tuning_hint.cpp src/tuning_hint.h
+  src/tuning_hint.cpp src/tuning_hint.h src/update_banner.cpp src/update_banner.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
@@ -224,7 +224,7 @@ if(EMSCRIPTEN)
   qt_add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
 else()
   add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC}
-                 src/instance_link.cpp src/instance_link.h)
+                 src/instance_link.cpp src/instance_link.h src/update_check.cpp src/update_check.h)
   target_link_libraries(FPV-PitScope PRIVATE Qt6::Network)
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})

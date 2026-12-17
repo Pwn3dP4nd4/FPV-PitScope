@@ -13,6 +13,7 @@
 #include "receiver_picker.h"
 #include "status_text.h"
 #include "theme.h"
+#include "update_banner.h"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -136,6 +137,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     v->addWidget(buildAlert());
+    v->addWidget(update_ = new UpdateBanner);
     auto *h = navRow_ = new QHBoxLayout;
     v->addLayout(h, 1);
     nav_ = new NavBar;
@@ -215,6 +217,7 @@ void MainWindow::buildPages() {
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
     connect(analyzer_, &ChannelAnalyzer::racingChanged, this, &MainWindow::racingChanged);
+    connect(analyzer_, &ChannelAnalyzer::racingChanged, update_, &UpdateBanner::setRacing);
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
@@ -1965,8 +1968,11 @@ void MainWindow::toggleFullScreen() {
     if (fs) showFullScreen();
     else showNormal();
     updateAlert();
+    update_->setFullScreen(fs);
     updateTuningHint();
 }
+
+void MainWindow::offerUpdate(const QString &version) { update_->offer(version); }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
     if (videoFullScreen_) toggleFullScreen();

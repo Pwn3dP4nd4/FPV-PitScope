@@ -2826,6 +2826,21 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
 </context>
 <context>
+    <name>UpdateBanner</name>
+    <message>
+        <source>A new version of %1 is available: %2.</source>
+        <translation>Hay una versión nueva de %1: %2.</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descargar</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Más tarde</translation>
+    </message>
+</context>
+<context>
     <name>VideoWidget</name>
     <message>
         <source>NO SIGNAL</source>

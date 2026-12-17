@@ -38,6 +38,7 @@ class VideoWidget;
 class VideoRecorder;
 class ReceiverPicker;
 class VideoMosaic;
+class UpdateBanner;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -63,6 +64,8 @@ public:
     // abrir, si no esta ya conectada o conectandose
     void boardPlugged();
     void toggleFullScreen();
+    // hay una version nueva (updates::Checker, en main.cpp; la web avisa por su cuenta): un aviso arriba
+    void offerUpdate(const QString &version);
 
 signals:
     void requestOpen();
@@ -211,6 +214,7 @@ private:
     QList<VideoWidget *> views() const;  // video_ y las del mosaico
     void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
+    UpdateBanner *update_;  // version nueva, debajo
     QLabel *alertText_;
     QPushButton *alertBtn_;
     NavBar *nav_;

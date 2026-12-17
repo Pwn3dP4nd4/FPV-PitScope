@@ -2,6 +2,7 @@
 #include "instance_lock.h"
 #ifndef Q_OS_WASM
 #include "instance_link.h"  // en la web no hay otra copia que avisar (cada pestana es la suya)
+#include "update_check.h"  // la web avisa de las versiones nuevas por su cuenta (web/index.html)
 #endif
 #include "main_window.h"
 #include "stub_backend.h"
@@ -289,6 +290,9 @@ int main(int argc, char **argv) {
         if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         w.bringToFront();
     });
+    updates::Checker updateChecker(QStringLiteral(KP_VERSION));
+    QObject::connect(&updateChecker, &updates::Checker::available, &w, &MainWindow::offerUpdate);
+    updateChecker.start();
 #endif
 #ifdef Q_OS_WASM
     // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
