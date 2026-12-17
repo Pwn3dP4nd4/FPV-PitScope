@@ -8,7 +8,8 @@
 // caducado y la nueva se lo queda.
 class InstanceLock {
 public:
-    explicit InstanceLock(const QString &path);
+    // waitMs: cuanto esperar si la tiene otra (la copia que se acaba de actualizar espera a que se cierre la vieja)
+    explicit InstanceLock(const QString &path, int waitMs = 0);
     bool acquired() const { return acquired_; }
     qint64 ownerPid() const;  // la copia que lo tiene (0: no se sabe)
 

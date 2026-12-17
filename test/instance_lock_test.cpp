@@ -32,6 +32,12 @@ int main(int argc, char **argv) {
         if (!held.acquired()) return 2;
         for (;;) QThread::sleep(1);
     }
+    // "briefly RUTA": la copia vieja tras pulsar Actualizar, que aun tarda un poco en cerrarse
+    if (argc == 3 && std::string(argv[1]) == "briefly") {
+        InstanceLock held(QString::fromLocal8Bit(argv[2]));
+        QThread::msleep(800);
+        return held.acquired() ? 0 : 2;
+    }
     // "ask NOMBRE PERMISO": otra copia que le pide a la primera que se muestre (sale con 0 si la primera lo leyo)
     if (argc == 4 && std::string(argv[1]) == "ask")
         return InstanceLink::askToShow(QString::fromLocal8Bit(argv[2]), QString::fromLocal8Bit(argv[3])) ? 0 : 1;
@@ -65,6 +71,20 @@ int main(int argc, char **argv) {
     check(QFile::exists(crashed), "muerta de golpe: su cerrojo se queda en el disco");
     InstanceLock afterCrash(crashed);
     check(afterCrash.acquired(), "pero esta caducado: la app se abre");
+
+    // tras actualizarse, la copia nueva espera a que la vieja suelte el cerrojo (src/main.cpp, --after-update)
+    const QString updating = dir.filePath(QStringLiteral("updating.lock"));
+    QProcess old;
+    old.start(QCoreApplication::applicationFilePath(), {QStringLiteral("briefly"), updating});
+    t.restart();
+    while (!QFile::exists(updating) && t.elapsed() < 5000) QThread::msleep(20);
+    {
+        InstanceLock now(updating);
+        check(!now.acquired(), "actualizar: con la vieja aun abierta, sin esperar, no");
+    }
+    InstanceLock waiting(updating, 10000);
+    check(waiting.acquired(), "actualizar: esperando, en cuanto se cierra la vieja, si");
+    old.waitForFinished();
 
     // la primera escucha; otra le pide que se muestre, con su permiso de activacion (Wayland: XDG_ACTIVATION_TOKEN)
     const QString name = QStringLiteral("instance_lock_test-%1").arg(QCoreApplication::applicationPid());
