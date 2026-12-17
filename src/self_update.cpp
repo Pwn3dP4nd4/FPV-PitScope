@@ -37,12 +37,13 @@ bool writable(const QString &dir) {
     return true;
 }
 
-// la carpeta con el ejecutable: la raiz (el zip de Windows) o su unica subcarpeta (el tar.gz de Linux)
+// La carpeta con el ejecutable: la raiz (el zip de Windows) o su unica subcarpeta (el tar.gz de Linux). Un fichero,
+// no QFile::exists: en Linux la carpeta del tar.gz se llama igual que el ejecutable (FPV-PitScope/FPV-PitScope)
 QString packageRoot(const QString &dir, const QString &exeName) {
-    if (QFile::exists(dir + QLatin1Char('/') + exeName)) return dir;
+    const auto hasExe = [&exeName](const QString &d) { return QFileInfo(d + QLatin1Char('/') + exeName).isFile(); };
+    if (hasExe(dir)) return dir;
     const QStringList subs = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    if (subs.size() == 1 && QFile::exists(dir + QLatin1Char('/') + subs[0] + QLatin1Char('/') + exeName))
-        return dir + QLatin1Char('/') + subs[0];
+    if (subs.size() == 1 && hasExe(dir + QLatin1Char('/') + subs[0])) return dir + QLatin1Char('/') + subs[0];
     return {};
 }
 

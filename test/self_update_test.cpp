@@ -135,6 +135,23 @@ void fetching() {
     check(files(app.path()) == files(server.path() + QStringLiteral("/FPV-PitScope")),
           "al abrir la nueva: igual que el paquete, sin restos de la descarga");
 }
+
+// El tar.gz de Linux trae la carpeta FPV-PitScope/ con el ejecutable FPV-PitScope dentro: carpeta y ejecutable con el
+// mismo nombre. Aqui, con ese mismo nombre en todos los sistemas (en Windows, una carpeta FPV-PitScope.exe)
+void sameNameFolder() {
+    QTemporaryDir app, server;
+    makeRelease(app.path(), "1");
+    makeRelease(server.path() + QLatin1Char('/') + kExe, "2");
+    const QString pkg = server.path() + QStringLiteral("/pkg.tar.gz");
+    QProcess::execute(updates::tarProgram(), {QStringLiteral("-czf"), pkg, QStringLiteral("-C"), server.path(), kExe});
+    updates::Updater u(app.path(), kExe);
+    QSignalSpy ready(&u, &updates::Updater::ready);
+    u.fetch({QStringLiteral("0.20.0"), QUrl::fromLocalFile(pkg),
+             QCryptographicHash::hash(read(pkg), QCryptographicHash::Sha256)});
+    ready.wait(10000);
+    check(ready.size() == 1 && u.installReady() && read(app.filePath(kExe)) == "exe 2",
+          "carpeta con el nombre del ejecutable (tar.gz de Linux): instalada");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -142,6 +159,7 @@ int main(int argc, char **argv) {
     where();
     installing();
     fetching();
+    sameNameFolder();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }
