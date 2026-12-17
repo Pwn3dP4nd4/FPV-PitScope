@@ -13,6 +13,7 @@
 #include "receiver_picker.h"
 #include "status_text.h"
 #include "theme.h"
+#include "update_banner.h"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -136,6 +137,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     v->addWidget(buildAlert());
+    v->addWidget(update_ = new UpdateBanner);
     auto *h = navRow_ = new QHBoxLayout;
     v->addLayout(h, 1);
     nav_ = new NavBar;
@@ -215,6 +217,8 @@ void MainWindow::buildPages() {
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
     connect(analyzer_, &ChannelAnalyzer::racingChanged, this, &MainWindow::racingChanged);
+    connect(analyzer_, &ChannelAnalyzer::racingChanged, update_, &UpdateBanner::setRacing);
+    connect(update_, &UpdateBanner::updateRequested, this, &MainWindow::updateRequested);
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
@@ -983,6 +987,15 @@ void MainWindow::buildOptionsMenu() {
         onStatus(lastStatus_);   // y dejar de tratar como digital el canal que se esta viendo
         if (on) statusBar()->showMessage(tr("Experimental mode: other digital signals (DJI...) are listed too"), 8000);
     });
+    optMenu_->addSeparator();
+    checkUpdatesAct_ = optMenu_->addAction(QString());
+    checkUpdatesAct_->setObjectName(QStringLiteral("checkUpdates"));
+    checkUpdatesAct_->setCheckable(true);
+    checkUpdatesAct_->setChecked(appSettings().value("checkUpdates", true).toBool());
+    connect(checkUpdatesAct_, &QAction::toggled, this, [this](bool on) {
+        appSettings().setValue("checkUpdates", on);
+        emit checkUpdatesChanged(on);
+    });
 }
 
 // Idioma: los nombres de cada idioma van siempre en ese idioma
@@ -1040,7 +1053,7 @@ void MainWindow::hideRtlOnly() {
 // cerrando la pestana. Un menu sin nada que mostrar, tampoco
 void MainWindow::hidePlatformOnly() {
 #ifdef Q_OS_WASM
-    for (QAction *a : {logDirAct_, quitAct_}) a->setVisible(false);
+    for (QAction *a : {logDirAct_, quitAct_, checkUpdatesAct_}) a->setVisible(false);  // la web se actualiza sola
 #endif
     const auto shown = fileMenu_->actions();
     const bool any =
@@ -1176,6 +1189,8 @@ void MainWindow::retranslate() {
     autoConnectAct_->setText(tr("&Connect the adapter on startup"));
     devModeAct_->setText(tr("&Developer mode"));
     devModeAct_->setToolTip(tr("Shows sample rate, gain, IQ recording and the receiver's technical data"));
+    checkUpdatesAct_->setText(tr("Check for new &versions"));
+    checkUpdatesAct_->setToolTip(tr("Ask GitHub every hour whether there is a new version, and offer to install it"));
     expModeAct_->setText(tr("E&xperimental mode"));
     expModeAct_->setToolTip(tr("Features still being tested: the scan also lists the other digital signals (DJI, "
                                "HDZero narrow...), so you can see which channels are taken and record their signal "
@@ -1965,8 +1980,15 @@ void MainWindow::toggleFullScreen() {
     if (fs) showFullScreen();
     else showNormal();
     updateAlert();
+    update_->setFullScreen(fs);
     updateTuningHint();
 }
+
+void MainWindow::offerUpdate(const QString &version, const QString &notes, bool installable) {
+    update_->offer(version, notes, installable);
+}
+
+bool MainWindow::checkUpdates() const { return checkUpdatesAct_->isChecked(); }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
     if (videoFullScreen_) toggleFullScreen();

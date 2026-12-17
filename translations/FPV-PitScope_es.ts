@@ -1589,6 +1589,14 @@ Toca para controlarla</translation>
         <translation>Muestra el muestreo, la ganancia, la grabación IQ y los datos técnicos del receptor</translation>
     </message>
     <message>
+        <source>Check for new &amp;versions</source>
+        <translation>Buscar &amp;versiones nuevas</translation>
+    </message>
+    <message>
+        <source>Ask GitHub every hour whether there is a new version, and offer to install it</source>
+        <translation>Pregunta a GitHub cada hora si hay una versión nueva y ofrece instalarla</translation>
+    </message>
+    <message>
         <source>When Video is first opened</source>
         <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
@@ -2823,6 +2831,33 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Scanning (simulated)...</source>
         <translation>Escaneando (simulado)...</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateBanner</name>
+    <message>
+        <source>What&apos;s new in %1 %2</source>
+        <translation>Novedades de %1 %2</translation>
+    </message>
+    <message>
+        <source>A new version of %1 is available: %2.</source>
+        <translation>Hay una versión nueva de %1: %2.</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>Novedades</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descargar</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Más tarde</translation>
     </message>
 </context>
 <context>

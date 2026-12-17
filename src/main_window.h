@@ -38,6 +38,7 @@ class VideoWidget;
 class VideoRecorder;
 class ReceiverPicker;
 class VideoMosaic;
+class UpdateBanner;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -63,6 +64,12 @@ public:
     // abrir, si no esta ya conectada o conectandose
     void boardPlugged();
     void toggleFullScreen();
+    // Hay una version nueva (updates::Checker y updates::Updater, en main.cpp; la web avisa por su cuenta): un aviso
+    // arriba con sus novedades (Markdown). installable: ya descargada, Actualizar la pide (updateRequested); si no,
+    // Descargar abre la pagina de la release
+    void offerUpdate(const QString &version, const QString &notes, bool installable);
+    // Opciones > Buscar versiones nuevas (se guarda; marcada por defecto)
+    bool checkUpdates() const;
 
 signals:
     void requestOpen();
@@ -75,6 +82,8 @@ signals:
     void requestWatchRate(int rateSel);
     void requestGain(double db);
     void requestRecord(double seconds, const QString &prefix);
+    void updateRequested();             // Actualizar: main.cpp cierra la app, la instala y la vuelve a abrir
+    void checkUpdatesChanged(bool on);  // Opciones > Buscar versiones nuevas
     void racingChanged(bool racing);  // la del analizador (ChannelAnalyzer::racingChanged): la web la pasa a la pagina
 
 protected:
@@ -211,6 +220,7 @@ private:
     QList<VideoWidget *> views() const;  // video_ y las del mosaico
     void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
+    UpdateBanner *update_;  // version nueva, debajo
     QLabel *alertText_;
     QPushButton *alertBtn_;
     NavBar *nav_;
@@ -260,6 +270,7 @@ private:
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
+    QAction *checkUpdatesAct_ = nullptr;  // buscar versiones nuevas (se guarda; solo en el escritorio)
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;

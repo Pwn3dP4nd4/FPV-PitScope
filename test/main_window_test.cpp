@@ -19,6 +19,7 @@
 #include <QStandardItemModel>
 #include <QScroller>
 #include <QTest>
+#include <QTextBrowser>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -1014,6 +1015,90 @@ void racing() {
     check(said == QList<bool>{true, false}, "carrera: la ventana avisa al empezar y al acabar");
 }
 
+// el dialogo de novedades abierto (no modal: es una ventana aparte), o nada
+QWidget *notesDialog() {
+    for (QWidget *t : QApplication::topLevelWidgets())
+        if (t->objectName() == QLatin1String("updateNotesDialog") && t->isVisible()) return t;
+    return nullptr;
+}
+
+// Version nueva (src/update_check.h la busca en GitHub): un aviso de lado a lado, como en la web, con Novedades (el
+// texto de la release), Descargar (la pagina de la release) y Mas tarde (hasta que haya otra). En carrera y en
+// pantalla completa no se ve
+void updateBanner() {
+    UrlCatcher urls;
+    QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+    FakeBackend b;
+    MainWindow w(&b);
+    w.startup(false, 0, false);
+    b.connectAdapter();
+    w.show();
+    auto *banner = drive::find<QWidget>(&w, "updateBanner");
+    auto *text = drive::find<QLabel>(&w, "updateText");
+    auto *now = drive::find<QPushButton>(&w, "updateNow");
+    check(!banner->isVisible(), "version nueva: sin ella, sin aviso");
+    w.offerUpdate(QStringLiteral("0.20.0"), QStringLiteral("## Changes\n- Max hold button"), false);
+    QCoreApplication::processEvents();
+    check(banner->isVisible() && banner->width() == w.width() && text->text().contains(QStringLiteral("0.20.0")),
+          "version nueva: aviso de lado a lado con la version");
+    drive::find<QPushButton>(&w, "updateNotes")->click();
+    QWidget *notes = notesDialog();
+    auto *browser = notes ? notes->findChild<QTextBrowser *>() : nullptr;
+    check(browser && browser->toPlainText().contains(QStringLiteral("Max hold button")) &&
+              !browser->toPlainText().contains(QStringLiteral("##")),
+          "version nueva: Novedades las ensena (el Markdown, ya formateado)");
+    if (notes) notes->close();
+    drive::find<QPushButton>(&w, "updateLater")->click();
+    check(!banner->isVisible(), "version nueva: Mas tarde lo quita");
+    w.offerUpdate(QStringLiteral("0.20.1"), QString(), false);
+    check(banner->isVisible() && text->text().contains(QStringLiteral("0.20.1")), "version nueva: otra, otra vez");
+    check(!drive::find<QPushButton>(&w, "updateNotes")->isVisible(), "version nueva: sin novedades, sin su boton");
+
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::setPinned(*channels, {QStringLiteral("R1")});
+    drive::start(*channels);
+    drive::setRace(*channels, true);
+    check(!banner->isVisible(), "version nueva: en carrera no se ve");
+    drive::setRace(*channels, false);
+    check(banner->isVisible(), "version nueva: al acabar la carrera, otra vez");
+    drive::stop(*channels);
+    w.toggleFullScreen();
+    check(!banner->isVisible(), "version nueva: en pantalla completa no se ve");
+    w.toggleFullScreen();
+    check(banner->isVisible(), "version nueva: al salir de pantalla completa, otra vez");
+
+    // sin poder instalarse sola (compilacion de desarrollo, instalada en el sistema): Descargar
+    int asked = 0;
+    QObject::connect(&w, &MainWindow::updateRequested, [&asked] { asked++; });
+    now->click();
+    const QUrl release(QStringLiteral("https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest"));
+    check(urls.opened == QList<QUrl>{release} && asked == 0, "version nueva: Descargar abre la pagina de la release");
+    check(!banner->isVisible(), "version nueva: tras Descargar, sin aviso");
+    // ya descargada y lista (src/self_update.h): Actualizar la pone y vuelve a abrir la app
+    w.offerUpdate(QStringLiteral("0.20.2"), QString(), true);
+    check(banner->isVisible() && now->text() != QLatin1String("Download"), "version lista: el boton es Actualizar");
+    now->click();
+    check(asked == 1 && urls.opened.size() == 1, "version lista: Actualizar la pide (sin abrir el navegador)");
+    QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
+// Opciones > Buscar versiones nuevas: marcada por defecto, se guarda y lo avisa (main.cpp para o sigue)
+void checkUpdatesOption() {
+    FakeBackend b;
+    MainWindow w(&b);
+    auto *act = w.findChild<QAction *>(QStringLiteral("checkUpdates"));
+    check(act && act->isCheckable() && act->isChecked() && w.checkUpdates() && !act->text().isEmpty(),
+          "buscar versiones: en Opciones, marcada por defecto");
+    QList<bool> said;
+    QObject::connect(&w, &MainWindow::checkUpdatesChanged, [&said](bool on) { said << on; });
+    if (act) act->trigger();
+    check(said == QList<bool>{false} && !w.checkUpdates() && !appSettings().value("checkUpdates", true).toBool(),
+          "buscar versiones: desmarcada, lo avisa y se guarda");
+    MainWindow again(&b);
+    check(!again.checkUpdates(), "buscar versiones: al volver a abrir, sigue desmarcada");
+    if (act) act->trigger();
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -1406,6 +1491,8 @@ int main(int argc, char **argv) {
     tuningHint();
     boardPlugged();
     racing();
+    updateBanner();
+    checkUpdatesOption();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }
