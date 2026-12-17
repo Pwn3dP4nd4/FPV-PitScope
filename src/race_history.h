@@ -166,7 +166,7 @@ private:
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
     QPushButton *histReport_ = nullptr;
     QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
-    QToolButton *histReports_ = nullptr;  // carpeta, al lado: abrir los informes ya guardados (solo icono)
+    QToolButton *histReports_ = nullptr;  // carpeta, antes del engranaje: abrir los informes ya guardados
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
     QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
             *autoOpen_ = nullptr;

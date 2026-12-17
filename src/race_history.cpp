@@ -119,19 +119,19 @@ QHBoxLayout *RaceHistory::buildTop() {
     histReport_->setObjectName(QStringLiteral("historyReport"));
     connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
     top->addWidget(histReport_, 0, Qt::AlignTop);
-    histAuto_ = new QToolButton;  // al lado: es lo mismo, pero solo al acabar cada carrera
-    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
-    histAuto_->setAutoRaise(true);
-    histAuto_->setPopupMode(QToolButton::InstantPopup);
-    histAuto_->setMenu(buildAutosaveMenu());
-    top->addWidget(histAuto_, 0, Qt::AlignTop);
-    histReports_ = new QToolButton;  // y los ya guardados, para abrirlos sin ir a buscarlos a la carpeta
+    histReports_ = new QToolButton;  // al lado: los ya guardados, para abrirlos sin ir a buscarlos a la carpeta
     histReports_->setObjectName(QStringLiteral("historyReports"));
     histReports_->setAutoRaise(true);
     histReports_->setPopupMode(QToolButton::InstantPopup);
     histReports_->setMenu(new QMenu(this));
     connect(histReports_->menu(), &QMenu::aboutToShow, this, &RaceHistory::fillReportsMenu);
     top->addWidget(histReports_, 0, Qt::AlignTop);
+    histAuto_ = new QToolButton;  // y el autoguardado: es lo mismo, pero solo al acabar cada carrera
+    histAuto_->setObjectName(QStringLiteral("historyAutosave"));
+    histAuto_->setAutoRaise(true);
+    histAuto_->setPopupMode(QToolButton::InstantPopup);
+    histAuto_->setMenu(buildAutosaveMenu());
+    top->addWidget(histAuto_, 0, Qt::AlignTop);
 #ifdef Q_OS_WASM
     histAuto_->hide();  // en el navegador no hay carpeta donde guardar solo: se descarga a mano (saveReport, save)
     histReports_->hide();  // ni donde buscar los guardados: estan en las descargas
