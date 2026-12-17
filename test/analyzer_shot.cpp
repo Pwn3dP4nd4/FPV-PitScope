@@ -1,5 +1,5 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
-//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
+//   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--reports-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
 //   [--hold]
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
@@ -14,7 +14,8 @@
 // Historial en su ventana aparte; su captura, SALIDA-history.png. --autosave-menu: el menu del engranaje del Historial
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve
 // los AP del backend de demo (132 a 40 MHz y 165). --race-menu: el desplegable del boton de la carrera, abierto; su
-// captura, SALIDA-race-menu.png.
+// captura, SALIDA-race-menu.png. --reports-menu: el menu de los informes guardados del Historial, abierto; su captura,
+// SALIDA-reports.png.
 #include <QApplication>
 #include <QMenu>
 #include <QDir>
@@ -34,7 +35,8 @@ int main(int argc, char **argv) {
     QStringList pos, pins, mine, excl;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
     bool legend = false, waterfallLegend = false;
-    bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false;
+    bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false,
+         reportsMenu = false;
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
@@ -57,6 +59,7 @@ int main(int argc, char **argv) {
         } else if (a == QLatin1String("--history")) history = true;
         else if (a == QLatin1String("--history-window")) historyWindow = true;
         else if (a == QLatin1String("--autosave-menu")) autosaveMenu = true;
+        else if (a == QLatin1String("--reports-menu")) reportsMenu = true;
         else if (a == QLatin1String("--race-menu")) raceMenu = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
@@ -136,6 +139,15 @@ int main(int argc, char **argv) {
             m->popup(gear->mapToGlobal(QPoint(0, gear->height())));
             QString a = out;
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-autosave.png")));
+            m->hide();
+        }
+        if (reportsMenu) {
+            drive::showHistory(w);
+            auto *b = drive::find<QToolButton>(&w, "historyReports");
+            QMenu *m = b->menu();
+            m->popup(b->mapToGlobal(QPoint(0, b->height())));  // aboutToShow: la lista, en ese momento
+            QString a = out;
+            m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-reports.png")));
             m->hide();
         }
         if (raceMenu) {
