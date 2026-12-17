@@ -1,5 +1,6 @@
 #include "update_check.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -13,13 +14,41 @@
 
 namespace updates {
 
-std::optional<QString> latestVersion(const QByteArray &json) {
-    const QString tag = QJsonDocument::fromJson(json).object().value(QStringLiteral("tag_name")).toString();
+namespace {
+// el paquete que acaba en suffix, si viene de las releases de este repo (https) y con su SHA-256
+void readAsset(const QJsonArray &assets, const QString &suffix, Release &r) {
+    const QString from = QString::fromLatin1(kRepoUrl) + QStringLiteral("/releases/download/");
+    static const QRegularExpression digest(QStringLiteral("^sha256:([0-9a-f]{64})$"));
+    for (const QJsonValue &v : assets) {
+        const QJsonObject a = v.toObject();
+        const QString url = a.value(QStringLiteral("browser_download_url")).toString();
+        if (!a.value(QStringLiteral("name")).toString().endsWith(suffix) || !url.startsWith(from)) continue;
+        const auto m = digest.match(a.value(QStringLiteral("digest")).toString());
+        if (!m.hasMatch()) return;
+        r.asset = QUrl(url);
+        r.sha256 = QByteArray::fromHex(m.captured(1).toLatin1());
+        return;
+    }
+}
+}  // namespace
+
+std::optional<Release> latestRelease(const QByteArray &json, const QString &suffix) {
+    const QJsonObject o = QJsonDocument::fromJson(json).object();
     // viene de fuera: solo numeros (lo que sale en el aviso no puede traer nada mas)
     static const QRegularExpression version(QStringLiteral("^v?(\\d{1,4}(\\.\\d{1,4}){1,3})$"));
-    const auto m = version.match(tag);
+    const auto m = version.match(o.value(QStringLiteral("tag_name")).toString());
     if (!m.hasMatch()) return std::nullopt;
-    return m.captured(1);
+    Release r{m.captured(1), {}, {}, o.value(QStringLiteral("body")).toString().left(kMaxNotes)};
+    readAsset(o.value(QStringLiteral("assets")).toArray(), suffix, r);
+    return r;
+}
+
+QString assetSuffix() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("-windows-x64.zip");
+#else
+    return QStringLiteral("-linux-x64.tar.gz");
+#endif
 }
 
 bool isNewer(const QString &version, const QString &current) {
@@ -43,6 +72,8 @@ void Checker::start() {
     timer_->start();
 }
 
+void Checker::stop() { timer_->stop(); }
+
 void Checker::ask() {
     QNetworkRequest req(url_);
     // GitHub rechaza las preguntas sin User-Agent; solo el nombre y la version de la app
@@ -54,10 +85,10 @@ void Checker::ask() {
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) return;  // sin red: ya preguntara otra vez
-        const auto v = latestVersion(reply->readAll());
-        if (!v || !isNewer(*v, current_) || *v == told_) return;
-        told_ = *v;
-        emit available(*v);
+        const auto r = latestRelease(reply->readAll(), assetSuffix());
+        if (!r || !isNewer(r->version, current_) || r->version == told_) return;
+        told_ = r->version;
+        emit available(*r);
     });
 }
 

@@ -224,7 +224,8 @@ if(EMSCRIPTEN)
   qt_add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC})
 else()
   add_executable(FPV-PitScope src/main.cpp src/instance_lock.cpp src/instance_lock.h ${KP_WIFI_SRC} ${KP_GUI_SRC}
-                 src/instance_link.cpp src/instance_link.h src/update_check.cpp src/update_check.h)
+                 src/instance_link.cpp src/instance_link.h src/update_check.cpp src/update_check.h
+                 src/self_update.cpp src/self_update.h)
   target_link_libraries(FPV-PitScope PRIVATE Qt6::Network)
 endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
@@ -597,6 +598,12 @@ add_executable(update_check_test EXCLUDE_FROM_ALL test/update_check_test.cpp src
                src/update_check.h)
 target_include_directories(update_check_test PRIVATE src)
 target_link_libraries(update_check_test PRIVATE Qt6::Network Qt6::Test)
+
+# Actualizarse sola: carpetas, instalar con vuelta atras y un paquete de verdad (tar): --target self_update_test
+add_executable(self_update_test EXCLUDE_FROM_ALL test/self_update_test.cpp src/self_update.cpp src/self_update.h
+               src/update_check.cpp src/update_check.h)
+target_include_directories(self_update_test PRIVATE src)
+target_link_libraries(self_update_test PRIVATE Qt6::Network Qt6::Test kepyur_dsp)
 
 # Informe HTML de la carrera con un historial hecho a mano: cmake --build <dir> --target race_report_test
 add_executable(race_report_test EXCLUDE_FROM_ALL test/race_report_test.cpp src/race_report.cpp src/race_report.h

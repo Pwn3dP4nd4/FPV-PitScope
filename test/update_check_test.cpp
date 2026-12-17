@@ -26,12 +26,59 @@ void reading() {
     // lo que contesta https://api.github.com/repos/<repo>/releases/latest (recortado)
     const QByteArray real = R"({"html_url":"https://github.com/x/y/releases/tag/v0.20.0","tag_name":"v0.20.0",
                                 "name":"FPV-PitScope v0.20.0","draft":false,"prerelease":false})";
-    check(updates::latestVersion(real) == QStringLiteral("0.20.0"), "respuesta: la version de la etiqueta, sin la v");
-    check(updates::latestVersion(R"({"tag_name":"0.21.1"})") == QStringLiteral("0.21.1"), "respuesta: etiqueta sin v");
-    check(!updates::latestVersion("<html>rate limit</html>"), "respuesta: no es JSON, nada");
-    check(!updates::latestVersion(R"({"message":"Not Found"})"), "respuesta: sin etiqueta, nada");
-    check(!updates::latestVersion(R"({"tag_name":"nightly"})"), "respuesta: etiqueta que no es version, nada");
-    check(!updates::latestVersion(R"({"tag_name":"v1.0<script>"})"), "respuesta: etiqueta con mas cosas, nada");
+    const auto version = [](const QByteArray &json) {
+        const auto r = updates::latestRelease(json, QStringLiteral("-linux-x64.tar.gz"));
+        return r ? r->version : QString();
+    };
+    check(version(real) == QStringLiteral("0.20.0"), "respuesta: la version de la etiqueta, sin la v");
+    check(version(R"({"tag_name":"0.21.1"})") == QStringLiteral("0.21.1"), "respuesta: etiqueta sin v");
+    check(version("<html>rate limit</html>").isEmpty(), "respuesta: no es JSON, nada");
+    check(version(R"({"message":"Not Found"})").isEmpty(), "respuesta: sin etiqueta, nada");
+    check(version(R"({"tag_name":"nightly"})").isEmpty(), "respuesta: etiqueta que no es version, nada");
+    check(version(R"({"tag_name":"v1.0<script>"})").isEmpty(), "respuesta: etiqueta con mas cosas, nada");
+    const auto notes = updates::latestRelease(R"({"tag_name":"v0.20.0","body":"## Novedades\n- Max hold"})",
+                                              QStringLiteral("-linux-x64.tar.gz"));
+    check(notes && notes->notes == QStringLiteral("## Novedades\n- Max hold"), "respuesta: las novedades");
+    const QByteArray huge = "{\"tag_name\":\"v0.20.0\",\"body\":\"" + QByteArray(100000, 'x') + "\"}";
+    const auto cut = updates::latestRelease(huge, QStringLiteral("-linux-x64.tar.gz"));
+    check(cut && cut->notes.size() == updates::kMaxNotes, "respuesta: novedades enormes, recortadas");
+}
+
+// El paquete de este sistema, para actualizarse sola: de la release de este repo y con su SHA-256 (GitHub lo da)
+void assets() {
+    const QString sha(64, QLatin1Char('a'));
+    const QString base = QStringLiteral("https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/download/v0.20.0/");
+    const auto json = [&](const QString &url, const QString &digest) {
+        return QStringLiteral(R"({"tag_name":"v0.20.0","assets":[
+            {"name":"FPV-PitScope-v0.20.0-windows-x64.zip",
+             "browser_download_url":"%1FPV-PitScope-v0.20.0-windows-x64.zip", "digest":"sha256:%3"},
+            {"name":"FPV-PitScope-v0.20.0-linux-x64.tar.gz","browser_download_url":"%2","digest":"%4"}]})")
+            .arg(base, url, sha, digest).toUtf8();
+    };
+    const QString linux = base + QStringLiteral("FPV-PitScope-v0.20.0-linux-x64.tar.gz");
+    const auto good = updates::latestRelease(json(linux, QStringLiteral("sha256:") + sha),
+                                             QStringLiteral("-linux-x64.tar.gz"));
+    check(good && good->asset == QUrl(linux) && good->sha256 == QByteArray::fromHex(sha.toLatin1()),
+          "paquete: el de este sistema, con su SHA-256");
+    const auto win = updates::latestRelease(json(linux, QString()), QStringLiteral("-windows-x64.zip"));
+    check(win && win->asset.toString().endsWith(QStringLiteral("windows-x64.zip")), "paquete: el de Windows");
+    const auto noHash = updates::latestRelease(json(linux, QString()), QStringLiteral("-linux-x64.tar.gz"));
+    check(noHash && noHash->version == QStringLiteral("0.20.0") && noHash->asset.isEmpty(),
+          "paquete: sin SHA-256, la version pero sin paquete");
+    const auto badHash = updates::latestRelease(json(linux, QStringLiteral("sha256:1234")),
+                                                QStringLiteral("-linux-x64.tar.gz"));
+    check(badHash && badHash->asset.isEmpty(), "paquete: SHA-256 mal formado, sin paquete");
+    const QString digest = QStringLiteral("sha256:") + sha;
+    const auto foreign = updates::latestRelease(
+        json(QStringLiteral("https://example.com/FPV-PitScope-v0.20.0-linux-x64.tar.gz"), digest),
+        QStringLiteral("-linux-x64.tar.gz"));
+    check(foreign && foreign->asset.isEmpty(), "paquete: de otra web, sin paquete");
+    const QString plain = QString(linux).replace(QStringLiteral("https:"), QStringLiteral("http:"));
+    const auto http = updates::latestRelease(json(plain, digest), QStringLiteral("-linux-x64.tar.gz"));
+    check(http && http->asset.isEmpty(), "paquete: sin https, sin paquete");
+    const QString mine = updates::assetSuffix();
+    check(mine.endsWith(QStringLiteral(".zip")) || mine.endsWith(QStringLiteral(".tar.gz")),
+          "paquete: el de este sistema es un zip o un tar.gz");
 }
 
 void comparing() {
@@ -43,20 +90,19 @@ void comparing() {
     check(!updates::isNewer(QStringLiteral("0.18.2"), QStringLiteral("0.19.0")), "una vieja: no");
 }
 
-// Pregunta a una URL (aqui, un fichero) y dice lo que hay; asincrono: espera a la senal o a 5 s
+// Pregunta a una URL (aqui, un fichero) y dice lo que hay; asincrono: espera a la senal hasta 2 s
 QStringList ask(const QByteArray &answer, const QString &current) {
     QTemporaryDir dir;
     QFile f(dir.filePath(QStringLiteral("latest.json")));
-    f.open(QIODevice::WriteOnly);
+    if (!f.open(QIODevice::WriteOnly)) return {QStringLiteral("no se puede escribir")};
     f.write(answer);
     f.close();
     updates::Checker c(current, QUrl::fromLocalFile(f.fileName()));
+    QStringList said;
+    QObject::connect(&c, &updates::Checker::available, [&said](const updates::Release &r) { said << r.version; });
     QSignalSpy spy(&c, &updates::Checker::available);
     c.start();
-    spy.wait(answer.isEmpty() ? 500 : 5000);
-    if (spy.isEmpty()) spy.wait(500);  // por si llega tarde
-    QStringList said;
-    for (const auto &args : spy) said << args.value(0).toString();
+    spy.wait(2000);
     return said;
 }
 
@@ -70,7 +116,9 @@ void checker() {
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    qRegisterMetaType<updates::Release>();
     reading();
+    assets();
     comparing();
     checker();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");

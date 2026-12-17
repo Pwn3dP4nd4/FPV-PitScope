@@ -291,7 +291,8 @@ int main(int argc, char **argv) {
         w.bringToFront();
     });
     updates::Checker updateChecker(QStringLiteral(KP_VERSION));
-    QObject::connect(&updateChecker, &updates::Checker::available, &w, &MainWindow::offerUpdate);
+    QObject::connect(&updateChecker, &updates::Checker::available, &w,
+                     [&w](const updates::Release &r) { w.offerUpdate(r.version); });
     updateChecker.start();
 #endif
 #ifdef Q_OS_WASM

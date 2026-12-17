@@ -10,6 +10,13 @@ install -m 755 "$BUILD/FPV-PitScope" "$OUT/"
 cp "$ROOT/LICENSE" "$ROOT/README.md" "$ROOT/README.es.md" "$ROOT/packaging/linux/60-kepyur.rules" \
    "$ROOT/packaging/linux/FPV-PitScope.desktop" "$OUT/"
 cp "$ROOT/assets/icons/app-256.png" "$OUT/FPV-PitScope.png"
+# La marca de carpeta de release (src/self_update.h, kMarker): con ella la app se actualiza sola al pulsar Actualizar
+cat > "$OUT/auto-update.txt" <<'TXT'
+FPV-PitScope updates itself from this folder when you press Update (Options > Check for new versions).
+Delete this file so that it never changes this folder.
+FPV-PitScope se actualiza sola en esta carpeta al pulsar Actualizar (Opciones > Buscar versiones nuevas).
+Borra este fichero para que no cambie nunca esta carpeta.
+TXT
 cat > "$OUT/THIRD-PARTY-NOTICES.txt" <<'TXT'
 FPV-PitScope - GPL-2.0 (LICENSE). Source / codigo fuente:
   https://github.com/Pwn3dP4nd4/FPV-PitScope (tag of this release / etiqueta de esta version), which
