@@ -96,6 +96,16 @@ QString digitalTag(const Pilot &p, bool shortTag) {
     if (p.system() == VideoSystem::Dji) return QStringLiteral("DJI");
     return shortTag ? QStringLiteral("DIG") : QStringLiteral("digital");
 }
+// el tipo de una senal ajena, en el informe de carrera: "analog", "HDZero", "DJI" o "digital"
+QString intruderKind(const advisor::Signal &s) {
+    switch (s.system) {
+    case VideoSystem::Analog: return ChannelAnalyzer::tr("analog");
+    case VideoSystem::HDZero: return QStringLiteral("HDZero");
+    case VideoSystem::Dji: return QStringLiteral("DJI");
+    case VideoSystem::OtherDigital: break;
+    }
+    return QStringLiteral("digital");
+}
 QString chName(const advisor::Candidate &c) {
     return QString::fromStdString(c.name) + (c.hdzero ? QStringLiteral(" HDZero") : QString());
 }
@@ -2091,6 +2101,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
             race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_));
+            logIntruders();
             history_->addSweep(race_.sweeps(), race_.health());
             raceFedT_ = session_.now();
             feedEvidence();
@@ -2726,6 +2737,16 @@ void ChannelAnalyzer::keepShots(const QVector<PilotShot> &shots) {
     }
 }
 
+// en el log, cada barrido con una senal ajena encima de un fijado: cual (para ver si es otro VTX de verdad o el mismo
+// visto dos veces; el informe solo lo dice en las imagenes)
+void ChannelAnalyzer::logIntruders() const {
+    for (const race::ChannelHealth &h : race_.health())
+        if (h.now_intruder)
+            KP_LOGI("carrera: %s: senal ajena en su canal: %s %.1f MHz, ancho %.1f MHz, SNR %.0f dB",
+                    qUtf8Printable(chName(h.ch)), qUtf8Printable(intruderKind(*h.now_intruder)),
+                    h.now_intruder->mhz, h.now_intruder->bw_mhz, double(h.now_intruder->snr_db));
+}
+
 void ChannelAnalyzer::feedEvidence() {
     const auto &hs = race_.health();
     for (int i = 0; i < static_cast<int>(hs.size()); i++) {
@@ -2743,11 +2764,17 @@ void ChannelAnalyzer::feedEvidence() {
         if (!wasOpen && evidence_.open(i)) history_->episodeStarted(i, last);
         if (wasOpen && !evidence_.open(i)) history_->episodeEnded(i, last);
         if (ep < 0) continue;
-        // flojo con buena SNR: es que alguien mas emite encima (race::look)
+        // flojo con buena SNR: es que alguien mas emite encima (race::look); y cual es, para saber si es otro de
+        // verdad o el mismo VTX visto dos veces
         const bool intruder = h.now == race::Look::Bad && shot->snrDb >= race::kLowSnrDb;
         const QString snr = tr("SNR %1 dB").arg(shot->snrDb, 0, 'f', 0);
-        history_->addShot(i, ep, race_.sweeps(), chName(h.ch), shot->image,
-                          intruder ? snr + QStringLiteral(" · ") + tr("someone else on its channel") : snr);
+        QString detail = snr;
+        if (intruder) {
+            detail += QStringLiteral(" · ") + tr("someone else on its channel");
+            if (h.now_intruder) detail += QStringLiteral(" (%1, %2 MHz)").arg(intruderKind(*h.now_intruder))
+                                              .arg(h.now_intruder->mhz, 0, 'f', 0);
+        }
+        history_->addShot(i, ep, race_.sweeps(), chName(h.ch), shot->image, detail);
     }
     pendingShots_.clear();
 }
