@@ -433,6 +433,7 @@ int main(int argc, char **argv) {
             QFile f(fn);
             if (!f.open(QIODevice::WriteOnly)) return;
             f.write("<html></html>");
+            f.flush();  // si no, en Linux se escribe al cerrar y la fecha vuelve a ser la de ahora (medido: en la CI)
             f.setFileTime(QDateTime::currentDateTime().addSecs(-60 * minutesAgo), QFileDevice::FileModificationTime);
         };
         const QString oldest = QDir(dir.path()).filePath(QStringLiteral("carrera-1.html"));
