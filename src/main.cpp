@@ -2,7 +2,7 @@
 #include "instance_lock.h"
 #ifndef Q_OS_WASM
 #include "instance_link.h"  // en la web no hay otra copia que avisar (cada pestana es la suya)
-#include "update_check.h"  // la web avisa de las versiones nuevas por su cuenta (web/index.html)
+#include "self_update.h"  // la web avisa de las versiones nuevas y se actualiza por su cuenta (web/index.html)
 #endif
 #include "main_window.h"
 #include "stub_backend.h"
@@ -23,7 +23,9 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QIcon>
+#include <QFileInfo>
 #include <QMessageBox>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
@@ -71,6 +73,7 @@ void setupApplication() {
 // la linea de comandos
 struct Options {
     bool demo = false, autoConnect = false, noConnect = false, verbose = false, fullscreen = false;
+    bool afterUpdate = false;  // la abre la version anterior tras actualizarse (src/self_update.h)
     QString rate;     // "40" o "20"; vacio = el guardado
     double watchMHz = 0;
 };
@@ -94,7 +97,9 @@ Options parseOptions(const QApplication &app) {
     QCommandLineOption fullOpt(QStringLiteral("fullscreen"), QCoreApplication::translate("main", "Start in full screen"));
     QCommandLineOption langOpt(QStringLiteral("lang"), QCoreApplication::translate("main", "Interface language: en, es or system (saved)"),
                                QStringLiteral("lang"));
-    cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt});
+    QCommandLineOption afterOpt(QStringLiteral("after-update"), QStringLiteral("(internal)"));
+    afterOpt.setFlags(QCommandLineOption::HiddenFromHelp);
+    cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt, afterOpt});
     cli.process(app);
     if (cli.isSet(langOpt)) {
         const QString l = cli.value(langOpt).toLower();
@@ -106,6 +111,7 @@ Options parseOptions(const QApplication &app) {
     o.noConnect = cli.isSet(noAuto);
     o.verbose = cli.isSet(verbose);
     o.fullscreen = cli.isSet(fullOpt);
+    o.afterUpdate = cli.isSet(afterOpt);
     if (cli.isSet(rateOpt)) o.rate = cli.value(rateOpt);
     o.watchMHz = cli.value(watchOpt).toDouble();
     return o;
@@ -248,7 +254,8 @@ int main(int argc, char **argv) {
     // Una sola copia: otra no puede abrir el adaptador ni el ESP32-C5 (los tiene la primera) y solo dejaba avisos en
     // el log. Le pide a la primera que traiga su ventana al frente y se cierra antes de tocar nada; si la primera no
     // contesta (colgada), lo dice aqui
-    InstanceLock instance(appLockPath());
+    // recien actualizada, la version anterior aun se esta cerrando: se espera a que suelte el cerrojo
+    InstanceLock instance(appLockPath(), opt.afterUpdate ? 15000 : 0);
     if (!instance.acquired()) {
         KP_LOGW("ya hay otra copia abierta (pid %lld): esta se cierra", static_cast<long long>(instance.ownerPid()));
 #ifdef _WIN32
@@ -290,10 +297,33 @@ int main(int argc, char **argv) {
         if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         w.bringToFront();
     });
+    // Versiones nuevas: en una carpeta de release se descarga y se ofrece Actualizar; si no, Descargar
+    const QString exe = QCoreApplication::applicationFilePath();  // antes de instalar: luego el viejo es el .old
+    const QString appDir = QCoreApplication::applicationDirPath();
+    updates::removeLeftovers(appDir);
+    const bool canInstall = updates::canInstallIn(appDir);
     updates::Checker updateChecker(QStringLiteral(KP_VERSION));
-    QObject::connect(&updateChecker, &updates::Checker::available, &w,
-                     [&w](const updates::Release &r) { w.offerUpdate(r.version); });
-    updateChecker.start();
+    updates::Updater updater(appDir, QFileInfo(exe).fileName());
+    updates::Release offered;  // la ultima de la que se sabe (sus novedades)
+    QObject::connect(&updateChecker, &updates::Checker::available, &w, [&](const updates::Release &r) {
+        offered = r;
+        if (canInstall && !r.asset.isEmpty()) updater.fetch(r);
+        else w.offerUpdate(r.version, r.notes, false);
+    });
+    QObject::connect(&updater, &updates::Updater::ready, &w,
+                     [&](const QString &v) { w.offerUpdate(v, offered.notes, true); });
+    QObject::connect(&updater, &updates::Updater::failed, &w,
+                     [&](const QString &v) { w.offerUpdate(v, offered.notes, false); });
+    bool restart = false;
+    QObject::connect(&w, &MainWindow::updateRequested, &w, [&] {
+        restart = true;
+        w.close();  // como al cerrarla: termina el video que se graba y guarda los ajustes
+    });
+    QObject::connect(&w, &MainWindow::checkUpdatesChanged, &updateChecker, [&](bool on) {
+        if (on) updateChecker.start();
+        else updateChecker.stop();
+    });
+    if (w.checkUpdates()) updateChecker.start();
 #endif
 #ifdef Q_OS_WASM
     // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
@@ -317,6 +347,13 @@ int main(int argc, char **argv) {
 
     for (int i = 0; i < c5s.size(); ++i) stopThread(c5s[i], c5Threads[i]);
     stopThread(backend, thread);
+#ifndef Q_OS_WASM
+    // Actualizar: ventana cerrada y radios paradas; se pone la nueva y se abre (si no se pudo, la de antes otra vez)
+    if (restart) {
+        updater.installReady();
+        QProcess::startDetached(exe, {QStringLiteral("--after-update")});
+    }
+#endif
     closeLog();
     return rc;
 }

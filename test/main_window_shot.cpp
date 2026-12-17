@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
             drive::find<QToolButton>(&w, qPrintable(QStringLiteral("nav:") + section))->click();
         });
         if (why) drive::find<QToolButton>(&w, "whyToggle")->click();
-        if (!update.isEmpty()) w.offerUpdate(update);
+        if (!update.isEmpty()) w.offerUpdate(update, QStringLiteral("## Changes\n- Example"), true);
         if (measure) QTimer::singleShot(1500, &w, [&] {  // ya conectado
             if (section == QLatin1String("channels")) drive::start(*w.findChild<ChannelAnalyzer *>());
             else drive::start(*w.findChild<ElrsAnalyzer *>());
