@@ -145,9 +145,17 @@ std::string videoCommand(bool color, bool sharp, bool fast) {
     return s;
 }
 
+int videoLoMhz(double carrierMhz) { return int(std::floor(carrierMhz)) - kVideoLoBelowMhz; }
+
+double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz) {
+    constexpr double kSwingMiddle = 1.75;  // en profundidades de sincronismo sobre la punta (src/radio/radio.cpp)
+    const double centreKhz = tipKhz + kSwingMiddle * (blankKhz - tipKhz);
+    return centreKhz / 1000.0 + videoLoMhz(carrierMhz) - carrierMhz;
+}
+
 std::string tuneCommand(double carrierMhz) {
     char s[32];
-    std::snprintf(s, sizeof s, "FREQ %d", int(std::floor(carrierMhz)) - kVideoLoBelowMhz);
+    std::snprintf(s, sizeof s, "FREQ %d", videoLoMhz(carrierMhz));
     return s;
 }
 
@@ -160,7 +168,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
             const auto *p = reinterpret_cast<const uint8_t *>(buf_.data() + pos);
             pos += need_;
             wantPayload_ = false;
-            VideoFrame f{st_, {}, {}};
+            VideoFrame f{st_, tip_, blank_, {}, {}};
             const bool ok = kind_ == Kind::Compressed ? checksumOk(frameSum(p, need_), crc_) && unpack(p, f)
                                                       : checksumOk(crc32(p, need_), crc_);
             if (!ok) {
@@ -188,7 +196,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
 
 // Las lineas de una trama ya comprobada (su CRC): de brillo (VFL) o de color (VFC)
 VideoFrame VideoReader::payload(const uint8_t *p) const {
-    VideoFrame f{st_, {}, {}};
+    VideoFrame f{st_, tip_, blank_, {}, {}};
     for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
         const int number = p[0] | p[1] << 8;
         const uint8_t *data = p + kRecord;
@@ -241,6 +249,8 @@ void VideoReader::line(const std::string &l) {
             need_ = nlines * (kRecord + px);
             crc_ = crc;
             st_ = st;
+            tip_ = tip;
+            blank_ = blank;
         } else {
             bad_++;  // sin saber cuantos datos trae: lo que siga se salta hasta la siguiente linea valida
         }
@@ -257,6 +267,8 @@ void VideoReader::line(const std::string &l) {
             need_ = bytes;
             crc_ = sum;
             st_ = st;
+            tip_ = tip;
+            blank_ = blank;
         } else {
             bad_++;
         }

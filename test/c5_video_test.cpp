@@ -2,6 +2,7 @@
 // describe docs/espsoup-c5.md del firmware) y el montaje de las imagenes con sus lineas.
 //   c5_video_test        todos los casos; sale con 1 si alguno falla
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -274,9 +275,28 @@ void picture() {
 
 }  // namespace
 
+// Cuanto se aparta el VTX del canal visto, con los niveles de la trama (como el off_mhz del RTL8812BU): el centro de la
+// excursion, a 1,75 profundidades de sincronismo sobre el, respecto al LO (tuneCommand: los MHz enteros del canal menos 2)
+void offset() {
+    c5::VideoReader r;
+    const std::string f = vfl::frame(1, {{23, 0, 64}}, 3, true, -695, 845);
+    const auto frames = r.feed(f.data(), f.size());
+    check(frames.size() == 1 && frames[0].tipKhz == -695 && frames[0].blankKhz == 845,
+          "desplazamiento: la trama trae tip y blank (kHz)");
+    // en su canal, 5847 (LO 5845; sincronismo abajo, 1,54 MHz de profundidad como el VTX NTSC medido con el RTL): 0
+    check(std::fabs(c5::carrierOffsetMhz(-695, 845, 5847)) < 0.01, "desplazamiento: en su canal, 0");
+    // 3,3 MHz por debajo (el VTX en R6 visto en B7, 2026-12-16): -3,3
+    check(std::fabs(c5::carrierOffsetMhz(-3995, -2455, 5847) + 3.3) < 0.01, "desplazamiento: 3,3 MHz por debajo, -3,3");
+    // con el sincronismo arriba (polaridad invertida), el mismo centro: 0
+    check(std::fabs(c5::carrierOffsetMhz(4695, 3155, 5847)) < 0.01, "desplazamiento: polaridad invertida, igual");
+    // un canal con decimales (el piloto medido, 5843,3): el LO en 5841, el VTX en su sitio a 2,3 MHz de el: 0
+    check(std::fabs(c5::carrierOffsetMhz(-395, 1145, 5843.3)) < 0.01, "desplazamiento: canal con decimales, 0");
+}
+
 int main() {
     commands();
     reader();
+    offset();
     compressed();
     picture();
     color();

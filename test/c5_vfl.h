@@ -20,7 +20,10 @@ struct Line {
 constexpr int kPx = 48;
 
 // una trama: cabecera de texto y nlines x (8 + px) bytes con su CRC32
-inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 3, bool goodCrc = true) {
+// tip y blank: los niveles del sincronismo y del negro, en kHz respecto al LO de la placa (el firmware los manda con
+// su signo, "host orientation")
+inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 3, bool goodCrc = true, int tip = 2950,
+                         int blank = 2600) {
     std::string payload;
     for (const Line &l : lines) {
         payload += char(l.number & 0xff);
@@ -33,7 +36,8 @@ inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 
     uint32_t crc = c5::crc32(reinterpret_cast<const uint8_t *>(payload.data()), payload.size());
     if (!goodCrc) crc ^= 1;
     char head[128];
-    std::snprintf(head, sizeof head, "VFL %d 123456 %zu %d 0 %08x 2950 2600 %u\n", seq, lines.size(), kPx, crc, st);
+    std::snprintf(head, sizeof head, "VFL %d 123456 %zu %d 0 %08x %d %d %u\n", seq, lines.size(), kPx, crc, tip,
+                  blank, st);
     return head + payload;
 }
 
