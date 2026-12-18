@@ -76,16 +76,9 @@ constexpr int kDefaultRateIndex = 1;  // 20 MS/s
 #else
 constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 #endif
-// mas estrecha que esto, compacta (setCompact): un movil en vertical (360-430 px). Por encima cabe el panel de ajustes
-// al lado de la grafica
-constexpr int kCompactWidth = 600;
-// o mas baja que esto: un movil en horizontal (~350-430 px de alto con la barra del navegador). Al lado, los ajustes
-// (mas de 700 px de alto) obligaban a bajar para todo; plegados encima, la grafica se ve al abrir. Una tablet en
-// horizontal (768) sigue como un ordenador
-constexpr int kCompactHeight = 500;
 constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
-// estrecha (kCompactWidth), la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
-constexpr int kCompactVideoHeight = 180;
+// un movil en vertical: la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
+constexpr int kPortraitVideoHeight = 180;
 
 // La barra de estado, con el mensaje en una etiqueta que parte las lineas: QStatusBar lo pinta en una sola y en un
 // movil se cortaba ("No se encuentra ningun ESP32-C5. Conectalo por"). Los showMessage de siempre llegan por
@@ -1053,7 +1046,7 @@ SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
 void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);
     // Video no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px), o en un movil
-    // no bajaria del ancho de un ordenador y no se pondria compacta (setCompact, que la hace caber)
+    // no bajaria del ancho de un ordenador y no se colocaria como un movil (setShape, que la hace caber)
     for (Section s : {Section::Elrs, Section::Video})
         pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (QAction *a : {driverAct_, recDirAct_})
@@ -1074,31 +1067,30 @@ void MainWindow::hidePlatformOnly() {
 
 void MainWindow::resizeEvent(QResizeEvent *e) {
     QMainWindow::resizeEvent(e);
-    setCompact(width() < kCompactWidth || height() < kCompactHeight);
-    setVideoStacked(width() < kCompactWidth);
+    setShape(screenShape(size()));
 }
 
-// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); las secciones, en una barra
-// abajo (a la izquierda quitaban el ancho que le falta al analizador)
-void MainWindow::setCompact(bool on) {
-    if (on == compact_) return;
-    compact_ = on;
-    analyzer_->setCompact(on);
-    nav_->setCompact(on);
+// Movil: el analizador, con los ajustes plegables (ChannelAnalyzer::setShape). Las secciones: en vertical, en una
+// barra abajo (a la izquierda quitaban el ancho que le falta al analizador); en horizontal, a la izquierda (abajo
+// quitaban ~65 px de los ~330 de alto)
+void MainWindow::setShape(ScreenShape s) {
+    if (s == shape_) return;
+    shape_ = s;
+    analyzer_->setShape(s);
+    nav_->setShape(s);
     navRow_->removeWidget(nav_);
     column_->removeWidget(nav_);
-    if (on) column_->addWidget(nav_);
+    if (s == ScreenShape::Portrait) column_->addWidget(nav_);
     else navRow_->insertWidget(0, nav_);
-}
-
-// Video en un movil en vertical: sus controles encima de la imagen, a todo el ancho. En horizontal (compacta solo por
-// la altura) no: debajo de los controles le quedaba una tira de ~140 px de alto (Pixel 10 en Chrome, ~915 x 370); al
-// lado tiene casi todo
-void MainWindow::setVideoStacked(bool on) {
-    videoBody_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    side_->setMinimumWidth(on ? 0 : kVideoSideWidth);
-    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kVideoSideWidth);
-    mosaic_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : compact_ ? QSize() : VideoWidget::kMinSize);
+    // Video en vertical: sus controles encima de la imagen, a todo el ancho. En horizontal no: debajo de los
+    // controles le quedaba una tira de ~140 px de alto (Pixel 10 en Chrome, ~915 x 370); al lado tiene casi todo
+    const bool stacked = s == ScreenShape::Portrait;
+    videoBody_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    side_->setMinimumWidth(stacked ? 0 : kVideoSideWidth);
+    side_->setMaximumWidth(stacked ? QWIDGETSIZE_MAX : kVideoSideWidth);
+    // en horizontal, sin el minimo de escritorio: no cabria en ~330 px de alto
+    const QSize desktopMin = s == ScreenShape::Landscape ? QSize() : VideoWidget::kMinSize;
+    mosaic_->setMinimumSize(stacked ? QSize(0, kPortraitVideoHeight) : desktopMin);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {

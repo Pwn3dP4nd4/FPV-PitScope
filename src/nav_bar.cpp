@@ -12,8 +12,12 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
+// en un movil en horizontal, cada boton: el icono y, debajo, su nombre
+constexpr int kRailButtonHeight = 56;
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -106,35 +110,43 @@ void NavBar::hideSection(Section s) {
 
 void NavBar::setAdapterOpen(bool open) {
     adapterOpen_ = open;
-    adapterIcon_->setVisible(open && !compact_);  // en fila, en un movil, no cabe: lo dice la ventana
-    adapterText_->setVisible(open && !collapsed_ && !compact_);
+    adapterIcon_->setVisible(open && desktop());  // en un movil no cabe: lo dice la ventana
+    adapterText_->setVisible(open && !collapsed_ && desktop());
 }
 
-void NavBar::setCompact(bool on) {
-    if (on == compact_) return;
-    compact_ = on;
-    layout_->setDirection(on ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    toggle_->setVisible(!on);
-    if (on) {
-        setMinimumWidth(0);
-        setMaximumWidth(QWIDGETSIZE_MAX);
-        setFixedHeight(kButtonHeight + 12);  // los botones y los margenes
-    } else {
-        setMinimumHeight(0);
-        setMaximumHeight(QWIDGETSIZE_MAX);
-    }
+void NavBar::setShape(ScreenShape s) {
+    if (s == shape_) return;
+    shape_ = s;
+    const bool row = s == ScreenShape::Portrait;
+    layout_->setDirection(row ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    toggle_->setVisible(desktop());
+    setMinimumSize(0, 0);
+    setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    if (row) setFixedHeight(kButtonHeight + 12);  // los botones y los margenes
     setCollapsed(collapsed_);
 }
 
 void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
-    if (!compact_) setFixedWidth(on ? kNarrow : kWide);
-    // en fila, con su nombre: hay ancho (son dos o tres) y en un movil no hay ayuda al pasar el raton
-    const bool icons = on && !compact_;
-    for (QToolButton *b : buttons_)
-        b->setToolButtonStyle(icons ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    analyseTitle_->setVisible(!on && !compact_);
-    receiveTitle_->setVisible(!on && !compact_ && !button(Section::Video)->isHidden());  // su grupo es solo Video
+    // en fila, con su nombre al lado: hay ancho (son dos o tres) y en un movil no hay ayuda al pasar el raton. En
+    // horizontal, debajo del icono, para que la columna sea estrecha
+    const bool rail = shape_ == ScreenShape::Landscape;
+    const bool icons = on && desktop();
+    for (QToolButton *b : buttons_) {
+        b->setToolButtonStyle(icons  ? Qt::ToolButtonIconOnly
+                              : rail ? Qt::ToolButtonTextUnderIcon
+                                     : Qt::ToolButtonTextBesideIcon);
+        b->setFixedHeight(rail ? kRailButtonHeight : kButtonHeight);
+    }
+    if (desktop()) setFixedWidth(on ? kNarrow : kWide);
+    if (rail) {  // tan ancha como el nombre mas largo ("5.8 GHz channels")
+        int widest = 0;
+        for (QToolButton *b : buttons_) widest = std::max(widest, b->sizeHint().width());
+        const QMargins m = layout_->contentsMargins();
+        setFixedWidth(widest + m.left() + m.right());
+    }
+    analyseTitle_->setVisible(!on && desktop());
+    receiveTitle_->setVisible(!on && desktop() && !button(Section::Video)->isHidden());  // su grupo es solo Video
     setAdapterOpen(adapterOpen_);
     updateTips();
     updateIcons();
@@ -147,6 +159,7 @@ void NavBar::retranslate() {
     button(Section::Channels)->setText(tr("5.8 GHz channels"));
     button(Section::Elrs)->setText(tr("ELRS 2.4 GHz"));
     updateTips();
+    if (shape_ == ScreenShape::Landscape) setCollapsed(collapsed_);  // el ancho, el del nombre mas largo
 }
 
 // la ayuda de cada boton (plegada, es donde se lee el nombre) y el texto del adaptador
@@ -188,8 +201,9 @@ void NavBar::changeEvent(QEvent *e) {
 void NavBar::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setPen(palette().color(QPalette::Mid));
-    if (compact_) return p.drawLine(0, 0, width(), 0);  // abajo: la pagina, encima
+    if (shape_ == ScreenShape::Portrait) return p.drawLine(0, 0, width(), 0);  // abajo: la pagina, encima
     p.drawLine(width() - 1, 0, width() - 1, height());
+    if (!desktop()) return;  // sin el boton de plegar
     const int y = toggle_->geometry().bottom() + kToggleGap;
     p.drawLine(toggle_->x(), y, width() - 1 - toggle_->x(), y);
 }

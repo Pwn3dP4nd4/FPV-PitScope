@@ -92,7 +92,7 @@ signals:
 protected:
     void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
-    void resizeEvent(QResizeEvent *e) override;  // mas estrecha que kCompactWidth, compacta (setCompact)
+    void resizeEvent(QResizeEvent *e) override;  // ordenador o movil, en vertical o en horizontal (setShape)
 
 private:
     enum class Screen { Idle, Connecting, Ready, Error, Lost };
@@ -232,9 +232,9 @@ private:
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
     QBoxLayout *videoBody_;
-    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (compacta) la barra
-    QHBoxLayout *navRow_;  // la barra (salvo compacta) y las paginas
-    bool compact_ = false;  // setCompact  // los controles y la imagen: lado a lado, o uno encima de otra (setCompact)
+    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (movil en vertical) la barra
+    QHBoxLayout *navRow_;  // la barra (salvo en un movil en vertical) y las paginas
+    ScreenShape shape_ = ScreenShape::Desktop;  // setShape
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
     ActionButton *busyStopBtn_;
@@ -273,8 +273,7 @@ private:
     SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
-    void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra
-    void setVideoStacked(bool on);  // los controles de Video encima de la imagen (estrecha) o a su izquierda
+    void setShape(ScreenShape s);  // un movil: el analizador y Video, apilados o lado a lado; la barra, abajo o al lado
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *checkUpdatesAct_ = nullptr;  // buscar versiones nuevas (se guarda; solo en el escritorio)
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
