@@ -30,6 +30,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "analyzer_driver.h"
 #include "app_settings.h"
@@ -561,6 +562,10 @@ void smallScreen() {
     const auto at = [&w](const QWidget *x) { return x->mapTo(&w, QPoint(0, 0)); };
     check(w.width() <= 375,
           qPrintable(QStringLiteral("pantalla pequena: la ventana baja a 375 px (%1)").arg(w.width())));
+    // sin imagen, que hacer; las teclas (F, O, Esc, S, R), solo en un ordenador: en un movil no hay teclado
+    const QString hint = w.findChild<VideoWidget *>()->placeholder();
+    check(hint.contains(QLatin1String("Scan")) && !hint.contains(QLatin1String("Esc")),
+          "pantalla pequena: la imagen dice que hacer, sin las teclas");
     check(scroll && !scroll->horizontalScrollBar()->isVisible() &&
               scroll->widget()->width() <= scroll->viewport()->width(),
           "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
@@ -651,14 +656,32 @@ void smallScreen() {
     check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() && inCentral().x() == 0 &&
               nav->height() > nav->width() && drive::find<QToolButton>(&w, "navToggle")->isVisible(),
           "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
-    w.resize(375, 800);  // Video en el movil: la imagen debajo de sus controles, y todo cabe a lo ancho
+    check(scroll->verticalScrollBar()->sizeHint().width() > 8, "a lo ancho: la barra de desplazamiento de siempre");
+    w.resize(375, 800);  // Video en el movil: la imagen arriba, sus controles debajo, y todo cabe a lo ancho
     QCoreApplication::processEvents();
     drive::find<QToolButton>(&w, "nav:video")->click();
+    std::vector<Pilot> many(6);  // mas de los que caben: la lista se desplaza
+    for (size_t i = 0; i < many.size(); ++i) {
+        many[i].freqMHz = 5658 + 37 * double(i);
+        many[i].snrDb = 20;
+    }
+    emit c5.pilotsChanged(QVector<Pilot>(many.begin(), many.end()));
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
     const auto *video = w.findChild<VideoWidget *>();
-    check(video->isVisible() && w.width() <= 375 && at(video).y() > at(drive::find<QWidget>(&w, "pilots")).y(),
-          qPrintable(QStringLiteral("pantalla pequena, Video: la imagen debajo, en 375 px (%1)").arg(w.width())));
+    auto *pilotList = drive::find<QListWidget>(&w, "pilots");
+    check(video->isVisible() && w.width() <= 375 && at(video).y() < at(pilotList).y(),
+          qPrintable(QStringLiteral("pantalla pequena, Video: la imagen arriba, en 375 px (%1)").arg(w.width())));
+    // las tarjetas, al ancho de la lista: salian mas anchas (el de antes de la barra vertical), cortadas a la derecha
+    // y con una barra horizontal que no servia
+    const QRect card = pilotList->visualItemRect(pilotList->item(0));
+    check(pilotList->verticalScrollBar()->isVisible() && !pilotList->horizontalScrollBar()->isVisible() &&
+              card.width() <= pilotList->viewport()->width(),
+          "pantalla pequena, Video: las tarjetas caben a lo ancho, sin barra horizontal");
+    // en un movil se desplaza con el dedo: la barra, fina, solo dice por donde se va
+    check(pilotList->verticalScrollBar()->width() <= 6 && scroll->verticalScrollBar()->sizeHint().width() <= 6,
+          qPrintable(QStringLiteral("pantalla pequena: la barra de desplazamiento, fina (%1 px)")
+                         .arg(pilotList->verticalScrollBar()->width())));
     // los mensajes de la barra de estado: en una linea se cortaban (visto en Android: "Conectalo por" y nada mas)
     const QString msg = QStringLiteral("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).");
     w.statusBar()->showMessage(msg);
@@ -701,6 +724,8 @@ void fullScreenKeepsState() {
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
     w.show();
+    check(w.findChild<VideoWidget *>()->placeholder().contains(QLatin1String("Esc")),
+          "en un ordenador, la imagen dice tambien las teclas");
     w.setWindowState(Qt::WindowMaximized);
     QCoreApplication::processEvents();
     drive::find<QToolButton>(&w, "nav:video")->click();

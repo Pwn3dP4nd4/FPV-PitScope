@@ -20,6 +20,7 @@ class QHBoxLayout;
 class QVBoxLayout;
 class QActionGroup;
 class QListWidget;
+class QScrollBar;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
@@ -251,6 +252,7 @@ private:
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
     QComboBox *channels_, *rate_, *gain_;
     QListWidget *list_;
+    QList<QScrollBar *> thinBars_;  // las de la lista de pilotos y las paginas: finas en un movil (setShape)
     QLabel *info_, *pilotsLabel_, *rateLabel_, *gainLabel_;
     VideoWidget *video_;
     QMenu *viewMenu_ = nullptr;
@@ -273,7 +275,8 @@ private:
     SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
-    void setShape(ScreenShape s);  // un movil: el analizador y Video, apilados o lado a lado; la barra, abajo o al lado
+    void setShape(ScreenShape s);
+    void fitPortraitVideo();  // en vertical, la imagen tan alta como su forma a todo el ancho, no mas  // un movil: el analizador y Video, apilados o lado a lado; la barra, abajo o al lado
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *checkUpdatesAct_ = nullptr;  // buscar versiones nuevas (se guarda; solo en el escritorio)
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
