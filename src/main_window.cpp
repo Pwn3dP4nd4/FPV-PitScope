@@ -45,6 +45,7 @@
 #include <QScreen>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QScroller>
 #include <QSettings>
 #include <QStackedWidget>
@@ -79,6 +80,17 @@ constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
 // un movil en vertical: la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
 constexpr int kPortraitVideoHeight = 180;
+
+// las barras de desplazamiento en un movil (MainWindow::setShape): finas, sin flechas ni fondo
+const char kThinScrollBars[] = R"(
+QScrollBar:vertical { width: 5px; background: transparent; margin: 0; }
+QScrollBar:horizontal { height: 5px; background: transparent; margin: 0; }
+QScrollBar::handle { background: palette(mid); border-radius: 2px; }
+QScrollBar::handle:vertical { min-height: 24px; }
+QScrollBar::handle:horizontal { min-width: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+)";
 
 // La barra de estado, con el mensaje en una etiqueta que parte las lineas: QStatusBar lo pinta en una sola y en un
 // movil se cortaba ("No se encuentra ningun ESP32-C5. Conectalo por"). Los showMessage de siempre llegan por
@@ -231,6 +243,7 @@ void MainWindow::buildPages() {
         // toques: el raton sigue igual (medir anchos arrastrando sobre la grafica)
         QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
         pages_->addWidget(scroll);
+        thinBars_ << scroll->verticalScrollBar() << scroll->horizontalScrollBar();
     }
     pages_->addWidget(buildVideoPage());
 }
@@ -372,6 +385,14 @@ QWidget *MainWindow::buildSide() {
     list_->setObjectName(QStringLiteral("pilots"));
     list_->setItemDelegate(new PilotDelegate(list_));
     list_->setMouseTracking(true);  // borde de la tarjeta bajo el raton
+    // cada tarjeta, del ancho de la lista: tomaban el de antes de salir la barra vertical, quedaban cortadas a la
+    // derecha (la SNR) y salia una barra horizontal que no servia
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list_->setResizeMode(QListView::Adjust);
+    // con el dedo (movil), arrastrar desplaza la lista, como la pagina del analizador
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    QScroller::grabGesture(list_->viewport(), QScroller::TouchGesture);
+    thinBars_ << list_->verticalScrollBar();
     left->addWidget(list_, 1);
 
     left->addWidget(buildChannelPicker());
@@ -1068,6 +1089,7 @@ void MainWindow::hidePlatformOnly() {
 void MainWindow::resizeEvent(QResizeEvent *e) {
     QMainWindow::resizeEvent(e);
     setShape(screenShape(size()));
+    fitPortraitVideo();
 }
 
 // Movil: el analizador, con los ajustes plegables (ChannelAnalyzer::setShape). Las secciones: en vertical, en una
@@ -1082,15 +1104,29 @@ void MainWindow::setShape(ScreenShape s) {
     column_->removeWidget(nav_);
     if (s == ScreenShape::Portrait) column_->addWidget(nav_);
     else navRow_->insertWidget(0, nav_);
-    // Video en vertical: sus controles encima de la imagen, a todo el ancho. En horizontal no: debajo de los
-    // controles le quedaba una tira de ~140 px de alto (Pixel 10 en Chrome, ~915 x 370); al lado tiene casi todo
+    // en un movil se desplaza con el dedo: las barras, finas, solo dicen por donde se va (las de siempre quitaban
+    // ~14 px de ancho y tenian flechas que no se usan). En cada barra: en la ventana, la hoja cambiaba el tamano de
+    // los demas controles (la ventana no bajaba de ~410 px de ancho)
+    for (QScrollBar *bar : thinBars_)
+        bar->setStyleSheet(s == ScreenShape::Desktop ? QString() : QString::fromLatin1(kThinScrollBars));
+    updatePlaceholder();  // las teclas, solo en un ordenador
+    // Video en vertical: la imagen arriba, a todo el ancho, y sus controles debajo (abajo de todo, la imagen era lo
+    // ultimo que se veia). En horizontal: al lado; debajo de los controles le quedaba una tira de ~140 px de alto
+    // (Pixel 10 en Chrome, ~915 x 370)
     const bool stacked = s == ScreenShape::Portrait;
-    videoBody_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    videoBody_->setDirection(stacked ? QBoxLayout::BottomToTop : QBoxLayout::LeftToRight);
     side_->setMinimumWidth(stacked ? 0 : kVideoSideWidth);
     side_->setMaximumWidth(stacked ? QWIDGETSIZE_MAX : kVideoSideWidth);
     // en horizontal, sin el minimo de escritorio: no cabria en ~330 px de alto
     const QSize desktopMin = s == ScreenShape::Landscape ? QSize() : VideoWidget::kMinSize;
     mosaic_->setMinimumSize(stacked ? QSize(0, kPortraitVideoHeight) : desktopMin);
+    fitPortraitVideo();
+}
+
+// En vertical, la imagen no mas alta que su forma (4:3) a todo el ancho: el resto, para la lista de pilotos
+void MainWindow::fitPortraitVideo() {
+    const bool stacked = shape_ == ScreenShape::Portrait;
+    mosaic_->setMaximumHeight(stacked ? std::max(kPortraitVideoHeight, mosaic_->width() * 3 / 4) : QWIDGETSIZE_MAX);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -1275,12 +1311,14 @@ void MainWindow::updatePlaceholder() {
         return;
     }
     switch (screen_) {
-    case Screen::Idle:
-        video_->setPlaceholder(tr("Press \"%1\" and then \"Scan\".\n\n"
-                                  "F / double-click: full screen   O: OSD   Esc: leave full screen\n"
-                                  "S: snapshot   R: record video")
-                                   .arg(connectText()));
+    case Screen::Idle: {
+        // las teclas, solo en un ordenador: en un movil no hay teclado (la pantalla completa, con su boton)
+        const QString keys = tr("F / double-click: full screen   O: OSD   Esc: leave full screen\n"
+                                "S: snapshot   R: record video");
+        const QString what = tr("Press \"%1\" and then \"Scan\".").arg(connectText());
+        video_->setPlaceholder(shape_ == ScreenShape::Desktop ? what + QStringLiteral("\n\n") + keys : what);
         break;
+    }
     case Screen::Connecting:
         video_->setPlaceholder(rtlVideo() ? tr("Connecting to the adapter...") : tr("Connecting to the ESP32-C5..."));
         break;

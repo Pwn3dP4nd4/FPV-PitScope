@@ -1621,6 +1621,16 @@ Toca para controlarla</translation>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
     </message>
     <message>
+        <source>F / double-click: full screen   O: OSD   Esc: leave full screen
+S: snapshot   R: record video</source>
+        <translation>F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
+S: captura   R: grabar vídeo</translation>
+    </message>
+    <message>
+        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.</source>
+        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.</translation>
+    </message>
+    <message>
         <source>Exit full screen (Esc)</source>
         <translation>Salir de pantalla completa (Esc)</translation>
     </message>
@@ -1939,16 +1949,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Analyzer stopped</source>
         <translation>Analizador parado</translation>
-    </message>
-    <message>
-        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.
-
-F / double-click: full screen   O: OSD   Esc: leave full screen
-S: snapshot   R: record video</source>
-        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.
-
-F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
-S: captura   R: grabar vídeo</translation>
     </message>
     <message>
         <source>Connecting to the ESP32-C5...</source>
