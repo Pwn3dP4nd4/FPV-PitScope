@@ -285,6 +285,7 @@ private:
     bool open_ = false, opening_ = false, userConnect_ = false;
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
     bool videoFullScreen_ = false;
+    Qt::WindowStates beforeFullScreen_;  // la ventana antes de la pantalla completa del video, para volver a ella
     double watching_ = 0, lastSaved_ = 0;
     double pendingWatch_ = 0;   // canal a ver al entrar en Video ya conectado (startPendingVideo)
     bool pendingScan_ = false;  // o escanear

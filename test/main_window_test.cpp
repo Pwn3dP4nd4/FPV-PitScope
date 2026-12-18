@@ -694,6 +694,31 @@ void smallScreen() {
     QApplication::setFont(before);
 }
 
+// Salir de pantalla completa vuelve a como estaba la ventana. En el navegador va maximizada (llena la pagina, sin
+// marco): showNormal() la dejaba como una ventana de escritorio, con su barra y los botones de reducir y ampliar
+// (visto en Android al girar el movil en pantalla completa)
+void fullScreenKeepsState() {
+    FakeBackend c5;
+    MainWindow w(nullptr, {&c5});
+    w.show();
+    w.setWindowState(Qt::WindowMaximized);
+    QCoreApplication::processEvents();
+    drive::find<QToolButton>(&w, "nav:video")->click();
+    auto *full = drive::find<QToolButton>(&w, "fullScreen");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen(), "maximizada: el boton pone la pantalla completa");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && w.isMaximized(), "al salir de pantalla completa, maximizada como antes");
+    w.setWindowState(Qt::WindowNoState);
+    QCoreApplication::processEvents();
+    full->click();
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && !w.isMaximized(), "sin maximizar: al salir, sin maximizar");
+}
+
 void c5Only() {
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
@@ -1537,6 +1562,7 @@ int main(int argc, char **argv) {
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     rtlAndC5();
+    fullScreenKeepsState();
     c5Only();
     c5Video();
     videoReceiver();
