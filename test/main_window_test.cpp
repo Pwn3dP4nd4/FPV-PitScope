@@ -717,6 +717,17 @@ void fullScreenKeepsState() {
     full->click();
     QCoreApplication::processEvents();
     check(!w.isFullScreen() && !w.isMaximized(), "sin maximizar: al salir, sin maximizar");
+    // en el navegador Qt abre la ventana a pantalla completa (llena la pagina, sin marco): al salir del modo de solo
+    // video, asi sigue. Quedaba como una ventana normal, con su marco (visto en Android con el gesto de atras)
+    w.showFullScreen();
+    QCoreApplication::processEvents();
+    const auto *nav = drive::find<QWidget>(&w, "nav");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!nav->isVisible(), "navegador: el boton pone el modo de solo video");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen() && nav->isVisible(), "navegador: al salir, la ventana sigue llenando la pagina");
 }
 
 void c5Only() {
