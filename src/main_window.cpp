@@ -1720,7 +1720,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         return;
     }
-    statusBar()->showMessage(rtlVideo() ? tr("Could not open the adapter") : err);
+    showConnectionMessage(rtlVideo() ? tr("Could not open the adapter") : err);
     // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: lo dicen el aviso de arriba y, con
     // el motivo, la zona del video.
     openError_ = err;
@@ -1878,7 +1878,13 @@ void MainWindow::onLost(const QString &msg) {
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();
-    statusBar()->showMessage(rtlVideo() ? tr("Adapter disconnected") : msg);
+    showConnectionMessage(rtlVideo() ? tr("Adapter disconnected") : msg);
+}
+
+// Por que no hay conexion. En un movil, no: ya lo dicen el aviso de arriba y la zona del video, y debajo de las
+// secciones salia una tercera vez, sin irse nunca. En un ordenador la barra de estado esta siempre
+void MainWindow::showConnectionMessage(const QString &why) {
+    if (shape_ == ScreenShape::Desktop) statusBar()->showMessage(why);
 }
 
 void MainWindow::watchPilot(double mhz) {

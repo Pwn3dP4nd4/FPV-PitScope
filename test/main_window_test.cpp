@@ -629,6 +629,17 @@ void smallScreen() {
     QCoreApplication::processEvents();
     check(!w.statusBar()->isVisible() && !w.statusBar()->isSizeGripEnabled(),
           "pantalla pequena: sin mensaje, sin barra de estado debajo de las secciones");
+    {  // si no se conecta o se pierde, el motivo ya lo dicen el aviso de arriba y la zona del video: debajo de las
+        // secciones salia una tercera vez, y sin irse nunca
+        emit c5.opened(false, QStringLiteral("No ESP32-C5 found."));
+        QCoreApplication::processEvents();
+        const bool open = w.statusBar()->isVisible();
+        emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));
+        QCoreApplication::processEvents();
+        check(!open && !w.statusBar()->isVisible(),
+              "pantalla pequena: sin conectar, el motivo no se repite debajo de las secciones");
+        for (QMessageBox *box : w.findChildren<QMessageBox *>()) box->close();
+    }
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();

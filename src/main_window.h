@@ -277,6 +277,7 @@ private:
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setShape(ScreenShape s);
     void updateStatusBar();  // en un movil, solo con un mensaje
+    void showConnectionMessage(const QString &why);
     void fitPortraitVideo();  // en vertical, la imagen tan alta como su forma a todo el ancho, no mas  // un movil: el analizador y Video, apilados o lado a lado; la barra, abajo o al lado
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
     QAction *checkUpdatesAct_ = nullptr;  // buscar versiones nuevas (se guarda; solo en el escritorio)
