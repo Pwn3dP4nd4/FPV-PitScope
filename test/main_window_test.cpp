@@ -606,6 +606,22 @@ void smallScreen() {
                !drive::find<QToolButton>(&w, "navToggle")->isVisible();
     };
     check(atBottom(), "pantalla pequena: las secciones, en una barra abajo, a todo el ancho");
+    {  // sus botones, del mismo ancho y repartiendose la barra: cada uno media lo de su texto, con huecos al lado
+        const QRect a(drive::find<QToolButton>(&w, "nav:channels")->geometry());
+        const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
+        check(std::abs(a.width() - b.width()) <= 1 && a.width() + b.width() > nav->width() * 4 / 5,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, iguales y a todo el ancho (%1 y %2"
+                                        " de %3 px)")
+                             .arg(a.width())
+                             .arg(b.width())
+                             .arg(nav->width())));
+    }
+    // debajo, la barra de estado vacia dejaba una franja, con el agarre de cambiar el tamano (en un movil no sirve):
+    // solo con un mensaje
+    w.statusBar()->clearMessage();  // el de la carrera de antes ("Analyzer stopped")
+    QCoreApplication::processEvents();
+    check(!w.statusBar()->isVisible() && !w.statusBar()->isSizeGripEnabled(),
+          "pantalla pequena: sin mensaje, sin barra de estado debajo de las secciones");
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
@@ -656,6 +672,7 @@ void smallScreen() {
     check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() && inCentral().x() == 0 &&
               nav->height() > nav->width() && drive::find<QToolButton>(&w, "navToggle")->isVisible(),
           "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
+    check(w.statusBar()->isVisible() && w.statusBar()->isSizeGripEnabled(), "a lo ancho: la barra de estado, siempre");
     check(scroll->verticalScrollBar()->sizeHint().width() > 8, "a lo ancho: la barra de desplazamiento de siempre");
     w.resize(375, 800);  // Video en el movil: la imagen arriba, sus controles debajo, y todo cabe a lo ancho
     QCoreApplication::processEvents();
@@ -694,7 +711,8 @@ void smallScreen() {
           "pantalla pequena: el mensaje de la barra de estado, entero (en varias lineas)");
     w.statusBar()->clearMessage();
     QCoreApplication::processEvents();
-    check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
+    check(status->text().isEmpty() && !w.statusBar()->isVisible(),
+          "pantalla pequena: al quitar el mensaje, la barra de estado se va");
     // Video con el movil en horizontal (Pixel 10 en Chrome: ~915 x 370): debajo de sus controles quedaba una tira de
     // ~140 px; al lado, la imagen tiene casi todo el alto
     w.resize(915, 370);

@@ -16,6 +16,7 @@
 
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
+constexpr int kEdge = 6, kRowEdge = 3;  // los margenes; en fila (abajo, en un movil), arriba y abajo
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -36,7 +37,7 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("nav"));
     setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
     auto *v = layout_ = new QVBoxLayout(this);
-    v->setContentsMargins(6, 6, 6, 6);
+    v->setContentsMargins(kEdge, kEdge, kEdge, kEdge);
     v->setSpacing(2);
     const auto addButton = [this, v](const char *name) {
         auto *b = new QToolButton;
@@ -73,6 +74,7 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     addSection(Section::Elrs);
     receiveTitle_ = addTitle();
     addSection(Section::Video);
+    stretchAt_ = v->count();  // el hueco entre las secciones y "Conectado" (en fila, ninguno: setShape)
     v->addStretch(1);
     auto *row = new QHBoxLayout;
     row->setContentsMargins(10, 0, 0, 4);
@@ -120,7 +122,16 @@ void NavBar::setShape(ScreenShape s) {
     toggle_->setVisible(desktop());
     setMinimumSize(0, 0);
     setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    if (row) setFixedHeight(kButtonHeight + 12);  // los botones y los margenes
+    // en fila, los botones del mismo ancho y repartiendose la barra (cada uno media lo de su texto, con huecos al
+    // lado), y poco margen: es lo ultimo de la pantalla
+    for (QToolButton *b : buttons_) {
+        b->setSizePolicy(row ? QSizePolicy::Ignored : QSizePolicy::Expanding, QSizePolicy::Fixed);
+        layout_->setStretchFactor(b, row ? 1 : 0);
+    }
+    layout_->setStretch(stretchAt_, row ? 0 : 1);
+    const int edge = row ? kRowEdge : kEdge;
+    layout_->setContentsMargins(kEdge, edge, kEdge, edge);
+    if (row) setFixedHeight(kButtonHeight + 2 * kRowEdge);
     setCollapsed(collapsed_);
 }
 

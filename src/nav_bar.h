@@ -47,6 +47,7 @@ private:
     void updateIcons();
 
     QBoxLayout *layout_;
+    int stretchAt_ = 0;  // el indice del hueco en layout_
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
     std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)
