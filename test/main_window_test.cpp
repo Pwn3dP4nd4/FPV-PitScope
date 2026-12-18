@@ -630,6 +630,15 @@ void smallScreen() {
     w.statusBar()->clearMessage();
     QCoreApplication::processEvents();
     check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
+    // Video con el movil en horizontal (Pixel 10 en Chrome: ~915 x 370): debajo de sus controles quedaba una tira de
+    // ~140 px; al lado, la imagen tiene casi todo el alto
+    w.resize(915, 370);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *pilots = drive::find<QWidget>(&w, "pilots");
+    check(at(video).x() > at(pilots).x() + pilots->width() && video->height() > w.height() / 2,
+          qPrintable(QStringLiteral("movil en horizontal, Video: la imagen al lado de sus controles (%1 px de alto)")
+                         .arg(video->height())));
     QApplication::setFont(before);
 }
 
