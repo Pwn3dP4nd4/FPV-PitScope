@@ -155,6 +155,15 @@ void clear(QPainter &p) {  // una flecha en circulo: volver a empezar (borrar lo
     p.drawPolyline(QPolygonF{QPointF(9.5, 2.5), QPointF(13, 5.2), QPointF(9.8, 8.4)});
 }
 
+// cuatro esquinas: hacia fuera (out, poner pantalla completa) o con la punta hacia el centro (salir)
+void fullScreen(QPainter &p, bool out) {
+    for (const QPointF dir : {QPointF(-1, -1), QPointF(1, -1), QPointF(1, 1), QPointF(-1, 1)}) {
+        const QPointF corner = QPointF(12, 12) + dir * (out ? 8 : 3);  // la punta de la esquina
+        const double arm = out ? -5 : 5;  // sus dos brazos: hacia el centro o hacia fuera
+        p.drawPolyline(QPolygonF{corner + QPointF(0, dir.y() * arm), corner, corner + QPointF(dir.x() * arm, 0)});
+    }
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -182,6 +191,8 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Legend: legend(p); break;
     case Kind::Hold: hold(p); break;
     case Kind::Save: save(p); break;
+    case Kind::FullScreen: fullScreen(p, true); break;
+    case Kind::ExitFullScreen: fullScreen(p, false); break;
     case Kind::Heat: heat(p); break;
     case Kind::Clear: clear(p); break;
     }

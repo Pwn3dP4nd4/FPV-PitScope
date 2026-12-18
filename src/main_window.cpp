@@ -76,16 +76,9 @@ constexpr int kDefaultRateIndex = 1;  // 20 MS/s
 #else
 constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 #endif
-// mas estrecha que esto, compacta (setCompact): un movil en vertical (360-430 px). Por encima cabe el panel de ajustes
-// al lado de la grafica
-constexpr int kCompactWidth = 600;
-// o mas baja que esto: un movil en horizontal (~350-430 px de alto con la barra del navegador). Al lado, los ajustes
-// (mas de 700 px de alto) obligaban a bajar para todo; plegados encima, la grafica se ve al abrir. Una tablet en
-// horizontal (768) sigue como un ordenador
-constexpr int kCompactHeight = 500;
 constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
-// compacta, la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
-constexpr int kCompactVideoHeight = 180;
+// un movil en vertical: la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
+constexpr int kPortraitVideoHeight = 180;
 
 // La barra de estado, con el mensaje en una etiqueta que parte las lineas: QStatusBar lo pinta en una sola y en un
 // movil se cortaba ("No se encuentra ningun ESP32-C5. Conectalo por"). Los showMessage de siempre llegan por
@@ -410,20 +403,26 @@ QComboBox *MainWindow::buildChannelPicker() {
     return channels_;
 }
 
+// Un boton redondo encima de la imagen (casi siempre oscura): claro sobre un circulo translucido, se ve en cualquier
+// tema
+QToolButton *MainWindow::overVideoButton(const char *name) {
+    auto *b = new QToolButton;
+    b->setObjectName(QLatin1String(name));
+    b->setAutoRaise(true);
+    b->setStyleSheet(QStringLiteral(
+        "QToolButton { color: white; background: rgba(0,0,0,140); border: 1px solid rgba(255,255,255,90);"
+        " border-radius: 18px; min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; }"
+        "QToolButton:hover { background: rgba(0,0,0,190); } QToolButton::menu-indicator { image: none; }"));
+    return b;
+}
+
 // El engranaje sobre la imagen (como el de YouTube), viendo con un C5: nitida (96 px por linea, la mitad de las
 // lineas; con pitscope-c5, 128 px y dos tercios) o fluida (casi todas: 40-48 px; con pitscope-c5, 96), y en color o en
 // blanco y negro (src/c5_video.h). Cada eleccion, un grupo
 void MainWindow::buildVideoSettings() {
-    videoSettings_ = new QToolButton;
-    videoSettings_->setObjectName(QStringLiteral("videoSettings"));
+    videoSettings_ = overVideoButton("videoSettings");
     videoSettings_->setText(QString(QChar(0x2699)));  // engranaje
     videoSettings_->setPopupMode(QToolButton::InstantPopup);
-    videoSettings_->setAutoRaise(true);
-    // sobre el video (casi siempre oscuro): claro sobre un circulo translucido, se ve en cualquier tema
-    videoSettings_->setStyleSheet(QStringLiteral(
-        "QToolButton { color: white; background: rgba(0,0,0,140); border: 1px solid rgba(255,255,255,90);"
-        " border-radius: 18px; min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; }"
-        "QToolButton:hover { background: rgba(0,0,0,190); } QToolButton::menu-indicator { image: none; }"));
     QFont f = videoSettings_->font();
     f.setPixelSize(22);
     videoSettings_->setFont(f);
@@ -450,7 +449,12 @@ void MainWindow::buildVideoSettings() {
     menu->addSeparator();
     choice("video/c5Color", c5Color_, c5Mono_, "c5Color", "c5Mono");
     videoSettings_->setMenu(menu);
-    video_->setCornerWidget(videoSettings_);
+    // pantalla completa: en un movil no hay tecla F, y el doble toque sobre la imagen no se adivina
+    fullScreenBtn_ = overVideoButton("fullScreen");
+    fullScreenBtn_->setIconSize(QSize(22, 22));
+    fullScreenBtn_->setIcon(icons::make(icons::Kind::FullScreen, Qt::white));
+    connect(fullScreenBtn_, &QToolButton::clicked, this, &MainWindow::toggleFullScreen);
+    video_->setCornerWidgets({videoSettings_, fullScreenBtn_});
 }
 
 void MainWindow::sendVideoSettings() {
@@ -1042,7 +1046,7 @@ SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
 void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);
     // Video no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px), o en un movil
-    // no bajaria del ancho de un ordenador y no se pondria compacta (setCompact, que la hace caber)
+    // no bajaria del ancho de un ordenador y no se colocaria como un movil (setShape, que la hace caber)
     for (Section s : {Section::Elrs, Section::Video})
         pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (QAction *a : {driverAct_, recDirAct_})
@@ -1063,25 +1067,30 @@ void MainWindow::hidePlatformOnly() {
 
 void MainWindow::resizeEvent(QResizeEvent *e) {
     QMainWindow::resizeEvent(e);
-    setCompact(width() < kCompactWidth || height() < kCompactHeight);
+    setShape(screenShape(size()));
 }
 
-// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); las secciones, en una barra
-// abajo (a la izquierda quitaban el ancho que le falta al analizador)
-void MainWindow::setCompact(bool on) {
-    if (on == compact_) return;
-    compact_ = on;
-    analyzer_->setCompact(on);
-    nav_->setCompact(on);
+// Movil: el analizador, con los ajustes plegables (ChannelAnalyzer::setShape). Las secciones: en vertical, en una
+// barra abajo (a la izquierda quitaban el ancho que le falta al analizador); en horizontal, a la izquierda (abajo
+// quitaban ~65 px de los ~330 de alto)
+void MainWindow::setShape(ScreenShape s) {
+    if (s == shape_) return;
+    shape_ = s;
+    analyzer_->setShape(s);
+    nav_->setShape(s);
     navRow_->removeWidget(nav_);
     column_->removeWidget(nav_);
-    if (on) column_->addWidget(nav_);
+    if (s == ScreenShape::Portrait) column_->addWidget(nav_);
     else navRow_->insertWidget(0, nav_);
-    // Video: sus controles encima de la imagen, a todo el ancho
-    videoBody_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    side_->setMinimumWidth(on ? 0 : kVideoSideWidth);
-    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kVideoSideWidth);
-    mosaic_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : VideoWidget::kMinSize);
+    // Video en vertical: sus controles encima de la imagen, a todo el ancho. En horizontal no: debajo de los
+    // controles le quedaba una tira de ~140 px de alto (Pixel 10 en Chrome, ~915 x 370); al lado tiene casi todo
+    const bool stacked = s == ScreenShape::Portrait;
+    videoBody_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    side_->setMinimumWidth(stacked ? 0 : kVideoSideWidth);
+    side_->setMaximumWidth(stacked ? QWIDGETSIZE_MAX : kVideoSideWidth);
+    // en horizontal, sin el minimo de escritorio: no cabria en ~330 px de alto
+    const QSize desktopMin = s == ScreenShape::Landscape ? QSize() : VideoWidget::kMinSize;
+    mosaic_->setMinimumSize(stacked ? QSize(0, kPortraitVideoHeight) : desktopMin);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -1185,6 +1194,7 @@ void MainWindow::retranslate() {
     colourBlindAct_->setToolTip(tr("Clean, some interference and busy in blue, yellow and red, and channel marks "
                                    "that also differ in shape: full, half and crossed out"));
     fullScreenAct_->setText(tr("Full screen	F"));
+    retranslateFullScreen();
     optMenu_->setTitle(tr("&Options"));
     autoConnectAct_->setText(tr("&Connect the adapter on startup"));
     devModeAct_->setText(tr("&Developer mode"));
@@ -1979,9 +1989,16 @@ void MainWindow::toggleFullScreen() {
     menuBar()->setVisible(!fs);
     if (fs) showFullScreen();
     else showNormal();
+    fullScreenBtn_->setIcon(icons::make(fs ? icons::Kind::ExitFullScreen : icons::Kind::FullScreen, Qt::white));
+    retranslateFullScreen();
     updateAlert();
     update_->setFullScreen(fs);
     updateTuningHint();
+    emit videoFullScreenChanged(fs);
+}
+
+void MainWindow::retranslateFullScreen() {
+    fullScreenBtn_->setToolTip(videoFullScreen_ ? tr("Exit full screen (Esc)") : tr("Full screen (F)"));
 }
 
 void MainWindow::offerUpdate(const QString &version, const QString &notes, bool installable) {

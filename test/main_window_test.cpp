@@ -542,6 +542,9 @@ void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
     phone.setPointSize(12);
+    // y ancha, como la del navegador y la de la CI: con la de offscreen en Windows (Agency FB, estrecha) todo cabia
+    // aqui y no en la CI (la barra de secciones en horizontal, 124 px aqui y 182 alli)
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
     QApplication::setFont(phone);
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
@@ -601,8 +604,47 @@ void smallScreen() {
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
-    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() && atBottom(),
-          "movil en horizontal: tambien compacto, con los ajustes plegados encima de la grafica");
+    // abajo, la barra de secciones le quitaba ~65 px de los ~330 que hay: a la izquierda, con su icono y su nombre
+    // debajo (en un movil no hay ayuda al pasar el dedo)
+    const auto *navChannels = drive::find<QToolButton>(&w, "nav:channels");
+    check(nav->isVisible() && inCentral().x() == 0 && nav->height() > nav->width() && nav->width() < 130 &&
+              navChannels->toolButtonStyle() == Qt::ToolButtonTextUnderIcon &&
+              !drive::find<QToolButton>(&w, "navToggle")->isVisible(),
+          qPrintable(QStringLiteral("movil en horizontal: las secciones, a la izquierda, con icono y nombre (%1 px)")
+                         .arg(nav->width())));
+    // la recomendacion y los ajustes (plegados), en una columna a la izquierda; el espectro, a la derecha y a la
+    // vista sin bajar (debajo de todo quedaban ~70 px de el)
+    const auto *spectrum = w.findChild<SpectrumView *>();
+    const int specTop = spectrum->mapTo(scroll->viewport(), QPoint()).y();
+    const int shown = std::min(scroll->viewport()->height(), specTop + spectrum->height()) - specTop;
+    check(fold->isVisible() && !air->isVisible() && at(fold).y() > at(headline).y() &&
+              at(fold).x() + fold->width() < at(spectrum).x() &&
+              at(headline).x() + headline->width() < at(spectrum).x(),
+          "movil en horizontal: la recomendacion y los ajustes plegados, a la izquierda del espectro");
+    check(specTop >= 0 && shown >= spectrum->height() * 3 / 4,
+          qPrintable(QStringLiteral("movil en horizontal: el espectro se ve sin bajar (%1 de %2 px)")
+                         .arg(shown)
+                         .arg(spectrum->height())));
+    check(!scroll->horizontalScrollBar()->isVisible(), "movil en horizontal: el analizador cabe a lo ancho");
+    {  // sin titulo, la etiqueta de carrera va en la linea de los botones: se ve y todo cabe
+        auto &an = *w.findChild<ChannelAnalyzer *>();
+        drive::start(an);
+        drive::setPinned(an, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setRace(an, true);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        const auto *notice = drive::find<QLabel>(&w, "raceNotice");
+        const auto *start = drive::find<QWidget>(&an, "start");
+        const QRect r(notice->mapTo(scroll->viewport(), QPoint()), notice->size());
+        check(notice->isVisible() && scroll->viewport()->rect().contains(r) &&
+                  std::abs(r.center().y() - start->mapTo(scroll->viewport(), QPoint()).y() - start->height() / 2) < 4 &&
+                  !scroll->horizontalScrollBar()->isVisible(),
+              "movil en horizontal: en carrera, la etiqueta se ve, en la linea de los botones");
+        drive::setRace(an, false);
+        drive::setPinned(an, {});
+        drive::stop(an);
+        QCoreApplication::processEvents();
+    }
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
@@ -630,6 +672,25 @@ void smallScreen() {
     w.statusBar()->clearMessage();
     QCoreApplication::processEvents();
     check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
+    // Video con el movil en horizontal (Pixel 10 en Chrome: ~915 x 370): debajo de sus controles quedaba una tira de
+    // ~140 px; al lado, la imagen tiene casi todo el alto
+    w.resize(915, 370);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *pilots = drive::find<QWidget>(&w, "pilots");
+    check(at(video).x() > at(pilots).x() + pilots->width() && video->height() > w.height() / 2,
+          qPrintable(QStringLiteral("movil en horizontal, Video: la imagen al lado de sus controles (%1 px de alto)")
+                         .arg(video->height())));
+    // pantalla completa con un boton sobre la imagen: en un movil no hay F ni doble clic que se adivine
+    auto *full = drive::find<QToolButton>(&w, "fullScreen");
+    check(full->isVisible() && full->parentWidget() == video, "un boton de pantalla completa, sobre la imagen");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen() && !nav->isVisible() && full->isVisible(),
+          "el boton pone la pantalla completa, y sigue a la vista para salir");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && nav->isVisible(), "y otra vez, sale");
     QApplication::setFont(before);
 }
 

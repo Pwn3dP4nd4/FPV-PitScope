@@ -10,10 +10,10 @@ namespace icons {
 // PopOut / PopIn: sacar a una ventana aparte / devolver a su sitio (el Historial de carrera); Gear: ajustes;
 // Hold: retener maximos (un pico y, encima, su maximo discontinuo, como en la grafica); Save: exportar a un fichero;
 // Heat: termometro (el VTX puede haberse calentado); Clear: una flecha en circulo, limpiar las graficas y volver a
-// barrer
+// barrer; FullScreen / ExitFullScreen: cuatro esquinas hacia fuera / hacia dentro (pantalla completa, como en YouTube)
 enum class Kind {
     Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down,
-    Legend, Hold, Save, Heat, Clear
+    Legend, Hold, Save, Heat, Clear, FullScreen, ExitFullScreen
 };
 
 QIcon make(Kind k, const QColor &colour);
