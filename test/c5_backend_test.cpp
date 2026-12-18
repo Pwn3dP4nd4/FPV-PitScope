@@ -517,6 +517,10 @@ void watches() {
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == RadioMode::Watch && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    // el desplazamiento, como el off_mhz del RTL8812BU (aviso de sintonia): con tip 2950 y blank 2600 kHz sobre el LO
+    // (5656), el centro en 5658,34
+    check(seen.status.offMHz && std::fabs(*seen.status.offMHz - 0.3375) < 0.01,
+          "estado: cuanto se aparta el VTX (de tip y blank)");
     check(count(link->sent, "VFMZ") == 0, "sin VFMZ en CAPS (ESPsoup): no se pide comprimido");
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
