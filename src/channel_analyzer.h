@@ -311,6 +311,7 @@ private:
     bool canApplyAlone(const race::Move &m) const;  // compatible con los fijados de ahora (sin las demas)
     // lo que esta en el aire para el seguimiento (visto hace menos de kRaceHoldS), con su SNR
     std::vector<advisor::Signal> raceSignals() const;
+    void logIntruders() const;
 
     // ---- auto-inicio: armado, espera a que salgan armCount_ pilotos en sus canales fijados y empieza solo ----
     void setArmed(bool on);

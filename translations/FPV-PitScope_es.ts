@@ -119,6 +119,10 @@
         <translation>Bandas, pilotos y en el aire</translation>
     </message>
     <message>
+        <source>analog</source>
+        <translation>analógico</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>

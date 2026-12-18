@@ -79,6 +79,7 @@ struct ChannelHealth {
     float now_db = 0;
     bool now_seen = false;  // en el ultimo barrido se ha visto a su piloto (si no: corte, o aun no ha salido)
     float now_snr = 0;      // y su SNR (dB), sin descontar nada, si se ha medido en el (now != Unknown)
+    std::optional<advisor::Signal> now_intruder;  // la senal ajena que pisaba su canal en el ultimo barrido
     // analogico: barridos (con su piloto medido) a mas de advisor::kDriftMHz de su canal, y la mediana de lo que se
     // aparto en ellos (MHz, con signo)
     int drifted = 0;
