@@ -31,6 +31,8 @@
 #include <QTimer>
 #ifdef Q_OS_WASM
 #include <emscripten.h>
+
+#include <functional>
 #endif
 
 #include <cstdio>
@@ -123,6 +125,38 @@ Options parseOptions(const QApplication &app) {
 EM_JS(void, kp_page_racing_js, (bool on), {
     window.dispatchEvent(new CustomEvent('pitscope-racing', {detail: !!on}));
 });
+
+// Pantalla completa del video: la de la app solo llena la pagina, y en un movil seguian la barra de direcciones y la
+// del sistema. La del navegador (pide un toque, y lo es: el del boton o la tecla F); en Android, ademas, en
+// horizontal, como un reproductor. Si el navegador la deja (atras en Android, Esc), la app tambien
+EM_JS(void, kp_page_fullscreen_js, (bool on), {
+    const d = document;
+    if (!d.fullscreenEnabled) return;
+    if (on && !d.fullscreenElement) {
+        d.documentElement.requestFullscreen({navigationUI: 'hide'})
+            .then(() => screen.orientation && screen.orientation.lock('landscape'))
+            .catch(() => {});  // sin permiso, o un ordenador (no gira): solo la de la app
+    } else if (!on && d.fullscreenElement) {
+        d.exitFullscreen().catch(() => {});
+    }
+});
+
+EM_JS(void, kp_page_watch_fullscreen_js, (), {
+    document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement) return;
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        _kp_page_fullscreen_left();
+    });
+});
+
+std::function<void()> &fullscreenLeft() {
+    static std::function<void()> f;
+    return f;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void kp_page_fullscreen_left() {
+    if (fullscreenLeft()) fullscreenLeft()();
+}
 #endif
 
 // Log de kepyur/wifi-sdr: stderr + fichero (como kepyur.log en Android). En el navegador, stderr es la consola y un
@@ -330,6 +364,11 @@ int main(int argc, char **argv) {
     // llega del JavaScript, fuera del bucle de eventos
     webSerialOnPlug([&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); });
     QObject::connect(&w, &MainWindow::racingChanged, [](bool on) { kp_page_racing_js(on); });
+    QObject::connect(&w, &MainWindow::videoFullScreenChanged, [](bool on) { kp_page_fullscreen_js(on); });
+    fullscreenLeft() = [&w] {
+        QMetaObject::invokeMethod(&w, [&w] { if (w.videoFullScreen()) w.toggleFullScreen(); }, Qt::QueuedConnection);
+    };
+    kp_page_watch_fullscreen_js();
 #endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();

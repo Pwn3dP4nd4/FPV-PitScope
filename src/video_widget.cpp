@@ -82,20 +82,33 @@ void VideoWidget::mouseReleaseEvent(QMouseEvent *e) {
     QWidget::mouseReleaseEvent(e);
 }
 
-void VideoWidget::setCornerWidget(QWidget *w) {
-    corner_ = w;
-    w->setParent(this);
+void VideoWidget::setCornerWidgets(const QList<QWidget *> &widgets) {
+    corner_ = widgets;
+    for (QWidget *w : widgets) {
+        w->setParent(this);
+        w->installEventFilter(this);
+    }
     placeCorner();
 }
 
 void VideoWidget::resizeEvent(QResizeEvent *) { placeCorner(); }
 
+bool VideoWidget::eventFilter(QObject *o, QEvent *e) {
+    if ((e->type() == QEvent::ShowToParent || e->type() == QEvent::HideToParent) && corner_.contains(o)) placeCorner();
+    return QWidget::eventFilter(o, e);
+}
+
 void VideoWidget::placeCorner() {
-    if (!corner_) return;
     constexpr int kMargin = 8;
-    corner_->adjustSize();
-    corner_->move(width() - corner_->width() - kMargin, height() - corner_->height() - kMargin);
-    corner_->raise();
+    int right = width() - kMargin;
+    for (auto it = corner_.crbegin(); it != corner_.crend(); ++it) {
+        QWidget *w = *it;
+        if (w->isHidden()) continue;
+        w->adjustSize();
+        w->move(right - w->width(), height() - w->height() - kMargin);
+        w->raise();
+        right -= w->width() + kMargin;
+    }
 }
 
 void VideoWidget::paintEvent(QPaintEvent *) {

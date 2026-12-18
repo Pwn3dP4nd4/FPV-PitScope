@@ -1621,6 +1621,14 @@ Toca para controlarla</translation>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
     </message>
     <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Salir de pantalla completa (Esc)</translation>
+    </message>
+    <message>
+        <source>Full screen (F)</source>
+        <translation>Pantalla completa (F)</translation>
+    </message>
+    <message>
         <source>Tune</source>
         <translation>Sintonizar</translation>
     </message>

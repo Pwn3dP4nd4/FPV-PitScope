@@ -639,6 +639,16 @@ void smallScreen() {
     check(at(video).x() > at(pilots).x() + pilots->width() && video->height() > w.height() / 2,
           qPrintable(QStringLiteral("movil en horizontal, Video: la imagen al lado de sus controles (%1 px de alto)")
                          .arg(video->height())));
+    // pantalla completa con un boton sobre la imagen: en un movil no hay F ni doble clic que se adivine
+    auto *full = drive::find<QToolButton>(&w, "fullScreen");
+    check(full->isVisible() && full->parentWidget() == video, "un boton de pantalla completa, sobre la imagen");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen() && !nav->isVisible() && full->isVisible(),
+          "el boton pone la pantalla completa, y sigue a la vista para salir");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && nav->isVisible(), "y otra vez, sale");
     QApplication::setFont(before);
 }
 
