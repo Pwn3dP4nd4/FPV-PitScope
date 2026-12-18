@@ -398,7 +398,7 @@ void c5Picture() {
     w.show();
     go(w, "nav:video");
     auto *gear = drive::find<QToolButton>(&w, "videoSettings");
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     c5.connectAdapter();
     auto *sharp = drive::find<QAction>(&w, "c5Sharp");
     auto *smooth = drive::find<QAction>(&w, "c5Smooth");
@@ -606,6 +606,29 @@ void smallScreen() {
                !drive::find<QToolButton>(&w, "navToggle")->isVisible();
     };
     check(atBottom(), "pantalla pequena: las secciones, en una barra abajo, a todo el ancho");
+    {  // sus botones, del mismo ancho y repartiendose la barra: cada uno media lo de su texto, con huecos al lado
+        const QRect a(drive::find<QToolButton>(&w, "nav:channels")->geometry());
+        const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
+        // y de borde a borde, con el mismo margen a cada lado: quedaban huecos vacios de la columna del ordenador
+        // (debajo del boton de plegar y la fila de "Conectado") y el de la derecha no llegaba al borde
+        const int left = a.left(), right = nav->width() - 1 - b.right();
+        check(left == right && left <= 8,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, de borde a borde (%1 y %2 px)")
+                             .arg(left)
+                             .arg(right)));
+        check(std::abs(a.width() - b.width()) <= 1 && a.width() + b.width() > nav->width() * 4 / 5,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, iguales y a todo el ancho (%1 y %2"
+                                        " de %3 px)")
+                             .arg(a.width())
+                             .arg(b.width())
+                             .arg(nav->width())));
+    }
+    // debajo, la barra de estado vacia dejaba una franja, con el agarre de cambiar el tamano (en un movil no sirve):
+    // solo con un mensaje
+    w.statusBar()->clearMessage();  // el de la carrera de antes ("Analyzer stopped")
+    QCoreApplication::processEvents();
+    check(!w.statusBar()->isVisible() && !w.statusBar()->isSizeGripEnabled(),
+          "pantalla pequena: sin mensaje, sin barra de estado debajo de las secciones");
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
@@ -656,6 +679,7 @@ void smallScreen() {
     check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() && inCentral().x() == 0 &&
               nav->height() > nav->width() && drive::find<QToolButton>(&w, "navToggle")->isVisible(),
           "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
+    check(w.statusBar()->isVisible() && w.statusBar()->isSizeGripEnabled(), "a lo ancho: la barra de estado, siempre");
     check(scroll->verticalScrollBar()->sizeHint().width() > 8, "a lo ancho: la barra de desplazamiento de siempre");
     w.resize(375, 800);  // Video en el movil: la imagen arriba, sus controles debajo, y todo cabe a lo ancho
     QCoreApplication::processEvents();
@@ -694,7 +718,8 @@ void smallScreen() {
           "pantalla pequena: el mensaje de la barra de estado, entero (en varias lineas)");
     w.statusBar()->clearMessage();
     QCoreApplication::processEvents();
-    check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
+    check(status->text().isEmpty() && !w.statusBar()->isVisible(),
+          "pantalla pequena: al quitar el mensaje, la barra de estado se va");
     // Video con el movil en horizontal (Pixel 10 en Chrome: ~915 x 370): debajo de sus controles quedaba una tira de
     // ~140 px; al lado, la imagen tiene casi todo el alto
     w.resize(915, 370);
@@ -837,10 +862,18 @@ void c5Video() {
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
     auto *video = w.findChild<VideoWidget *>();
-    check(drive::find<QPushButton>(&w, "connect")->text().contains(QLatin1String("ESP32-C5")) &&
+    auto *panelConnect = drive::find<QPushButton>(&w, "connect");
+    check(drive::find<QPushButton>(&w, "alertConnect")->text().contains(QLatin1String("ESP32-C5")) &&
               video->placeholder().contains(QLatin1String("ESP32-C5")),
           "C5, Video: sin conectar, pide conectar el ESP32-C5 (no el adaptador)");
+    // conectar, en un solo sitio: el aviso de arriba (en todas las secciones). El boton del panel salia tambien,
+    // con el mismo texto, justo debajo
+    check(drive::find<QWidget>(&w, "noAdapter")->isVisible() && !panelConnect->isVisible(),
+          "C5, Video: sin conectar, Conectar solo en el aviso de arriba");
     c5.connectAdapter();
+    check(panelConnect->isVisible() && panelConnect->text() == QLatin1String("Disconnect") &&
+              !drive::find<QWidget>(&w, "noAdapter")->isVisible(),
+          "C5, Video: conectado, el boton del panel desconecta (sin aviso)");
     check(video->placeholder().contains(QLatin1String("ESP32-C5")), "C5, Video: conectado, el ESP32-C5 esta listo");
     check(video->isVisible(), "C5, Video: se ve la seccion");
     check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
@@ -890,7 +923,7 @@ void videoReceiver() {
     auto *combo = drive::find<QComboBox>(box, "receiver");
     auto *video = w.findChild<VideoWidget *>();
     // el RTL no esta enchufado: el video, con el C5, sin dialogo de error
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
     c5.connectAdapter();
     QCoreApplication::processEvents();

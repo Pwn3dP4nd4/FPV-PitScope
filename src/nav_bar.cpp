@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
+#include <QSpacerItem>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -16,6 +17,8 @@
 
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
+constexpr int kEdge = 6, kRowEdge = 3;  // los margenes; en fila (abajo, en un movil), arriba y abajo
+constexpr QMargins kAdapterMargins(10, 0, 0, 4);  // los de la fila de "Conectado", abajo en la columna
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -36,7 +39,7 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("nav"));
     setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
     auto *v = layout_ = new QVBoxLayout(this);
-    v->setContentsMargins(6, 6, 6, 6);
+    v->setContentsMargins(kEdge, kEdge, kEdge, kEdge);
     v->setSpacing(2);
     const auto addButton = [this, v](const char *name) {
         auto *b = new QToolButton;
@@ -57,7 +60,8 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     };
     toggle_ = addButton("navToggle");
     toggle_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // como los iconos con la barra plegada
-    v->addSpacing(2 * kToggleGap);  // en medio, la raya (paintEvent)
+    toggleGap_ = new QSpacerItem(0, 2 * kToggleGap, QSizePolicy::Minimum, QSizePolicy::Fixed);
+    v->addSpacerItem(toggleGap_);  // en medio, la raya (paintEvent)
     auto *group = new QButtonGroup(this);  // una seccion elegida, siempre
     const auto addSection = [&](Section s) {
         QToolButton *b = addButton(kNames[size_t(s)]);
@@ -73,9 +77,10 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     addSection(Section::Elrs);
     receiveTitle_ = addTitle();
     addSection(Section::Video);
+    stretchAt_ = v->count();  // el hueco entre las secciones y "Conectado" (en fila, ninguno: setShape)
     v->addStretch(1);
-    auto *row = new QHBoxLayout;
-    row->setContentsMargins(10, 0, 0, 4);
+    auto *row = adapterRow_ = new QHBoxLayout;
+    row->setContentsMargins(kAdapterMargins);
     adapterIcon_ = new QLabel;
     adapterText_ = new QLabel;
     row->addWidget(adapterIcon_);
@@ -120,7 +125,20 @@ void NavBar::setShape(ScreenShape s) {
     toggle_->setVisible(desktop());
     setMinimumSize(0, 0);
     setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    if (row) setFixedHeight(kButtonHeight + 12);  // los botones y los margenes
+    // en fila, los botones del mismo ancho y repartiendose la barra (cada uno media lo de su texto, con huecos al
+    // lado), y poco margen: es lo ultimo de la pantalla
+    for (QToolButton *b : buttons_) {
+        b->setSizePolicy(row ? QSizePolicy::Ignored : QSizePolicy::Expanding, QSizePolicy::Fixed);
+        layout_->setStretchFactor(b, row ? 1 : 0);
+    }
+    layout_->setStretch(stretchAt_, row ? 0 : 1);
+    // lo que en fila esta vacio no deja hueco: debajo del boton de plegar (oculto) y la fila de "Conectado" (en un
+    // movil no sale). Si no, el boton de la derecha no llegaba al borde
+    toggleGap_->changeSize(0, desktop() ? 2 * kToggleGap : 0, QSizePolicy::Minimum, QSizePolicy::Fixed);
+    adapterRow_->setContentsMargins(desktop() ? kAdapterMargins : QMargins());
+    const int edge = row ? kRowEdge : kEdge;
+    layout_->setContentsMargins(kEdge, edge, kEdge, edge);
+    if (row) setFixedHeight(kButtonHeight + 2 * kRowEdge);
     setCollapsed(collapsed_);
 }
 

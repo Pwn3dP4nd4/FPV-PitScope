@@ -151,6 +151,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     h->addWidget(pages_, 1);
     setCentralWidget(central);
     setStatusBar(new WrappingStatusBar);
+    connect(statusBar(), &QStatusBar::messageChanged, this, &MainWindow::updateStatusBar);
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
@@ -1110,6 +1111,8 @@ void MainWindow::setShape(ScreenShape s) {
     for (QScrollBar *bar : thinBars_)
         bar->setStyleSheet(s == ScreenShape::Desktop ? QString() : QString::fromLatin1(kThinScrollBars));
     updatePlaceholder();  // las teclas, solo en un ordenador
+    statusBar()->setSizeGripEnabled(s == ScreenShape::Desktop);  // en un movil no se cambia el tamano de la pagina
+    updateStatusBar();
     // Video en vertical: la imagen arriba, a todo el ancho, y sus controles debajo (abajo de todo, la imagen era lo
     // ultimo que se veia). En horizontal: al lado; debajo de los controles le quedaba una tira de ~140 px de alto
     // (Pixel 10 en Chrome, ~915 x 370)
@@ -1124,6 +1127,13 @@ void MainWindow::setShape(ScreenShape s) {
 }
 
 // En vertical, la imagen no mas alta que su forma (4:3) a todo el ancho: el resto, para la lista de pilotos
+// La barra de estado: en un movil, solo con un mensaje (vacia, dejaba una franja debajo de las secciones). En
+// pantalla completa, ninguna
+void MainWindow::updateStatusBar() {
+    const bool message = !statusBar()->currentMessage().isEmpty();
+    statusBar()->setVisible(!videoFullScreen_ && (shape_ == ScreenShape::Desktop || message));
+}
+
 void MainWindow::fitPortraitVideo() {
     const bool stacked = shape_ == ScreenShape::Portrait;
     mosaic_->setMaximumHeight(stacked ? std::max(kPortraitVideoHeight, mosaic_->width() * 3 / 4) : QWIDGETSIZE_MAX);
@@ -1303,6 +1313,9 @@ void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);
     updateAlert();
     connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
+    // sin conectar, conectar esta en el aviso de arriba (en todas las secciones): aqui salia otra vez, con el mismo
+    // texto, justo debajo. Este, para desconectar (y "Conectando...", mientras el aviso se oculta)
+    connectBtn_->setVisible(open_ || opening_);
 }
 
 void MainWindow::updatePlaceholder() {
@@ -2023,7 +2036,7 @@ void MainWindow::toggleFullScreen() {
     if (fs) showSection(Section::Video);
     nav_->setVisible(!fs);
     side_->setVisible(!fs);
-    statusBar()->setVisible(!fs);
+    updateStatusBar();
     menuBar()->setVisible(!fs);
     // al salir, como estaba, entera: maximizada o no y, en el navegador, a pantalla completa (Qt la abre asi: llena
     // la pagina sin marco). Normal, quedaba como una ventana de escritorio, con su barra y los botones de reducir y
