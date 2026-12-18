@@ -1987,10 +1987,11 @@ void MainWindow::toggleFullScreen() {
     side_->setVisible(!fs);
     statusBar()->setVisible(!fs);
     menuBar()->setVisible(!fs);
-    // al salir, como estaba: en el navegador va maximizada (llena la pagina sin marco) y showNormal() la dejaba como
-    // una ventana de escritorio, con su barra y los botones de reducir y ampliar
+    // al salir, como estaba, entera: maximizada o no y, en el navegador, a pantalla completa (Qt la abre asi: llena
+    // la pagina sin marco). Normal, quedaba como una ventana de escritorio, con su barra y los botones de reducir y
+    // ampliar
     if (fs) {
-        beforeFullScreen_ = windowState() & ~Qt::WindowFullScreen;
+        beforeFullScreen_ = windowState();
         showFullScreen();
     } else {
         setWindowState(beforeFullScreen_);
