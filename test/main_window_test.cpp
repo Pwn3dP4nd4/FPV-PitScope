@@ -398,7 +398,7 @@ void c5Picture() {
     w.show();
     go(w, "nav:video");
     auto *gear = drive::find<QToolButton>(&w, "videoSettings");
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     c5.connectAdapter();
     auto *sharp = drive::find<QAction>(&w, "c5Sharp");
     auto *smooth = drive::find<QAction>(&w, "c5Smooth");
@@ -837,10 +837,18 @@ void c5Video() {
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
     auto *video = w.findChild<VideoWidget *>();
-    check(drive::find<QPushButton>(&w, "connect")->text().contains(QLatin1String("ESP32-C5")) &&
+    auto *panelConnect = drive::find<QPushButton>(&w, "connect");
+    check(drive::find<QPushButton>(&w, "alertConnect")->text().contains(QLatin1String("ESP32-C5")) &&
               video->placeholder().contains(QLatin1String("ESP32-C5")),
           "C5, Video: sin conectar, pide conectar el ESP32-C5 (no el adaptador)");
+    // conectar, en un solo sitio: el aviso de arriba (en todas las secciones). El boton del panel salia tambien,
+    // con el mismo texto, justo debajo
+    check(drive::find<QWidget>(&w, "noAdapter")->isVisible() && !panelConnect->isVisible(),
+          "C5, Video: sin conectar, Conectar solo en el aviso de arriba");
     c5.connectAdapter();
+    check(panelConnect->isVisible() && panelConnect->text() == QLatin1String("Disconnect") &&
+              !drive::find<QWidget>(&w, "noAdapter")->isVisible(),
+          "C5, Video: conectado, el boton del panel desconecta (sin aviso)");
     check(video->placeholder().contains(QLatin1String("ESP32-C5")), "C5, Video: conectado, el ESP32-C5 esta listo");
     check(video->isVisible(), "C5, Video: se ve la seccion");
     check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
@@ -890,7 +898,7 @@ void videoReceiver() {
     auto *combo = drive::find<QComboBox>(box, "receiver");
     auto *video = w.findChild<VideoWidget *>();
     // el RTL no esta enchufado: el video, con el C5, sin dialogo de error
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
     c5.connectAdapter();
     QCoreApplication::processEvents();

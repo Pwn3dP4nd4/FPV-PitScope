@@ -1303,6 +1303,9 @@ void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);
     updateAlert();
     connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
+    // sin conectar, conectar esta en el aviso de arriba (en todas las secciones): aqui salia otra vez, con el mismo
+    // texto, justo debajo. Este, para desconectar (y "Conectando...", mientras el aviso se oculta)
+    connectBtn_->setVisible(open_ || opening_);
 }
 
 void MainWindow::updatePlaceholder() {
