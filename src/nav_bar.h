@@ -7,7 +7,9 @@
 #include "screen_shape.h"
 
 class QBoxLayout;
+class QHBoxLayout;
 class QLabel;
+class QSpacerItem;
 class QToolButton;
 
 // Las secciones de la ventana principal, en el orden de la barra (y de las paginas de la ventana).
@@ -48,6 +50,8 @@ private:
 
     QBoxLayout *layout_;
     int stretchAt_ = 0;  // el indice del hueco en layout_
+    QSpacerItem *toggleGap_;  // debajo del boton de plegar (la raya)
+    QHBoxLayout *adapterRow_;  // "Conectado"
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
     std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)

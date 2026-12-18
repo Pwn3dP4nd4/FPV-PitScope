@@ -609,6 +609,13 @@ void smallScreen() {
     {  // sus botones, del mismo ancho y repartiendose la barra: cada uno media lo de su texto, con huecos al lado
         const QRect a(drive::find<QToolButton>(&w, "nav:channels")->geometry());
         const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
+        // y de borde a borde, con el mismo margen a cada lado: quedaban huecos vacios de la columna del ordenador
+        // (debajo del boton de plegar y la fila de "Conectado") y el de la derecha no llegaba al borde
+        const int left = a.left(), right = nav->width() - 1 - b.right();
+        check(left == right && left <= 8,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, de borde a borde (%1 y %2 px)")
+                             .arg(left)
+                             .arg(right)));
         check(std::abs(a.width() - b.width()) <= 1 && a.width() + b.width() > nav->width() * 4 / 5,
               qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, iguales y a todo el ancho (%1 y %2"
                                         " de %3 px)")
