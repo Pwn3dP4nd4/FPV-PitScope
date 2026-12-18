@@ -40,6 +40,8 @@ protected:
 private:
     QToolButton *button(Section s) const { return buttons_[size_t(s)]; }
     void setCollapsed(bool on);
+    void fitRail();
+    static QString twoLines(QString name);
     void retranslate();
     void updateTips();
     void updateIcons();
@@ -47,6 +49,7 @@ private:
     QBoxLayout *layout_;
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
+    std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)
     std::array<QString, kSections> keys_;  // la tecla de cada seccion (Ctrl+1...), escrita para su ayuda
     QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
     std::optional<Section> measuring_;

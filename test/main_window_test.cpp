@@ -542,6 +542,9 @@ void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
     phone.setPointSize(12);
+    // y ancha, como la del navegador y la de la CI: con la de offscreen en Windows (Agency FB, estrecha) todo cabia
+    // aqui y no en la CI (la barra de secciones en horizontal, 124 px aqui y 182 alli)
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
     QApplication::setFont(phone);
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});

@@ -16,8 +16,6 @@
 
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
-// en un movil en horizontal, cada boton: el icono y, debajo, su nombre
-constexpr int kRailButtonHeight = 56;
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -129,22 +127,21 @@ void NavBar::setShape(ScreenShape s) {
 void NavBar::setCollapsed(bool on) {
     collapsed_ = on;
     // en fila, con su nombre al lado: hay ancho (son dos o tres) y en un movil no hay ayuda al pasar el raton. En
-    // horizontal, debajo del icono, para que la columna sea estrecha
+    // horizontal, debajo del icono y en dos lineas, para que la columna sea estrecha: en una, con la letra del
+    // navegador (12 pt), "5.8 GHz channels" la hacia de ~170 px
     const bool rail = shape_ == ScreenShape::Landscape;
     const bool icons = on && desktop();
-    for (QToolButton *b : buttons_) {
+    for (int i = 0; i < kSections; i++) {
+        QToolButton *b = buttons_[size_t(i)];
         b->setToolButtonStyle(icons  ? Qt::ToolButtonIconOnly
                               : rail ? Qt::ToolButtonTextUnderIcon
                                      : Qt::ToolButtonTextBesideIcon);
-        b->setFixedHeight(rail ? kRailButtonHeight : kButtonHeight);
+        b->setText(rail ? twoLines(names_[size_t(i)]) : names_[size_t(i)]);
     }
     if (desktop()) setFixedWidth(on ? kNarrow : kWide);
-    if (rail) {  // tan ancha como el nombre mas largo ("5.8 GHz channels")
-        int widest = 0;
-        for (QToolButton *b : buttons_) widest = std::max(widest, b->sizeHint().width());
-        const QMargins m = layout_->contentsMargins();
-        setFixedWidth(widest + m.left() + m.right());
-    }
+    if (rail) fitRail();
+    else
+        for (QToolButton *b : buttons_) b->setFixedHeight(kButtonHeight);
     analyseTitle_->setVisible(!on && desktop());
     receiveTitle_->setVisible(!on && desktop() && !button(Section::Video)->isHidden());  // su grupo es solo Video
     setAdapterOpen(adapterOpen_);
@@ -152,14 +149,32 @@ void NavBar::setCollapsed(bool on) {
     updateIcons();
 }
 
+// en horizontal: tan ancha como el nombre mas ancho, y los botones tan altos como el mas alto (icono y dos lineas)
+void NavBar::fitRail() {
+    QSize most;
+    for (QToolButton *b : buttons_) most = most.expandedTo(b->sizeHint());
+    for (QToolButton *b : buttons_) b->setFixedHeight(most.height());
+    const QMargins m = layout_->contentsMargins();
+    setFixedWidth(most.width() + m.left() + m.right());
+}
+
+// el nombre partido por el espacio mas cerca de la mitad ("5.8 GHz" / "channels"); sin espacios, entero
+QString NavBar::twoLines(QString name) {
+    int best = -1;
+    for (int i = 0; i < name.size(); i++)
+        if (name[i] == QLatin1Char(' ') && (best < 0 || std::abs(i - name.size() / 2) < std::abs(best - name.size() / 2)))
+            best = i;
+    if (best >= 0) name[best] = QLatin1Char('\n');
+    return name;
+}
+
 void NavBar::retranslate() {
     receiveTitle_->setText(tr("Receive"));
     analyseTitle_->setText(tr("Analyze"));
-    button(Section::Video)->setText(tr("Video"));
-    button(Section::Channels)->setText(tr("5.8 GHz channels"));
-    button(Section::Elrs)->setText(tr("ELRS 2.4 GHz"));
-    updateTips();
-    if (shape_ == ScreenShape::Landscape) setCollapsed(collapsed_);  // el ancho, el del nombre mas largo
+    names_[size_t(Section::Video)] = tr("Video");
+    names_[size_t(Section::Channels)] = tr("5.8 GHz channels");
+    names_[size_t(Section::Elrs)] = tr("ELRS 2.4 GHz");
+    setCollapsed(collapsed_);  // los nombres, en una linea o en dos, y el ancho
 }
 
 // la ayuda de cada boton (plegada, es donde se lee el nombre) y el texto del adaptador
@@ -168,7 +183,8 @@ void NavBar::updateTips() {
     toggle_->setAccessibleName(toggle_->toolTip());
     for (int i = 0; i < kSections; i++) {
         QToolButton *b = buttons_[size_t(i)];
-        b->setToolTip(measuring_ == Section(i) ? tr("%1 (measuring)").arg(b->text()) : b->text());
+        const QString &name = names_[size_t(i)];
+        b->setToolTip(measuring_ == Section(i) ? tr("%1 (measuring)").arg(name) : name);
         b->setAccessibleName(b->toolTip());
         b->setToolTip(QStringLiteral("%1   %2").arg(b->toolTip(), keys_[size_t(i)]));
     }
