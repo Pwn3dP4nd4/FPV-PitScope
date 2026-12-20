@@ -33,6 +33,8 @@ constexpr int kEmitMs = 250;
 constexpr int kVideoQuietMs = 1000;
 // el desplazamiento del VTX vale si es de hace menos de esto (como el off_mhz del RTL8812BU, src/radio/radio.cpp)
 constexpr int kOffMaxAgeMs = 2500;
+// y se apunta en el registro al engancharse y luego cada tanto, con sus niveles: para comprobar el signo con un VTX
+constexpr int kOffLogMs = 5000;
 // Escanear: la banda de los canales analogicos (L 5362 .. R8 5917, y algo mas) y cuantos barridos del C5 se miran
 // (con 5, los VTX salen como en el analizador: test/data/c5_sweep_r1.raw)
 constexpr double kScanLoMHz = 5330, kScanHiMHz = 5970;
@@ -424,6 +426,11 @@ void C5Backend::videoArrived(const QByteArray &data) {
         if (f.st & c5::kVideoLocked) {
             watch_.offMHz = c5::carrierOffsetMhz(f.tipKhz, f.blankKhz, watch_.mhz);
             watch_.offAt.start();
+            if (!watch_.offLogged.isValid() || watch_.offLogged.elapsed() >= kOffLogMs) {
+                KP_LOGI("c5: viendo %.1f MHz, el VTX a %+.1f MHz (tip %d kHz, blank %d kHz)", watch_.mhz,
+                        *watch_.offMHz, f.tipKhz, f.blankKhz);
+                watch_.offLogged.start();
+            }
         }
         for (const auto &g : picture_.add(f)) showPicture(g);
     }

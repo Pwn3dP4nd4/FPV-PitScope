@@ -67,6 +67,7 @@ private:
         unsigned st = 0;
         std::optional<double> offMHz;  // cuanto se aparta el VTX, de la ultima trama enganchada (offAt)
         QElapsedTimer offAt;
+        QElapsedTimer offLogged;  // la ultima vez que se apunto en el registro (kOffLogMs)
         QElapsedTimer since;  // desde la primera imagen
         int pictures = 0;
     };
