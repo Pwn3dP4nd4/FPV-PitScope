@@ -88,6 +88,25 @@ int main(int argc, char **argv) {
     check(chnames::maybeHot(f4) && f4.channel == QLatin1String("F4"),
           "desvio: respecto al canal elegido (F4, 5800), no al mas cercano (A4, 5805)");
 
+    // El canal elegido no se pierde por una medida en el borde de kWindowMHz: con el VTX en 5843 (R6) y B7 (5847)
+    // elegido, el adaptador midio la portadora entre 5842,6 y 5843,3 (prueba del 20/12/2026). Por debajo de 5843 B7
+    // quedaba fuera, el piloto pasaba a llamarse R6, el fijado B7 se quedaba sin piloto y su senal contaba como ajena
+    chnames::choose(QStringLiteral("B7"));
+    const auto named = [](double mhz) {
+        Pilot p;
+        p.freqMHz = mhz;
+        chnames::apply(p);
+        return chnames::resolved(p);
+    };
+    check(named(5843.1).name == QLatin1String("B7") && named(5843.1).chosen, "elegido B7: en 5843,1, B7");
+    check(named(5842.6).name == QLatin1String("B7") && named(5842.6).chosen &&
+              named(5842.6).alternatives.contains(QLatin1String("R6")),
+          "elegido B7: en 5842,6 (a 4,4 MHz) sigue siendo B7, con R6 de alternativa");
+    check(named(5841.5).name == QLatin1String("R6") && !named(5841.5).chosen,
+          "elegido B7: en 5841,5 (a 5,5 MHz), ya R6");
+    check(named(5838.5).alternatives.isEmpty() || !named(5838.5).alternatives.contains(QLatin1String("B7")),
+          "elegido B7: a 8,5 MHz no sale de alternativa");
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

@@ -14,6 +14,9 @@ struct Pilot;
 namespace chnames {
 
 constexpr double kWindowMHz = 4;  // canales estandar a esta distancia de la portadora: todos posibles
+// y el elegido por el usuario, hasta esto mas lejos: la portadora medida baila (un VTX en 5843 con B7 elegido, medido
+// el 20/12/2026: 5842,6-5843,3) y en el borde de kWindowMHz el nombre cambiaba de un barrido a otro
+constexpr double kChosenMarginMHz = 1;
 
 struct Resolved {
     QString name;               // el que se usa (OSD, ficheros, analizador); vacio si no hay ninguno cerca

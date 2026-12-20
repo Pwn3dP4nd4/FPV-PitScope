@@ -358,6 +358,12 @@ int main() {
         std::printf("  dos senales en R3: visto %d, SNR %.1f, intrusos %d\n", h.seen, h.snr_med, h.intruders);
         check(h.seen == 20 && std::fabs(h.snr_med - 25) < 0.5f && h.intruders == 20,
               "dos senales en un fijado: la mas cercana es su piloto, la otra intruso");
+        // y cual es: en la prueba con el adaptador (2026-12-16) el informe decia "otro emitiendo en su canal" sin
+        // poder saber si era el propio VTX visto dos veces
+        check(h.now_intruder && std::fabs(h.now_intruder->mhz - 5735) < 0.01 &&
+                  h.now_intruder->system == VideoSystem::Analog,
+              "el intruso del ultimo barrido: su frecuencia y su tipo");
+        check(!m.health()[0].now_intruder, "sin intruso, nada");
     }
     {
         // un intruso intermitente en 5748: sale 2 barridos de cada 3 y en el ultimo no esta. Con todas las bandas,

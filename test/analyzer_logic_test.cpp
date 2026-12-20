@@ -1111,6 +1111,26 @@ int main(int argc, char **argv) {
               "SNR medida a principio del barrido: su empeoramiento sale, con imagen");
     }
     {
+        // un VTX ajeno encima de su canal: la imagen dice cual es (en la prueba con el adaptador, 2026-12-16, salia
+        // "otro emitiendo en su canal" con SNR 49 dB y no se podia saber si era el propio VTX visto dos veces)
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 1, 0);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int sw = 0; sw < 2; sw++) {
+            SurveyData d = survey(sw, {pilot(kR1, 40), pilot(kR1 + 3, 30)});
+            d.shots = {shot(kR1, 40)};
+            emit b.surveyUpdated(d);
+        }
+        const QStringList p = drive::pictures(w);
+        std::printf("    %s\n", qPrintable(p.join(QStringLiteral("\n    "))));
+        check(p.size() == 1 && p[0].contains(QStringLiteral("someone else on its channel (analog, 5661 MHz)")),
+              "imagenes: con otro encima, cual es (tipo y MHz)");
+    }
+    {
         // prueba visual: con la carrera en marcha se piden imagenes; una por empeoramiento, la del peor momento
         QTemporaryDir out;  // su informe, que se guarda solo al pararla
         appSettings().setValue("history/autosaveDir", out.path());

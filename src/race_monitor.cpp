@@ -156,10 +156,12 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     const std::vector<advisor::Bin> *cb = &last_bins_;
     std::vector<advisor::Bin> masked;
     const int before = h.intruders;
+    h.now_intruder.reset();
     for (const auto &f : foreign_)
         if (overlaps(f, h.ch)) {
             if (cb == &last_bins_) {
                 h.intruders++;
+                h.now_intruder = f;
                 masked = last_bins_;
                 cb = &masked;
             }

@@ -78,8 +78,10 @@ Resolved resolve(double mhz, VideoSystem system) {
         return r;
     }
     std::vector<const kp::FpvChannel *> near;
-    for (const auto &c : kp::fpv_channels())
-        if (std::fabs(c.mhz - mhz) <= kWindowMHz) near.push_back(&c);
+    for (const auto &c : kp::fpv_channels()) {
+        const double window = choices().contains(QLatin1String(c.name)) ? kWindowMHz + kChosenMarginMHz : kWindowMHz;
+        if (std::fabs(c.mhz - mhz) <= window) near.push_back(&c);
+    }
     if (near.empty()) {  // lejos de todos: el mas cercano a 6 MHz como antes, sin alternativas
         if (const auto *c = kp::nearest_channel(mhz)) r.name = QString::fromLatin1(c->name);
         return r;
