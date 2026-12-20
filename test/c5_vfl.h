@@ -21,9 +21,10 @@ constexpr int kPx = 48;
 
 // una trama: cabecera de texto y nlines x (8 + px) bytes con su CRC32
 // tip y blank: los niveles del sincronismo y del negro, en kHz respecto al LO de la placa (el firmware los manda con
-// su signo, "host orientation")
-inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 3, bool goodCrc = true, int tip = 2950,
-                         int blank = 2600) {
+// su signo, "host orientation"); por defecto, los de un VTX casi en su canal (sincronismo abajo, 1,4 MHz de
+// profundidad, como los medidos con el C5)
+inline std::string frame(int seq, const std::vector<Line> &lines, unsigned st = 3, bool goodCrc = true, int tip = 0,
+                         int blank = 1400) {
     std::string payload;
     for (const Line &l : lines) {
         payload += char(l.number & 0xff);

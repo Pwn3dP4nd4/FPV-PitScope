@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "c5_sweep.h"  // crc32, checksumOk, fromKey
 
@@ -149,7 +150,22 @@ int videoLoMhz(double carrierMhz) { return int(std::floor(carrierMhz)) - kVideoL
 
 double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz) {
     constexpr double kSwingMiddle = 1.75;  // en profundidades de sincronismo sobre la punta (src/radio/radio.cpp)
-    const double centreKhz = tipKhz + kSwingMiddle * (blankKhz - tipKhz);
+    // El C5 no mide niveles mas alla de unos 3,9 MHz de su LO (medido el 20/12/2026, VTX en 5843,2: visto en F6 el
+    // negro se queda en 3924-3974 kHz; visto en B7 la punta sale encima del negro, a 2,4-2,8 MHz de el)
+    constexpr int kLevelRangeKhz = 3800;
+    // la profundidad del sincronismo: medida en su canal, 1298-1445 kHz (y 1540 la del VTX NTSC medido con el RTL);
+    // fuera de [kMinDepthKhz, kMaxDepthKhz], uno de los dos niveles no es el de verdad
+    constexpr double kDepthKhz = 1350;
+    constexpr int kMinDepthKhz = 900, kMaxDepthKhz = 1700;
+    const int depth = std::abs(blankKhz - tipKhz);
+    const bool inRange = std::abs(tipKhz) < kLevelRangeKhz && std::abs(blankKhz) < kLevelRangeKhz;
+    double centreKhz;
+    if (inRange && depth >= kMinDepthKhz && depth <= kMaxDepthKhz)
+        centreKhz = tipKhz + kSwingMiddle * (blankKhz - tipKhz);  // las dos, con cualquier polaridad
+    else if (tipKhz < blankKhz)
+        centreKhz = tipKhz + kSwingMiddle * kDepthKhz;  // el VTX por encima: el negro, en el tope
+    else
+        centreKhz = blankKhz + (kSwingMiddle - 1) * kDepthKhz;  // el VTX por debajo: la punta, perdida
     return centreKhz / 1000.0 + videoLoMhz(carrierMhz) - carrierMhz;
 }
 

@@ -54,7 +54,8 @@ int videoLoMhz(double carrierMhz);
 std::string tuneCommand(double carrierMhz);
 // Cuanto esta el VTX por encima del canal visto (MHz), con los niveles de una trama (tip y blank, kHz respecto al LO y
 // con su signo): el centro de la excursion, a 1,75 profundidades de sincronismo sobre el (como el off_mhz del
-// RTL8812BU, kSwingMiddle en src/radio/radio.cpp). Vale con cualquier polaridad
+// RTL8812BU, kSwingMiddle en src/radio/radio.cpp). Con cualquier polaridad si el C5 ve los dos niveles; si uno cae
+// fuera de lo que mide (el VTX a mas de ~3 MHz), con el otro y una profundidad tipica (sincronismo abajo)
 double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz);
 
 // bits de st en cada trama
