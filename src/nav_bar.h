@@ -4,8 +4,12 @@
 #include <array>
 #include <optional>
 
+#include "screen_shape.h"
+
 class QBoxLayout;
+class QHBoxLayout;
 class QLabel;
+class QSpacerItem;
 class QToolButton;
 
 // Las secciones de la ventana principal, en el orden de la barra (y de las paginas de la ventana).
@@ -23,9 +27,10 @@ public:
     void setMeasuring(std::optional<Section> s);  // la que tiene el barrido (solo puede una): con un punto verde
     void setAdapterOpen(bool open);
     void hideSection(Section s);  // la que no se puede usar con estas radios (sin RTL8812BU: ELRS)
-    // pantalla pequena (movil): las secciones en fila, para ponerla abajo a todo el ancho (la ventana la mueve); al
-    // salir, en columna y como la tenia el usuario (plegada o no)
-    void setCompact(bool on);
+    // Movil en vertical: las secciones en fila, para ponerla abajo a todo el ancho (la ventana la mueve). En
+    // horizontal: en columna, estrecha, con el nombre debajo del icono (no hay ayuda al pasar el dedo), sin plegar ni
+    // titulos de grupo. En un ordenador, en columna y como la tenia el usuario (plegada o no)
+    void setShape(ScreenShape s);
 
 signals:
     void chosen(Section s);
@@ -37,15 +42,23 @@ protected:
 private:
     QToolButton *button(Section s) const { return buttons_[size_t(s)]; }
     void setCollapsed(bool on);
+    void fitRail();
+    static QString twoLines(QString name);
     void retranslate();
     void updateTips();
     void updateIcons();
 
     QBoxLayout *layout_;
+    int stretchAt_ = 0;  // el indice del hueco en layout_
+    QSpacerItem *toggleGap_;  // debajo del boton de plegar (la raya)
+    QHBoxLayout *adapterRow_;  // "Conectado"
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
+    std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)
     std::array<QString, kSections> keys_;  // la tecla de cada seccion (Ctrl+1...), escrita para su ayuda
     QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
     std::optional<Section> measuring_;
-    bool collapsed_ = false, adapterOpen_ = false, compact_ = false;
+    bool collapsed_ = false, adapterOpen_ = false;
+    ScreenShape shape_ = ScreenShape::Desktop;
+    bool desktop() const { return shape_ == ScreenShape::Desktop; }
 };

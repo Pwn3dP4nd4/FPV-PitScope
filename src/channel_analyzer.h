@@ -23,6 +23,7 @@
 #include "race_history.h"
 #include "race_monitor.h"
 #include "saturation.h"
+#include "screen_shape.h"
 #include "survey_link.h"
 #include "survey_session.h"
 
@@ -59,6 +60,7 @@ class WifiScanner;
 class SpectrumView : public QWidget {
     Q_OBJECT
 public:
+    static constexpr int kMinHeight = 240;
     explicit SpectrumView(QWidget *parent = nullptr);
     void setData(const SurveyData &d, const advisor::Advice &a, double loMHz, double hiMHz,
                  const QStringList &mine = {});
@@ -160,9 +162,10 @@ public:
     void setAdapterOpen(bool open);  // el RTL8812BU; tambien llega solo, con el estado del backend
     // tambien puede medir con un ESP32-C5 (se elige con cual, src/receiver_picker.h); una llamada por placa
     void addEsp32c5(Backend *c5);
-    // pantalla estrecha (movil): los ajustes debajo de la grafica, a todo el ancho. Lo decide la ventana
-    // (MainWindow::kCompactWidth): dentro de su barra de desplazamiento, este no sabe cuanto sitio hay
-    void setCompact(bool on);
+    // Movil: los ajustes, plegables. En vertical, encima de todo y a todo el ancho; en horizontal, debajo de la
+    // recomendacion, en una columna a la izquierda del espectro, y la cabecera en una linea. Lo decide la ventana
+    // (screenShape): dentro de su barra de desplazamiento, este no sabe cuanto sitio hay
+    void setShape(ScreenShape s);
     // lo demas que esta en marcha, para elegir radio al empezar (SurveyLink::setRunning)
     void setRunningElsewhere(std::function<SurveyLink::Others()> f) { link_->setRunning(std::move(f)); }
     receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
@@ -395,7 +398,9 @@ private:
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     void redrawSwatches();
     void retranslateLegend();
-    void retitleGraphs();  // los titulos del espectro y la cascada (cortos en un movil: setCompact)
+    void placeAnswer(bool left);         // la recomendacion, encima del espectro o a su izquierda (setShape)
+    void placeHeader(ScreenShape shape);  // la etiqueta de carrera y el estado, en su linea (setShape)
+    void retitleGraphs();  // los titulos del espectro y la cascada (cortos en un movil: setShape)
     // las leyendas: una por grafica, encima de ella al abrirla con su boton
     struct Legend {
         QToolButton *button = nullptr;  // en la linea de encima de la grafica
@@ -412,15 +417,19 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
-    bool compact_ = false;              // setCompact: en un movil
+    bool compact_ = false;              // setShape: en un movil
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)
-    // las dos lineas de la cabecera: titulo y botones; estado. raceNotice_ va en una u otra (setCompact)
+    // las dos lineas de la cabecera: titulo y botones; estado. raceNotice_ va en una u otra, y en un movil en
+    // horizontal todo va en la primera, sin titulo (setShape)
     QHBoxLayout *headRow_ = nullptr, *stateRow_ = nullptr;
     SpectrumView *view_ = nullptr;
     WaterfallView *waterfall_ = nullptr;  // bajo la grafica, una fila por pasada (src/waterfall_view.h)
     Collapsible *waterfallBox_ = nullptr;
-    QBoxLayout *body_ = nullptr;  // los ajustes y la columna de la grafica: lado a lado o, en compacto, uno encima
+    QBoxLayout *body_ = nullptr;  // leftColumn_ y mainColumn_: lado a lado o, en un movil en vertical, uno encima
+    // a la izquierda, los ajustes y, en un movil en horizontal, encima de ellos la recomendacion (answerCard_)
+    QWidget *leftColumn_ = nullptr;
+    QVBoxLayout *mainColumn_ = nullptr;  // la recomendacion (salvo en horizontal), las graficas y las pestanas
     QWidget *side_ = nullptr;     // los ajustes (buildSide)
     Collapsible *settings_ = nullptr;  // side_, plegable en compacto (en un movil); a lo ancho, siempre abierto
     QTreeWidget *table_ = nullptr;

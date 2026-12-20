@@ -19,6 +19,7 @@
 #include <QStandardItemModel>
 #include <QScroller>
 #include <QTest>
+#include <QTextBrowser>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -29,6 +30,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "analyzer_driver.h"
 #include "app_settings.h"
@@ -396,7 +398,7 @@ void c5Picture() {
     w.show();
     go(w, "nav:video");
     auto *gear = drive::find<QToolButton>(&w, "videoSettings");
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     c5.connectAdapter();
     auto *sharp = drive::find<QAction>(&w, "c5Sharp");
     auto *smooth = drive::find<QAction>(&w, "c5Smooth");
@@ -541,6 +543,9 @@ void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
     phone.setPointSize(12);
+    // y ancha, como la del navegador y la de la CI: con la de offscreen en Windows (Agency FB, estrecha) todo cabia
+    // aqui y no en la CI (la barra de secciones en horizontal, 124 px aqui y 182 alli)
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
     QApplication::setFont(phone);
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
@@ -557,6 +562,10 @@ void smallScreen() {
     const auto at = [&w](const QWidget *x) { return x->mapTo(&w, QPoint(0, 0)); };
     check(w.width() <= 375,
           qPrintable(QStringLiteral("pantalla pequena: la ventana baja a 375 px (%1)").arg(w.width())));
+    // sin imagen, que hacer; las teclas (F, O, Esc, S, R), solo en un ordenador: en un movil no hay teclado
+    const QString hint = w.findChild<VideoWidget *>()->placeholder();
+    check(hint.contains(QLatin1String("Scan")) && !hint.contains(QLatin1String("Esc")),
+          "pantalla pequena: la imagen dice que hacer, sin las teclas");
     check(scroll && !scroll->horizontalScrollBar()->isVisible() &&
               scroll->widget()->width() <= scroll->viewport()->width(),
           "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
@@ -597,25 +606,117 @@ void smallScreen() {
                !drive::find<QToolButton>(&w, "navToggle")->isVisible();
     };
     check(atBottom(), "pantalla pequena: las secciones, en una barra abajo, a todo el ancho");
+    {  // sus botones, del mismo ancho y repartiendose la barra: cada uno media lo de su texto, con huecos al lado
+        const QRect a(drive::find<QToolButton>(&w, "nav:channels")->geometry());
+        const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
+        // y de borde a borde, con el mismo margen a cada lado: quedaban huecos vacios de la columna del ordenador
+        // (debajo del boton de plegar y la fila de "Conectado") y el de la derecha no llegaba al borde
+        const int left = a.left(), right = nav->width() - 1 - b.right();
+        check(left == right && left <= 8,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, de borde a borde (%1 y %2 px)")
+                             .arg(left)
+                             .arg(right)));
+        check(std::abs(a.width() - b.width()) <= 1 && a.width() + b.width() > nav->width() * 4 / 5,
+              qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, iguales y a todo el ancho (%1 y %2"
+                                        " de %3 px)")
+                             .arg(a.width())
+                             .arg(b.width())
+                             .arg(nav->width())));
+    }
+    // debajo, la barra de estado vacia dejaba una franja, con el agarre de cambiar el tamano (en un movil no sirve):
+    // solo con un mensaje
+    w.statusBar()->clearMessage();  // el de la carrera de antes ("Analyzer stopped")
+    QCoreApplication::processEvents();
+    check(!w.statusBar()->isVisible() && !w.statusBar()->isSizeGripEnabled(),
+          "pantalla pequena: sin mensaje, sin barra de estado debajo de las secciones");
+    {  // si no se conecta o se pierde, el motivo ya lo dicen el aviso de arriba y la zona del video: debajo de las
+        // secciones salia una tercera vez, y sin irse nunca
+        emit c5.opened(false, QStringLiteral("No ESP32-C5 found."));
+        QCoreApplication::processEvents();
+        const bool open = w.statusBar()->isVisible();
+        emit c5.lost(QStringLiteral("ESP32-C5 disconnected"));
+        QCoreApplication::processEvents();
+        check(!open && !w.statusBar()->isVisible(),
+              "pantalla pequena: sin conectar, el motivo no se repite debajo de las secciones");
+        for (QMessageBox *box : w.findChildren<QMessageBox *>()) box->close();
+    }
     w.resize(760, 360);  // el movil en horizontal: ancho de sobra, pero poca altura
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
-    check(fold->isVisible() && !air->isVisible() && at(fold).y() < at(headline).y() && atBottom(),
-          "movil en horizontal: tambien compacto, con los ajustes plegados encima de la grafica");
+    // abajo, la barra de secciones le quitaba ~65 px de los ~330 que hay: a la izquierda, con su icono y su nombre
+    // debajo (en un movil no hay ayuda al pasar el dedo)
+    const auto *navChannels = drive::find<QToolButton>(&w, "nav:channels");
+    check(nav->isVisible() && inCentral().x() == 0 && nav->height() > nav->width() && nav->width() < 130 &&
+              navChannels->toolButtonStyle() == Qt::ToolButtonTextUnderIcon &&
+              !drive::find<QToolButton>(&w, "navToggle")->isVisible(),
+          qPrintable(QStringLiteral("movil en horizontal: las secciones, a la izquierda, con icono y nombre (%1 px)")
+                         .arg(nav->width())));
+    // la recomendacion y los ajustes (plegados), en una columna a la izquierda; el espectro, a la derecha y a la
+    // vista sin bajar (debajo de todo quedaban ~70 px de el)
+    const auto *spectrum = w.findChild<SpectrumView *>();
+    const int specTop = spectrum->mapTo(scroll->viewport(), QPoint()).y();
+    const int shown = std::min(scroll->viewport()->height(), specTop + spectrum->height()) - specTop;
+    check(fold->isVisible() && !air->isVisible() && at(fold).y() > at(headline).y() &&
+              at(fold).x() + fold->width() < at(spectrum).x() &&
+              at(headline).x() + headline->width() < at(spectrum).x(),
+          "movil en horizontal: la recomendacion y los ajustes plegados, a la izquierda del espectro");
+    check(specTop >= 0 && shown >= spectrum->height() * 3 / 4,
+          qPrintable(QStringLiteral("movil en horizontal: el espectro se ve sin bajar (%1 de %2 px)")
+                         .arg(shown)
+                         .arg(spectrum->height())));
+    check(!scroll->horizontalScrollBar()->isVisible(), "movil en horizontal: el analizador cabe a lo ancho");
+    {  // sin titulo, la etiqueta de carrera va en la linea de los botones: se ve y todo cabe
+        auto &an = *w.findChild<ChannelAnalyzer *>();
+        drive::start(an);
+        drive::setPinned(an, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::setRace(an, true);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        const auto *notice = drive::find<QLabel>(&w, "raceNotice");
+        const auto *start = drive::find<QWidget>(&an, "start");
+        const QRect r(notice->mapTo(scroll->viewport(), QPoint()), notice->size());
+        check(notice->isVisible() && scroll->viewport()->rect().contains(r) &&
+                  std::abs(r.center().y() - start->mapTo(scroll->viewport(), QPoint()).y() - start->height() / 2) < 4 &&
+                  !scroll->horizontalScrollBar()->isVisible(),
+              "movil en horizontal: en carrera, la etiqueta se ve, en la linea de los botones");
+        drive::setRace(an, false);
+        drive::setPinned(an, {});
+        drive::stop(an);
+        QCoreApplication::processEvents();
+    }
     w.resize(1100, 800);
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
     check(air->isVisible() && at(air).x() < at(headline).x() && !fold->isVisible() && inCentral().x() == 0 &&
               nav->height() > nav->width() && drive::find<QToolButton>(&w, "navToggle")->isVisible(),
           "a lo ancho: los ajustes a la izquierda, sin plegar, y la barra lateral, como siempre");
-    w.resize(375, 800);  // Video en el movil: la imagen debajo de sus controles, y todo cabe a lo ancho
+    check(w.statusBar()->isVisible() && w.statusBar()->isSizeGripEnabled(), "a lo ancho: la barra de estado, siempre");
+    check(scroll->verticalScrollBar()->sizeHint().width() > 8, "a lo ancho: la barra de desplazamiento de siempre");
+    w.resize(375, 800);  // Video en el movil: la imagen arriba, sus controles debajo, y todo cabe a lo ancho
     QCoreApplication::processEvents();
     drive::find<QToolButton>(&w, "nav:video")->click();
+    std::vector<Pilot> many(6);  // mas de los que caben: la lista se desplaza
+    for (size_t i = 0; i < many.size(); ++i) {
+        many[i].freqMHz = 5658 + 37 * double(i);
+        many[i].snrDb = 20;
+    }
+    emit c5.pilotsChanged(QVector<Pilot>(many.begin(), many.end()));
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
     const auto *video = w.findChild<VideoWidget *>();
-    check(video->isVisible() && w.width() <= 375 && at(video).y() > at(drive::find<QWidget>(&w, "pilots")).y(),
-          qPrintable(QStringLiteral("pantalla pequena, Video: la imagen debajo, en 375 px (%1)").arg(w.width())));
+    auto *pilotList = drive::find<QListWidget>(&w, "pilots");
+    check(video->isVisible() && w.width() <= 375 && at(video).y() < at(pilotList).y(),
+          qPrintable(QStringLiteral("pantalla pequena, Video: la imagen arriba, en 375 px (%1)").arg(w.width())));
+    // las tarjetas, al ancho de la lista: salian mas anchas (el de antes de la barra vertical), cortadas a la derecha
+    // y con una barra horizontal que no servia
+    const QRect card = pilotList->visualItemRect(pilotList->item(0));
+    check(pilotList->verticalScrollBar()->isVisible() && !pilotList->horizontalScrollBar()->isVisible() &&
+              card.width() <= pilotList->viewport()->width(),
+          "pantalla pequena, Video: las tarjetas caben a lo ancho, sin barra horizontal");
+    // en un movil se desplaza con el dedo: la barra, fina, solo dice por donde se va
+    check(pilotList->verticalScrollBar()->width() <= 6 && scroll->verticalScrollBar()->sizeHint().width() <= 6,
+          qPrintable(QStringLiteral("pantalla pequena: la barra de desplazamiento, fina (%1 px)")
+                         .arg(pilotList->verticalScrollBar()->width())));
     // los mensajes de la barra de estado: en una linea se cortaban (visto en Android: "Conectalo por" y nada mas)
     const QString msg = QStringLiteral("No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).");
     w.statusBar()->showMessage(msg);
@@ -628,8 +729,66 @@ void smallScreen() {
           "pantalla pequena: el mensaje de la barra de estado, entero (en varias lineas)");
     w.statusBar()->clearMessage();
     QCoreApplication::processEvents();
-    check(status->text().isEmpty(), "pantalla pequena: al quitar el mensaje, la barra de estado queda vacia");
+    check(status->text().isEmpty() && !w.statusBar()->isVisible(),
+          "pantalla pequena: al quitar el mensaje, la barra de estado se va");
+    // Video con el movil en horizontal (Pixel 10 en Chrome: ~915 x 370): debajo de sus controles quedaba una tira de
+    // ~140 px; al lado, la imagen tiene casi todo el alto
+    w.resize(915, 370);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto *pilots = drive::find<QWidget>(&w, "pilots");
+    check(at(video).x() > at(pilots).x() + pilots->width() && video->height() > w.height() / 2,
+          qPrintable(QStringLiteral("movil en horizontal, Video: la imagen al lado de sus controles (%1 px de alto)")
+                         .arg(video->height())));
+    // pantalla completa con un boton sobre la imagen: en un movil no hay F ni doble clic que se adivine
+    auto *full = drive::find<QToolButton>(&w, "fullScreen");
+    check(full->isVisible() && full->parentWidget() == video, "un boton de pantalla completa, sobre la imagen");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen() && !nav->isVisible() && full->isVisible(),
+          "el boton pone la pantalla completa, y sigue a la vista para salir");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && nav->isVisible(), "y otra vez, sale");
     QApplication::setFont(before);
+}
+
+// Salir de pantalla completa vuelve a como estaba la ventana. En el navegador va maximizada (llena la pagina, sin
+// marco): showNormal() la dejaba como una ventana de escritorio, con su barra y los botones de reducir y ampliar
+// (visto en Android al girar el movil en pantalla completa)
+void fullScreenKeepsState() {
+    FakeBackend c5;
+    MainWindow w(nullptr, {&c5});
+    w.show();
+    check(w.findChild<VideoWidget *>()->placeholder().contains(QLatin1String("Esc")),
+          "en un ordenador, la imagen dice tambien las teclas");
+    w.setWindowState(Qt::WindowMaximized);
+    QCoreApplication::processEvents();
+    drive::find<QToolButton>(&w, "nav:video")->click();
+    auto *full = drive::find<QToolButton>(&w, "fullScreen");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen(), "maximizada: el boton pone la pantalla completa");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && w.isMaximized(), "al salir de pantalla completa, maximizada como antes");
+    w.setWindowState(Qt::WindowNoState);
+    QCoreApplication::processEvents();
+    full->click();
+    full->click();
+    QCoreApplication::processEvents();
+    check(!w.isFullScreen() && !w.isMaximized(), "sin maximizar: al salir, sin maximizar");
+    // en el navegador Qt abre la ventana a pantalla completa (llena la pagina, sin marco): al salir del modo de solo
+    // video, asi sigue. Quedaba como una ventana normal, con su marco (visto en Android con el gesto de atras)
+    w.showFullScreen();
+    QCoreApplication::processEvents();
+    const auto *nav = drive::find<QWidget>(&w, "nav");
+    full->click();
+    QCoreApplication::processEvents();
+    check(!nav->isVisible(), "navegador: el boton pone el modo de solo video");
+    full->click();
+    QCoreApplication::processEvents();
+    check(w.isFullScreen() && nav->isVisible(), "navegador: al salir, la ventana sigue llenando la pagina");
 }
 
 void c5Only() {
@@ -714,10 +873,18 @@ void c5Video() {
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
     auto *video = w.findChild<VideoWidget *>();
-    check(drive::find<QPushButton>(&w, "connect")->text().contains(QLatin1String("ESP32-C5")) &&
+    auto *panelConnect = drive::find<QPushButton>(&w, "connect");
+    check(drive::find<QPushButton>(&w, "alertConnect")->text().contains(QLatin1String("ESP32-C5")) &&
               video->placeholder().contains(QLatin1String("ESP32-C5")),
           "C5, Video: sin conectar, pide conectar el ESP32-C5 (no el adaptador)");
+    // conectar, en un solo sitio: el aviso de arriba (en todas las secciones). El boton del panel salia tambien,
+    // con el mismo texto, justo debajo
+    check(drive::find<QWidget>(&w, "noAdapter")->isVisible() && !panelConnect->isVisible(),
+          "C5, Video: sin conectar, Conectar solo en el aviso de arriba");
     c5.connectAdapter();
+    check(panelConnect->isVisible() && panelConnect->text() == QLatin1String("Disconnect") &&
+              !drive::find<QWidget>(&w, "noAdapter")->isVisible(),
+          "C5, Video: conectado, el boton del panel desconecta (sin aviso)");
     check(video->placeholder().contains(QLatin1String("ESP32-C5")), "C5, Video: conectado, el ESP32-C5 esta listo");
     check(video->isVisible(), "C5, Video: se ve la seccion");
     check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
@@ -767,7 +934,7 @@ void videoReceiver() {
     auto *combo = drive::find<QComboBox>(box, "receiver");
     auto *video = w.findChild<VideoWidget *>();
     // el RTL no esta enchufado: el video, con el C5, sin dialogo de error
-    drive::find<QPushButton>(&w, "connect")->click();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
     emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
     c5.connectAdapter();
     QCoreApplication::processEvents();
@@ -1012,6 +1179,90 @@ void racing() {
     drive::setRace(*channels, true);
     drive::setRace(*channels, false);
     check(said == QList<bool>{true, false}, "carrera: la ventana avisa al empezar y al acabar");
+}
+
+// el dialogo de novedades abierto (no modal: es una ventana aparte), o nada
+QWidget *notesDialog() {
+    for (QWidget *t : QApplication::topLevelWidgets())
+        if (t->objectName() == QLatin1String("updateNotesDialog") && t->isVisible()) return t;
+    return nullptr;
+}
+
+// Version nueva (src/update_check.h la busca en GitHub): un aviso de lado a lado, como en la web, con Novedades (el
+// texto de la release), Descargar (la pagina de la release) y Mas tarde (hasta que haya otra). En carrera y en
+// pantalla completa no se ve
+void updateBanner() {
+    UrlCatcher urls;
+    QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+    FakeBackend b;
+    MainWindow w(&b);
+    w.startup(false, 0, false);
+    b.connectAdapter();
+    w.show();
+    auto *banner = drive::find<QWidget>(&w, "updateBanner");
+    auto *text = drive::find<QLabel>(&w, "updateText");
+    auto *now = drive::find<QPushButton>(&w, "updateNow");
+    check(!banner->isVisible(), "version nueva: sin ella, sin aviso");
+    w.offerUpdate(QStringLiteral("0.20.0"), QStringLiteral("## Changes\n- Max hold button"), false);
+    QCoreApplication::processEvents();
+    check(banner->isVisible() && banner->width() == w.width() && text->text().contains(QStringLiteral("0.20.0")),
+          "version nueva: aviso de lado a lado con la version");
+    drive::find<QPushButton>(&w, "updateNotes")->click();
+    QWidget *notes = notesDialog();
+    auto *browser = notes ? notes->findChild<QTextBrowser *>() : nullptr;
+    check(browser && browser->toPlainText().contains(QStringLiteral("Max hold button")) &&
+              !browser->toPlainText().contains(QStringLiteral("##")),
+          "version nueva: Novedades las ensena (el Markdown, ya formateado)");
+    if (notes) notes->close();
+    drive::find<QPushButton>(&w, "updateLater")->click();
+    check(!banner->isVisible(), "version nueva: Mas tarde lo quita");
+    w.offerUpdate(QStringLiteral("0.20.1"), QString(), false);
+    check(banner->isVisible() && text->text().contains(QStringLiteral("0.20.1")), "version nueva: otra, otra vez");
+    check(!drive::find<QPushButton>(&w, "updateNotes")->isVisible(), "version nueva: sin novedades, sin su boton");
+
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    drive::setPinned(*channels, {QStringLiteral("R1")});
+    drive::start(*channels);
+    drive::setRace(*channels, true);
+    check(!banner->isVisible(), "version nueva: en carrera no se ve");
+    drive::setRace(*channels, false);
+    check(banner->isVisible(), "version nueva: al acabar la carrera, otra vez");
+    drive::stop(*channels);
+    w.toggleFullScreen();
+    check(!banner->isVisible(), "version nueva: en pantalla completa no se ve");
+    w.toggleFullScreen();
+    check(banner->isVisible(), "version nueva: al salir de pantalla completa, otra vez");
+
+    // sin poder instalarse sola (compilacion de desarrollo, instalada en el sistema): Descargar
+    int asked = 0;
+    QObject::connect(&w, &MainWindow::updateRequested, [&asked] { asked++; });
+    now->click();
+    const QUrl release(QStringLiteral("https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest"));
+    check(urls.opened == QList<QUrl>{release} && asked == 0, "version nueva: Descargar abre la pagina de la release");
+    check(!banner->isVisible(), "version nueva: tras Descargar, sin aviso");
+    // ya descargada y lista (src/self_update.h): Actualizar la pone y vuelve a abrir la app
+    w.offerUpdate(QStringLiteral("0.20.2"), QString(), true);
+    check(banner->isVisible() && now->text() != QLatin1String("Download"), "version lista: el boton es Actualizar");
+    now->click();
+    check(asked == 1 && urls.opened.size() == 1, "version lista: Actualizar la pide (sin abrir el navegador)");
+    QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
+// Opciones > Buscar versiones nuevas: marcada por defecto, se guarda y lo avisa (main.cpp para o sigue)
+void checkUpdatesOption() {
+    FakeBackend b;
+    MainWindow w(&b);
+    auto *act = w.findChild<QAction *>(QStringLiteral("checkUpdates"));
+    check(act && act->isCheckable() && act->isChecked() && w.checkUpdates() && !act->text().isEmpty(),
+          "buscar versiones: en Opciones, marcada por defecto");
+    QList<bool> said;
+    QObject::connect(&w, &MainWindow::checkUpdatesChanged, [&said](bool on) { said << on; });
+    if (act) act->trigger();
+    check(said == QList<bool>{false} && !w.checkUpdates() && !appSettings().value("checkUpdates", true).toBool(),
+          "buscar versiones: desmarcada, lo avisa y se guarda");
+    MainWindow again(&b);
+    check(!again.checkUpdates(), "buscar versiones: al volver a abrir, sigue desmarcada");
+    if (act) act->trigger();
 }
 
 int main(int argc, char **argv) {
@@ -1391,6 +1642,7 @@ int main(int argc, char **argv) {
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     rtlAndC5();
+    fullScreenKeepsState();
     c5Only();
     c5Video();
     videoReceiver();
@@ -1406,6 +1658,8 @@ int main(int argc, char **argv) {
     tuningHint();
     boardPlugged();
     racing();
+    updateBanner();
+    checkUpdatesOption();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

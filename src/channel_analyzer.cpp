@@ -76,7 +76,10 @@ constexpr int kOnAirS = 60;
 // pero los pilotos solo se vuelven a medir cada ~14 s (medido): con "solo los de este barrido" su propia portadora
 // contaba como interferencia de su canal (30-40 dB) y como corte en 3 de cada 4 barridos
 constexpr int kRaceHoldS = 30;
-constexpr int kSideWidth = 220;  // el panel de ajustes, a la izquierda (en compacto, a todo el ancho: setCompact)
+constexpr int kSideWidth = 220;  // el panel de ajustes, a la izquierda (en un movil en vertical, a todo el ancho)
+// en un movil en horizontal, la columna de la izquierda: la recomendacion y los ajustes plegados (setShape)
+constexpr int kLandscapeSideWidth = 240;
+constexpr int kLandscapeSpectrumHeight = 230;  // y el espectro, al lado: cabe entero en ~330 px (setShape)
 
 QString pilotMhz(const Pilot &p) { return QString::number(p.freqMHz, 'f', 0); }
 // como se muestra: su canal ("R5/A4" mientras no se elija cual es) o, si no tiene, sus MHz
@@ -262,7 +265,7 @@ QPixmap swatch(Swatch kind, const QColor &c) {
 // ---- grafica ------------------------------------------------------------------------------------------------
 
 SpectrumView::SpectrumView(QWidget *parent) : QWidget(parent) {
-    setMinimumHeight(240);
+    setMinimumHeight(kMinHeight);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setMouseTracking(true);  // el cursor de frecuencia sigue al raton sin pulsar
     sweepClock_.start();
@@ -856,13 +859,18 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     auto *h = body_ = new QHBoxLayout;
     page->addLayout(h, 1);
 
-    // en un movil (setCompact), plegado al principio: la grafica y la recomendacion se ven sin bajar
+    // en un movil (setShape), plegado al principio: la grafica y la recomendacion se ven sin bajar
     settings_ = new Collapsible(side_ = buildSide(), QStringLiteral("settings"), QStringLiteral("analyzer/settings"),
                                 Collapsible::Initial::Closed);
     settings_->setFoldable(false);
-    h->addWidget(settings_);
+    leftColumn_ = new QWidget;
+    auto *left = new QVBoxLayout(leftColumn_);
+    left->setContentsMargins(0, 0, 0, 0);
+    left->addWidget(settings_, 1);  // a lo alto, como siempre; en un movil en horizontal no (placeAnswer)
+    left->addStretch(0);
+    h->addWidget(leftColumn_);
 
-    auto *main = new QVBoxLayout;
+    auto *main = mainColumn_ = new QVBoxLayout;
     main->addWidget(buildAnswer());
     // encima de cada grafica, su linea: el titulo y, a la derecha, el boton de su leyenda (se abre encima de ella)
     auto *specHead = new QHBoxLayout;
@@ -984,7 +992,7 @@ QLayout *ChannelAnalyzer::buildHeader() {
     raceNotice_->setVisible(false);
     raceNotice_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);  // a la altura del texto, no de la fila
     row->addWidget(title_);
-    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en compacto, en la linea del estado (setCompact)
+    row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en un movil, en otro sitio (placeHeader)
     row->addStretch(1);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
@@ -1165,26 +1173,60 @@ QWidget *ChannelAnalyzer::buildSide() {
 
 // En compacto, la columna de la grafica arriba (Empezar y la recomendacion se ven al abrir) y los ajustes debajo, a
 // todo el ancho: BottomToTop pone el primero (los ajustes) abajo
-void ChannelAnalyzer::setCompact(bool on) {
-    compact_ = on;
+void ChannelAnalyzer::setShape(ScreenShape shape) {
+    const bool on = compact_ = shape != ScreenShape::Desktop;
+    const bool landscape = shape == ScreenShape::Landscape;
     retitleGraphs();
-    body_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);  // en compacto, encima
+    body_->setDirection(shape == ScreenShape::Portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     settings_->setFoldable(on);
     side_->setMinimumWidth(on ? 0 : kSideWidth);
     side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
+    placeAnswer(landscape);
+    // en horizontal, tan alto como cabe debajo de la cabecera (~330 px de pagina): si no, crecia hasta ~370 y el
+    // final, con las marcas de los canales, quedaba fuera. La cascada y las pestanas, bajando
+    view_->setMinimumHeight(landscape ? kLandscapeSpectrumHeight : SpectrumView::kMinHeight);
+    view_->setMaximumHeight(landscape ? kLandscapeSpectrumHeight : QWIDGETSIZE_MAX);
     history_->setCompact(on);
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
     for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
-    // la etiqueta de carrera: junto al titulo no cabe en un movil (el titulo se partia y salia una barra
-    // horizontal); debajo, delante del estado
-    headRow_->removeWidget(raceNotice_);
-    stateRow_->removeWidget(raceNotice_);
-    if (on) stateRow_->insertWidget(0, raceNotice_, 0, Qt::AlignVCenter);
-    else headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
+    placeHeader(shape);
+}
+
+// La recomendacion: encima del espectro o, en un movil en horizontal, en la columna de la izquierda, encima de los
+// ajustes plegados. Debajo de todo eso, al espectro le quedaban ~70 px de los ~330 de alto; al lado de el, se ve
+void ChannelAnalyzer::placeAnswer(bool left) {
+    auto *leftLayout = static_cast<QVBoxLayout *>(leftColumn_->layout());
+    leftLayout->removeWidget(answerCard_);
+    mainColumn_->removeWidget(answerCard_);
+    if (left) leftLayout->insertWidget(0, answerCard_);
+    else mainColumn_->insertWidget(0, answerCard_);
+    // arriba los dos, y el hueco debajo: si no, la tarjeta crecia y dejaba los ajustes fuera de la vista
+    leftLayout->setStretchFactor(settings_, left ? 0 : 1);
+    leftColumn_->setMinimumWidth(left ? kLandscapeSideWidth : 0);
+    leftColumn_->setMaximumWidth(left ? kLandscapeSideWidth : QWIDGETSIZE_MAX);
+}
+
+// La cabecera. La etiqueta de carrera: junto al titulo no cabe en un movil (el titulo se partia y salia una barra
+// horizontal); debajo, delante del estado. En horizontal, una sola linea, sin el titulo (la barra de secciones ya
+// dice cual es, con su nombre): la etiqueta y el estado, delante de los botones
+void ChannelAnalyzer::placeHeader(ScreenShape shape) {
+    for (QBoxLayout *row : {static_cast<QBoxLayout *>(headRow_), static_cast<QBoxLayout *>(stateRow_)}) {
+        row->removeWidget(raceNotice_);
+        row->removeWidget(state_);
+    }
+    title_->setVisible(shape != ScreenShape::Landscape);
+    if (shape == ScreenShape::Landscape) {
+        headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
+        headRow_->insertWidget(2, state_, 1);
+        return;
+    }
+    stateRow_->addWidget(state_, 1);
+    if (shape == ScreenShape::Portrait) stateRow_->insertWidget(0, raceNotice_, 0, Qt::AlignVCenter);
+    else headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
 }
 
 // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)

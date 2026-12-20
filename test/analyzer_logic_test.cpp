@@ -906,7 +906,7 @@ int main(int argc, char **argv) {
             // en un movil el titulo se parte en dos lineas y la fila crece: Clear seguia la fila y salia alto y
             // estrecho (visto en Android); va a la altura de Start
             // (la fuente de offscreen es estrecha y aqui cabria en una linea: una letra grande hace la fila igual de alta)
-            w.setCompact(true);
+            w.setShape(ScreenShape::Portrait);
             w.setStyleSheet(QStringLiteral("QLabel { font-size: 40px; }"));
             w.resize(375, 900);
             w.grab();
@@ -923,7 +923,7 @@ int main(int argc, char **argv) {
                       specTitle->toolTip().contains(QStringLiteral("noise floor")) &&
                       wfTitle->toolTip().contains(QStringLiteral("newest on top")),
                   "titulos de las graficas: en el movil caben enteros, y la frase en su tooltip");
-            w.setCompact(false);
+            w.setShape(ScreenShape::Desktop);
             check(specTitle->text().contains(QStringLiteral("noise floor")) &&
                       wfTitle->text().contains(QStringLiteral("newest on top")),
                   "titulos de las graficas: en escritorio, la frase entera");

@@ -13,6 +13,7 @@
 #include "receiver_picker.h"
 #include "status_text.h"
 #include "theme.h"
+#include "update_banner.h"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -44,6 +45,7 @@
 #include <QScreen>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QScroller>
 #include <QSettings>
 #include <QStackedWidget>
@@ -75,16 +77,20 @@ constexpr int kDefaultRateIndex = 1;  // 20 MS/s
 #else
 constexpr int kDefaultRateIndex = 0;  // 40 MS/s
 #endif
-// mas estrecha que esto, compacta (setCompact): un movil en vertical (360-430 px). Por encima cabe el panel de ajustes
-// al lado de la grafica
-constexpr int kCompactWidth = 600;
-// o mas baja que esto: un movil en horizontal (~350-430 px de alto con la barra del navegador). Al lado, los ajustes
-// (mas de 700 px de alto) obligaban a bajar para todo; plegados encima, la grafica se ve al abrir. Una tablet en
-// horizontal (768) sigue como un ordenador
-constexpr int kCompactHeight = 500;
 constexpr int kVideoSideWidth = 260;  // los controles de Video, a la izquierda de la imagen
-// compacta, la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
-constexpr int kCompactVideoHeight = 180;
+// un movil en vertical: la imagen va debajo de sus controles, a todo el ancho: como poco este alto (240 x 180, 4:3)
+constexpr int kPortraitVideoHeight = 180;
+
+// las barras de desplazamiento en un movil (MainWindow::setShape): finas, sin flechas ni fondo
+const char kThinScrollBars[] = R"(
+QScrollBar:vertical { width: 5px; background: transparent; margin: 0; }
+QScrollBar:horizontal { height: 5px; background: transparent; margin: 0; }
+QScrollBar::handle { background: palette(mid); border-radius: 2px; }
+QScrollBar::handle:vertical { min-height: 24px; }
+QScrollBar::handle:horizontal { min-width: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+)";
 
 // La barra de estado, con el mensaje en una etiqueta que parte las lineas: QStatusBar lo pinta en una sola y en un
 // movil se cortaba ("No se encuentra ningun ESP32-C5. Conectalo por"). Los showMessage de siempre llegan por
@@ -136,6 +142,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     v->addWidget(buildAlert());
+    v->addWidget(update_ = new UpdateBanner);
     auto *h = navRow_ = new QHBoxLayout;
     v->addLayout(h, 1);
     nav_ = new NavBar;
@@ -144,6 +151,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     h->addWidget(pages_, 1);
     setCentralWidget(central);
     setStatusBar(new WrappingStatusBar);
+    connect(statusBar(), &QStatusBar::messageChanged, this, &MainWindow::updateStatusBar);
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
@@ -215,6 +223,8 @@ void MainWindow::buildPages() {
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
     connect(analyzer_, &ChannelAnalyzer::racingChanged, this, &MainWindow::racingChanged);
+    connect(analyzer_, &ChannelAnalyzer::racingChanged, update_, &UpdateBanner::setRacing);
+    connect(update_, &UpdateBanner::updateRequested, this, &MainWindow::updateRequested);
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
@@ -234,6 +244,7 @@ void MainWindow::buildPages() {
         // toques: el raton sigue igual (medir anchos arrastrando sobre la grafica)
         QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
         pages_->addWidget(scroll);
+        thinBars_ << scroll->verticalScrollBar() << scroll->horizontalScrollBar();
     }
     pages_->addWidget(buildVideoPage());
 }
@@ -375,6 +386,14 @@ QWidget *MainWindow::buildSide() {
     list_->setObjectName(QStringLiteral("pilots"));
     list_->setItemDelegate(new PilotDelegate(list_));
     list_->setMouseTracking(true);  // borde de la tarjeta bajo el raton
+    // cada tarjeta, del ancho de la lista: tomaban el de antes de salir la barra vertical, quedaban cortadas a la
+    // derecha (la SNR) y salia una barra horizontal que no servia
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list_->setResizeMode(QListView::Adjust);
+    // con el dedo (movil), arrastrar desplaza la lista, como la pagina del analizador
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    QScroller::grabGesture(list_->viewport(), QScroller::TouchGesture);
+    thinBars_ << list_->verticalScrollBar();
     left->addWidget(list_, 1);
 
     left->addWidget(buildChannelPicker());
@@ -406,20 +425,26 @@ QComboBox *MainWindow::buildChannelPicker() {
     return channels_;
 }
 
+// Un boton redondo encima de la imagen (casi siempre oscura): claro sobre un circulo translucido, se ve en cualquier
+// tema
+QToolButton *MainWindow::overVideoButton(const char *name) {
+    auto *b = new QToolButton;
+    b->setObjectName(QLatin1String(name));
+    b->setAutoRaise(true);
+    b->setStyleSheet(QStringLiteral(
+        "QToolButton { color: white; background: rgba(0,0,0,140); border: 1px solid rgba(255,255,255,90);"
+        " border-radius: 18px; min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; }"
+        "QToolButton:hover { background: rgba(0,0,0,190); } QToolButton::menu-indicator { image: none; }"));
+    return b;
+}
+
 // El engranaje sobre la imagen (como el de YouTube), viendo con un C5: nitida (96 px por linea, la mitad de las
 // lineas; con pitscope-c5, 128 px y dos tercios) o fluida (casi todas: 40-48 px; con pitscope-c5, 96), y en color o en
 // blanco y negro (src/c5_video.h). Cada eleccion, un grupo
 void MainWindow::buildVideoSettings() {
-    videoSettings_ = new QToolButton;
-    videoSettings_->setObjectName(QStringLiteral("videoSettings"));
+    videoSettings_ = overVideoButton("videoSettings");
     videoSettings_->setText(QString(QChar(0x2699)));  // engranaje
     videoSettings_->setPopupMode(QToolButton::InstantPopup);
-    videoSettings_->setAutoRaise(true);
-    // sobre el video (casi siempre oscuro): claro sobre un circulo translucido, se ve en cualquier tema
-    videoSettings_->setStyleSheet(QStringLiteral(
-        "QToolButton { color: white; background: rgba(0,0,0,140); border: 1px solid rgba(255,255,255,90);"
-        " border-radius: 18px; min-width: 34px; max-width: 34px; min-height: 34px; max-height: 34px; padding: 0; }"
-        "QToolButton:hover { background: rgba(0,0,0,190); } QToolButton::menu-indicator { image: none; }"));
     QFont f = videoSettings_->font();
     f.setPixelSize(22);
     videoSettings_->setFont(f);
@@ -446,7 +471,12 @@ void MainWindow::buildVideoSettings() {
     menu->addSeparator();
     choice("video/c5Color", c5Color_, c5Mono_, "c5Color", "c5Mono");
     videoSettings_->setMenu(menu);
-    video_->setCornerWidget(videoSettings_);
+    // pantalla completa: en un movil no hay tecla F, y el doble toque sobre la imagen no se adivina
+    fullScreenBtn_ = overVideoButton("fullScreen");
+    fullScreenBtn_->setIconSize(QSize(22, 22));
+    fullScreenBtn_->setIcon(icons::make(icons::Kind::FullScreen, Qt::white));
+    connect(fullScreenBtn_, &QToolButton::clicked, this, &MainWindow::toggleFullScreen);
+    video_->setCornerWidgets({videoSettings_, fullScreenBtn_});
 }
 
 void MainWindow::sendVideoSettings() {
@@ -983,6 +1013,15 @@ void MainWindow::buildOptionsMenu() {
         onStatus(lastStatus_);   // y dejar de tratar como digital el canal que se esta viendo
         if (on) statusBar()->showMessage(tr("Experimental mode: other digital signals (DJI...) are listed too"), 8000);
     });
+    optMenu_->addSeparator();
+    checkUpdatesAct_ = optMenu_->addAction(QString());
+    checkUpdatesAct_->setObjectName(QStringLiteral("checkUpdates"));
+    checkUpdatesAct_->setCheckable(true);
+    checkUpdatesAct_->setChecked(appSettings().value("checkUpdates", true).toBool());
+    connect(checkUpdatesAct_, &QAction::toggled, this, [this](bool on) {
+        appSettings().setValue("checkUpdates", on);
+        emit checkUpdatesChanged(on);
+    });
 }
 
 // Idioma: los nombres de cada idioma van siempre en ese idioma
@@ -1029,7 +1068,7 @@ SurveyLink::Others MainWindow::runningBesides(const QObject *who) const {
 void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);
     // Video no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px), o en un movil
-    // no bajaria del ancho de un ordenador y no se pondria compacta (setCompact, que la hace caber)
+    // no bajaria del ancho de un ordenador y no se colocaria como un movil (setShape, que la hace caber)
     for (Section s : {Section::Elrs, Section::Video})
         pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (QAction *a : {driverAct_, recDirAct_})
@@ -1040,7 +1079,7 @@ void MainWindow::hideRtlOnly() {
 // cerrando la pestana. Un menu sin nada que mostrar, tampoco
 void MainWindow::hidePlatformOnly() {
 #ifdef Q_OS_WASM
-    for (QAction *a : {logDirAct_, quitAct_}) a->setVisible(false);
+    for (QAction *a : {logDirAct_, quitAct_, checkUpdatesAct_}) a->setVisible(false);  // la web se actualiza sola
 #endif
     const auto shown = fileMenu_->actions();
     const bool any =
@@ -1050,25 +1089,54 @@ void MainWindow::hidePlatformOnly() {
 
 void MainWindow::resizeEvent(QResizeEvent *e) {
     QMainWindow::resizeEvent(e);
-    setCompact(width() < kCompactWidth || height() < kCompactHeight);
+    setShape(screenShape(size()));
+    fitPortraitVideo();
 }
 
-// Movil: el analizador, con los ajustes plegables encima (ChannelAnalyzer::setCompact); las secciones, en una barra
-// abajo (a la izquierda quitaban el ancho que le falta al analizador)
-void MainWindow::setCompact(bool on) {
-    if (on == compact_) return;
-    compact_ = on;
-    analyzer_->setCompact(on);
-    nav_->setCompact(on);
+// Movil: el analizador, con los ajustes plegables (ChannelAnalyzer::setShape). Las secciones: en vertical, en una
+// barra abajo (a la izquierda quitaban el ancho que le falta al analizador); en horizontal, a la izquierda (abajo
+// quitaban ~65 px de los ~330 de alto)
+void MainWindow::setShape(ScreenShape s) {
+    if (s == shape_) return;
+    shape_ = s;
+    analyzer_->setShape(s);
+    nav_->setShape(s);
     navRow_->removeWidget(nav_);
     column_->removeWidget(nav_);
-    if (on) column_->addWidget(nav_);
+    if (s == ScreenShape::Portrait) column_->addWidget(nav_);
     else navRow_->insertWidget(0, nav_);
-    // Video: sus controles encima de la imagen, a todo el ancho
-    videoBody_->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    side_->setMinimumWidth(on ? 0 : kVideoSideWidth);
-    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kVideoSideWidth);
-    mosaic_->setMinimumSize(on ? QSize(0, kCompactVideoHeight) : VideoWidget::kMinSize);
+    // en un movil se desplaza con el dedo: las barras, finas, solo dicen por donde se va (las de siempre quitaban
+    // ~14 px de ancho y tenian flechas que no se usan). En cada barra: en la ventana, la hoja cambiaba el tamano de
+    // los demas controles (la ventana no bajaba de ~410 px de ancho)
+    for (QScrollBar *bar : thinBars_)
+        bar->setStyleSheet(s == ScreenShape::Desktop ? QString() : QString::fromLatin1(kThinScrollBars));
+    updatePlaceholder();  // las teclas, solo en un ordenador
+    statusBar()->setSizeGripEnabled(s == ScreenShape::Desktop);  // en un movil no se cambia el tamano de la pagina
+    updateStatusBar();
+    // Video en vertical: la imagen arriba, a todo el ancho, y sus controles debajo (abajo de todo, la imagen era lo
+    // ultimo que se veia). En horizontal: al lado; debajo de los controles le quedaba una tira de ~140 px de alto
+    // (Pixel 10 en Chrome, ~915 x 370)
+    const bool stacked = s == ScreenShape::Portrait;
+    videoBody_->setDirection(stacked ? QBoxLayout::BottomToTop : QBoxLayout::LeftToRight);
+    side_->setMinimumWidth(stacked ? 0 : kVideoSideWidth);
+    side_->setMaximumWidth(stacked ? QWIDGETSIZE_MAX : kVideoSideWidth);
+    // en horizontal, sin el minimo de escritorio: no cabria en ~330 px de alto
+    const QSize desktopMin = s == ScreenShape::Landscape ? QSize() : VideoWidget::kMinSize;
+    mosaic_->setMinimumSize(stacked ? QSize(0, kPortraitVideoHeight) : desktopMin);
+    fitPortraitVideo();
+}
+
+// En vertical, la imagen no mas alta que su forma (4:3) a todo el ancho: el resto, para la lista de pilotos
+// La barra de estado: en un movil, solo con un mensaje (vacia, dejaba una franja debajo de las secciones). En
+// pantalla completa, ninguna
+void MainWindow::updateStatusBar() {
+    const bool message = !statusBar()->currentMessage().isEmpty();
+    statusBar()->setVisible(!videoFullScreen_ && (shape_ == ScreenShape::Desktop || message));
+}
+
+void MainWindow::fitPortraitVideo() {
+    const bool stacked = shape_ == ScreenShape::Portrait;
+    mosaic_->setMaximumHeight(stacked ? std::max(kPortraitVideoHeight, mosaic_->width() * 3 / 4) : QWIDGETSIZE_MAX);
 }
 
 void MainWindow::analyzerRunning(QObject *who, bool on) {
@@ -1172,10 +1240,13 @@ void MainWindow::retranslate() {
     colourBlindAct_->setToolTip(tr("Clean, some interference and busy in blue, yellow and red, and channel marks "
                                    "that also differ in shape: full, half and crossed out"));
     fullScreenAct_->setText(tr("Full screen	F"));
+    retranslateFullScreen();
     optMenu_->setTitle(tr("&Options"));
     autoConnectAct_->setText(tr("&Connect the adapter on startup"));
     devModeAct_->setText(tr("&Developer mode"));
     devModeAct_->setToolTip(tr("Shows sample rate, gain, IQ recording and the receiver's technical data"));
+    checkUpdatesAct_->setText(tr("Check for new &versions"));
+    checkUpdatesAct_->setToolTip(tr("Ask GitHub every hour whether there is a new version, and offer to install it"));
     expModeAct_->setText(tr("E&xperimental mode"));
     expModeAct_->setToolTip(tr("Features still being tested: the scan also lists the other digital signals (DJI, "
                                "HDZero narrow...), so you can see which channels are taken and record their signal "
@@ -1242,6 +1313,9 @@ void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);
     updateAlert();
     connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
+    // sin conectar, conectar esta en el aviso de arriba (en todas las secciones): aqui salia otra vez, con el mismo
+    // texto, justo debajo. Este, para desconectar (y "Conectando...", mientras el aviso se oculta)
+    connectBtn_->setVisible(open_ || opening_);
 }
 
 void MainWindow::updatePlaceholder() {
@@ -1250,12 +1324,14 @@ void MainWindow::updatePlaceholder() {
         return;
     }
     switch (screen_) {
-    case Screen::Idle:
-        video_->setPlaceholder(tr("Press \"%1\" and then \"Scan\".\n\n"
-                                  "F / double-click: full screen   O: OSD   Esc: leave full screen\n"
-                                  "S: snapshot   R: record video")
-                                   .arg(connectText()));
+    case Screen::Idle: {
+        // las teclas, solo en un ordenador: en un movil no hay teclado (la pantalla completa, con su boton)
+        const QString keys = tr("F / double-click: full screen   O: OSD   Esc: leave full screen\n"
+                                "S: snapshot   R: record video");
+        const QString what = tr("Press \"%1\" and then \"Scan\".").arg(connectText());
+        video_->setPlaceholder(shape_ == ScreenShape::Desktop ? what + QStringLiteral("\n\n") + keys : what);
         break;
+    }
     case Screen::Connecting:
         video_->setPlaceholder(rtlVideo() ? tr("Connecting to the adapter...") : tr("Connecting to the ESP32-C5..."));
         break;
@@ -1644,7 +1720,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
         updatePlaceholder();
         return;
     }
-    statusBar()->showMessage(rtlVideo() ? tr("Could not open the adapter") : err);
+    showConnectionMessage(rtlVideo() ? tr("Could not open the adapter") : err);
     // Al abrir el programa (conexion automatica) no se interrumpe con un dialogo: lo dicen el aviso de arriba y, con
     // el motivo, la zona del video.
     openError_ = err;
@@ -1802,7 +1878,13 @@ void MainWindow::onLost(const QString &msg) {
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();
-    statusBar()->showMessage(rtlVideo() ? tr("Adapter disconnected") : msg);
+    showConnectionMessage(rtlVideo() ? tr("Adapter disconnected") : msg);
+}
+
+// Por que no hay conexion. En un movil, no: ya lo dicen el aviso de arriba y la zona del video, y debajo de las
+// secciones salia una tercera vez, sin irse nunca. En un ordenador la barra de estado esta siempre
+void MainWindow::showConnectionMessage(const QString &why) {
+    if (shape_ == ScreenShape::Desktop) statusBar()->showMessage(why);
 }
 
 void MainWindow::watchPilot(double mhz) {
@@ -1960,13 +2042,34 @@ void MainWindow::toggleFullScreen() {
     if (fs) showSection(Section::Video);
     nav_->setVisible(!fs);
     side_->setVisible(!fs);
-    statusBar()->setVisible(!fs);
+    updateStatusBar();
     menuBar()->setVisible(!fs);
-    if (fs) showFullScreen();
-    else showNormal();
+    // al salir, como estaba, entera: maximizada o no y, en el navegador, a pantalla completa (Qt la abre asi: llena
+    // la pagina sin marco). Normal, quedaba como una ventana de escritorio, con su barra y los botones de reducir y
+    // ampliar
+    if (fs) {
+        beforeFullScreen_ = windowState();
+        showFullScreen();
+    } else {
+        setWindowState(beforeFullScreen_);
+    }
+    fullScreenBtn_->setIcon(icons::make(fs ? icons::Kind::ExitFullScreen : icons::Kind::FullScreen, Qt::white));
+    retranslateFullScreen();
     updateAlert();
+    update_->setFullScreen(fs);
     updateTuningHint();
+    emit videoFullScreenChanged(fs);
 }
+
+void MainWindow::retranslateFullScreen() {
+    fullScreenBtn_->setToolTip(videoFullScreen_ ? tr("Exit full screen (Esc)") : tr("Full screen (F)"));
+}
+
+void MainWindow::offerUpdate(const QString &version, const QString &notes, bool installable) {
+    update_->offer(version, notes, installable);
+}
+
+bool MainWindow::checkUpdates() const { return checkUpdatesAct_->isChecked(); }
 
 void MainWindow::closeEvent(QCloseEvent *e) {
     if (videoFullScreen_) toggleFullScreen();

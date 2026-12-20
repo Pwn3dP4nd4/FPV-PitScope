@@ -1589,6 +1589,14 @@ Toca para controlarla</translation>
         <translation>Muestra el muestreo, la ganancia, la grabación IQ y los datos técnicos del receptor</translation>
     </message>
     <message>
+        <source>Check for new &amp;versions</source>
+        <translation>Buscar &amp;versiones nuevas</translation>
+    </message>
+    <message>
+        <source>Ask GitHub every hour whether there is a new version, and offer to install it</source>
+        <translation>Pregunta a GitHub cada hora si hay una versión nueva y ofrece instalarla</translation>
+    </message>
+    <message>
         <source>When Video is first opened</source>
         <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
@@ -1611,6 +1619,24 @@ Toca para controlarla</translation>
     <message>
         <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>F / double-click: full screen   O: OSD   Esc: leave full screen
+S: snapshot   R: record video</source>
+        <translation>F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
+S: captura   R: grabar vídeo</translation>
+    </message>
+    <message>
+        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.</source>
+        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.</translation>
+    </message>
+    <message>
+        <source>Exit full screen (Esc)</source>
+        <translation>Salir de pantalla completa (Esc)</translation>
+    </message>
+    <message>
+        <source>Full screen (F)</source>
+        <translation>Pantalla completa (F)</translation>
     </message>
     <message>
         <source>Tune</source>
@@ -1923,16 +1949,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Analyzer stopped</source>
         <translation>Analizador parado</translation>
-    </message>
-    <message>
-        <source>Press &quot;%1&quot; and then &quot;Scan&quot;.
-
-F / double-click: full screen   O: OSD   Esc: leave full screen
-S: snapshot   R: record video</source>
-        <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.
-
-F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa
-S: captura   R: grabar vídeo</translation>
     </message>
     <message>
         <source>Connecting to the ESP32-C5...</source>
@@ -2859,6 +2875,33 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Scanning (simulated)...</source>
         <translation>Escaneando (simulado)...</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateBanner</name>
+    <message>
+        <source>What&apos;s new in %1 %2</source>
+        <translation>Novedades de %1 %2</translation>
+    </message>
+    <message>
+        <source>A new version of %1 is available: %2.</source>
+        <translation>Hay una versión nueva de %1: %2.</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>Novedades</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descargar</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Más tarde</translation>
     </message>
 </context>
 <context>

@@ -18,6 +18,13 @@ for i in 1 2 3; do
   done
 done
 cp "$ROOT/README.md" "$ROOT/README.es.md" "$ROOT/LICENSE" "$OUT/"
+# La marca de carpeta de release (src/self_update.h, kMarker): con ella la app se actualiza sola al pulsar Actualizar
+cat > "$OUT/auto-update.txt" <<'TXT'
+FPV-PitScope updates itself from this folder when you press Update (Options > Check for new versions).
+Delete this file so that it never changes this folder.
+FPV-PitScope se actualiza sola en esta carpeta al pulsar Actualizar (Opciones > Buscar versiones nuevas).
+Borra este fichero para que no cambie nunca esta carpeta.
+TXT
 # Driver WinUSB del adaptador (sustituye a Zadig): Archivo > Instalar driver del adaptador
 mkdir -p "$OUT/driver"
 cp "$ROOT/scripts/windows-driver.ps1" "$ROOT/packaging/windows/driver/fpv-pitscope_winusb.inf" "$OUT/driver/"

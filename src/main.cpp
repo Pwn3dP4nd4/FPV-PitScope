@@ -2,6 +2,7 @@
 #include "instance_lock.h"
 #ifndef Q_OS_WASM
 #include "instance_link.h"  // en la web no hay otra copia que avisar (cada pestana es la suya)
+#include "self_update.h"  // la web avisa de las versiones nuevas y se actualiza por su cuenta (web/index.html)
 #endif
 #include "main_window.h"
 #include "stub_backend.h"
@@ -22,12 +23,16 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QIcon>
+#include <QFileInfo>
 #include <QMessageBox>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 #ifdef Q_OS_WASM
 #include <emscripten.h>
+
+#include <functional>
 #endif
 
 #include <cstdio>
@@ -70,6 +75,7 @@ void setupApplication() {
 // la linea de comandos
 struct Options {
     bool demo = false, autoConnect = false, noConnect = false, verbose = false, fullscreen = false;
+    bool afterUpdate = false;  // la abre la version anterior tras actualizarse (src/self_update.h)
     QString rate;     // "40" o "20"; vacio = el guardado
     double watchMHz = 0;
 };
@@ -93,7 +99,9 @@ Options parseOptions(const QApplication &app) {
     QCommandLineOption fullOpt(QStringLiteral("fullscreen"), QCoreApplication::translate("main", "Start in full screen"));
     QCommandLineOption langOpt(QStringLiteral("lang"), QCoreApplication::translate("main", "Interface language: en, es or system (saved)"),
                                QStringLiteral("lang"));
-    cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt});
+    QCommandLineOption afterOpt(QStringLiteral("after-update"), QStringLiteral("(internal)"));
+    afterOpt.setFlags(QCommandLineOption::HiddenFromHelp);
+    cli.addOptions({demo, autoOpt, noAuto, verbose, watchOpt, rateOpt, fullOpt, langOpt, afterOpt});
     cli.process(app);
     if (cli.isSet(langOpt)) {
         const QString l = cli.value(langOpt).toLower();
@@ -105,6 +113,7 @@ Options parseOptions(const QApplication &app) {
     o.noConnect = cli.isSet(noAuto);
     o.verbose = cli.isSet(verbose);
     o.fullscreen = cli.isSet(fullOpt);
+    o.afterUpdate = cli.isSet(afterOpt);
     if (cli.isSet(rateOpt)) o.rate = cli.value(rateOpt);
     o.watchMHz = cli.value(watchOpt).toDouble();
     return o;
@@ -116,6 +125,38 @@ Options parseOptions(const QApplication &app) {
 EM_JS(void, kp_page_racing_js, (bool on), {
     window.dispatchEvent(new CustomEvent('pitscope-racing', {detail: !!on}));
 });
+
+// Pantalla completa del video: la de la app solo llena la pagina, y en un movil seguian la barra de direcciones y la
+// del sistema. La del navegador (pide un toque, y lo es: el del boton o la tecla F); en Android, ademas, en
+// horizontal, como un reproductor. Si el navegador la deja (atras en Android, Esc), la app tambien
+EM_JS(void, kp_page_fullscreen_js, (bool on), {
+    const d = document;
+    if (!d.fullscreenEnabled) return;
+    if (on && !d.fullscreenElement) {
+        d.documentElement.requestFullscreen({navigationUI: 'hide'})
+            .then(() => screen.orientation && screen.orientation.lock('landscape'))
+            .catch(() => {});  // sin permiso, o un ordenador (no gira): solo la de la app
+    } else if (!on && d.fullscreenElement) {
+        d.exitFullscreen().catch(() => {});
+    }
+});
+
+EM_JS(void, kp_page_watch_fullscreen_js, (), {
+    document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement) return;
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        _kp_page_fullscreen_left();
+    });
+});
+
+std::function<void()> &fullscreenLeft() {
+    static std::function<void()> f;
+    return f;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void kp_page_fullscreen_left() {
+    if (fullscreenLeft()) fullscreenLeft()();
+}
 #endif
 
 // Log de kepyur/wifi-sdr: stderr + fichero (como kepyur.log en Android). En el navegador, stderr es la consola y un
@@ -247,7 +288,8 @@ int main(int argc, char **argv) {
     // Una sola copia: otra no puede abrir el adaptador ni el ESP32-C5 (los tiene la primera) y solo dejaba avisos en
     // el log. Le pide a la primera que traiga su ventana al frente y se cierra antes de tocar nada; si la primera no
     // contesta (colgada), lo dice aqui
-    InstanceLock instance(appLockPath());
+    // recien actualizada, la version anterior aun se esta cerrando: se espera a que suelte el cerrojo
+    InstanceLock instance(appLockPath(), opt.afterUpdate ? 15000 : 0);
     if (!instance.acquired()) {
         KP_LOGW("ya hay otra copia abierta (pid %lld): esta se cierra", static_cast<long long>(instance.ownerPid()));
 #ifdef _WIN32
@@ -289,12 +331,44 @@ int main(int argc, char **argv) {
         if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         w.bringToFront();
     });
+    // Versiones nuevas: en una carpeta de release se descarga y se ofrece Actualizar; si no, Descargar
+    const QString exe = QCoreApplication::applicationFilePath();  // antes de instalar: luego el viejo es el .old
+    const QString appDir = QCoreApplication::applicationDirPath();
+    updates::removeLeftovers(appDir);
+    const bool canInstall = updates::canInstallIn(appDir);
+    updates::Checker updateChecker(QStringLiteral(KP_VERSION));
+    updates::Updater updater(appDir, QFileInfo(exe).fileName());
+    updates::Release offered;  // la ultima de la que se sabe (sus novedades)
+    QObject::connect(&updateChecker, &updates::Checker::available, &w, [&](const updates::Release &r) {
+        offered = r;
+        if (canInstall && !r.asset.isEmpty()) updater.fetch(r);
+        else w.offerUpdate(r.version, r.notes, false);
+    });
+    QObject::connect(&updater, &updates::Updater::ready, &w,
+                     [&](const QString &v) { w.offerUpdate(v, offered.notes, true); });
+    QObject::connect(&updater, &updates::Updater::failed, &w,
+                     [&](const QString &v) { w.offerUpdate(v, offered.notes, false); });
+    bool restart = false;
+    QObject::connect(&w, &MainWindow::updateRequested, &w, [&] {
+        restart = true;
+        w.close();  // como al cerrarla: termina el video que se graba y guarda los ajustes
+    });
+    QObject::connect(&w, &MainWindow::checkUpdatesChanged, &updateChecker, [&](bool on) {
+        if (on) updateChecker.start();
+        else updateChecker.stop();
+    });
+    if (w.checkUpdates()) updateChecker.start();
 #endif
 #ifdef Q_OS_WASM
     // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
     // llega del JavaScript, fuera del bucle de eventos
     webSerialOnPlug([&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); });
     QObject::connect(&w, &MainWindow::racingChanged, [](bool on) { kp_page_racing_js(on); });
+    QObject::connect(&w, &MainWindow::videoFullScreenChanged, [](bool on) { kp_page_fullscreen_js(on); });
+    fullscreenLeft() = [&w] {
+        QMetaObject::invokeMethod(&w, [&w] { if (w.videoFullScreen()) w.toggleFullScreen(); }, Qt::QueuedConnection);
+    };
+    kp_page_watch_fullscreen_js();
 #endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
@@ -312,6 +386,13 @@ int main(int argc, char **argv) {
 
     for (int i = 0; i < c5s.size(); ++i) stopThread(c5s[i], c5Threads[i]);
     stopThread(backend, thread);
+#ifndef Q_OS_WASM
+    // Actualizar: ventana cerrada y radios paradas; se pone la nueva y se abre (si no se pudo, la de antes otra vez)
+    if (restart) {
+        updater.installReady();
+        QProcess::startDetached(exe, {QStringLiteral("--after-update")});
+    }
+#endif
     closeLog();
     return rc;
 }

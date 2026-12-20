@@ -20,6 +20,7 @@ class QHBoxLayout;
 class QVBoxLayout;
 class QActionGroup;
 class QListWidget;
+class QScrollBar;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
@@ -38,6 +39,7 @@ class VideoWidget;
 class VideoRecorder;
 class ReceiverPicker;
 class VideoMosaic;
+class UpdateBanner;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -63,6 +65,13 @@ public:
     // abrir, si no esta ya conectada o conectandose
     void boardPlugged();
     void toggleFullScreen();
+    bool videoFullScreen() const { return videoFullScreen_; }  // solo el video (en el navegador, la ventana siempre)
+    // Hay una version nueva (updates::Checker y updates::Updater, en main.cpp; la web avisa por su cuenta): un aviso
+    // arriba con sus novedades (Markdown). installable: ya descargada, Actualizar la pide (updateRequested); si no,
+    // Descargar abre la pagina de la release
+    void offerUpdate(const QString &version, const QString &notes, bool installable);
+    // Opciones > Buscar versiones nuevas (se guarda; marcada por defecto)
+    bool checkUpdates() const;
 
 signals:
     void requestOpen();
@@ -75,12 +84,16 @@ signals:
     void requestWatchRate(int rateSel);
     void requestGain(double db);
     void requestRecord(double seconds, const QString &prefix);
-    void racingChanged(bool racing);  // la del analizador (ChannelAnalyzer::racingChanged): la web la pasa a la pagina
+    void updateRequested();             // Actualizar: main.cpp cierra la app, la instala y la vuelve a abrir
+    void checkUpdatesChanged(bool on);  // Opciones > Buscar versiones nuevas
+    void racingChanged(bool racing);
+    // solo el video, o se sale (toggleFullScreen): la web pide tambien la pantalla completa del navegador
+    void videoFullScreenChanged(bool on);  // la del analizador (ChannelAnalyzer::racingChanged): la web la pasa a la pagina
 
 protected:
     void closeEvent(QCloseEvent *e) override;
     void changeEvent(QEvent *e) override;
-    void resizeEvent(QResizeEvent *e) override;  // mas estrecha que kCompactWidth, compacta (setCompact)
+    void resizeEvent(QResizeEvent *e) override;  // ordenador o movil, en vertical o en horizontal (setShape)
 
 private:
     enum class Screen { Idle, Connecting, Ready, Error, Lost };
@@ -185,11 +198,13 @@ private:
     ReceiverPicker *videoPick_ = nullptr;  // con que radio se ve (con las dos abiertas)
     // viendo con un C5: el engranaje sobre la imagen, nitida o fluida (Backend::setSharpVideo) y en color o en
     // blanco y negro (Backend::setColorVideo), en el .ini
-    QToolButton *videoSettings_ = nullptr;
+    QToolButton *videoSettings_ = nullptr, *fullScreenBtn_ = nullptr;
     QAction *c5Sharp_ = nullptr, *c5Smooth_ = nullptr;
     QAction *c5Color_ = nullptr, *c5Mono_ = nullptr;
     void sendVideoSettings();  // las dos elecciones, a la radio del video
     void buildVideoSettings();
+    static QToolButton *overVideoButton(const char *name);  // redondo y translucido, sobre la imagen
+    void retranslateFullScreen();  // el boton de pantalla completa dice que hace: poner o salir
     void radioOpened(Backend *b, bool ok, const QString &err);
     void radioLost(Backend *b, const QString &msg);
     // cambia a la radio que toca, si es otra (true); board: en el mosaico, la placa C5 cuya imagen se toco
@@ -211,15 +226,16 @@ private:
     QList<VideoWidget *> views() const;  // video_ y las del mosaico
     void updateRadioControls();  // lo que solo sirve viendo con el RTL8812BU
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
+    UpdateBanner *update_;  // version nueva, debajo
     QLabel *alertText_;
     QPushButton *alertBtn_;
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
     QBoxLayout *videoBody_;
-    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (compacta) la barra
-    QHBoxLayout *navRow_;  // la barra (salvo compacta) y las paginas
-    bool compact_ = false;  // setCompact  // los controles y la imagen: lado a lado, o uno encima de otra (setCompact)
+    QVBoxLayout *column_;  // de arriba abajo: el aviso, la fila de la barra y las paginas, y (movil en vertical) la barra
+    QHBoxLayout *navRow_;  // la barra (salvo en un movil en vertical) y las paginas
+    ScreenShape shape_ = ScreenShape::Desktop;  // setShape
     QWidget *busy_;  // en Video, mientras un analizador mide: por que no hay imagen, y pararlo
     QLabel *busyText_;
     ActionButton *busyStopBtn_;
@@ -236,6 +252,7 @@ private:
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
     QComboBox *channels_, *rate_, *gain_;
     QListWidget *list_;
+    QList<QScrollBar *> thinBars_;  // las de la lista de pilotos y las paginas: finas en un movil (setShape)
     QLabel *info_, *pilotsLabel_, *rateLabel_, *gainLabel_;
     VideoWidget *video_;
     QMenu *viewMenu_ = nullptr;
@@ -258,8 +275,12 @@ private:
     SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
-    void setCompact(bool on);  // pantalla estrecha (movil): el analizador apilado y, si es la unica seccion, sin barra
+    void setShape(ScreenShape s);
+    void updateStatusBar();  // en un movil, solo con un mensaje
+    void showConnectionMessage(const QString &why);
+    void fitPortraitVideo();  // en vertical, la imagen tan alta como su forma a todo el ancho, no mas  // un movil: el analizador y Video, apilados o lado a lado; la barra, abajo o al lado
     bool analyzing_ = false;               // un analizador barre con el RTL: sin escaneo ni video
+    QAction *checkUpdatesAct_ = nullptr;  // buscar versiones nuevas (se guarda; solo en el escritorio)
     QAction *expModeAct_ = nullptr;  // modo experimental (se guarda): las demas digitales (listed)
     bool expMode_ = false;
     QAction *autoConnectAct_ = nullptr, *onConnectSection_ = nullptr, *resumeLastAct_ = nullptr, *scanAct_ = nullptr;
@@ -269,6 +290,7 @@ private:
     bool open_ = false, opening_ = false, userConnect_ = false;
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
     bool videoFullScreen_ = false;
+    Qt::WindowStates beforeFullScreen_;  // la ventana antes de la pantalla completa del video, para volver a ella
     double watching_ = 0, lastSaved_ = 0;
     double pendingWatch_ = 0;   // canal a ver al entrar en Video ya conectado (startPendingVideo)
     bool pendingScan_ = false;  // o escanear

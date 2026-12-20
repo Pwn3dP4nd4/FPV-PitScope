@@ -277,6 +277,7 @@ jobs:
 
           **Español** — **Windows 10/11 x64:** descomprime y abre `FPV-PitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app (Archivo > Instalar driver del adaptador; [README](https://github.com/${{ github.repository }}/blob/main/README.es.md#windows-1011), paso 3). **Linux x64:** binario que necesita Qt 6, libusb y FFmpeg (libavcodec/libavformat, para grabar vídeo) del sistema, y la regla udev del README.
           NOTES
+          # --generate-notes: debajo, las PR fusionadas desde la release anterior (las Novedades que ensena la app)
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "FPV-PitScope $GITHUB_REF_NAME" --notes-file notes.md \
+            --title "FPV-PitScope $GITHUB_REF_NAME" --notes-file notes.md --generate-notes \
             FPV-PitScope-*.zip FPV-PitScope-*.tar.gz

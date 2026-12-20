@@ -33,9 +33,10 @@ public:
     QImage snapshot() const;
     // Indicador de grabacion arriba a la derecha (punto rojo que parpadea + texto); vacio = ninguno
     void setRecIndicator(const QString &text) { rec_ = text; update(); }
-    // Un control encima de la imagen, abajo a la derecha (el engranaje de los ajustes del video, como en YouTube): se
-    // queda en esa esquina al cambiar de tamano
-    void setCornerWidget(QWidget *w);
+    // Controles encima de la imagen, abajo a la derecha y en fila (el engranaje de los ajustes del video y la pantalla
+    // completa, como en YouTube; el ultimo, en la esquina): se quedan ahi al cambiar de tamano, y los ocultos no dejan
+    // hueco
+    void setCornerWidgets(const QList<QWidget *> &widgets);
     // En el mosaico (src/video_mosaic.h), la imagen que manda el panel de la izquierda: con un borde del color de
     // resaltado
     void setSelected(bool on) { selected_ = on; update(); }
@@ -54,6 +55,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
     void resizeEvent(QResizeEvent *) override;
+    bool eventFilter(QObject *o, QEvent *e) override;  // un control de la esquina que se muestra o se oculta
 
 private:
     QImage frame_;
@@ -68,7 +70,7 @@ private:
     void drawSelection(QPainter &p);
     bool selected_ = false;
     QPixmap logo_;
-    QWidget *corner_ = nullptr;
+    QList<QWidget *> corner_;
     void placeCorner();
     bool osdOn_ = true;
     // Senal perdida: el decodificador deja de emitir fotogramas y el ultimo se quedaria congelado como si
