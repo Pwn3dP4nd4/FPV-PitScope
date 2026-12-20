@@ -2356,21 +2356,29 @@ void ChannelAnalyzer::prepare(std::vector<advisor::Bin> &bins, std::vector<advis
     // estan en un canal fijado tambien son mios (son los del reparto): si no, su propio canal saldria ocupado
     seenIdx_.clear();
     const std::vector<advisor::Candidate> pins = pinnedCandidates();
+    const auto own = [&](const Pilot &p) { return mine_.contains(p.airId) || onPinned(pins, p); };
+    // los mios, con la SNR mas alta de este rato (ownSeen_): en la media del espectro siguen sus bandas laterales de
+    // cuando estaban fuertes. Medido con el adaptador (2026-12-20, B7 fijado): 52 dB y luego una lectura de 13; con
+    // la floja su canal marco 6,1 dB y salieron redes WiFi falsas a los lados (165 y 173), que la carrera contaba
+    const auto ownSignal = [this](const Pilot &p) {
+        advisor::Signal s = toSignal(p);
+        const auto o = ownSeen_.constFind(p.airId);
+        if (o != ownSeen_.cend()) s.snr_db = std::max(s.snr_db, o->peak);
+        return s;
+    };
     std::vector<advisor::Signal> recent;  // todos: el nivel con que se tapa a uno mio no sale de un vecino
     for (const Pilot &p : last_.pilots)
-        if (onAir(p)) recent.push_back(toSignal(p));
+        if (onAir(p)) recent.push_back(own(p) ? ownSignal(p) : toSignal(p));
     if (all) *all = recent;
     for (int i = 0; i < last_.pilots.size(); i++) {
         const Pilot &p = last_.pilots[i];
         if (!onAir(p)) continue;
-        const QString key = p.airId;
-        const advisor::Signal sig = toSignal(p);
-        if (mine_.contains(key) || onPinned(pins, p)) {
+        if (own(p)) {
             // mis pilotos: su propia senal (y sus bandas laterales) no es interferencia (advisor::mask_signal)
-            advisor::mask_signal(bins, sig, recent);
+            advisor::mask_signal(bins, ownSignal(p), recent);
             continue;
         }
-        seen.push_back(sig);
+        seen.push_back(toSignal(p));
         seenIdx_.push_back(i);
     }
     // mis pilotos que la radio ya no lista: siguen emitiendo. Medido con el adaptador (2026-12-20, B7 fijado, la
@@ -2379,7 +2387,7 @@ void ChannelAnalyzer::prepare(std::vector<advisor::Bin> &bins, std::vector<advis
     for (const OwnSeen &o : std::as_const(ownSeen_)) {
         const bool listed = std::any_of(last_.pilots.cbegin(), last_.pilots.cend(),
                                         [&o](const Pilot &p) { return onAir(p) && p.airId == o.p.airId; });
-        if (listed || !(mine_.contains(o.p.airId) || onPinned(pins, o.p))) continue;
+        if (listed || !own(o.p)) continue;
         advisor::Signal s = toSignal(o.p);
         s.snr_db = o.peak;
         advisor::mask_signal(bins, s, recent);

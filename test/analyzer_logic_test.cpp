@@ -632,6 +632,49 @@ int main(int argc, char **argv) {
         check(later > 10, "pasado un minuto sin verlo: lo que haya en su canal ya cuenta");
     }
     {
+        // un piloto mio que sigue listado pero con una lectura floja justo despues de una fuerte: en la media del
+        // espectro siguen sus bandas laterales de cuando estaba fuerte. Medido con el adaptador (2026-12-20, B7
+        // fijado): 52 dB y luego 13; su canal marco 6,1 dB y salieron redes WiFi falsas a los lados (165 y 173), que
+        // la carrera contaba como "Interferencia o Wi-Fi en su canal". Se quita con la SNR mas alta de este rato
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::setCounts(w, 1, 0);
+        w.setTimeForTest(0);
+        drive::start(w);
+        const auto r1Noise = [&w]() {
+            for (auto *t : w.findChildren<QTreeWidget *>())
+                if (t->headerItem()->text(4) == QStringLiteral("Interference"))
+                    for (int i = 0; i < t->topLevelItemCount(); i++)
+                        if (t->topLevelItem(i)->text(2) == QStringLiteral("R1"))
+                            return t->topLevelItem(i)->text(4).section(QLatin1Char(' '), 0, 0).toDouble();
+            return -1.0;
+        };
+        // un VTX fuerte: su portadora (45 dB) y sus bandas laterales (22 dB) hasta 35 MHz del centro
+        const auto strong = [](int k, double snr) {
+            SurveyData d = survey(k, {});
+            for (auto &x : d.bins) {
+                const double off = std::abs(x.mhz - kR1);
+                if (off < 8) x = SpectrumPoint{x.mhz, 45.f, 45.f, 1.f};
+                else if (off < 35) x = SpectrumPoint{x.mhz, 22.f, 22.f, 1.f};
+            }
+            d.pilots = {pilot(kR1, snr)};
+            return d;
+        };
+        for (int k = 0; k < 3; k++) {
+            w.setTimeForTest(3 * k);
+            emit b.surveyUpdated(strong(k, 45));
+        }
+        const double seen = r1Noise();
+        w.setTimeForTest(10);
+        emit b.surveyUpdated(strong(3, 13));
+        const double weak = r1Noise();
+        std::printf("    R1 fijado: %.1f dB visto fuerte, %.1f dB con una lectura floja\n", seen, weak);
+        check(seen >= 0 && seen < 2, "fijado fuerte: sus bandas laterales no son interferencia de su canal");
+        check(weak >= 0 && weak < 2, "fijado con una lectura floja tras una fuerte: tampoco");
+    }
+    {
         // "En el aire": los mios y los fijados siguen en la lista aunque no se vean, con su estado (al pasar, y en
         // gris), y con + se anade uno mio sin haberlo visto. Desmarcado, el que no se ve sale de la lista
         FakeBackend b;
