@@ -4,6 +4,9 @@
 // espectro cada segundo y un barrido tarda ~3 s), parar y volver a empezar con la respuesta del backend en cola, y el
 // auto-inicio y fin automatico de la carrera con su aviso. Usa su propio .ini (carpeta temporal).
 #include <QApplication>
+#include <QDesktopServices>
+#include <QFileInfo>
+#include <QUrl>
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -119,6 +122,15 @@ PilotShot shot(double mhz, double snr) {
     img.fill(QColor::fromHsv(int(snr * 10) % 360, 200, 200));
     return PilotShot{mhz, float(snr), img};
 }
+
+// Abrir un fichero o una URL, sin navegador: la apunta (QDesktopServices::setUrlHandler)
+class UrlCatcher : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> opened;
+public slots:
+    void open(const QUrl &u) { opened << u; }
+};
 
 void open(FakeBackend &b) {
     RadioStatus s;
@@ -1439,6 +1451,60 @@ int main(int argc, char **argv) {
         appSettings().setValue("history/autosaveDir", reports.path());
     }
     {
+        // los informes ya guardados se abren desde la app: el boton de al lado de "Report..." los lista, y "Report..."
+        // avisa si la carrera ya tiene el suyo (guardado solo al acabar) y ofrece abrirlo
+        QTemporaryDir out, mine;
+        appSettings().setValue("history/autosaveDir", out.path());
+        UrlCatcher urls;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &urls, "open");
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
+        drive::start(w);
+        int sw = 0;
+        const auto race = [&] {
+            drive::setRace(w, true);
+            for (int k = 0; k < 3; k++) emit b.surveyUpdated(survey(sw++, {pilot(kR1), pilot(kR3)}));
+            drive::setRace(w, false);
+        };
+        check(drive::savedReports(w).isEmpty(), "informes guardados: sin ninguno, la lista vacia");
+        race();
+        const QString autoFn = QDir(out.path()).filePath(drive::filesIn(out.path(), QStringLiteral("html")).value(0));
+        const QList<QAction *> listed = drive::savedReports(w);
+        check(listed.size() == 1 && listed[0]->text().contains(QFileInfo(autoFn).fileName()),
+              "informes guardados: el autoguardado, en la lista", listed.value(0) ? listed[0]->text() : QString());
+        if (!listed.isEmpty()) listed[0]->trigger();
+        check(urls.opened == QList<QUrl>{QUrl::fromLocalFile(autoFn)}, "informes guardados: elegirlo lo abre");
+        urls.opened.clear();
+        check(drive::generateReport(w, QMessageBox::Open) && urls.opened == QList<QUrl>{QUrl::fromLocalFile(autoFn)},
+              "Report...: la carrera ya tiene informe; pregunta y lo abre");
+        urls.opened.clear();
+        check(drive::generateReport(w, QMessageBox::Cancel) && urls.opened.isEmpty(),
+              "Report...: cancelar no abre nada");
+        const QString mineFn = QDir(mine.path()).filePath(QStringLiteral("mi-informe.html"));
+        check(drive::generateReport(w, QMessageBox::Save, mineFn) && QFile::exists(mineFn) &&
+                  urls.opened == QList<QUrl>{QUrl::fromLocalFile(mineFn)},
+              "Report...: o genera otro, y lo abre");
+        urls.opened.clear();
+        const QList<QAction *> two = drive::savedReports(w);
+        check(two.size() == 2 && two[0]->text().contains(QStringLiteral("mi-informe.html")),
+              "informes guardados: el guardado a mano tambien, el primero (el mas reciente)");
+        drive::autosaveOption(w, "autosaveReport")->trigger();  // la siguiente, sin autoguardado
+        race();
+        check(!drive::generateReport(w, QMessageBox::Open) && urls.opened.isEmpty(),
+              "Report...: con las dos carreras elegidas no hay informe guardado: no pregunta");
+        drive::chooseRace(w, 1);
+        check(drive::generateReport(w, QMessageBox::Open) && urls.opened == QList<QUrl>{QUrl::fromLocalFile(autoFn)},
+              "Report...: elegida la carrera 1, si");
+        urls.opened.clear();
+        drive::openOtherReport(w, mineFn);
+        check(urls.opened == QList<QUrl>{QUrl::fromLocalFile(mineFn)}, "informes guardados: abrir otro cualquiera");
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+        appSettings().remove("history");
+        appSettings().setValue("history/autosaveDir", reports.path());
+    }
+    {
         // en el texto, un video flojo va por cuando empezo (no por su peor momento: su imagen se cambia por una peor
         // y su evento pasa al final). R3 empeora en el barrido 1 y sigue mal; los avisos del seguimiento llegan desde
         // el 10; en el 13, una imagen peor
@@ -1847,3 +1913,5 @@ int main(int argc, char **argv) {
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }
+
+#include "analyzer_logic_test.moc"

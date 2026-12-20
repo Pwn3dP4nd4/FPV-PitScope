@@ -164,6 +164,12 @@ void fullScreen(QPainter &p, bool out) {
     }
 }
 
+void folder(QPainter &p) {  // una carpeta abierta: abrir lo ya guardado
+    p.drawPolyline(QPolygonF{QPointF(4, 18), QPointF(4, 5.5), QPointF(9.5, 5.5), QPointF(11.5, 8), QPointF(18, 8),
+                             QPointF(18, 10.5)});
+    p.drawPolygon(QPolygonF{QPointF(4, 18.5), QPointF(7, 11), QPointF(21, 11), QPointF(18, 18.5)});
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -195,6 +201,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::ExitFullScreen: fullScreen(p, false); break;
     case Kind::Heat: heat(p); break;
     case Kind::Clear: clear(p); break;
+    case Kind::Folder: folder(p); break;
     }
     return px;
 }

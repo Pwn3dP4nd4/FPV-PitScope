@@ -1,5 +1,6 @@
 #pragma once
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <functional>
@@ -22,5 +23,13 @@ using ImageSrc = std::function<QString(const racerec::Event &)>;
 // race: el numero de la carrera (Race::no); 0, todas (la ultima primero). imageSrc vacio: las imagenes, dentro
 QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
              const QVector<racerec::Episode> &episodes, int race, const ImageSrc &imageSrc = {});
+
+// El nombre (sin extension) con que se guarda sola una carrera al acabar (RaceHistory::raceEnded):
+// "carrera-20261203-183012-1", cuando empezo y su numero (dos en el mismo segundo, al cambiar los fijados)
+QString autosaveName(const racerec::Race &race);
+
+// Los informes ya guardados, para abrirlos desde la app: los .html de dir (la carpeta del autoguardado) y los de others
+// (guardados a mano) que sigan ahi; sin repetir, del mas reciente al mas antiguo y como mucho max
+QStringList savedReports(const QString &dir, const QStringList &others, int max);
 
 }  // namespace racereport

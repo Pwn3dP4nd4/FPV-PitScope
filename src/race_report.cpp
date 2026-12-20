@@ -3,6 +3,8 @@
 #include "app_name.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QLocale>
 #include <QMap>
 
@@ -633,6 +635,24 @@ QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> 
                           "</head><body><main>%4</main><div id=\"zoomed\" hidden><img alt=\"\"><p></p></div>"
                           "<script>%5</script></body></html>\n")
         .arg(QLocale().bcp47Name(), esc(title), QLatin1String(kStyle), body, QLatin1String(kScript));
+}
+
+QString autosaveName(const racerec::Race &race) {
+    return QStringLiteral("carrera-%1-%2").arg(race.start.toString(QStringLiteral("yyyyMMdd-HHmmss"))).arg(race.no);
+}
+
+QStringList savedReports(const QString &dir, const QStringList &others, int max) {
+    QFileInfoList all = QDir(dir).entryInfoList({QStringLiteral("*.html")}, QDir::Files);
+    for (const QString &fn : others) all << QFileInfo(fn);
+    std::stable_sort(all.begin(), all.end(),
+                     [](const QFileInfo &a, const QFileInfo &b) { return a.lastModified() > b.lastModified(); });
+    QStringList out;
+    for (const QFileInfo &f : all) {
+        const QString path = f.absoluteFilePath();
+        if (out.size() >= max) break;
+        if (f.isFile() && !out.contains(path)) out << path;
+    }
+    return out;
 }
 
 }  // namespace racereport

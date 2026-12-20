@@ -2225,6 +2225,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Guardado automático: el informe y/o los datos de cada carrera, al acabar.</translation>
     </message>
     <message>
+        <source>Open a report already saved: automatically when each race ended, or by hand.</source>
+        <translation>Abrir un informe ya guardado: solo al acabar cada carrera, o a mano.</translation>
+    </message>
+    <message>
         <source>Clear history</source>
         <translation>Limpiar historial</translation>
     </message>
@@ -2257,6 +2261,26 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>El historial en su propia ventana: más sitio para las imágenes.</translation>
     </message>
     <message>
+        <source>Race report</source>
+        <translation>Informe de carrera</translation>
+    </message>
+    <message>
+        <source>Race %1 already has a report.</source>
+        <translation>La carrera %1 ya tiene informe.</translation>
+    </message>
+    <message>
+        <source>It was saved automatically when the race ended: %1</source>
+        <translation>Se guardó solo al acabar la carrera: %1</translation>
+    </message>
+    <message>
+        <source>Open it</source>
+        <translation>Abrirlo</translation>
+    </message>
+    <message>
+        <source>Generate a new one...</source>
+        <translation>Generar otro...</translation>
+    </message>
+    <message>
         <source>Save race report</source>
         <translation>Guardar el informe de la carrera</translation>
     </message>
@@ -2267,6 +2291,18 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Report saved to %1.</source>
         <translation>Informe guardado en %1.</translation>
+    </message>
+    <message>
+        <source>No reports saved yet</source>
+        <translation>Aún no hay informes guardados</translation>
+    </message>
+    <message>
+        <source>Other report...</source>
+        <translation>Otro informe...</translation>
+    </message>
+    <message>
+        <source>Open race report</source>
+        <translation>Abrir un informe de carrera</translation>
     </message>
     <message>
         <source>Double-click to see the picture. It is what the adapter received in the pits, not what the pilot saw in the goggles.</source>
