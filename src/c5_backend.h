@@ -3,6 +3,7 @@
 
 #include <QElapsedTimer>
 
+#include <optional>
 #include <string>
 
 #include "c5_sweep.h"
@@ -64,6 +65,9 @@ private:
     struct Watch {
         double mhz = 0;
         unsigned st = 0;
+        std::optional<double> offMHz;  // cuanto se aparta el VTX, de la ultima trama enganchada (offAt)
+        QElapsedTimer offAt;
+        QElapsedTimer offLogged;  // la ultima vez que se apunto en el registro (kOffLogMs)
         QElapsedTimer since;  // desde la primera imagen
         int pictures = 0;
     };

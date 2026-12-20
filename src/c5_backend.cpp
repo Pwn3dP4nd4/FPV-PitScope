@@ -31,6 +31,10 @@ constexpr int kEmitMs = 250;
 // viendo un canal, el C5 manda una trama cada ~16 ms (4 bloques de 8192 bytes a 20 MS/s, docs/espsoup-c5.md): sin
 // ninguna en este tiempo, no hay senal
 constexpr int kVideoQuietMs = 1000;
+// el desplazamiento del VTX vale si es de hace menos de esto (como el off_mhz del RTL8812BU, src/radio/radio.cpp)
+constexpr int kOffMaxAgeMs = 2500;
+// y se apunta en el registro al engancharse y luego cada tanto, con sus niveles: para comprobar el signo con un VTX
+constexpr int kOffLogMs = 5000;
 // Escanear: la banda de los canales analogicos (L 5362 .. R8 5917, y algo mas) y cuantos barridos del C5 se miran
 // (con 5, los VTX salen como en el analizador: test/data/c5_sweep_r1.raw)
 constexpr double kScanLoMHz = 5330, kScanHiMHz = 5970;
@@ -213,6 +217,7 @@ void C5Backend::closeDevice() {
 void C5Backend::emitStatus() {
     lastStatus_.start();
     RadioStatus s;
+    s.atMs = nowNs() / 1000000;  // como RadioBackend: el aviso de sintonia cuenta con ella sus 5 s
     s.open = ready();
     s.chip = QStringLiteral("esp32c5");
     s.mode = job_ == Job::Video ? RadioMode::Watch : job_ == Job::Scan ? RadioMode::Scan : RadioMode::Idle;
@@ -225,6 +230,7 @@ void C5Backend::emitStatus() {
         s.locked = watch_.st & c5::kVideoLocked;
         s.lock = s.locked ? 1 : 0;
         if (s.locked) s.videoStd = watch_.st & c5::kVideoNtsc ? QStringLiteral("NTSC") : QStringLiteral("PAL");
+        if (s.locked && watch_.offMHz && watch_.offAt.elapsed() < kOffMaxAgeMs) s.offMHz = watch_.offMHz;
         const qint64 ms = watch_.since.isValid() ? watch_.since.elapsed() : 0;
         if (ms > 0) s.fps = watch_.pictures * 1000.0 / ms;
     }
@@ -418,6 +424,15 @@ void C5Backend::videoArrived(const QByteArray &data) {
     const unsigned st = watch_.st;
     for (const auto &f : frames) {
         watch_.st = f.st;
+        if (f.st & c5::kVideoLocked) {
+            watch_.offMHz = c5::carrierOffsetMhz(f.tipKhz, f.blankKhz, watch_.mhz);
+            watch_.offAt.start();
+            if (!watch_.offLogged.isValid() || watch_.offLogged.elapsed() >= kOffLogMs) {
+                KP_LOGI("c5: viendo %.1f MHz, el VTX a %+.1f MHz (tip %d kHz, blank %d kHz)", watch_.mhz,
+                        *watch_.offMHz, f.tipKhz, f.blankKhz);
+                watch_.offLogged.start();
+            }
+        }
         for (const auto &g : picture_.add(f)) showPicture(g);
     }
     watchdog_->start(kVideoQuietMs);

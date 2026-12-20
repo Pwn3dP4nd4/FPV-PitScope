@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "c5_sweep.h"  // crc32, checksumOk, fromKey
 
@@ -145,9 +146,32 @@ std::string videoCommand(bool color, bool sharp, bool fast) {
     return s;
 }
 
+int videoLoMhz(double carrierMhz) { return int(std::floor(carrierMhz)) - kVideoLoBelowMhz; }
+
+double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz) {
+    constexpr double kSwingMiddle = 1.75;  // en profundidades de sincronismo sobre la punta (src/radio/radio.cpp)
+    // El C5 no mide niveles mas alla de unos 3,9 MHz de su LO (medido el 20/12/2026, VTX en 5843,2: visto en F6 el
+    // negro se queda en 3924-3974 kHz; visto en B7 la punta sale encima del negro, a 2,4-2,8 MHz de el)
+    constexpr int kLevelRangeKhz = 3800;
+    // la profundidad del sincronismo: medida en su canal, 1298-1445 kHz (y 1540 la del VTX NTSC medido con el RTL);
+    // fuera de [kMinDepthKhz, kMaxDepthKhz], uno de los dos niveles no es el de verdad
+    constexpr double kDepthKhz = 1350;
+    constexpr int kMinDepthKhz = 900, kMaxDepthKhz = 1700;
+    const int depth = std::abs(blankKhz - tipKhz);
+    const bool inRange = std::abs(tipKhz) < kLevelRangeKhz && std::abs(blankKhz) < kLevelRangeKhz;
+    double centreKhz;
+    if (inRange && depth >= kMinDepthKhz && depth <= kMaxDepthKhz)
+        centreKhz = tipKhz + kSwingMiddle * (blankKhz - tipKhz);  // las dos, con cualquier polaridad
+    else if (tipKhz < blankKhz)
+        centreKhz = tipKhz + kSwingMiddle * kDepthKhz;  // el VTX por encima: el negro, en el tope
+    else
+        centreKhz = blankKhz + (kSwingMiddle - 1) * kDepthKhz;  // el VTX por debajo: la punta, perdida
+    return centreKhz / 1000.0 + videoLoMhz(carrierMhz) - carrierMhz;
+}
+
 std::string tuneCommand(double carrierMhz) {
     char s[32];
-    std::snprintf(s, sizeof s, "FREQ %d", int(std::floor(carrierMhz)) - kVideoLoBelowMhz);
+    std::snprintf(s, sizeof s, "FREQ %d", videoLoMhz(carrierMhz));
     return s;
 }
 
@@ -160,7 +184,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
             const auto *p = reinterpret_cast<const uint8_t *>(buf_.data() + pos);
             pos += need_;
             wantPayload_ = false;
-            VideoFrame f{st_, {}, {}};
+            VideoFrame f{st_, tip_, blank_, {}, {}};
             const bool ok = kind_ == Kind::Compressed ? checksumOk(frameSum(p, need_), crc_) && unpack(p, f)
                                                       : checksumOk(crc32(p, need_), crc_);
             if (!ok) {
@@ -188,7 +212,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
 
 // Las lineas de una trama ya comprobada (su CRC): de brillo (VFL) o de color (VFC)
 VideoFrame VideoReader::payload(const uint8_t *p) const {
-    VideoFrame f{st_, {}, {}};
+    VideoFrame f{st_, tip_, blank_, {}, {}};
     for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
         const int number = p[0] | p[1] << 8;
         const uint8_t *data = p + kRecord;
@@ -241,6 +265,8 @@ void VideoReader::line(const std::string &l) {
             need_ = nlines * (kRecord + px);
             crc_ = crc;
             st_ = st;
+            tip_ = tip;
+            blank_ = blank;
         } else {
             bad_++;  // sin saber cuantos datos trae: lo que siga se salta hasta la siguiente linea valida
         }
@@ -257,6 +283,8 @@ void VideoReader::line(const std::string &l) {
             need_ = bytes;
             crc_ = sum;
             st_ = st;
+            tip_ = tip;
+            blank_ = blank;
         } else {
             bad_++;
         }

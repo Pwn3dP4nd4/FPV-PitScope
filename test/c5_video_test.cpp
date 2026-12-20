@@ -2,9 +2,11 @@
 // describe docs/espsoup-c5.md del firmware) y el montaje de las imagenes con sus lineas.
 //   c5_video_test        todos los casos; sale con 1 si alguno falla
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -274,9 +276,47 @@ void picture() {
 
 }  // namespace
 
+// Cuanto se aparta el VTX del canal visto, con los niveles de la trama (como el off_mhz del RTL8812BU): el centro de la
+// excursion, a 1,75 profundidades de sincronismo sobre el, respecto al LO (tuneCommand: los MHz enteros del canal
+// menos 2)
+void offset() {
+    c5::VideoReader r;
+    const std::string f = vfl::frame(1, {{23, 0, 64}}, 3, true, -695, 845);
+    const auto frames = r.feed(f.data(), f.size());
+    check(frames.size() == 1 && frames[0].tipKhz == -695 && frames[0].blankKhz == 845,
+          "desplazamiento: la trama trae tip y blank (kHz)");
+    // en su canal, 5847 (LO 5845; sincronismo abajo, 1,54 MHz de profundidad como el VTX NTSC medido con el RTL): 0
+    check(std::fabs(c5::carrierOffsetMhz(-695, 845, 5847)) < 0.01, "desplazamiento: en su canal, 0");
+    // con el sincronismo arriba (polaridad invertida, 1 MHz de profundidad), el mismo centro: 0
+    check(std::fabs(c5::carrierOffsetMhz(3750, 2750, 5847)) < 0.01, "desplazamiento: polaridad invertida, igual");
+    // Lecturas reales del C5 con un VTX en 5843,2 (escaneo), cada 5 s (registro del 20/12/2026). El C5 no mide niveles
+    // mas alla de unos 3,9 MHz de su LO: visto en B7 se pierde la punta (sale encima del negro) y en F6 el negro se
+    // queda en el tope
+    struct Reading {
+        int tip, blank;
+    };
+    const auto within = [](double carrier, double want, double tol, std::initializer_list<Reading> rs) {
+        bool ok = true;
+        for (const Reading &r : rs) ok = ok && std::fabs(c5::carrierOffsetMhz(r.tip, r.blank, carrier) - want) < tol;
+        return ok;
+    };
+    check(within(5843.2, 0, 0.4, {{-9, 1337}, {-244, 1147}, {-274, 1024}, {-53, 1392}}),
+          "desplazamiento real: en su canal (R6), 0");
+    check(within(5847, 5843.2 - 5847, 0.5,
+                 {{-8, -2811}, {-216, -2574}, {-142, -2718}, {-187, -2601}, {-432, -2719}, {-240, -2770}, {-67, -2829},
+                  {-697, -2524}, {-369, -2412}, {-786, -2602}}),
+          "desplazamiento real: 3,8 MHz por debajo (B7, sin la punta), -3,8");
+    check(within(5840, 5843.2 - 5840, 0.5,
+                 {{2667, 3930}, {3029, 3924}, {3082, 3160}, {2714, 3974}, {3067, 3635}, {2769, 3953}}),
+          "desplazamiento real: 3,2 MHz por encima (F6, el negro en el tope), +3,2");
+    // un canal con decimales (el piloto medido, 5843,3): el LO en 5841, el VTX en su sitio a 2,3 MHz de el: 0
+    check(std::fabs(c5::carrierOffsetMhz(-395, 1145, 5843.3)) < 0.01, "desplazamiento: canal con decimales, 0");
+}
+
 int main() {
     commands();
     reader();
+    offset();
     compressed();
     picture();
     color();

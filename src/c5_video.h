@@ -49,8 +49,14 @@ std::string videoCommand(bool color, bool sharp, bool fast = false);
 // VFMZ y el discriminador de la CPU, igual (la CPU del C5 no da para mas: q 1 y el USB a medias); con VFMZ y el del
 // BitScrambler (pitscope-c5, VFMBS), 13 800-13 900, q 6-7, casi todas seguidas: en nitido llegan tantas como en fluido
 constexpr char kCompressedVideo[] = "VFMZ 1";
-// "FREQ 5656" para ver la portadora de 5658 MHz
+// "FREQ 5656" para ver la portadora de 5658 MHz: el LO, en los MHz enteros del canal menos kVideoLoBelowMhz
+int videoLoMhz(double carrierMhz);
 std::string tuneCommand(double carrierMhz);
+// Cuanto esta el VTX por encima del canal visto (MHz), con los niveles de una trama (tip y blank, kHz respecto al LO y
+// con su signo): el centro de la excursion, a 1,75 profundidades de sincronismo sobre el (como el off_mhz del
+// RTL8812BU, kSwingMiddle en src/radio/radio.cpp). Con cualquier polaridad si el C5 ve los dos niveles; si uno cae
+// fuera de lo que mide (el VTX a mas de ~3 MHz), con el otro y una profundidad tipica (sincronismo abajo)
+double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz);
 
 // bits de st en cada trama
 constexpr unsigned kVideoLocked = 1, kVideoVLocked = 2, kVideoNtsc = 4;
@@ -70,6 +76,7 @@ struct ColorLine {
 };
 struct VideoFrame {
     unsigned st = 0;
+    int tipKhz = 0, blankKhz = 0;  // los niveles del sincronismo y del negro (VFL/VFZ; en VFC, los de la anterior)
     std::vector<VideoLine> lines;
     std::vector<ColorLine> color;  // una trama VFC: solo color, sin lineas
 };
@@ -97,6 +104,7 @@ private:
     size_t lines_ = 0, px_ = 0;  // px_: VFL/VFC, bytes de cada linea tras sus 8 primeros; VFZ, pixeles de cada linea
     uint32_t crc_ = 0;
     unsigned st_ = 0;
+    int tip_ = 0, blank_ = 0;
 };
 
 // Una imagen, fila a fila, con los dos campos entrelazados: el brillo (0 negro, 255 blanco) y, si llega color, R G B
