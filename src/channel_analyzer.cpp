@@ -1903,6 +1903,7 @@ void ChannelAnalyzer::toggle() {
     updateExportButton();
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
+    ownSeen_.clear();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
     adviceLogKey_.clear();  // cada analisis empieza su recomendacion en el log
     wifiMem_.reset();
@@ -2117,6 +2118,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     for (Pilot &p : last_.pilots) chnames::apply(p);
     airIds_.assign(last_.pilots);
     surveyT_ = session_.now();
+    rememberOwn();
     // el backend manda el espectro cada segundo, a medio barrido o no: lo que va por barrido, solo con uno nuevo
     const bool newSweep = d.sweeps != lastSweep_;
     lastSweep_ = d.sweeps;
@@ -2236,6 +2238,34 @@ void ChannelAnalyzer::prepare(std::vector<advisor::Bin> &bins, std::vector<advis
         seen.push_back(sig);
         seenIdx_.push_back(i);
     }
+    // mis pilotos que la radio ya no lista: siguen emitiendo. Medido con el adaptador (2026-12-20, B7 fijado, la
+    // antena tapada): sin video dejo de listarse a los 3 barridos y su canal marcaba 38 dB de interferencia (con el
+    // C5, 39,9). Con la SNR mas alta de este rato, como el seguimiento de la carrera (race::Monitor)
+    for (const OwnSeen &o : std::as_const(ownSeen_)) {
+        const bool listed = std::any_of(last_.pilots.cbegin(), last_.pilots.cend(),
+                                        [&o](const Pilot &p) { return onAir(p) && p.airId == o.p.airId; });
+        if (listed || !(mine_.contains(o.p.airId) || onPinned(pins, o.p))) continue;
+        advisor::Signal s = toSignal(o.p);
+        s.snr_db = o.peak;
+        advisor::mask_signal(bins, s, recent);
+    }
+}
+
+void ChannelAnalyzer::rememberOwn() {
+    const std::vector<advisor::Candidate> pins = pinnedCandidates();
+    for (const Pilot &p : last_.pilots) {
+        if (!onAir(p) || !(mine_.contains(p.airId) || onPinned(pins, p))) continue;
+        const double t = surveyT_ - p.ageS;
+        OwnSeen &o = ownSeen_[p.airId];
+        if (p.snrDb >= o.peak || t - o.peakT >= kOnAirS) {
+            o.peak = float(p.snrDb);
+            o.peakT = t;
+        }
+        o.p = p;
+        o.t = t;
+    }
+    for (auto it = ownSeen_.begin(); it != ownSeen_.end();)
+        it = surveyT_ - it->t >= kOnAirS ? ownSeen_.erase(it) : std::next(it);
 }
 
 advisor::Region ChannelAnalyzer::region() const {
