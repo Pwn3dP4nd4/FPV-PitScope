@@ -53,6 +53,9 @@ En cada cambio: **primero que funcione, luego dejarlo bien, y seguir la práctic
   `test/` (cada una con su propio `.ini` temporal).
 - **PRs**: título y descripción en inglés y en español (inglés primero, luego `## Español`), sin la línea
   "Generated with Claude Code".
+- **Releases**: la PR que sube la versión (`CMakeLists.txt`) trae sus notas en `docs/release-notes/vX.Y.Z.md`, con
+  el formato que describe `scripts/release-notes.sh` (la CI falla sin ellas); fusionada, `git tag -a vX.Y.Z` y
+  subir la etiqueta: la CI publica la release con esas notas.
 
 ## Compilar y probar (Windows, consola MSYS2 UCRT64)
 
