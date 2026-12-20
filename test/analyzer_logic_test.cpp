@@ -83,14 +83,20 @@ Pilot digital(double mhz, const char *kind, double bw = 18) {
     return p;
 }
 
-// los de "En el aire" que cuentan como mios (marcados o en un canal fijado), por su texto
+// los de "En el aire" que se ven y cuentan como mios (marcados o en un canal fijado), por su texto
 QStringList mineShown(const ChannelAnalyzer &w) {
     QStringList out;
     const auto *air = drive::find<QListWidget>(&w, "onTheAir");
     for (int i = 0; i < air->count(); i++)
-        if (air->item(i)->checkState() == Qt::Checked)
+        if (air->item(i)->checkState() == Qt::Checked && air->item(i)->toolTip().startsWith(QStringLiteral("On the air")))
             out << air->item(i)->text().section(QStringLiteral(" MHz"), 0, 0);
     return out;
+}
+
+// dos filas de "En el aire" con el mismo icono (su estado y, al lado, la chincheta o el termometro si los llevan)
+bool sameIcon(const QListWidgetItem *a, const QListWidgetItem *b) {
+    const QSize sz(32, 16);
+    return a->icon().pixmap(sz).toImage() == b->icon().pixmap(sz).toImage();
 }
 
 // un espectro llano con estos pilotos encima
@@ -328,7 +334,7 @@ int main(int argc, char **argv) {
         QListWidgetItem *r6 = nullptr, *r1 = nullptr;
         for (int i = 0; i < air->count(); i++)
             (air->item(i)->text().contains(QStringLiteral("5843")) ? r6 : r1) = air->item(i);
-        check(r6 && r1 && !r6->icon().isNull() && r1->icon().isNull() &&
+        check(r6 && r1 && !sameIcon(r6, r1) &&
                   !r6->text().contains(QStringLiteral("pinned")),
               "en el aire: el del canal fijado, con la chincheta y sin \"(pinned)\"");
         check(r6 && r6->toolTip().contains(QStringLiteral("pinned")), "en el aire: la chincheta se explica al pasar");
@@ -350,10 +356,10 @@ int main(int argc, char **argv) {
             return nullptr;
         };
         const auto *hot = item("5775"), *ok = item("5658"), *pinned = item("5649");
-        check(hot && !hot->icon().isNull() && hot->toolTip().contains(QStringLiteral("overheating")) &&
+        check(hot && ok && !sameIcon(hot, ok) && hot->toolTip().contains(QStringLiteral("overheating")) &&
                   hot->toolTip().contains(QStringLiteral("B3")),
               "en el aire: desviado de su canal, termometro y el porque");
-        check(ok && ok->icon().isNull() && ok->toolTip().isEmpty(), "en el aire: en su canal, sin termometro");
+        check(ok && !ok->toolTip().contains(QStringLiteral("overheating")), "en el aire: en su canal, sin termometro");
         check(pinned && pinned->toolTip().contains(QStringLiteral("pinned")) &&
                   pinned->toolTip().contains(QStringLiteral("overheating")),
               "en el aire: fijado y desviado, las dos cosas al pasar");
@@ -624,6 +630,72 @@ int main(int argc, char **argv) {
         check(seen >= 0 && seen < 2, "fijado en el aire: su senal no es interferencia");
         check(unlisted >= 0 && unlisted < 2, "fijado que la radio ya no lista: su senal sigue sin ser interferencia");
         check(later > 10, "pasado un minuto sin verlo: lo que haya en su canal ya cuenta");
+    }
+    {
+        // "En el aire": los mios y los fijados siguen en la lista aunque no se vean, con su estado (al pasar, y en
+        // gris), y con + se anade uno mio sin haberlo visto. Desmarcado, el que no se ve sale de la lista
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R8")});
+        drive::setCounts(w, 3, 0);
+        auto *add = drive::find<QToolButton>(&w, "addPilot");
+        check(!add->isEnabled(), "anadir piloto: apagado sin analizar (al empezar se olvidan los mios)");
+        w.setTimeForTest(0);
+        drive::start(w);
+        auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        const auto row = [air](const QString &ch) -> QListWidgetItem * {
+            QListWidgetItem *found = nullptr;
+            for (int i = 0; i < air->count(); i++)
+                if (air->item(i)->text().startsWith(ch + QLatin1Char(' '))) {
+                    if (found) return nullptr;  // dos filas del mismo: mal
+                    found = air->item(i);
+                }
+            return found;
+        };
+        const auto grey = [air](const QListWidgetItem *it) {
+            return it->foreground().color() == air->palette().color(QPalette::Disabled, QPalette::Text);
+        };
+        emit b.surveyUpdated(survey(0, {pilot(kR1)}));
+        const QListWidgetItem *r8 = row(QStringLiteral("R8"));
+        check(r8 && r8->checkState() == Qt::Checked && !(r8->flags() & Qt::ItemIsUserCheckable) &&
+                  r8->toolTip().contains(QStringLiteral("pinned")) && r8->toolTip().contains(QStringLiteral("Not seen")) &&
+                  grey(r8),
+              "en el aire: el fijado sin verse, en la lista, en gris y \"no se ve\"");
+        const QListWidgetItem *r1 = row(QStringLiteral("R1"));
+        check(r1 && r1->toolTip().contains(QStringLiteral("On the air")) && !grey(r1), "en el aire: el visto, \"en el aire\"");
+        // con su casilla a la vista, sin marcar: si no hay estado de casilla, Qt no la dibuja y no se puede marcar
+        check(r1 && (r1->flags() & Qt::ItemIsUserCheckable) && r1->data(Qt::CheckStateRole).isValid() &&
+                  r1->checkState() == Qt::Unchecked,
+              "en el aire: el visto, con su casilla sin marcar");
+        drive::setMine(w, {QStringLiteral("R1")});
+        w.setTimeForTest(20);
+        emit b.surveyUpdated(survey(1, {}));
+        r1 = row(QStringLiteral("R1"));
+        check(r1 && r1->checkState() == Qt::Checked && r1->toolTip().contains(QStringLiteral("Not seen for 20 s")) &&
+                  grey(r1),
+              "en el aire: el mio que deja de verse sigue, marcado, \"no se ve desde hace 20 s\"");
+        check(drive::addPilot(w, QStringLiteral("R3")), "anadir piloto: R3 en el menu");
+        const QListWidgetItem *r3 = row(QStringLiteral("R3"));
+        check(r3 && r3->checkState() == Qt::Checked && r3->toolTip().contains(QStringLiteral("Added by hand")) &&
+                  grey(r3),
+              "anadir piloto: R3 en la lista, mio, \"anadido a mano\"");
+        QString notes;
+        for (auto *t : w.findChildren<QTreeWidget *>())
+            if (t->headerItem()->text(6) == QStringLiteral("Notes"))
+                for (int i = 0; i < t->topLevelItemCount(); i++) notes += t->topLevelItem(i)->text(6);
+        const QString summary = drive::answer(w);
+        check(notes.contains(QStringLiteral("your pilot R3")) || summary.contains(QStringLiteral("<b>R3")),
+              "anadir piloto: cuenta en la recomendacion (en su fila o en 'tienen que cambiar')");
+        w.setTimeForTest(25);
+        emit b.surveyUpdated(survey(2, {pilot(kR3)}));
+        r3 = row(QStringLiteral("R3"));
+        check(r3 && r3->checkState() == Qt::Checked && r3->toolTip().contains(QStringLiteral("On the air")) && !grey(r3),
+              "anadir piloto: al verse, la misma fila, mio y \"en el aire\"");
+        drive::setMine(w, {QStringLiteral("R3")});  // R1 desmarcado
+        QCoreApplication::processEvents();
+        check(!row(QStringLiteral("R1")) && row(QStringLiteral("R3")) && row(QStringLiteral("R8")),
+              "en el aire: el que no se ve, desmarcado, sale de la lista");
     }
     {
         // una senal sin canal (DJI) se reconoce por sus MHz, y su centro medido baila: los de DJI acaban en .5 y el

@@ -123,6 +123,10 @@
         <translation>analógico</translation>
     </message>
     <message>
+        <source>Add one of your pilots without seeing it yet (while analysing)</source>
+        <translation>Añadir uno de tus pilotos sin haberlo visto aún (mientras se analiza)</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -417,6 +421,30 @@
     <message>
         <source>The receiver went back to scanning or watching</source>
         <translation>El receptor ha vuelto a buscar o a ver vídeo</translation>
+    </message>
+    <message>
+        <source>Added by hand: not seen yet</source>
+        <translation>Añadido a mano: aún no se ha visto</translation>
+    </message>
+    <message>
+        <source>Not seen for %1 s</source>
+        <translation>No se ve desde hace %1 s</translation>
+    </message>
+    <message>
+        <source>On the air</source>
+        <translation>En el aire</translation>
+    </message>
+    <message>
+        <source>Not seen</source>
+        <translation>No se ve</translation>
+    </message>
+    <message>
+        <source>Untick to remove it from the list</source>
+        <translation>Desmárcalo para quitarlo de la lista</translation>
+    </message>
+    <message>
+        <source>Band %1</source>
+        <translation>Banda %1</translation>
     </message>
     <message>
         <source>Nothing measured yet: start the analysis, and after the first sweep you can save the data as CSV or the graph as a PNG picture.</source>

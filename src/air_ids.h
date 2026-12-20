@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "backend.h"  // Pilot
@@ -30,8 +31,9 @@ class AirIds {
         std::vector<Pair> pairs;
         for (int i = 0; i < now.size(); i++)
             for (size_t k = 0; k < known_.size(); k++) {
-                const double d = std::fabs(now[i].freqMHz - known_[k].mhz);
-                if (now[i].isDigital() == known_[k].digital && (d < kSameMhz || sameChannel(now[i], known_[k])))
+                const double d = std::fabs(now[i].freqMHz - known_[k].last.freqMHz);
+                if (now[i].isDigital() == known_[k].last.isDigital() &&
+                    (d < kSameMhz || sameChannel(now[i], known_[k])))
                     pairs.push_back({d, i, k});
             }
         std::stable_sort(pairs.begin(), pairs.end(), [](const Pair &a, const Pair &b) { return a.d < b.d; });
@@ -39,15 +41,34 @@ class AirIds {
         for (const Pair &c : pairs) {
             if (used[c.known] || !now[c.pilot].airId.isEmpty()) continue;
             used[c.known] = true;
-            known_[c.known].mhz = now[c.pilot].freqMHz;
-            known_[c.known].name = now[c.pilot].name;
             now[c.pilot].airId = known_[c.known].id;
+            known_[c.known].last = now[c.pilot];
         }
         for (Pilot &p : now)
             if (p.airId.isEmpty()) {
                 p.airId = newId(p);
-                known_.push_back({p.airId, p.name, p.freqMHz, p.isDigital()});
+                known_.push_back({p.airId, p});
             }
+    }
+
+    // Un piloto que aun no se ha visto (anadido a mano, en su canal): su clave, la que tendra al verse. Si ya se
+    // conoce uno en su canal (o a menos de kSameMhz, una digital), la de ese
+    QString add(const Pilot &p) {
+        for (const Known &k : known_)
+            if (k.last.isDigital() == p.isDigital() &&
+                (sameChannel(p, k) || (p.isDigital() && std::fabs(p.freqMHz - k.last.freqMHz) < kSameMhz)))
+                return k.id;
+        Known k{newId(p), p};
+        k.last.airId = k.id;
+        known_.push_back(k);
+        return k.id;
+    }
+
+    // como se vio por ultima vez (o como se anadio); nada si no se conoce
+    std::optional<Pilot> last(const QString &id) const {
+        for (const Known &k : known_)
+            if (k.id == id) return k.last;
+        return std::nullopt;
     }
 
    private:
@@ -56,13 +77,11 @@ class AirIds {
 
     struct Known {
         QString id;
-        QString name;  // su canal y
-        double mhz;    // donde estaba, la ultima vez que se vio
-        bool digital;
+        Pilot last;  // como se vio la ultima vez (su canal y donde estaba)
     };
 
     static bool sameChannel(const Pilot &p, const Known &k) {
-        return !p.isDigital() && !p.name.isEmpty() && p.name == k.name;
+        return !p.isDigital() && !p.name.isEmpty() && p.name == k.last.name;
     }
 
     // el canal con que se vio primero un analogico ("R4") o los MHz ("5768"); si ya es de otra, "R4#2"...

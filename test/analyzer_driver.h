@@ -249,6 +249,20 @@ inline void setMine(ChannelAnalyzer &w, const QStringList &keys) {
     }
 }
 
+// Anadir a "En el aire" un piloto mio sin verlo, con el boton + (canal "R3", o "hdz:R3"); false si no esta en el menu
+// o el boton esta apagado
+inline bool addPilot(ChannelAnalyzer &w, const QString &channel) {
+    auto *btn = find<QToolButton>(&w, "addPilot");
+    if (!btn->isEnabled() || !btn->menu()) return false;
+    emit btn->menu()->aboutToShow();  // el menu se rehace al abrirlo
+    for (QAction *a : btn->menu()->findChildren<QAction *>())
+        if (a->data().toString() == channel && a->isEnabled()) {
+            a->trigger();
+            return true;
+        }
+    return false;
+}
+
 // El boton de la carrera, uno solo: empezar (relleno) o parar (con borde), como el de empezar el analisis. Su
 // desplegable elige como empieza: ya, o al salir los pilotos
 inline ActionButton *raceButton(const ChannelAnalyzer &w) { return find<ActionButton>(&w, "race"); }
