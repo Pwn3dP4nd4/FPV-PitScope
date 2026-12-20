@@ -1150,15 +1150,34 @@ QWidget *ChannelAnalyzer::buildSide() {
     side->addSpacing(8);
     airTitle_ = new QLabel;
     airTitle_->setStyleSheet(QStringLiteral("font-weight:bold;"));
-    side->addWidget(airTitle_);
+    {
+        auto *row = new QHBoxLayout;
+        row->addWidget(airTitle_, 1);
+        addPilotBtn_ = new QToolButton;
+        addPilotBtn_->setObjectName(QStringLiteral("addPilot"));
+        addPilotBtn_->setText(QStringLiteral("+"));
+        addPilotBtn_->setPopupMode(QToolButton::InstantPopup);
+        addPilotBtn_->setEnabled(false);
+        auto *menu = new QMenu(addPilotBtn_);
+        connect(menu, &QMenu::aboutToShow, this, [this, menu] { fillAddMenu(menu); });
+        addPilotBtn_->setMenu(menu);
+        row->addWidget(addPilotBtn_);
+        side->addLayout(row);
+    }
     air_ = new QListWidget;
     air_->setObjectName(QStringLiteral("onTheAir"));
     air_->setMaximumHeight(110);
+    {
+        const int h = air_->fontMetrics().height();
+        air_->setIconSize(QSize(2 * h, h));  // su estado y, al lado, la chincheta o el termometro (airIcon)
+    }
     connect(air_, &QListWidget::itemChanged, this, [this](QListWidgetItem *it) {
         const QString k = it->data(Qt::UserRole).toString();
         mine_.removeAll(k);
         if (it->checkState() == Qt::Checked) mine_ << k;
         recompute();
+        // desmarcado y sin verse sale de la lista: despues, no se borra la fila en su propia senal
+        QMetaObject::invokeMethod(this, &ChannelAnalyzer::updateAir, Qt::QueuedConnection);
     });
     side->addWidget(air_);
     side->addSpacing(8);
@@ -1506,6 +1525,7 @@ void ChannelAnalyzer::retranslate() {
                            "faster but is noisier. More: steadier, slower to forget."));
     narrow_->setToolTip(tr("HDZero in narrow mode takes about 17 MHz instead of 27: more of them fit."));
     airTitle_->setText(tr("On the air (tick yours)"));
+    addPilotBtn_->setToolTip(tr("Add one of your pilots without seeing it yet (while analysing)"));
     air_->setToolTip(tr("Pilots the analyzer has seen. Those on a pinned channel are already yours. Tick the other "
                         "ones that are yours: their channel is not treated as taken and the advice may give them "
                         "another one."));
@@ -1890,6 +1910,7 @@ void ChannelAnalyzer::updateStartButton() {
     startBtn_->setText(on ? stop : start);
     startBtn_->setToolTip(QStringLiteral("%1 (%2)").arg(startBtn_->text(), startKey_));
     if (link_) receiver_->setMeasuring(on ? link_->receiver() : receivers::Receiver::None);
+    addPilotBtn_->setEnabled(on);
 }
 
 void ChannelAnalyzer::toggle() {
@@ -1904,6 +1925,7 @@ void ChannelAnalyzer::toggle() {
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
     ownSeen_.clear();
+    seenT_.clear();
     mine_.clear();  // "mio" vale para un analisis: otro dia, otro piloto puede estar en ese canal
     adviceLogKey_.clear();  // cada analisis empieza su recomendacion en el log
     wifiMem_.reset();
@@ -1952,68 +1974,179 @@ void ChannelAnalyzer::abandon(const QString &why) {
     emit runningChanged(false);
 }
 
+QVector<ChannelAnalyzer::AirRow> ChannelAnalyzer::airRows() const {
+    QVector<AirRow> rows;
+    const auto colourOf = [](const Pilot &p) { return p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour; };
+    const auto textOf = [](const Pilot &p) {
+        return QStringLiteral("%1%2 MHz%3")
+            .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
+                 p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
+    };
+    const auto notSeen = [this](const QString &key) {
+        const auto t = seenT_.constFind(key);
+        return t == seenT_.cend() ? tr("Added by hand: not seen yet")
+                                  : tr("Not seen for %1 s").arg(qRound(surveyT_ - *t));
+    };
+    // los que se ven
+    QVector<Pilot> seen;
+    for (const auto &p : last_.pilots) {
+        if (!onAir(p) || std::any_of(rows.cbegin(), rows.cend(), [&p](const AirRow &r) { return r.key == p.airId; }))
+            continue;
+        seen << p;
+        const chnames::Drift d = chnames::drift(p);
+        const QString drift = chnames::maybeHot(d) ? tr("%1 MHz from %2: the VTX may be drifting because it is overheating.")
+                                                         .arg((d.mhz > 0 ? QStringLiteral("+") : QString()) +
+                                                                  QLocale().toString(d.mhz, 'f', 1),
+                                                              d.channel)
+                                                   : QString();
+        rows << AirRow{p.airId, textOf(p), true, pinnedMine(p), colourOf(p), drift, tr("On the air")};
+    }
+    // los mios que ya no se ven (o anadidos a mano): siguen en la lista hasta desmarcarlos
+    for (const QString &key : mine_) {
+        const std::optional<Pilot> p = airIds_.last(key);
+        if (!p || pinnedMine(*p) ||
+            std::any_of(rows.cbegin(), rows.cend(), [&key](const AirRow &r) { return r.key == key; }))
+            continue;
+        rows << AirRow{key, textOf(*p), false, false, colourOf(*p), QString(), notSeen(key)};
+    }
+    // los fijados sin piloto a la vista: cuentan como mios, y se ve que no estan. Si el que se vio en el ya no se ve,
+    // con su clave (y su "desde hace")
+    const std::vector<advisor::Candidate> pins = pinnedCandidates();
+    for (size_t i = 0; i < pins.size(); i++) {
+        const advisor::Candidate &c = pins[i];
+        if (std::any_of(seen.cbegin(), seen.cend(), [&](const Pilot &p) { return onPinned({c}, p); })) continue;
+        const QString name = QString::fromStdString(c.name);
+        QString key = QStringLiteral("pin:") + (c.hdzero ? QStringLiteral("hdz:") : QString()) + name;
+        QString shown = QStringLiteral("%1  %2 MHz%3").arg(name).arg(c.mhz, 0, 'f', 0)
+                            .arg(c.hdzero ? QStringLiteral("  HDZero") : QString());
+        QString state = tr("Not seen");
+        for (auto t = seenT_.cbegin(); t != seenT_.cend(); ++t) {
+            const std::optional<Pilot> p = airIds_.last(t.key());
+            if (p && onPinned({c}, *p)) state = notSeen(t.key());
+        }
+        rows << AirRow{key, shown, false, true, c.hdzero ? kHdzColour : kAnalogColour, QString(), state};
+    }
+    return rows;
+}
+
+namespace {
+// El icono de una fila de "En el aire": su estado (en el aire: un punto relleno, del color de "bien"; si no se ve, un
+// circulo hueco gris) y al lado la chincheta o el termometro, si los lleva (side: nulo si no)
+QIcon airIcon(bool seen, const QIcon &side, const QColor &grey, int px) {
+    QPixmap pm(2 * px, px);
+    pm.fill(Qt::transparent);
+    QPainter g(&pm);
+    g.setRenderHint(QPainter::Antialiasing);
+    const QRectF dot(px * 0.25, px * 0.25, px * 0.5, px * 0.5);
+    if (seen) {
+        g.setPen(Qt::NoPen);
+        g.setBrush(goodColour());
+    } else {
+        g.setPen(QPen(grey, std::max(1.0, px / 10.0)));
+        g.setBrush(Qt::NoBrush);
+    }
+    g.drawEllipse(dot);
+    if (!side.isNull()) g.drawPixmap(px, 0, side.pixmap(px, px));
+    return QIcon(pm);
+}
+}  // namespace
+
+void ChannelAnalyzer::showAirRow(QListWidgetItem *it, const AirRow &r) {
+    if (it->text() != r.text) it->setText(r.text);
+    const QColor grey = air_->palette().color(QPalette::Disabled, QPalette::Text);
+    const QBrush fg = r.seen ? air_->palette().brush(QPalette::Text) : QBrush(grey);
+    if (it->foreground() != fg) it->setForeground(fg);
+    // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel).
+    // Desviado de su canal: el termometro, que manda sobre la chincheta (cabe un icono); al pasar, las dos cosas
+    enum IconKind { NoIcon, PinIcon, HeatIcon };
+    const int kind = !r.driftTip.isEmpty() ? HeatIcon : r.pinned ? PinIcon : NoIcon;
+    const int look = kind * 2 + (r.seen ? 1 : 0);
+    if (it->data(Qt::UserRole + 1).toInt() != look + 1) {
+        it->setData(Qt::UserRole + 1, look + 1);
+        const QIcon side = kind == HeatIcon  ? icons::make(icons::Kind::Heat, warnColour())
+                           : kind == PinIcon ? pinIcon(r.pinColour)
+                                             : QIcon();
+        it->setIcon(airIcon(r.seen, side, grey, air_->iconSize().height()));
+    }
+    QStringList tip{r.stateTip};
+    if (r.pinned) tip << tr("On a pinned channel: counts as yours");
+    else if (!r.seen) tip << tr("Untick to remove it from the list");
+    if (!r.driftTip.isEmpty()) tip << r.driftTip;
+    if (it->toolTip() != tip.join(QLatin1Char('\n'))) it->setToolTip(tip.join(QLatin1Char('\n')));
+    const Qt::ItemFlags f = r.pinned ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
+    if (f != it->flags()) it->setFlags(f);
+    // una fila nueva no tiene estado de casilla (y sin el Qt no la dibuja): se pone siempre la primera vez
+    const Qt::CheckState cs = r.pinned || mine_.contains(r.key) ? Qt::Checked : Qt::Unchecked;
+    if (!it->data(Qt::CheckStateRole).isValid() || it->checkState() != cs) it->setCheckState(cs);
+}
+
 void ChannelAnalyzer::updateAir() {
     // Se actualiza en el sitio: reconstruirla cada segundo perdia clics en la casilla y el desplazamiento
-    QStringList keys, texts;
-    QVector<bool> onPin;  // en un canal fijado: cuenta como mio sin marcarlo
-    QVector<QColor> pinColour;  // el de su chincheta: el de su sistema, como en la grafica
-    QStringList driftTips;      // desviado de su canal (src/channel_names.h): por que, o vacio
-    for (const auto &p : last_.pilots) {
-        if (!onAir(p)) continue;
-        const QString key = p.airId;
-        if (keys.contains(key)) continue;
-        keys << key;
-        onPin << pinnedMine(p);
-        pinColour << (p.system() == VideoSystem::HDZero ? kHdzColour : kAnalogColour);
-        const chnames::Drift d = chnames::drift(p);
-        driftTips << (chnames::maybeHot(d) ? tr("%1 MHz from %2: the VTX may be drifting because it is overheating.")
-                                                 .arg((d.mhz > 0 ? QStringLiteral("+") : QString()) +
-                                                          QLocale().toString(d.mhz, 'f', 1),
-                                                      d.channel)
-                                           : QString());
-        texts << QStringLiteral("%1%2 MHz%3")
-                     .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
-                          p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
-    }
+    const QVector<AirRow> rows = airRows();
     const QSignalBlocker b(air_);
     // fuera los que ya no estan (y el "(ninguno)")
-    for (int i = air_->count() - 1; i >= 0; i--)
-        if (!keys.contains(air_->item(i)->data(Qt::UserRole).toString())) delete air_->takeItem(i);
-    for (int k = 0; k < keys.size(); k++) {
+    for (int i = air_->count() - 1; i >= 0; i--) {
+        const QString k = air_->item(i)->data(Qt::UserRole).toString();
+        if (std::none_of(rows.cbegin(), rows.cend(), [&k](const AirRow &r) { return r.key == k; }))
+            delete air_->takeItem(i);
+    }
+    for (const AirRow &r : rows) {
         QListWidgetItem *it = nullptr;
         for (int i = 0; i < air_->count() && !it; i++)
-            if (air_->item(i)->data(Qt::UserRole).toString() == keys[k]) it = air_->item(i);
+            if (air_->item(i)->data(Qt::UserRole).toString() == r.key) it = air_->item(i);
         if (!it) {
             it = new QListWidgetItem(air_);
-            it->setData(Qt::UserRole, keys[k]);
-            it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
-            it->setCheckState(mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked);
+            it->setData(Qt::UserRole, r.key);
         }
-        if (it->text() != texts[k]) it->setText(texts[k]);
-        // en un canal fijado: la chincheta, como en la grafica y en la carrera (un texto no cabia en el panel).
-        // Desviado de su canal: el termometro, que manda sobre la chincheta (cabe un icono); al pasar, las dos cosas
-        enum IconKind { NoIcon, PinIcon, HeatIcon };
-        const int kind = !driftTips[k].isEmpty() ? HeatIcon : onPin[k] ? PinIcon : NoIcon;
-        if (it->data(Qt::UserRole + 1).toInt() != kind) {
-            it->setData(Qt::UserRole + 1, kind);
-            it->setIcon(kind == HeatIcon  ? icons::make(icons::Kind::Heat, warnColour())
-                        : kind == PinIcon ? pinIcon(pinColour[k])
-                                          : QIcon());
-        }
-        QStringList tip;
-        if (onPin[k]) tip << tr("On a pinned channel: counts as yours");
-        if (!driftTips[k].isEmpty()) tip << driftTips[k];
-        if (it->toolTip() != tip.join(QLatin1Char('\n'))) it->setToolTip(tip.join(QLatin1Char('\n')));
-        const Qt::ItemFlags f =
-            onPin[k] ? (it->flags() & ~Qt::ItemIsUserCheckable) : (it->flags() | Qt::ItemIsUserCheckable);
-        if (f != it->flags()) it->setFlags(f);
-        const Qt::CheckState cs = onPin[k] || mine_.contains(keys[k]) ? Qt::Checked : Qt::Unchecked;
-        if (it->checkState() != cs) it->setCheckState(cs);
+        showAirRow(it, r);
     }
     if (air_->count() == 0) {
         auto *it = new QListWidgetItem(tr("(none)"), air_);
         it->setFlags(Qt::NoItemFlags);
     }
+}
+
+void ChannelAnalyzer::fillAddMenu(QMenu *menu) {
+    menu->clear();
+    const auto add = [this](QMenu *m, const advisor::Candidate &c, const QString &key) {
+        QAction *a = m->addAction(QStringLiteral("%1  %2 MHz").arg(QString::fromStdString(c.name)).arg(c.mhz, 0, 'f', 0));
+        a->setData(key);
+        connect(a, &QAction::triggered, this, [this, key] { addPilot(key); });
+    };
+    for (const char *b = kBands; *b; b++) {
+        QMenu *band = menu->addMenu(tr("Band %1").arg(QLatin1Char(*b)));
+        for (const auto &c : advisor::analog_channels(std::string(1, *b)))
+            add(band, c, QString::fromStdString(c.name));
+    }
+    QMenu *hdz = menu->addMenu(QStringLiteral("HDZero"));
+    for (const auto &c : advisor::hdzero_channels(kBands, narrow_ && narrow_->isChecked()))
+        add(hdz, c, QStringLiteral("hdz:") + QString::fromStdString(c.name));
+}
+
+void ChannelAnalyzer::addPilot(const QString &ch) {
+    if (!session_.running()) return;
+    const bool hdz = ch.startsWith(QLatin1String("hdz:"));
+    const QString name = hdz ? ch.mid(4) : ch;
+    const auto chans = hdz ? advisor::hdzero_channels(kBands, narrow_ && narrow_->isChecked())
+                           : advisor::analog_channels(kBands);
+    const auto c = std::find_if(chans.cbegin(), chans.cend(),
+                                [&name](const advisor::Candidate &x) { return QString::fromStdString(x.name) == name; });
+    if (c == chans.cend()) return;
+    Pilot p;
+    p.freqMHz = c->mhz;
+    p.name = name;
+    if (hdz) {
+        p.digital = QStringLiteral("hdzero");
+        p.bwMHz = c->bw_mhz > 0 ? c->bw_mhz : advisor::kHdzBw;
+    } else {
+        chnames::choose(name);  // como elegirlo en el desplegable: al verse se llama asi (R3, no "R3/B1")
+    }
+    chnames::apply(p);
+    const QString key = airIds_.add(p);
+    if (!mine_.contains(key)) mine_ << key;
+    KP_LOGI("analizador: piloto anadido a mano: %s (%s)", qPrintable(ch), qPrintable(key));
+    updateAir();
+    recompute();
 }
 
 namespace {
@@ -2119,6 +2252,8 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     airIds_.assign(last_.pilots);
     surveyT_ = session_.now();
     rememberOwn();
+    for (const Pilot &p : last_.pilots)
+        if (onAir(p)) seenT_[p.airId] = surveyT_ - p.ageS;
     // el backend manda el espectro cada segundo, a medio barrido o no: lo que va por barrido, solo con uno nuevo
     const bool newSweep = d.sweeps != lastSweep_;
     lastSweep_ = d.sweeps;
@@ -2317,6 +2452,15 @@ void ChannelAnalyzer::recompute() {
         if (!onAir(p) || pinnedMine(p) || !mine_.contains(p.airId)) continue;
         mineShown << pilotShown(p);
         mine.push_back(toSignal(p));
+    }
+    // y los que ya no se ven (o anadidos a mano): donde se vieron por ultima vez, o su canal
+    for (const QString &key : mine_) {
+        const bool seen = std::any_of(last_.pilots.cbegin(), last_.pilots.cend(),
+                                      [&key](const Pilot &p) { return onAir(p) && p.airId == key; });
+        const std::optional<Pilot> p = seen ? std::nullopt : airIds_.last(key);
+        if (!p || pinnedMine(*p)) continue;
+        mineShown << pilotShown(*p);
+        mine.push_back(toSignal(*p));
     }
     const std::vector<std::vector<int>> on = race::already_on(a.picks, mine);
     QStringList toMove;  // los mios que no estan en ningun recomendado

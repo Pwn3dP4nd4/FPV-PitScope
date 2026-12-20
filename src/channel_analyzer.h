@@ -1,4 +1,5 @@
 #pragma once
+#include <QColor>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHash>
@@ -38,6 +39,8 @@ class QFont;
 class QAction;
 class QComboBox;
 class QListWidget;
+class QListWidgetItem;
+class QMenu;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -219,6 +222,20 @@ private:
     QByteArray airKey() const;        // los pilotos en el aire, sin la edad (cambia: hay que recomendar de nuevo)
     QStringList mineForView() const;  // mios para la grafica: marcados y en un canal fijado
     void updateAir();     // lista de pilotos en el aire
+    // una fila de "En el aire": un piloto visto, uno mio que ya no se ve (o anadido a mano) o un fijado sin piloto
+    struct AirRow {
+        QString key;           // Pilot::airId; "pin:R3" / "pin:hdz:R3" el de un fijado sin piloto
+        QString text;
+        bool seen = false;     // en el ultimo envio de la radio
+        bool pinned = false;   // en un canal fijado: cuenta como mio sin marcarlo
+        QColor pinColour;      // el de su chincheta: el de su sistema, como en la grafica
+        QString driftTip;      // desviado de su canal (src/channel_names.h): por que, o vacio
+        QString stateTip;      // en el aire / no se ve desde hace... / anadido a mano
+    };
+    QVector<AirRow> airRows() const;
+    void showAirRow(QListWidgetItem *it, const AirRow &r);
+    void fillAddMenu(QMenu *menu);     // el menu de +: los canales, por bandas, y HDZero
+    void addPilot(const QString &ch);  // "R3" o "hdz:R3": mio aunque no se vea
     void onSurvey(const SurveyData &d);
     // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
     // (el escritorio: su dialogo de guardar elige el tipo)
@@ -385,6 +402,8 @@ private:
     double surveyT_ = 0;           // s de session_.now() en el ultimo barrido recibido
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)
+    QToolButton *addPilotBtn_ = nullptr;  // + : anadir uno mio sin verlo (solo analizando: al empezar se olvidan)
+    QHash<QString, double> seenT_;        // por Pilot::airId, surveyT_ de la ultima vez que se vio
     QLabel *airTitle_ = nullptr;
     AirIds airIds_;
     QStringList mine_;            // Pilot::airId de los marcados como mios
