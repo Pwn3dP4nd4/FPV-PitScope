@@ -587,6 +587,45 @@ int main(int argc, char **argv) {
               "mios: los tres ya en los recomendados (R1, R4, R8): ninguno tiene que cambiar");
     }
     {
+        // un piloto mio que deja de listarse sigue emitiendo: sin video la radio lo borra a los 3 barridos (el C5, en
+        // cuanto no lo reconoce). Medido con el adaptador (2026-12-20, B7 fijado y la antena del receptor tapada): su
+        // canal marcaba 38 dB de interferencia y se recomendaba moverlo. Hasta kOnAirS se sigue quitando su senal
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R1")});
+        drive::setCounts(w, 1, 0);
+        w.setTimeForTest(0);
+        drive::start(w);
+        // la interferencia de R1 en la tabla, como la lee el usuario (-1: sin fila)
+        const auto r1Noise = [&w]() {
+            for (auto *t : w.findChildren<QTreeWidget *>())
+                if (t->headerItem()->text(4) == QStringLiteral("Interference"))
+                    for (int i = 0; i < t->topLevelItemCount(); i++)
+                        if (t->topLevelItem(i)->text(2) == QStringLiteral("R1"))
+                            return t->topLevelItem(i)->text(4).section(QLatin1Char(' '), 0, 0).toDouble();
+            return -1.0;
+        };
+        for (int k = 0; k < 3; k++) {
+            w.setTimeForTest(3 * k);
+            emit b.surveyUpdated(survey(k, {pilot(kR1)}));
+        }
+        const double seen = r1Noise();
+        SurveyData lost = survey(3, {pilot(kR1)});  // su senal sigue en el espectro, pero ya no se lista
+        lost.pilots.clear();
+        w.setTimeForTest(20);
+        emit b.surveyUpdated(lost);
+        const double unlisted = r1Noise();
+        lost.sweeps = 4;
+        w.setTimeForTest(70);
+        emit b.surveyUpdated(lost);
+        const double later = r1Noise();
+        std::printf("    R1 fijado: %.1f dB visto, %.1f dB sin listar, %.1f dB pasado un minuto\n", seen, unlisted, later);
+        check(seen >= 0 && seen < 2, "fijado en el aire: su senal no es interferencia");
+        check(unlisted >= 0 && unlisted < 2, "fijado que la radio ya no lista: su senal sigue sin ser interferencia");
+        check(later > 10, "pasado un minuto sin verlo: lo que haya en su canal ya cuenta");
+    }
+    {
         // una senal sin canal (DJI) se reconoce por sus MHz, y su centro medido baila: los de DJI acaban en .5 y el
         // redondeo salta de 5768 a 5769. Marcada como mia, lo sigue siendo
         FakeBackend b;

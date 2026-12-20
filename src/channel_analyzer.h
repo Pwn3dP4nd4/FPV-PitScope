@@ -388,6 +388,16 @@ private:
     QLabel *airTitle_ = nullptr;
     AirIds airIds_;
     QStringList mine_;            // Pilot::airId de los marcados como mios
+    // Mis pilotos (marcados o en un canal fijado) la ultima vez que se listaron: sin video la radio deja de listarlos
+    // a los pocos barridos, pero siguen emitiendo, y prepare() quita su senal hasta kOnAirS (rememberOwn)
+    struct OwnSeen {
+        Pilot p;           // como se listo
+        double t = 0;      // surveyT_ de entonces
+        float peak = 0;    // la SNR mas alta del ultimo kOnAirS (sus bandas laterales llegan mas lejos)
+        double peakT = 0;  // cuando se midio
+    };
+    QHash<QString, OwnSeen> ownSeen_;  // por Pilot::airId
+    void rememberOwn();
     QVector<int> seenIdx_;        // Signal pasada al recomendador -> indice en last_.pilots
     ActionButton *startBtn_ = nullptr;
     QString startKey_;  // la tecla de startBtn_ (kStartStopKey), escrita para su ayuda
