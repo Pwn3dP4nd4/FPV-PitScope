@@ -61,6 +61,7 @@
 
 #include "channel_names.h"
 #include "i18n.h"
+#include "log.h"
 #include "scan_channels_dialog.h"
 #include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "video_recorder.h"
@@ -539,6 +540,9 @@ void MainWindow::connectRequests() {
         toVideo([mhz](Backend *b) { b->setScanChannels(mhz); });
     });
     connect(this, &MainWindow::requestWatch, this, [this](double mhz) {
+        // a que radio va: en la prueba de la PR 119 (20/12) el C5 no recibio el 5847 del canal manual
+        const Backend *b = videoBackend();
+        KP_LOGI("video: ver %.1f MHz con %s", mhz, b ? qPrintable(b->name()) : "ninguna radio");
         toVideo([mhz](Backend *b) { b->watch(mhz); });
     });
     connect(this, &MainWindow::requestWatchHdzero, this, [this](double mhz) {
