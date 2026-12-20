@@ -217,6 +217,7 @@ void C5Backend::closeDevice() {
 void C5Backend::emitStatus() {
     lastStatus_.start();
     RadioStatus s;
+    s.atMs = nowNs() / 1000000;  // como RadioBackend: el aviso de sintonia cuenta con ella sus 5 s
     s.open = ready();
     s.chip = QStringLiteral("esp32c5");
     s.mode = job_ == Job::Video ? RadioMode::Watch : job_ == Job::Scan ? RadioMode::Scan : RadioMode::Idle;

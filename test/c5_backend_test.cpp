@@ -521,6 +521,18 @@ void watches() {
     // (5656), el centro en 5658,45
     check(seen.status.offMHz && std::fabs(*seen.status.offMHz - 0.45) < 0.01,
           "estado: cuanto se aparta el VTX (de tip y blank)");
+    // y cuando se leyo, en el reloj monotono: el aviso de sintonia cuenta con el los 5 s seguidos (tuning::Hint). Sin
+    // el (0), con el C5 no salia nunca (prueba con un VTX, 20/12/2026)
+    const qint64 firstAt = seen.status.atMs;
+    const QElapsedTimer waited = [] {
+        QElapsedTimer t;
+        t.start();
+        return t;
+    }();
+    spinUntil([&] { return seen.status.atMs - firstAt >= 600; }, 1500);
+    const qint64 advanced = seen.status.atMs - firstAt;
+    check(firstAt > 0 && advanced >= 600 && advanced <= waited.elapsed() + 50,
+          "estado: con la hora de lectura, que avanza con el reloj");
     check(count(link->sent, "VFMZ") == 0, "sin VFMZ en CAPS (ESPsoup): no se pide comprimido");
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
