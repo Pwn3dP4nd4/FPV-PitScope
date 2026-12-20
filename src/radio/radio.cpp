@@ -1066,10 +1066,30 @@ void Radio::add_pinned_humps(const std::vector<float> &psd_db, double req) {
   // gets weaker its hump goes before its video does, and its worse video is what a race watches. Measured with the
   // adapter (2026-12-03): the VTX carried away lost its hump within a sweep, never between 6 and 12 dB, and the race
   // saw no worse video and kept no picture. In its nearest step only: one check per sweep
+  // Where its VTX was last seen, if it is in the band: a VTX off its channel, checked at the channel's centre, locked
+  // 4 MHz away and was listed twice (measured with the adapter, 2026-12-21: B7 5847 pinned, the VTX at 5843; the race
+  // took the real one for another pilot on its channel)
+  std::vector<double> seen_mhz;
+  {
+    std::lock_guard<std::mutex> l(_m);
+    for (const auto &p : _pilots)
+      if (p.digital.empty()) seen_mhz.push_back(p.mhz);
+  }
   for (const auto &[lo, hi] : _step_bands) {
-    const double c = (lo + hi) / 2 * 1e6;
-    const auto own = std::min_element(_plan.begin(), _plan.end(),
-                                      [&](double a, double b) { return std::fabs(a - c) < std::fabs(b - c); });
+    const double mid = (lo + hi) / 2 * 1e6;
+    double c = mid, nearest = HUGE_VAL;  // the channel's centre, or the pilot in the band nearest to it
+    for (double f : seen_mhz)
+      if (f >= lo && f <= hi && std::fabs(f * 1e6 - mid) < nearest) {
+        nearest = std::fabs(f * 1e6 - mid);
+        c = f * 1e6;
+      }
+    // the step whose capture is centred nearest (each capture sits shift away from its step, the same in all): its
+    // hump whole there, not cut by the edge of the next one (measured in radio_sim: 5843 checked from the 5853 step
+    // read 28 dB, from 5833 31)
+    const double shift = req - _cap_centre;
+    const auto own = std::min_element(_plan.begin(), _plan.end(), [&](double a, double b) {
+      return std::fabs(a - shift - c) < std::fabs(b - shift - c);
+    });
     if (own == _plan.end() || *own != req) continue;
     const double off = c - _cap_centre;
     const bool seen = std::any_of(_humps.begin(), _humps.end(), [&](const Hump &h) {
