@@ -21,6 +21,7 @@
 #include <QTabWidget>
 
 #include <algorithm>
+#include <memory>
 #include <cstdio>
 #include <string>
 
@@ -2193,6 +2194,22 @@ int main(int argc, char **argv) {
         check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva M")}) &&
                   heats::load(appSettings()).pilots.value(0).name == QStringLiteral("Eva M"),
               "ventana de mangas: cancelada, nada cambia");
+        {
+            // en la web (Qt wasm, un solo hilo) no se puede bloquear con exec(): la app se para. Se abre y el clic
+            // vuelve con ella abierta; si bloquea, a los 2 s se cierra sola y se apunta
+            auto blocked = std::make_shared<bool>(false);
+            QTimer::singleShot(2000, &w, [blocked] {
+                if (auto *m = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                    *blocked = true;
+                    m->reject();
+                }
+            });
+            drive::find<QAbstractButton>(&w, "editHeats")->click();
+            auto *open = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            check(!*blocked && open && open->isVisible(),
+                  "ventana de mangas: se abre sin bloquear (en la web, sin exec)");
+            if (open) open->reject();
+        }
         drive::setRace(w, false);
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
