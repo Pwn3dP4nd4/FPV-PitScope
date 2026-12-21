@@ -44,8 +44,7 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
         for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
     for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
     // en un movil en vertical (en la web la ventana es la pagina) no caben al lado: las mangas, debajo
-    const QSize page = parent ? pageOf(parent) : QSize();
-    const bool portrait = parent && screenShape(page) == ScreenShape::Portrait;
+    const bool portrait = parent && screenShape(pageOf(parent)) == ScreenShape::Portrait;
     auto *v = new QVBoxLayout(this);
     auto *h = new QBoxLayout(portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     h->addWidget(buildPilots(), 1);
@@ -64,8 +63,7 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
     v->addWidget(box);
     showPilots();
     showHeats();
-    // y que quepa en la pagina (en vertical, toda la altura)
-    resize(parent ? fitIn(QSize(640, portrait ? page.height() : 460), page) : QSize(640, 460));
+    placeDialog(this, parent, QSize(640, 460));  // en un movil, a pantalla completa
 }
 
 QWidget *HeatsDialog::buildPilots() {
