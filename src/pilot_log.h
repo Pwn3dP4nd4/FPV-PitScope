@@ -32,8 +32,8 @@ QVector<Entry> entriesOf(const racerec::Race &race, const QVector<racerec::Event
 // lo de un piloto, de todas sus carreras
 struct ChannelStat {
     QString channel;
-    int races = 0;
-    float quality = 0;  // mediana de las carreras en que se le vio en el
+    int races = 0, seen = 0;  // carreras que acabo en el, y en cuantas se le vio
+    float quality = 0;        // mediana de las carreras en que se le vio en el
 };
 struct Summary {
     int races = 0, unseen = 0;  // carreras y en cuantas no se le vio nunca

@@ -116,11 +116,10 @@ Summary summarize(const QVector<Entry> &mine) {
     s.snrMed = median(snr);
     s.lostPct = quality.isEmpty() ? 0 : qRound(double(lost) / quality.size());
     for (auto it = byChannel.cbegin(); it != byChannel.cend(); ++it)
-        s.channels.push_back({it.key(), racesOn.value(it.key()), median(it.value())});
+        s.channels.push_back({it.key(), racesOn.value(it.key()), int(it.value().size()), median(it.value())});
     // del de mejor calidad al de peor; los que nunca se le vio, al final
-    std::stable_sort(s.channels.begin(), s.channels.end(), [&](const ChannelStat &a, const ChannelStat &b) {
-        const bool aSeen = !byChannel.value(a.channel).isEmpty(), bSeen = !byChannel.value(b.channel).isEmpty();
-        if (aSeen != bSeen) return aSeen;
+    std::stable_sort(s.channels.begin(), s.channels.end(), [](const ChannelStat &a, const ChannelStat &b) {
+        if ((a.seen > 0) != (b.seen > 0)) return a.seen > 0;
         return a.quality > b.quality;
     });
     return s;

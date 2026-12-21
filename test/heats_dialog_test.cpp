@@ -6,6 +6,8 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTimer>
+#include <QTreeWidget>
 
 #include <cstdio>
 #include <string>
@@ -116,6 +118,72 @@ int main(int argc, char **argv) {
     check(texts(heatList) == QStringList({"Final"}) && lineup(d) == QStringList({"Ana R1"}),
           "borrar Heat 1: queda Final, a la vista", lineup(d).join(" / "));
 
+    {
+        // el historial del piloto elegido (src/pilot_log.h): su resumen, sus mejores canales y sus carreras
+        heats::Roster r;
+        const QString ana = heats::addPilot(r, QStringLiteral("Ana")), bea = heats::addPilot(r, QStringLiteral("Bea"));
+        const QDateTime t0(QDate(2026, 12, 20), QTime(18, 30));
+        const auto line = [&](int day, const char *ch, float q, bool seen) {
+            pilotlog::Entry e;
+            e.pilotId = ana;
+            e.when = t0.addDays(day);
+            e.heat = QStringLiteral("Heat 1");
+            e.channels = {QString::fromLatin1(ch)};
+            e.sweeps = 50;
+            e.seen = seen ? 45 : 0;
+            e.quality = q;
+            e.snrMed = q + 6;
+            e.snrLow = q + 2;
+            e.lostPct = seen ? 8 : 0;
+            e.serious = seen && q < 10 ? 2 : 0;
+            return e;
+        };
+        pilotlog::Log log;
+        log.add({line(0, "R1", 20, true), line(1, "R3", 6, true), line(2, "R1", 0, false)});
+        HeatsDialog h(r, log);
+        auto *list = find<QListWidget>(h, "pilots");
+        auto *history = find<QPushButton>(h, "pilotHistory");
+        list->setCurrentRow(-1);
+        check(!history->isEnabled(), "historial: sin piloto elegido, el boton apagado");
+        list->setCurrentRow(0);
+        QString summary, channels;
+        QStringList rows;
+        QTimer::singleShot(0, [&] {
+            auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!d) return;
+            summary = find<QLabel>(*d, "pilotSummary")->text();
+            channels = find<QLabel>(*d, "pilotChannels")->text();
+            const auto *t = find<QTreeWidget>(*d, "pilotRaces");
+            for (int i = 0; i < t->topLevelItemCount(); i++) {
+                QStringList cells;
+                for (int c = 0; c < t->columnCount(); c++) cells << t->topLevelItem(i)->text(c);
+                rows << cells.join(QStringLiteral(" | "));
+            }
+            d->accept();
+        });
+        history->click();
+        for (const QString &l : rows) std::printf("    %s\n", qUtf8Printable(l));
+        check(summary.contains(QStringLiteral("Races: 3")) && summary.contains(QStringLiteral("13 dB")) &&
+                  summary.contains(QStringLiteral("not seen in 1")),
+              "historial de Ana: 3 carreras, calidad mediana 13 dB, en una no se la vio", summary);
+        check(channels.indexOf(QStringLiteral("R1")) >= 0 && channels.indexOf(QStringLiteral("R1")) <
+                                                                    channels.indexOf(QStringLiteral("R3")),
+              "historial de Ana: R1 antes que R3 (mejor calidad)", channels);
+        check(rows.size() == 3 && rows[0].contains(QStringLiteral("not seen")) && rows[1].contains(QStringLiteral("R3")) &&
+                  rows[1].contains(QStringLiteral("Heat 1")) && rows[2].contains(QStringLiteral("20 dB")),
+              "historial de Ana: sus carreras, de la mas nueva a la mas vieja");
+        list->setCurrentRow(1);
+        summary.clear();
+        QTimer::singleShot(0, [&] {
+            if (auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                summary = find<QLabel>(*d, "pilotSummary")->text();
+                d->accept();
+            }
+        });
+        history->click();
+        check(summary.contains(QStringLiteral("No races")), "historial de Bea: aun sin carreras", summary);
+        (void)bea;
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
 }

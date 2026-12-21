@@ -96,7 +96,7 @@ void summary() {
     check(s.quality == 18 && s.snrMed == 24, "resumen: medianas de calidad y SNR de las carreras en que se la vio");
     check(s.lostPct == 10, "resumen: cortes, la media de las carreras en que se la vio");
     check(s.channels.size() == 3 && s.channels[0].channel == QLatin1String("R5") &&
-              s.channels[1].channel == QLatin1String("R1") && s.channels[1].races == 3 && s.channels[1].quality == 18 &&
+              s.channels[1].channel == QLatin1String("R1") && s.channels[1].races == 3 && s.channels[1].seen == 2 && s.channels[1].quality == 18 &&
               s.channels[2].channel == QLatin1String("R3"),
           "resumen: por canal, del de mejor calidad al de peor (R1: 3 carreras, una sin verla)");
     check(pilotlog::summarize({}).races == 0, "resumen sin carreras: vacio");

@@ -2843,7 +2843,7 @@ void ChannelAnalyzer::reloadHeats() {
 }
 
 void ChannelAnalyzer::editHeats() {
-    HeatsDialog d(roster_, this);
+    HeatsDialog d(roster_, pilotlog::load(appSettings()), this);
     if (d.exec() != QDialog::Accepted) return;
     heats::save(appSettings(), d.roster());
     reloadHeats();
