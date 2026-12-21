@@ -6,18 +6,16 @@
 
 ![Canales 5,8 GHz: el espectro con los canales recomendados y los pilotos en el aire, la cascada y la leyenda](docs/img/analyzer-5g8-es.png)
 
-*Antes FPVDesktopWiFiReceiver: los ajustes se conservan la primera vez; las capturas, grabaciones y logs anteriores
-siguen en las carpetas con el nombre viejo.*
-
-Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con un receptor de vídeo **analógico**
-de 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR:
+Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con un receptor de vídeo **analógico** de
+5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR (o, para el analizador de 5,8 GHz y el vídeo
+analógico, una placa **ESP32-C5**):
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** (con el
   decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero)).
 
-**Versión web** del analizador de 5,8 GHz y del vídeo analógico (de poca resolución y color grueso, experimental),
+**Versión web** del analizador de 5,8 GHz y del vídeo analógico (de poca resolución y color aproximado, experimental),
 con una placa ESP32-C5 en lugar del adaptador: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en
 Chrome o Edge en un ordenador o en Chrome en Android. Cabe en la pantalla de un móvil, se instala como una app y
 funciona sin red ([detalles](#placa-esp32-c5-firmware-pitscope-c5)).
@@ -51,6 +49,9 @@ Desde entonces la app avisa cuando sale una versión nueva: un aviso arriba de l
 la versión nueva, la comprueba y reinicia la app) y **Novedades**. Espera mientras hay una carrera en marcha, y
 **Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la app a la vez: si la abres otra vez,
 trae al frente la ventana que ya está abierta.
+
+¿Vienes de FPVDesktopWiFiReceiver, el nombre anterior de la app? Los ajustes se conservan la primera vez; las
+capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre viejo.
 
 ## Opiniones y fallos
 
@@ -389,7 +390,7 @@ tiene un firmware compatible".
 Con ESPsoup 0.7.0 o posterior (`DEMODFM`), la placa también muestra el **vídeo analógico de un piloto, en blanco y
 negro** (experimental): demodula la FM en el chip y manda las líneas de la imagen por USB, de 48 píxeles cada una (con
 más, el USB no deja pasar todas las líneas), a unas 25-30 imágenes por segundo. Con ESPsoup 0.7.1 (`VFMCOLOR`) es en
-**color**: la placa calcula un color grueso en algunas líneas de cada imagen (16 valores por línea) y la app rellena el
+**color**: la placa calcula un color aproximado en algunas líneas de cada imagen (16 valores por línea) y la app rellena el
 resto, con 40 píxeles por línea para que el color también quepa por el USB. El engranaje sobre la imagen (como en
 YouTube) elige **Nítida** (por defecto: 96 píxeles por línea, se lee el OSD, pero solo cabe la mitad de las líneas y
 cada una se renueva una imagen de cada dos) o **Fluida** (todas las líneas, de 40-48 píxeles), y **Color** (por defecto) o **Blanco y negro**. Con el

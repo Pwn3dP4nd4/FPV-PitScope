@@ -6,20 +6,17 @@
 
 ![5.8 GHz channels: the spectrum with the recommended channels and the pilots on the air, the waterfall and the legend](docs/img/analyzer-5g8.png)
 
-*Formerly FPVDesktopWiFiReceiver: settings are carried over the first time; earlier snapshots, recordings and logs
-stay in the folders with the old name.*
-
-FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video
-receiver. It uses an **RTL8812BU** USB WiFi adapter as an SDR:
+FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video receiver. It
+uses an **RTL8812BU** USB WiFi adapter as an SDR (or, for the 5.8 GHz analyzer and analog video, an **ESP32-C5** board):
 
 - **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them.
 - **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** (kepyur's
   decoder, 960 × 720, one antenna, no OSD yet: [details](#hdzero)).
 
-**Web version** of the 5.8 GHz analyzer and of analog video (low resolution, coarse colour, experimental), with an
-ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome
-or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
+**Web version** of the 5.8 GHz analyzer and of analog video (low resolution, approximate colour, experimental), with an
+ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome or
+Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
 ([details](#esp32-c5-board-pitscope-c5-firmware)).
 
 **For full video on a phone or a headset, or for HDZero with both antennas and its OSD, use
@@ -50,6 +47,9 @@ From then on the app tells you when a new version is out: a notice at the top of
 downloads the new version, checks it and restarts the app) and **What's new**. It waits while a race is on, and
 **Options → Check for new versions** turns it off. Only one copy of the app opens at a time: opening it again brings
 the window that is already open to the front.
+
+Coming from FPVDesktopWiFiReceiver, the app's former name? Your settings are carried over the first time; earlier
+snapshots, recordings and logs stay in the folders with the old name.
 
 ## Feedback
 
