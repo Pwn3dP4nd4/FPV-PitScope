@@ -23,8 +23,8 @@ Chrome o Edge en un ordenador o en Chrome en Android. Cabe en la pantalla de un 
 funciona sin red ([detalles](#placa-esp32-c5-firmware-pitscope-c5)).
 
 FPV-PitScope es una app Qt 6 propia, no una versión de kepyur: los analizadores de canales, el seguimiento de carrera,
-los consejos de ELRS, la placa ESP32-C5 y la versión web son suyos. Se apoya en el trabajo de otros, y se lo
-agradece: los decodificadores de vídeo analógico y HDZero son los de [kepyur](https://github.com/gilankpam/kepyur)
+los consejos de ELRS, la placa ESP32-C5 y la versión web son suyos. Debe mucho a otros proyectos: los
+decodificadores de vídeo analógico y HDZero son los de [kepyur](https://github.com/gilankpam/kepyur)
 (de gilankpam), sin modificar, en la versión fijada en `third_party/kepyur`; la radio (`src/radio`) partió de la de
 kepyur y desde entonces ha crecido por su cuenta; y el adaptador se maneja con
 [wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
