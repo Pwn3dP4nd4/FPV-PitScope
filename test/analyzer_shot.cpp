@@ -4,6 +4,7 @@
 //   [--hold] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
 // --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png.
+// --size ANCHOxALTO: el tamano de la ventana, como la pagina de un movil en la web (412x860: un Pixel en vertical).
 // --pilot-history: el historial del primer piloto (con --heat y --stop, su carrera); su captura, SALIDA-pilot.png.
 // --rotorhazard DIRECCION: un RotorHazard con el plugin fpvpitscope-rotorhazard (src/rotorhazard.h), elegido como
 // manga: sus pilotos y canales, y su carrera.
@@ -46,6 +47,7 @@ int main(int argc, char **argv) {
     bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false,
          reportsMenu = false;
     bool heatsDialog = false;  // --heats-dialog (SALIDA-heats.png)
+    QSize size;  // --size ANCHOxALTO: como la pagina de un movil (412x860, un Pixel en vertical)
     bool pilotHistory = false;  // --pilot-history (SALIDA-pilot.png)
     QString rotorHazard;        // --rotorhazard DIRECCION
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
@@ -78,7 +80,10 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
-        else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
+        else if (a == QLatin1String("--size") && i + 1 < argc) {
+            const QString n = QString::fromLocal8Bit(argv[++i]);
+            size = QSize(n.section(QLatin1Char('x'), 0, 0).toInt(), n.section(QLatin1Char('x'), 1, 1).toInt());
+        } else if (a == QLatin1String("--tab") && i + 1 < argc) tab = QString::fromLocal8Bit(argv[++i]).toInt();
         else if (a == QLatin1String("--cursor") && i + 1 < argc) cursor = QString::fromLocal8Bit(argv[++i]).toDouble();
         else if (a == QLatin1String("--span") && i + 1 < argc) span = QString::fromLocal8Bit(argv[++i]).split(',');
         else if (a == QLatin1String("--exclude") && i + 1 < argc)
@@ -134,6 +139,10 @@ int main(int argc, char **argv) {
     drive::setPinned(w, pins);  // tambien sin --pin: lo de una captura anterior no se queda
     if (!heat.isEmpty()) drive::chooseHeat(w, QStringLiteral("Heat 1"));
     if (!rotorHazard.isEmpty()) drive::chooseHeat(w, QStringLiteral("RotorHazard"));
+    if (size.isValid()) {
+        w.resize(size);
+        w.setShape(screenShape(size));
+    }
     w.show();
     const QString out = pos[0];
     const int na = pos.size() > 2 ? pos[1].toInt() : -1, nh = pos.size() > 2 ? pos[2].toInt() : -1;

@@ -1,5 +1,6 @@
 #include "heats_dialog.h"
 
+#include <algorithm>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QGroupBox>
@@ -14,6 +15,7 @@
 #include <QVBoxLayout>
 
 #include "channel_advisor.h"
+#include "screen_shape.h"
 #include "pilot_history.h"
 #include "rotorhazard.h"
 
@@ -41,8 +43,11 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
     for (const char *b : {"R", "F", "A", "B", "E", "L"})
         for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
     for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
+    // en un movil en vertical (en la web la ventana es la pagina) no caben al lado: las mangas, debajo
+    const QSize page = parent ? pageOf(parent) : QSize();
+    const bool portrait = parent && screenShape(page) == ScreenShape::Portrait;
     auto *v = new QVBoxLayout(this);
-    auto *h = new QHBoxLayout;
+    auto *h = new QBoxLayout(portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     h->addWidget(buildPilots(), 1);
     h->addWidget(buildHeats(), 2);
     v->addLayout(h, 1);
@@ -59,7 +64,8 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
     v->addWidget(box);
     showPilots();
     showHeats();
-    resize(640, 460);
+    // y que quepa en la pagina (en vertical, toda la altura)
+    resize(parent ? fitIn(QSize(640, portrait ? page.height() : 460), page) : QSize(640, 460));
 }
 
 QWidget *HeatsDialog::buildPilots() {

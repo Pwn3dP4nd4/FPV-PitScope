@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QTreeWidget>
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -132,6 +133,37 @@ int main(int argc, char **argv) {
     find<QPushButton>(d, "removeHeat")->click();
     check(texts(heatList) == QStringList({"Final"}) && lineup(d) == QStringList({"Ana R1"}),
           "borrar Heat 1: queda Final, a la vista", lineup(d).join(" / "));
+
+    // En un movil en vertical (Pixel: 412 px de ancho; en la web la ventana es la pagina) cabe entera: las mangas
+    // debajo de los pilotos. En un ordenador, al lado
+    for (const QSize page : {QSize(412, 860), QSize(1280, 800)}) {
+        QWidget host;
+        host.resize(page);
+        host.show();
+        heats::Roster one;
+        heats::addPilot(one, QStringLiteral("Ana"));
+        HeatsDialog m{one, pilotlog::Log{}, &host};
+        m.show();
+        QApplication::processEvents();
+        QSize history;  // la del historial (History...), que se abre desde esta
+        find<QListWidget>(m, "pilots")->setCurrentRow(0);
+        if (QDialog *h = openHistory(find<QPushButton>(m, "pilotHistory"))) {
+            history = h->size();
+            h->accept();
+        }
+        const QRect pl(find<QListWidget>(m, "pilots")->mapTo(&m, QPoint()), find<QListWidget>(m, "pilots")->size());
+        const QRect hl(find<QListWidget>(m, "heats")->mapTo(&m, QPoint()), find<QListWidget>(m, "heats")->size());
+        const QString seen = QStringLiteral("%1x%2").arg(m.width()).arg(m.height());
+        if (page.width() < 600)
+            check(m.width() <= page.width() && m.height() <= page.height() && hl.top() > pl.bottom(),
+                  "movil en vertical: cabe, mangas debajo de los pilotos", seen);
+        else
+            check(hl.left() > pl.right(), "ordenador: mangas al lado de los pilotos", seen);
+        check(history.isValid() && history.width() <= page.width() && history.height() <= page.height() &&
+                  history.width() >= std::min(760, page.width() - 16),
+              page.width() < 600 ? "movil en vertical: el historial cabe" : "ordenador: el historial, de su tamano",
+              QStringLiteral("%1x%2").arg(history.width()).arg(history.height()));
+    }
 
     {
         // el historial del piloto elegido (src/pilot_log.h): su resumen, sus mejores canales y sus carreras
