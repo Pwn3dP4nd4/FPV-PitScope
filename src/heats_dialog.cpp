@@ -44,9 +44,9 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
         for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
     for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
     // en un movil en vertical (en la web la ventana es la pagina) no caben al lado: las mangas, debajo
-    const bool portrait = parent && screenShape(pageOf(parent)) == ScreenShape::Portrait;
+    portrait_ = parent && screenShape(pageOf(parent)) == ScreenShape::Portrait;
     auto *v = new QVBoxLayout(this);
-    auto *h = new QBoxLayout(portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    auto *h = new QBoxLayout(portrait_ ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     h->addWidget(buildPilots(), 1);
     h->addWidget(buildHeats(), 2);
     v->addLayout(h, 1);
@@ -74,7 +74,7 @@ QWidget *HeatsDialog::buildPilots() {
     pilots_->setToolTip(tr("Double-click a name to change it."));
     connect(pilots_, &QListWidget::itemChanged, this, &HeatsDialog::pilotEdited);
     v->addWidget(pilots_, 1);
-    auto *row = new QHBoxLayout;
+    auto *row = buttonRow();
     auto *add = button("addPilot", g);
     add->setText(tr("Add"));
     connect(add, &QPushButton::clicked, this, [this] {
@@ -94,7 +94,7 @@ QWidget *HeatsDialog::buildPilots() {
     });
     row->addWidget(add);
     row->addWidget(removePilot_);
-    row->addStretch(1);
+    if (!portrait_) row->addStretch(1);
     v->addLayout(row);
     pilotHistory_ = button("pilotHistory", g);
     pilotHistory_->setText(tr("History..."));
@@ -126,7 +126,7 @@ QWidget *HeatsDialog::buildHeats() {
         showLineup();
     });
     v->addWidget(heats_);
-    auto *row = new QHBoxLayout;
+    auto *row = buttonRow();
     auto *add = button("addHeat", g);
     add->setText(tr("New heat"));
     connect(add, &QPushButton::clicked, this, [this] {
@@ -142,7 +142,7 @@ QWidget *HeatsDialog::buildHeats() {
     });
     row->addWidget(add);
     row->addWidget(removeHeat_);
-    row->addStretch(1);
+    if (!portrait_) row->addStretch(1);
     v->addLayout(row);
 
     lineup_ = new QTableWidget(0, 2);
@@ -154,7 +154,7 @@ QWidget *HeatsDialog::buildHeats() {
     lineup_->setSelectionBehavior(QAbstractItemView::SelectRows);
     lineup_->setSelectionMode(QAbstractItemView::SingleSelection);
     v->addWidget(lineup_, 1);
-    auto *row2 = new QHBoxLayout;
+    auto *row2 = buttonRow();
     addToHeat_ = button("addToHeat", g);
     addToHeat_->setText(tr("Add pilot to heat"));
     connect(addToHeat_, &QPushButton::clicked, this, &HeatsDialog::addToHeat);
@@ -168,7 +168,7 @@ QWidget *HeatsDialog::buildHeats() {
     });
     row2->addWidget(addToHeat_);
     row2->addWidget(removeFromHeat_);
-    row2->addStretch(1);
+    if (!portrait_) row2->addStretch(1);
     v->addLayout(row2);
     return g;
 }
@@ -297,6 +297,12 @@ QString HeatsDialog::freeChannel(const heats::Heat &h) const {
         if (!taken) return pin;
     }
     return channels_.value(0);
+}
+
+// Una fila de botones; en un movil en vertical, uno por linea: dos al lado no caben con la letra de la web (medido en
+// un Pixel: "Anadir piloto a la manga" + "Quitar de la manga" se salian por la derecha)
+QBoxLayout *HeatsDialog::buttonRow() const {
+    return new QBoxLayout(portrait_ ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
 }
 
 void HeatsDialog::say(const QString &error) { error_->setText(error); }
