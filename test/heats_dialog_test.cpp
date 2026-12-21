@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <string>
 
+#include "analyzer_style.h"
 #include "fake_rotorhazard.h"
 #include "heats_dialog.h"
 
@@ -117,6 +118,10 @@ void testConnection() {
     press();
     check(green() && status->text().contains(QStringLiteral("practice")), "probar: en practica, tambien conecta",
           status->text());
+    setColourBlind(true);
+    press();
+    check(dot() == goodColour(), "probar: con los colores para daltonicos, el suyo (azul)", dot().name());
+    setColourBlind(false);
     rh.body = R"({"format": 2})";
     press();
     check(red() && status->text().contains(QStringLiteral("update")), "probar: otra version del plugin, rojo",

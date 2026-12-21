@@ -13,6 +13,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include "analyzer_style.h"
 #include "channel_advisor.h"
 #include "screen_shape.h"
 #include "pilot_history.h"
@@ -392,14 +393,14 @@ void HeatsDialog::showCheck(Check c, const QString &text) {
 #ifndef Q_OS_WASM
     if (c != Check::Testing) link_->setBase(QString());  // con una respuesta basta (o ya no interesa)
 #endif
-    const char *colour = "#8c959f";
+    QColor colour = kNeutralColour;
     switch (c) {
     case Check::Untested: break;
-    case Check::Testing: colour = "#d4a72c"; break;
-    case Check::Connected: colour = "#2da44e"; break;
-    case Check::Failed: colour = "#d9534f"; break;
+    case Check::Testing: colour = warnColour(); break;
+    case Check::Connected: colour = goodColour(); break;
+    case Check::Failed: colour = badColour(); break;
     }
-    rotorHazardDot_->setStyleSheet(QStringLiteral("background:%1; border-radius:6px;").arg(QLatin1String(colour)));
+    rotorHazardDot_->setStyleSheet(QStringLiteral("background:%1; border-radius:6px;").arg(colour.name()));
     rotorHazardStatus_->setText(text);
     rotorHazardTest_->setEnabled(c != Check::Testing && !rotorHazard().isEmpty());
 }
