@@ -3029,8 +3029,13 @@ void ChannelAnalyzer::addEvent(Ev kind, const QString &channel, const QString &w
 
 void ChannelAnalyzer::beginRaceRec() {
     QStringList channels;
+    QVector<RaceHistory::Who> who;
     for (const auto &h : race_.health()) channels << chName(h.ch);
-    history_->beginRace(race_.health(), channels);
+    for (const Pin &p : pinned_) {  // en el orden de race_.health() (pinnedCandidates)
+        const heats::Pilot *named = heats::pilot(roster_, p.pilot);
+        who.push_back({p.pilot, named ? named->name : QString()});
+    }
+    history_->beginRace(race_.health(), channels, who);
     evidence_.start(race_.health().size());
     pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
 }

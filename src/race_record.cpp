@@ -1,5 +1,6 @@
 #include "race_record.h"
 
+#include <QCoreApplication>
 #include <QDataStream>
 #include <QIODevice>
 
@@ -9,7 +10,7 @@ namespace racerec {
 
 // ---- pack / unpack: QDataStream, comprimido. Lo guarda la propia app: si algo no cuadra, no se recupera nada.
 // Los operadores, aqui (no en un espacio anonimo): QList los busca en el espacio de nombres de lo que guarda ----
-constexpr quint32 kMagic = 0x50534832;  // "PSH2": cambiarlo si cambia lo que se guarda (lo de antes no se recupera)
+constexpr quint32 kMagic = 0x50534833;  // "PSH3": cambiarlo si cambia lo que se guarda (lo de antes no se recupera)
 
 template <class E>
 static void putEnum(QDataStream &d, E v) { d << qint32(v); }
@@ -50,8 +51,12 @@ static QDataStream &operator>>(QDataStream &d, Sample &x) {
     return d >> x.raceS >> x.seen >> x.measured >> x.snr >> x.intruder;
 }
 
-static QDataStream &operator<<(QDataStream &d, const Pilot &p) { return d << p.channels << p.health << p.samples; }
-static QDataStream &operator>>(QDataStream &d, Pilot &p) { return d >> p.channels >> p.health >> p.samples; }
+static QDataStream &operator<<(QDataStream &d, const Pilot &p) {
+    return d << p.pilotId << p.name << p.channels << p.health << p.samples;
+}
+static QDataStream &operator>>(QDataStream &d, Pilot &p) {
+    return d >> p.pilotId >> p.name >> p.channels >> p.health >> p.samples;
+}
 
 static QDataStream &operator<<(QDataStream &d, const Race &r) { return d << r.no << r.start << r.end << r.pilots; }
 static QDataStream &operator>>(QDataStream &d, Race &r) { return d >> r.no >> r.start >> r.end >> r.pilots; }
@@ -96,6 +101,11 @@ std::optional<Session> unpack(const QByteArray &data) {
     d >> s.events >> s.races >> s.episodes;
     if (d.status() != QDataStream::Ok || !d.atEnd()) return std::nullopt;
     return s;
+}
+
+QString pilotName(const Pilot &p, int index) {
+    // el texto, el del informe (el mismo en el Historial)
+    return p.name.isEmpty() ? QCoreApplication::translate("RaceReport", "Pilot %1").arg(index + 1) : p.name;
 }
 
 QString raceTime(double s) {

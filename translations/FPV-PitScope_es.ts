@@ -2771,6 +2771,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Eventos (%1)</translation>
     </message>
     <message>
+        <source>%1 (%2) · %3 dB</source>
+        <translation>%1 (%2) · %3 dB</translation>
+    </message>
+    <message>
         <source>Worst video</source>
         <translation>Peor vídeo</translation>
     </message>
@@ -2820,10 +2824,6 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Applied.</source>
         <translation>Aplicado.</translation>
-    </message>
-    <message>
-        <source>Pilot %1 (%2) · %3 dB</source>
-        <translation>Piloto %1 (%2) · %3 dB</translation>
     </message>
     <message>
         <source>For the next race</source>

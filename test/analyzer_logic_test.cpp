@@ -2098,6 +2098,10 @@ int main(int argc, char **argv) {
         const QString advice = drive::find<QLabel>(&w, "raceAdvice")->text();
         check(advice.contains(QStringLiteral("R3 · Bea")), "mangas: el cambio para la siguiente dice de quien es",
               advice);
+        const QString verdict = drive::find<QLabel>(&w, "historyVerdict")->text();
+        check(verdict.contains(QStringLiteral("<b>Bea (R3)</b>")) && verdict.contains(QStringLiteral("Ana (R1)")) &&
+                  !verdict.contains(QStringLiteral("Pilot ")),
+              "mangas: el Historial los llama por su nombre", verdict);
         drive::find<QPushButton>(&w, "apply")->click();
         const QStringList moved = drive::raceRows(w);
         check(moved.size() == 2 && moved[0] == QStringLiteral("R1 · Ana") && moved[1] != QStringLiteral("R3 · Bea") &&

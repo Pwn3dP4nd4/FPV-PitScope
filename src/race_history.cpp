@@ -288,7 +288,8 @@ QString RaceHistory::catName(Cat c) const {
     return tr("Information");
 }
 
-void RaceHistory::beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels) {
+void RaceHistory::beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels,
+                            const QVector<Who> &who) {
     raceClock_.start();  // sus tiempos, desde aqui
     RaceRec r;
     r.no = races_.isEmpty() ? 1 : races_.back().no + 1;
@@ -296,6 +297,8 @@ void RaceHistory::beginRace(const std::vector<race::ChannelHealth> &pilots, cons
     for (size_t i = 0; i < pilots.size(); i++) {
         PilotRec p;
         p.channels << channels.value(static_cast<int>(i));
+        p.pilotId = who.value(static_cast<int>(i)).id;
+        p.name = who.value(static_cast<int>(i)).name;
         p.health = pilots[i];
         r.pilots.push_back(p);
     }
@@ -379,9 +382,10 @@ QString RaceHistory::pilotLabel(int race, int pilot, bool withRace) const {
     const QString pre = withRace ? tr("Race %1").arg(race) + QStringLiteral(" · ") : QString();
     const RaceRec *r = raceRec(race);
     if (pilot < 0) return pre + tr("Whole race");
-    QString chs;
-    if (r && pilot < r->pilots.size()) chs = r->pilots[pilot].channels.join(QStringLiteral(" → "));
-    return pre + tr("Pilot %1").arg(pilot + 1) + (chs.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(chs));
+    if (!r || pilot >= r->pilots.size()) return pre + tr("Pilot %1").arg(pilot + 1);
+    const PilotRec &p = r->pilots[pilot];
+    const QString chs = p.channels.join(QStringLiteral(" → "));
+    return pre + racerec::pilotName(p, pilot) + (chs.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(chs));
 }
 
 int RaceHistory::histRace() const { return histRace_->currentData().toInt(); }
