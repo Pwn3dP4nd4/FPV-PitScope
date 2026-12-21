@@ -116,6 +116,25 @@ int main(int argc, char **argv) {
     check(texts(heatList) == QStringList({"Final"}) && lineup(d) == QStringList({"Ana R1"}),
           "borrar Heat 1: queda Final, a la vista", lineup(d).join(" / "));
 
+    // En un movil en vertical (Pixel: 412 px de ancho; en la web la ventana es la pagina) cabe entera: las mangas
+    // debajo de los pilotos. En un ordenador, al lado
+    for (const QSize page : {QSize(412, 860), QSize(1280, 800)}) {
+        QWidget host;
+        host.resize(page);
+        host.show();
+        HeatsDialog m{heats::Roster{}, &host};
+        m.show();
+        QApplication::processEvents();
+        const QRect pl(find<QListWidget>(m, "pilots")->mapTo(&m, QPoint()), find<QListWidget>(m, "pilots")->size());
+        const QRect hl(find<QListWidget>(m, "heats")->mapTo(&m, QPoint()), find<QListWidget>(m, "heats")->size());
+        const QString seen = QStringLiteral("%1x%2").arg(m.width()).arg(m.height());
+        if (page.width() < 600)
+            check(m.width() <= page.width() && m.height() <= page.height() && hl.top() > pl.bottom(),
+                  "movil en vertical: cabe, mangas debajo de los pilotos", seen);
+        else
+            check(hl.left() > pl.right(), "ordenador: mangas al lado de los pilotos", seen);
+    }
+
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
 }

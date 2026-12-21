@@ -1,5 +1,6 @@
 #include "heats_dialog.h"
 
+#include <algorithm>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QGroupBox>
@@ -8,11 +9,13 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScreen>
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
 #include "channel_advisor.h"
+#include "screen_shape.h"
 
 namespace {
 // "R3", "R3 HDZero": como en el resto de la app
@@ -37,8 +40,12 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(pare
     for (const char *b : {"R", "F", "A", "B", "E", "L"})
         for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
     for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
+    // en un movil en vertical (en la web la ventana es la pagina) no caben al lado: las mangas, debajo
+    // (y nunca mas que la pantalla: la ventana de debajo puede pedir mas alto del que hay)
+    const QSize page = parent ? parent->window()->size().boundedTo(parent->screen()->availableSize()) : QSize();
+    const bool portrait = parent && screenShape(page) == ScreenShape::Portrait;
     auto *v = new QVBoxLayout(this);
-    auto *h = new QHBoxLayout;
+    auto *h = new QBoxLayout(portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     h->addWidget(buildPilots(), 1);
     h->addWidget(buildHeats(), 2);
     v->addLayout(h, 1);
@@ -53,7 +60,9 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(pare
     v->addWidget(box);
     showPilots();
     showHeats();
-    resize(640, 460);
+    // y que quepa en la pagina, con sitio para el marco y la barra de titulo de la ventana
+    if (!parent) resize(640, 460);
+    else resize(std::min(640, page.width() - 16), std::min(portrait ? page.height() : 460, page.height() - 64));
 }
 
 QWidget *HeatsDialog::buildPilots() {
