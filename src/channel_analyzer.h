@@ -369,6 +369,9 @@ private:
                   const QString &to = QString());  // con el barrido de race_; to: Move, a que canal
     void addSummary();      // al parar: como ha ido cada canal
     void beginRaceRec();    // empieza el seguimiento (o vuelve a empezar con otros fijados)
+    // acaba la carrera en el Historial y apunta a cada piloto con nombre en su historial (src/pilot_log.h)
+    void endRaceRec();
+    QString raceHeat_;      // la manga de la carrera en marcha, como se llamaba al empezar (vacio: sin manga)
     void updateHistoryTab(int events);  // el titulo de la pestana
     RaceHistory *history_ = nullptr;
     // el Historial puede ir en una ventana suya (mas sitio para las imagenes): en la pestana, su sitio (historyHost_)

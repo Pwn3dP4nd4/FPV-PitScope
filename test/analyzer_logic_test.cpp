@@ -30,6 +30,7 @@
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
 #include "heats.h"
+#include "pilot_log.h"
 #include "race_history.h"
 #include "wifi_scanner.h"
 
@@ -2078,6 +2079,7 @@ int main(int argc, char **argv) {
         heats::assign(roster, h1, bea, QStringLiteral("R3"), false);
         heats::assign(roster, h2, bea, QStringLiteral("R8"), false);
         heats::save(appSettings(), roster);
+        appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
         FakeBackend b;
         ChannelAnalyzer w(&b);
         open(b);
@@ -2096,6 +2098,15 @@ int main(int argc, char **argv) {
         check(drive::find<QLabel>(&w, "raceNotice")->toolTip().contains(QStringLiteral("R1 · Ana, R3 · Bea")),
               "mangas: el aviso de carrera en marcha, con los fijados y sus pilotos");
         drive::setRace(w, false);
+        {
+            // al acabar, una linea por piloto en su historial (src/pilot_log.h)
+            const pilotlog::Log log = pilotlog::load(appSettings());
+            const QVector<pilotlog::Entry> b1 = log.of(bea), a1 = log.of(ana);
+            check(log.entries.size() == 2 && b1.size() == 1 && a1.size() == 1 &&
+                      b1[0].heat == QStringLiteral("Heat 1") && b1[0].channels == QStringList({"R3"}) &&
+                      b1[0].serious > 0 && a1[0].serious == 0 && a1[0].seen > 0,
+                  "mangas: al parar, cada piloto con su linea en su historial");
+        }
         const QString advice = drive::find<QLabel>(&w, "raceAdvice")->text();
         check(advice.contains(QStringLiteral("R3 · Bea")), "mangas: el cambio para la siguiente dice de quien es",
               advice);
@@ -2141,8 +2152,11 @@ int main(int argc, char **argv) {
         check(drive::raceRows(w) == QStringList({QStringLiteral("R8")}),
               "mangas: sin manga, los mismos canales sin nombres", drive::raceRows(w).join(" / "));
         drive::setRace(w, false);
+        check(pilotlog::load(appSettings()).entries.size() == 2,
+              "mangas: carreras sin nadie en el aire o sin nombres no se apuntan");
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
+        appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
     }
     {
         // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
@@ -2199,6 +2213,7 @@ int main(int argc, char **argv) {
         drive::setRace(w, false);
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
+        appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

@@ -4,6 +4,7 @@
 //   [--hold] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
 // --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png.
+// --pilot-history: el historial del primer piloto (con --heat y --stop, su carrera); su captura, SALIDA-pilot.png.
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
 // con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
@@ -29,6 +30,7 @@
 #include "analyzer_driver.h"
 #include "app_settings.h"
 #include "heats.h"
+#include "pilot_log.h"
 #include "stub_backend.h"
 #include "theme.h"
 #include "wifi_scanner.h"
@@ -41,6 +43,7 @@ int main(int argc, char **argv) {
     bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false,
          reportsMenu = false;
     bool heatsDialog = false;  // --heats-dialog (SALIDA-heats.png)
+    bool pilotHistory = false;  // --pilot-history (SALIDA-pilot.png)
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
@@ -66,6 +69,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--reports-menu")) reportsMenu = true;
         else if (a == QLatin1String("--race-menu")) raceMenu = true;
         else if (a == QLatin1String("--heats-dialog")) heatsDialog = true;
+        else if (a == QLatin1String("--pilot-history")) pilotHistory = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
@@ -106,6 +110,7 @@ int main(int argc, char **argv) {
         }
     }
     heats::save(appSettings(), roster);
+    appSettings().remove(QLatin1String(pilotlog::kSettingsKey));  // el historial por piloto, solo el de esta captura
     qRegisterMetaType<SurveyData>();
     qRegisterMetaType<RadioStatus>();
     StubBackend backend;
@@ -182,6 +187,18 @@ int main(int argc, char **argv) {
             QString a = out;
             a.replace(QStringLiteral(".png"), QStringLiteral("-heats.png"));
             drive::editHeats(w, [a](QDialog &d) { d.grab().save(a); }, false);
+        }
+        if (pilotHistory) {
+            QString a = out;
+            a.replace(QStringLiteral(".png"), QStringLiteral("-pilot.png"));
+            drive::editHeats(w, [a](QDialog &d) {
+                drive::find<QListWidget>(&d, "pilots")->setCurrentRow(0);
+                drive::find<QPushButton>(&d, "pilotHistory")->click();  // se abre sin bloquear
+                if (auto *h = qobject_cast<QDialog *>(QApplication::activeModalWidget()); h && h != &d) {
+                    h->grab().save(a);
+                    h->reject();
+                }
+            }, false);
         }
         if (legend) drive::find<QToolButton>(&w, "legendButton")->click();
         if (waterfallLegend) drive::find<QToolButton>(&w, "waterfallLegendButton")->click();

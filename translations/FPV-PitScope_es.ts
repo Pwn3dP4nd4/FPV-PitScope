@@ -1397,6 +1397,14 @@
         <translation>Quitar</translation>
     </message>
     <message>
+        <source>History...</source>
+        <translation>Historial...</translation>
+    </message>
+    <message>
+        <source>How the chosen pilot has done in each race.</source>
+        <translation>Cómo le ha ido al piloto elegido en cada carrera.</translation>
+    </message>
+    <message>
         <source>Heats</source>
         <translation>Mangas</translation>
     </message>
@@ -2231,6 +2239,93 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Connected</source>
         <translation>Conectado</translation>
+    </message>
+</context>
+<context>
+    <name>PilotHistoryDialog</name>
+    <message>
+        <source>History of %1</source>
+        <translation>Historial de %1</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Fecha</translation>
+    </message>
+    <message>
+        <source>Heat</source>
+        <translation>Manga</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Video quality</source>
+        <translation>Calidad del vídeo</translation>
+    </message>
+    <message>
+        <source>SNR (median / low)</source>
+        <translation>SNR (mediana / baja)</translation>
+    </message>
+    <message>
+        <source>Dropouts</source>
+        <translation>Cortes</translation>
+    </message>
+    <message>
+        <source>Intruders</source>
+        <translation>Intrusos</translation>
+    </message>
+    <message>
+        <source>Serious</source>
+        <translation>Graves</translation>
+    </message>
+    <message>
+        <source>Warnings</source>
+        <translation>Avisos</translation>
+    </message>
+    <message>
+        <source>not seen</source>
+        <translation>no visto</translation>
+    </message>
+    <message>
+        <source>No races yet: they are recorded when a race with this pilot in a heat ends.</source>
+        <translation>Aún no hay carreras: se apuntan al acabar una carrera con este piloto en una manga.</translation>
+    </message>
+    <message>
+        <source>Races: %1</source>
+        <translation>Carreras: %1</translation>
+    </message>
+    <message>
+        <source>video quality %1 (median)</source>
+        <translation>calidad del vídeo %1 (mediana)</translation>
+    </message>
+    <message>
+        <source>SNR %1</source>
+        <translation>SNR %1</translation>
+    </message>
+    <message>
+        <source>dropouts %1 %</source>
+        <translation>cortes %1 %</translation>
+    </message>
+    <message>
+        <source>not seen in %1</source>
+        <translation>no se le vio en %1</translation>
+    </message>
+    <message>
+        <source>%1 serious, %2 warnings</source>
+        <translation>%1 graves, %2 avisos</translation>
+    </message>
+    <message>
+        <source>%1 (%2, races: %3)</source>
+        <translation>%1 (%2, carreras: %3)</translation>
+    </message>
+    <message>
+        <source>%1 (not seen, races: %2)</source>
+        <translation>%1 (no visto, carreras: %2)</translation>
+    </message>
+    <message>
+        <source>By channel, best first: %1</source>
+        <translation>Por canal, del mejor al peor: %1</translation>
     </message>
 </context>
 <context>

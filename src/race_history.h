@@ -72,6 +72,9 @@ public:
     // Limpiar: los eventos y las carreras terminadas; keepCurrent: la ultima sigue (sus eventos nuevos van a ella)
     void clear(bool keepCurrent);
     int eventCount() const { return events_.size(); }
+    // lo apuntado (para el historial por piloto, src/pilot_log.h, al acabar cada carrera)
+    const QVector<racerec::Race> &races() const { return races_; }
+    const QVector<racerec::Event> &events() const { return events_; }
     // la tabla por piloto otra vez (su video, en vivo, con la pestana a la vista)
     void refreshPilots() { rebuildPilotView(); }
 

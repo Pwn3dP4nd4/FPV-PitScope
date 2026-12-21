@@ -13,6 +13,7 @@
 #include <QVBoxLayout>
 
 #include "channel_advisor.h"
+#include "pilot_history.h"
 
 namespace {
 // "R3", "R3 HDZero": como en el resto de la app
@@ -31,7 +32,8 @@ QPushButton *button(const char *name, QWidget *parent) {
 }
 }  // namespace
 
-HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(parent), roster_(r) {
+HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidget *parent)
+    : QDialog(parent), roster_(r), log_(log) {
     setWindowTitle(tr("Pilots and heats"));
     // Raceband primero (la mas usada en carrera), luego las demas; HDZero al final
     for (const char *b : {"R", "F", "A", "B", "E", "L"})
@@ -86,6 +88,20 @@ QWidget *HeatsDialog::buildPilots() {
     row->addWidget(removePilot_);
     row->addStretch(1);
     v->addLayout(row);
+    pilotHistory_ = button("pilotHistory", g);
+    pilotHistory_->setText(tr("History..."));
+    pilotHistory_->setToolTip(tr("How the chosen pilot has done in each race."));
+    connect(pilotHistory_, &QPushButton::clicked, this, [this] {
+        const QListWidgetItem *it = pilots_->currentItem();
+        if (!it) return;
+        // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para
+        auto *d = new PilotHistoryDialog(it->text(), log_.of(it->data(Qt::UserRole).toString()), this);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->open();
+    });
+    connect(pilots_, &QListWidget::currentRowChanged, this,
+            [this](int row) { pilotHistory_->setEnabled(row >= 0); });
+    v->addWidget(pilotHistory_, 0, Qt::AlignLeft);
     return g;
 }
 
@@ -158,8 +174,9 @@ void HeatsDialog::showPilots() {
         it->setData(Qt::UserRole, p.id);
         it->setFlags(it->flags() | Qt::ItemIsEditable);
     }
-    pilots_->setCurrentRow(std::min(keep, pilots_->count() - 1));
+    pilots_->setCurrentRow(std::min(std::max(keep, 0), pilots_->count() - 1));  // al abrir, el primero
     removePilot_->setEnabled(pilots_->count() > 0);
+    pilotHistory_->setEnabled(pilots_->currentRow() >= 0);
 }
 
 void HeatsDialog::showHeats() {
