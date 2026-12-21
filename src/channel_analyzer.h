@@ -213,6 +213,7 @@ private:
     void addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name = nullptr);
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
+    QHBoxLayout *buildHeatRow();  // la manga
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();

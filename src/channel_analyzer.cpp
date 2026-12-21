@@ -1379,6 +1379,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
+    v->addLayout(buildHeatRow());
     v->addLayout(buildRaceRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
@@ -1413,22 +1414,30 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
-QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
+// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila: en la
+// del boton no cabia en la ventana mas estrecha ni en el movil (main_window_test)
+QHBoxLayout *ChannelAnalyzer::buildHeatRow() {
     auto *row = new QHBoxLayout;
-    // la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales
     heatLbl_ = new QLabel;
     row->addWidget(heatLbl_);
     row->addSpacing(4);
     heat_ = new QComboBox;
     heat_->setObjectName(QStringLiteral("heat"));
-    heat_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    // un nombre largo no la ensancha: se corta
+    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    heat_->setMinimumContentsLength(12);
     connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
     row->addWidget(heat_);
     editHeats_ = new QToolButton;
     editHeats_->setObjectName(QStringLiteral("editHeats"));
     connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
     row->addWidget(editHeats_);
-    row->addSpacing(12);
+    row->addStretch(1);
+    return row;
+}
+
+QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
+    auto *row = new QHBoxLayout;
     raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
     raceBtn_->setObjectName(QStringLiteral("race"));
     connect(raceBtn_, &QPushButton::clicked, this, &ChannelAnalyzer::raceButtonClicked);
