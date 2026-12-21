@@ -1379,8 +1379,8 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
+    v->addLayout(buildRaceRow());  // lo principal de la pagina, arriba; la manga se elige antes y una vez
     v->addLayout(buildHeatRow());
-    v->addLayout(buildRaceRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
     raceState_->setWordWrap(true);
@@ -1414,8 +1414,8 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
-// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila: en la
-// del boton no cabia en la ventana mas estrecha ni en el movil (main_window_test)
+// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila, bajo la
+// del boton: en ella no cabia en la ventana mas estrecha ni en el movil (main_window_test)
 QHBoxLayout *ChannelAnalyzer::buildHeatRow() {
     auto *row = new QHBoxLayout;
     heatLbl_ = new QLabel;
