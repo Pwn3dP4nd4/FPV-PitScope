@@ -94,8 +94,10 @@ QWidget *HeatsDialog::buildPilots() {
     connect(pilotHistory_, &QPushButton::clicked, this, [this] {
         const QListWidgetItem *it = pilots_->currentItem();
         if (!it) return;
-        PilotHistoryDialog d(it->text(), log_.of(it->data(Qt::UserRole).toString()), this);
-        d.exec();
+        // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para
+        auto *d = new PilotHistoryDialog(it->text(), log_.of(it->data(Qt::UserRole).toString()), this);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->open();
     });
     connect(pilots_, &QListWidget::currentRowChanged, this,
             [this](int row) { pilotHistory_->setEnabled(row >= 0); });
