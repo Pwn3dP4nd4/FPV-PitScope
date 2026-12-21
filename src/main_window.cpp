@@ -1447,13 +1447,15 @@ void MainWindow::showAbout() {
     box->setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
     box->setTextFormat(Qt::RichText);
     box->setText(tr("<h3>%1 %2</h3>"
-                    "<p>FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an "
-                    "RTL8812BU USB WiFi adapter, for Windows and Linux.</p>"
-                    "<p>Independent app based on "
-                    "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), whose analog video "
-                    "decoder it uses, with "
+                    "<p>FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU "
+                    "USB WiFi adapter or an ESP32-C5 board.</p>"
+                    "<p>It owes a lot to other free projects: "
+                    "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), for the analog and "
+                    "HDZero video decoders and the starting point of the radio; "
                     "<a href='https://github.com/gilankpam/wifi-sdr'>wifi-sdr</a>, "
-                    "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb.</p>"
+                    "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb, for the adapter; "
+                    "<a href='https://github.com/pit711/espsoup-firmware'>ESPsoup</a> (pit711), for the board's "
+                    "firmware; and Qt and FFmpeg.</p>"
                     "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
                      .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
     box->open();
