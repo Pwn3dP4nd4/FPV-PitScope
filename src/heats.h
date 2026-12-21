@@ -51,7 +51,9 @@ void removeHeat(Roster &r, const QString &id);
 bool assign(Roster &r, const QString &heatId, const QString &pilotId, const QString &channel, bool hdzero);
 void unassign(Roster &r, const QString &heatId, const QString &pilotId);
 
-// Los canales de la manga como los guarda el analizador en "analyzer/pinned" ("R3", "hdz:R3"), en su orden
+// El canal de un hueco, o de toda la manga en su orden, como los guarda el analizador en "analyzer/pinned" ("R3",
+// "hdz:R3")
+QString pinOf(const Slot &s);
 QStringList pinsOf(const Heat &h);
 
 // JSON <-> Roster. parse descarta lo que no vale (sin id o sin nombre, ids repetidos, huecos de pilotos que no

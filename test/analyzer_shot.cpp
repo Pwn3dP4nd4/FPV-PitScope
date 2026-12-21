@@ -1,7 +1,8 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--reports-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
-//   [--hold]
+//   [--hold] [--heat Ana=R1,Bea=hdz:R3]
+// --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
 // con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
@@ -26,13 +27,14 @@
 
 #include "analyzer_driver.h"
 #include "app_settings.h"
+#include "heats.h"
 #include "stub_backend.h"
 #include "theme.h"
 #include "wifi_scanner.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    QStringList pos, pins, mine, excl;
+    QStringList pos, pins, mine, excl, heat;
     int menuBand = -1;  // --menu R: abre el desplegable de canales de esa banda
     bool legend = false, waterfallLegend = false;
     bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false,
@@ -73,6 +75,8 @@ int main(int argc, char **argv) {
             menuBand = QString::fromLatin1("ABEFRL").indexOf(QString::fromLocal8Bit(argv[++i]).left(1));
         else if (a == QLatin1String("--apply")) apply = true;
         else if (a == QLatin1String("--stop")) stop = true;
+        else if (a == QLatin1String("--heat") && i + 1 < argc)
+            heat = QString::fromLocal8Bit(argv[++i]).split(QLatin1Char(','), Qt::SkipEmptyParts);
         else if (a == QLatin1String("--pin") && i + 1 < argc)
             pins = QString::fromLocal8Bit(argv[++i]).split(QLatin1Char(','), Qt::SkipEmptyParts);
         else if (a == QLatin1String("--theme") && i + 1 < argc)
@@ -88,6 +92,17 @@ int main(int argc, char **argv) {
     // los informes que se guardan solos al acabar una carrera, ahi tambien (no en los Documentos del usuario)
     appSettings().setValue("history/autosaveDir", QDir::tempPath() + QStringLiteral("/analyzer_shot/carreras"));
     theme::apply(look);  // tras setPath: guarda el ajuste en el .ini de la captura
+    heats::Roster roster;  // tambien sin --heat: las de una captura anterior no se quedan
+    if (!heat.isEmpty()) {
+        const QString id = heats::addHeat(roster, QStringLiteral("Heat 1"));
+        for (const QString &p : heat) {
+            const QString ch = p.section(QLatin1Char('='), 1);
+            const bool hdz = ch.startsWith(QLatin1String("hdz:"));
+            heats::assign(roster, id, heats::addPilot(roster, p.section(QLatin1Char('='), 0, 0)),
+                          hdz ? ch.mid(4) : ch, hdz);
+        }
+    }
+    heats::save(appSettings(), roster);
     qRegisterMetaType<SurveyData>();
     qRegisterMetaType<RadioStatus>();
     StubBackend backend;
@@ -102,6 +117,7 @@ int main(int argc, char **argv) {
     if (wifiNames) w.setWifiScanner(&scan);
     w.setAdapterOpen(true);
     drive::setPinned(w, pins);  // tambien sin --pin: lo de una captura anterior no se queda
+    if (!heat.isEmpty()) drive::chooseHeat(w, QStringLiteral("Heat 1"));
     w.show();
     const QString out = pos[0];
     const int na = pos.size() > 2 ? pos[1].toInt() : -1, nh = pos.size() > 2 ? pos[2].toInt() : -1;

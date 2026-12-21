@@ -214,6 +214,26 @@ inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
     }
 }
 
+// Elegir una manga guardada (src/heats.h) por su nombre, en la pagina de la carrera ("No heat": ninguna)
+inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    auto *c = find<QComboBox>(&w, "heat");
+    const int i = c->findText(name);
+    if (i < 0) {
+        std::fprintf(stderr, "analyzer_driver: no hay la manga %s\n", qPrintable(name));
+        std::abort();
+    }
+    c->setCurrentIndex(i);
+}
+
+// La primera columna de la tabla de la carrera, fila a fila: el canal y, si lo tiene, su piloto ("R3 · Ana")
+inline QStringList raceRows(const ChannelAnalyzer &w) {
+    const auto *t = find<QTreeWidget>(&w, "raceTable");
+    QStringList out;
+    for (int i = 0; i < t->topLevelItemCount(); i++) out << t->topLevelItem(i)->text(0);
+    return out;
+}
+
 // Abrir el desplegable de canales de una banda ('R', 'A'...); nullptr si la banda no esta marcada
 inline QFrame *openChannelMenu(ChannelAnalyzer &w, char band) {
     const QByteArray name = QByteArray("channels:") + band;

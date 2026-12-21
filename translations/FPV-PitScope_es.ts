@@ -191,6 +191,18 @@
         <translation>Pilotos:</translation>
     </message>
     <message>
+        <source>Heat:</source>
+        <translation>Manga:</translation>
+    </message>
+    <message>
+        <source>No heat</source>
+        <translation>Sin manga</translation>
+    </message>
+    <message>
+        <source>A saved group of pilots with their channels: choosing one pins its channels, each with its pilot&apos;s name.</source>
+        <translation>Un grupo guardado de pilotos con sus canales: al elegirlo se fijan sus canales, cada uno con el nombre de su piloto.</translation>
+    </message>
+    <message>
         <source>all</source>
         <translation>todos</translation>
     </message>

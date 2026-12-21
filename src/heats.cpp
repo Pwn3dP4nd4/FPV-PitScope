@@ -113,9 +113,11 @@ void unassign(Roster &r, const QString &heatId, const QString &pilotId) {
     if (Heat *h = heatOf(r, heatId)) h->lineup.removeIf([&](const Slot &s) { return s.pilotId == pilotId; });
 }
 
+QString pinOf(const Slot &s) { return s.hdzero ? QLatin1String("hdz:") + s.channel : s.channel; }
+
 QStringList pinsOf(const Heat &h) {
     QStringList out;
-    for (const Slot &s : h.lineup) out << (s.hdzero ? QLatin1String("hdz:") + s.channel : s.channel);
+    for (const Slot &s : h.lineup) out << pinOf(s);
     return out;
 }
 
