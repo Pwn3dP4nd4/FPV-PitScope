@@ -20,6 +20,7 @@
 #include "backend.h"
 #include "card.h"
 #include "channel_advisor.h"
+#include "heats.h"
 #include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
@@ -212,6 +213,7 @@ private:
     void addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name = nullptr);
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
+    QHBoxLayout *buildHeatRow();  // la manga
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();
@@ -295,16 +297,30 @@ private:
     struct Pin {
         QString name;  // "R3"
         bool hdzero = false;
+        QString pilot;  // id de su piloto (src/heats.h) si viene de una manga; vacio: sin nombre
     };
-    QVector<Pin> parsePins(const QStringList &s) const;  // "R3", "hdz:R3"; los que no existen se ignoran
+    // "R3", "hdz:R3", "R3|<id del piloto>"; los que no existen se ignoran
+    QVector<Pin> parsePins(const QStringList &s) const;
     std::vector<advisor::Candidate> pinnedCandidates() const;  // en el orden de pinned_ (= race_.health())
     bool isPinned(const QString &name, bool hdzero) const;
     QString pinsText() const;  // "R1, R3 HDZero"
-    // cambio a mano (tabla, grafica, quitar todos): guarda, reinicia el seguimiento si esta activo y recalcula
-    void setPins(const QVector<Pin> &pins);
+    // cambio a mano (tabla, grafica, quitar todos) o al elegir una manga (heat: su id; a mano, ninguna): guarda,
+    // reinicia el seguimiento si esta activo y recalcula
+    void setPins(const QVector<Pin> &pins, const QString &heat = QString());
     void togglePin(const QString &name, bool hdzero);
     void savePins() const;
     bool pinnedMine(const Pilot &p) const;  // un piloto en un canal fijado cuenta como mio (no hace falta marcarlo)
+    // ---- mangas guardadas (src/heats.h): elegir una fija sus canales con el nombre de cada piloto ----
+    void reloadHeats();  // roster_ del .ini y el selector
+    void chooseHeat(const QString &id);  // vacio: sin manga (los mismos fijados, sin nombres)
+    void editHeats();  // la ventana de pilotos y mangas (src/heats_dialog.h); aceptada, se guarda
+    QString pinText(const Pin &p) const;  // "R3 · Ana", "R3 HDZero"; el nombre, el de ahora del piloto
+    QString raceLabel(int i) const;  // el del fijado i de la carrera (race_.health()[i])
+    heats::Roster roster_;
+    QString heatId_;  // la manga elegida ("analyzer/heat"); vacio: fijados a mano
+    QLabel *heatLbl_ = nullptr;
+    QComboBox *heat_ = nullptr;
+    QToolButton *editHeats_ = nullptr;
     // why: por que empieza o para (para el historial); vacio = a mano con la casilla
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();

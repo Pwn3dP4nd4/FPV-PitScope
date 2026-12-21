@@ -312,6 +312,11 @@ int main(int argc, char **argv) {
         check(o.contains(QStringLiteral("<div class=\"l\">Worst video</div>"
                                         "<div class=\"v\">Pilot 2 (R6) · 4 dB</div>")),
               "peor video: el que peor se vio, con su calidad");
+        r.pilots[1].name = QStringLiteral("Bea");  // de una manga guardada (src/heats.h): su nombre, no su numero
+        const QString named = racereport::html({r}, e, {}, 0);
+        check(named.contains(QStringLiteral("Bea · R6")) && !named.contains(QStringLiteral("Pilot 2")) &&
+                  named.contains(QStringLiteral("<div class=\"v\">Bea (R6) · 4 dB</div>")),
+              "con nombre: el piloto por su nombre, tambien en el peor video");
         r.pilots = {pilot({QStringLiteral("R1")}, 33), pilot({QStringLiteral("R6")}, 22)};
         const QString fine = racereport::html({r}, {}, {}, 0);
         check(fine.contains(QStringLiteral("<div class=\"l\">Worst video</div><div class=\"v\">–</div>")) &&
@@ -403,17 +408,24 @@ int main(int argc, char **argv) {
         // Guardar y recuperar todo lo apuntado (la version web, al recargar): lo mismo en el informe
         racerec::Session s{ev, {race}, eps};
         s.races[0].pilots[0].health.ch = advisor::Candidate{"R1", 5658, false, 0};
+        s.races[0].pilots[0].name = QStringLiteral("Ana");
+        s.races[0].pilots[0].pilotId = QStringLiteral("id-ana");
         s.events[2].thumb = QImage::fromData(jpeg()).scaled(36, 24);
         const QByteArray packed = racerec::pack(s);
         const std::optional<racerec::Session> back = racerec::unpack(packed);
         check(back.has_value(), "guardado: se recupera");
         if (back) {
-            check(racereport::html(back->races, back->events, back->episodes, 0) == h, "guardado: el mismo informe");
+            check(racereport::html(back->races, back->events, back->episodes, 0) ==
+                      racereport::html(s.races, s.events, s.episodes, 0),
+                  "guardado: el mismo informe");
             check(back->races[0].pilots[0].health.ch.name == "R1" && back->races[0].pilots[0].health.ch.mhz == 5658 &&
                       back->races[0].pilots[1].samples.size() == race.pilots[1].samples.size() &&
                       back->events[2].thumb.size() == QSize(36, 24) && back->events[5].fromS == 96 &&
                       !back->episodes[1].end.isValid(),
                   "guardado: canal, barridos, miniatura, corte y empeoramiento sin cerrar");
+            check(back->races[0].pilots[0].name == QStringLiteral("Ana") &&
+                      back->races[0].pilots[0].pilotId == QStringLiteral("id-ana") && back->races[0].pilots[1].name.isEmpty(),
+                  "guardado: el nombre y el id de su piloto");
             check(racerec::pack(*back) == packed, "guardado: todo igual (se guarda otra vez igual)");
         }
         check(!racerec::unpack(QByteArray()).has_value() && !racerec::unpack("no es esto").has_value(),

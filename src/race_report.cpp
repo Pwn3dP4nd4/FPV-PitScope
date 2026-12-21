@@ -102,11 +102,13 @@ QString duration(double s) {
 // o al abrir la app)
 QString raceName(const racerec::Race &r) { return T::tr("Race %1 · %2").arg(r.no).arg(clock(r.start).left(5)); }
 
-// "Pilot 2 · R3 → R2"
+// "Pilot 2 · R3 → R2", "Bea · R3 → R2"
 QString pilotName(const racerec::Race &r, int pilot) {
-    const QStringList ch = pilot >= 0 && pilot < r.pilots.size() ? r.pilots[pilot].channels : QStringList();
+    const bool has = pilot >= 0 && pilot < r.pilots.size();
+    const QStringList ch = has ? r.pilots[pilot].channels : QStringList();
     const QString via = ch.join(QStringLiteral(" → "));
-    return T::tr("Pilot %1").arg(pilot + 1) + (ch.isEmpty() ? QString() : QStringLiteral(" · ") + via);
+    return (has ? racerec::pilotName(r.pilots[pilot], pilot) : T::tr("Pilot %1").arg(pilot + 1)) +
+           (ch.isEmpty() ? QString() : QStringLiteral(" · ") + via);
 }
 
 // el empeoramiento de la imagen de un video flojo (Ev::Shot); nada si no es una o no se apunto
@@ -475,8 +477,8 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
         if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData() && gapsOf(c, r.pilot).isEmpty())
             fine << r.rec->channels.join(QStringLiteral(" → "));
     const QString worstTxt = !worst ? QStringLiteral("–")
-                                    : T::tr("Pilot %1 (%2) · %3 dB")
-                                          .arg(worst->pilot + 1)
+                                    : T::tr("%1 (%2) · %3 dB")
+                                          .arg(racerec::pilotName(*worst->rec, worst->pilot))
                                           .arg(worst->rec->channels.join(QStringLiteral(" → ")))
                                           .arg(worst->rec->health.quality, 0, 'f', 0);
     return QStringLiteral("<div class=\"cards\">") + card(T::tr("Worst video"), worstTxt) +

@@ -8,6 +8,7 @@
 #include "icons.h"
 #include "receiver_picker.h"
 #include "channel_names.h"
+#include "heats_dialog.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
 #include "waterfall_view.h"
@@ -938,6 +939,8 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     h->addLayout(main, 1);
 
     pinned_ = parsePins(appSettings().value("analyzer/pinned").toStringList());
+    heatId_ = appSettings().value("analyzer/heat").toString();
+    reloadHeats();
     connect(view_, &SpectrumView::pinToggled, this, &ChannelAnalyzer::togglePin);
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
@@ -1376,7 +1379,8 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
-    v->addLayout(buildRaceRow());
+    v->addLayout(buildRaceRow());  // lo principal de la pagina, arriba; la manga se elige antes y una vez
+    v->addLayout(buildHeatRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
     raceState_->setWordWrap(true);
@@ -1410,6 +1414,28 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
+// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila, bajo la
+// del boton: en ella no cabia en la ventana mas estrecha ni en el movil (main_window_test)
+QHBoxLayout *ChannelAnalyzer::buildHeatRow() {
+    auto *row = new QHBoxLayout;
+    heatLbl_ = new QLabel;
+    row->addWidget(heatLbl_);
+    row->addSpacing(4);
+    heat_ = new QComboBox;
+    heat_->setObjectName(QStringLiteral("heat"));
+    // un nombre largo no la ensancha: se corta
+    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    heat_->setMinimumContentsLength(12);
+    connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
+    row->addWidget(heat_);
+    editHeats_ = new QToolButton;
+    editHeats_->setObjectName(QStringLiteral("editHeats"));
+    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
+    row->addWidget(editHeats_);
+    row->addStretch(1);
+    return row;
+}
+
 QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     auto *row = new QHBoxLayout;
     raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
@@ -1558,6 +1584,12 @@ void ChannelAnalyzer::retranslate() {
                                 "cancel."));
     raceMenuBtn_->setToolTip(tr("How the race starts, and whether it stops by itself"));
     armLbl_->setText(tr("Pilots:"));
+    heatLbl_->setText(tr("Heat:"));
+    if (heat_->count() > 0) heat_->setItemText(0, tr("No heat"));
+    heat_->setToolTip(tr("A saved group of pilots with their channels: choosing one pins its channels, each with "
+                         "its pilot's name."));
+    editHeats_->setText(tr("Edit..."));
+    editHeats_->setToolTip(tr("Pilots and heats: names, and which channel each pilot flies in each heat."));
     static_cast<AllSpinBox *>(armCount_)->setAllText(tr("all"));
     armCount_->setToolTip(tr("How many pilots on their pinned channels start the race (all = every pinned channel)."));
     autoStop_->setText(tr("Stop when all have landed"));
@@ -2700,6 +2732,8 @@ QVector<ChannelAnalyzer::Pin> ChannelAnalyzer::parsePins(const QStringList &list
     for (QString t : list) {
         t = t.trimmed();
         Pin p;
+        p.pilot = t.section(QLatin1Char('|'), 1).trimmed();
+        t = t.section(QLatin1Char('|'), 0, 0);
         p.hdzero = t.startsWith(QLatin1String("hdz:"), Qt::CaseInsensitive);
         p.name = (p.hdzero ? t.mid(4) : t).trimmed().toUpper();
         bool ok = false;
@@ -2732,7 +2766,7 @@ std::vector<advisor::Candidate> ChannelAnalyzer::pinnedCandidates() const {
 
 QString ChannelAnalyzer::pinsText() const {
     QStringList l;
-    for (const Pin &p : pinned_) l << p.name + (p.hdzero ? QStringLiteral(" HDZero") : QString());
+    for (const Pin &p : pinned_) l << pinText(p);
     return l.join(QStringLiteral(", "));
 }
 
@@ -2744,12 +2778,20 @@ bool ChannelAnalyzer::isPinned(const QString &name, bool hdzero) const {
 
 void ChannelAnalyzer::savePins() const {
     QStringList l;
-    for (const Pin &p : pinned_) l << (p.hdzero ? QStringLiteral("hdz:") : QString()) + p.name;
+    for (const Pin &p : pinned_)
+        l << (p.hdzero ? QStringLiteral("hdz:") : QString()) + p.name +
+                 (p.pilot.isEmpty() ? QString() : QLatin1Char('|') + p.pilot);
     appSettings().setValue("analyzer/pinned", l);
+    appSettings().setValue("analyzer/heat", heatId_);
 }
 
-void ChannelAnalyzer::setPins(const QVector<Pin> &pins) {
+void ChannelAnalyzer::setPins(const QVector<Pin> &pins, const QString &heat) {
     pinned_ = pins;
+    heatId_ = heat;
+    if (heat_) {
+        const QSignalBlocker block(heat_);  // solo lo muestra
+        heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
+    }
     savePins();
     moves_.clear();
     auto_.pinsChanged();  // otros fijados: lo de cada uno vuelve a empezar
@@ -2786,6 +2828,56 @@ void ChannelAnalyzer::togglePin(const QString &name, bool hdzero) {
 }
 
 bool ChannelAnalyzer::pinnedMine(const Pilot &p) const { return onPinned(pinnedCandidates(), p); }
+
+// ---- mangas guardadas ---------------------------------------------------------------------------------------
+
+void ChannelAnalyzer::reloadHeats() {
+    roster_ = heats::load(appSettings());
+    if (!heats::heat(roster_, heatId_)) heatId_.clear();  // borrada
+    const QSignalBlocker block(heat_);
+    heat_->clear();
+    heat_->addItem(tr("No heat"), QString());
+    for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
+    heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
+}
+
+void ChannelAnalyzer::editHeats() {
+    HeatsDialog d(roster_, this);
+    if (d.exec() != QDialog::Accepted) return;
+    heats::save(appSettings(), d.roster());
+    reloadHeats();
+    // la manga elegida, como haya quedado; en carrera no se cambian los fijados (volveria a empezar): solo los nombres
+    if (!auto_.running() && !heatId_.isEmpty()) chooseHeat(heatId_);
+    else updateRace();
+}
+
+void ChannelAnalyzer::chooseHeat(const QString &id) {
+    QVector<Pin> pins;
+    if (const heats::Heat *h = heats::heat(roster_, id)) {
+        for (const heats::Slot &s : h->lineup)
+            for (Pin p : parsePins({heats::pinOf(s)})) {
+                p.pilot = s.pilotId;
+                pins.push_back(p);
+            }
+    } else {
+        pins = pinned_;  // sin manga: los mismos canales, sin nombres
+        for (Pin &p : pins) p.pilot.clear();
+    }
+    setPins(pins, heats::heat(roster_, id) ? id : QString());
+}
+
+QString ChannelAnalyzer::pinText(const Pin &p) const {
+    const heats::Pilot *who = heats::pilot(roster_, p.pilot);
+    return p.name + (p.hdzero ? QStringLiteral(" HDZero") : QString()) +
+           (who ? QStringLiteral(" · ") + who->name : QString());
+}
+
+QString ChannelAnalyzer::raceLabel(int i) const {
+    const advisor::Candidate &c = race_.health()[size_t(i)].ch;
+    // el fijado i es el de la carrera mientras no se fije otro a mano (entonces la carrera vuelve a empezar)
+    const bool same = i < pinned_.size() && pinned_[i].name.toStdString() == c.name && pinned_[i].hdzero == c.hdzero;
+    return same ? pinText(pinned_[i]) : chName(c);
+}
 
 // ---- seguimiento de carrera ---------------------------------------------------------------------------------
 
@@ -2946,8 +3038,13 @@ void ChannelAnalyzer::addEvent(Ev kind, const QString &channel, const QString &w
 
 void ChannelAnalyzer::beginRaceRec() {
     QStringList channels;
+    QVector<RaceHistory::Who> who;
     for (const auto &h : race_.health()) channels << chName(h.ch);
-    history_->beginRace(race_.health(), channels);
+    for (const Pin &p : pinned_) {  // en el orden de race_.health() (pinnedCandidates)
+        const heats::Pilot *named = heats::pilot(roster_, p.pilot);
+        who.push_back({p.pilot, named ? named->name : QString()});
+    }
+    history_->beginRace(race_.health(), channels, who);
     evidence_.start(race_.health().size());
     pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
 }
@@ -3212,7 +3309,7 @@ bool ChannelAnalyzer::addRaceRow(int i, bool worst, const QFont &bold) {
     const race::ChannelHealth &h = race_.health()[i];
     auto *it = new QTreeWidgetItem(raceTable_);
     it->setIcon(0, pinIcon(h.ch.hdzero ? kHdzColour : kAnalogColour));
-    it->setText(0, chName(h.ch));
+    it->setText(0, raceLabel(i));
     it->setText(1, QString::number(h.ch.mhz, 'f', 0));
     if (h.seen > 0) {
         it->setText(2, QStringLiteral("%1 / %2 dB").arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0));
@@ -3255,7 +3352,7 @@ QString ChannelAnalyzer::raceAdviceText(bool allOk) const {
     if (!moves_.empty()) {
         QStringList l;
         for (const auto &m : moves_)
-            l << QStringLiteral("<b>%1</b> → <b>%2</b>").arg(chName(race_.health()[m.from].ch), chName(m.to));
+            l << QStringLiteral("<b>%1</b> → <b>%2</b>").arg(raceLabel(m.from), chName(m.to));
         return tr("For the next race: %1. Tell the pilots, then Apply.").arg(l.join(QStringLiteral(", ")));
     }
     if (!auto_.running() && race_.sweeps() >= race::kMinSweeps && race_.worst() >= 0 && allOk)
@@ -3316,13 +3413,17 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
         addEvent(Ev::Applied, chName(old),
                  tr("Moved to %1 (%2 MHz)").arg(QString::fromStdString(m.to.name)).arg(m.to.mhz, 0, 'f', 0),
                  tr("Pinned for the next race."), m.from, QString(), chName(m.to));
-        pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero};
+        pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero, pinned_[m.from].pilot};  // el mismo
+        // y en su manga: al elegirla otra vez (o editarla) sigue en el canal nuevo
+        if (!pinned_[m.from].pilot.isEmpty())
+            heats::assign(roster_, heatId_, pinned_[m.from].pilot, pinned_[m.from].name, m.to.hdzero);
         race_.moved(m.from, m.to);
         if (evidence_.open(m.from)) history_->episodeEnded(m.from, evidence_.episodes(m.from) - 1);  // canal nuevo
         evidence_.moved(m.from);
         any = true;
     }
     if (!any) return;
+    if (!heatId_.isEmpty()) heats::save(appSettings(), roster_);
     updateShots();  // los canales nuevos
     // las aplicadas se quitan; las demas siguen a la vista (cada una cuenta con las anteriores: canApplyAlone)
     moves_.erase(std::remove_if(moves_.begin(), moves_.end(),

@@ -55,6 +55,7 @@ struct Sample {
 // un piloto por canal fijado al empezar (por orden), su canal (channels), como le ha ido y
 // su SNR barrido a barrido (24 B cada uno: ~8 KB en la carrera mas larga medida, 342 barridos)
 struct Pilot {
+    QString pilotId, name;  // su piloto si venia de una manga guardada (src/heats.h); vacios: se le llama por su numero
     QStringList channels;
     race::ChannelHealth health;
     QVector<Sample> samples;
@@ -109,6 +110,9 @@ std::optional<Session> unpack(const QByteArray &data);
 
 // su detalle con sus estadisticas detras, como se muestra en el Historial y en los datos exportados
 QString detailWithStats(const Event &e);
+
+// Como se llama al piloto index de su carrera: su nombre o "Pilot 2"
+QString pilotName(const Pilot &p, int index);
 
 // s desde la salida: "4:05", "1:02:03"
 QString raceTime(double s);

@@ -28,6 +28,7 @@
 #include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
+#include "heats.h"
 #include "race_history.h"
 #include "wifi_scanner.h"
 
@@ -2063,6 +2064,124 @@ int main(int argc, char **argv) {
         h4.keepIn(key);
         check(drive::history(h4).isEmpty(), "historial guardado: danado, se empieza vacio");
         appSettings().remove(key);
+    }
+    {
+        // mangas guardadas (src/heats.h): elegir una fija sus canales; el nombre de cada piloto va con su canal en la
+        // carrera y le sigue al aplicar un cambio de canal. Fijar a mano deja la manga
+        heats::Roster roster;
+        const QString ana = heats::addPilot(roster, QStringLiteral("Ana")),
+                      bea = heats::addPilot(roster, QStringLiteral("Bea"));
+        const QString h1 = heats::addHeat(roster, QStringLiteral("Heat 1")),
+                      h2 = heats::addHeat(roster, QStringLiteral("Heat 2"));
+        heats::assign(roster, h1, ana, QStringLiteral("R1"), false);
+        heats::assign(roster, h1, bea, QStringLiteral("R3"), false);
+        heats::assign(roster, h2, bea, QStringLiteral("R8"), false);
+        heats::save(appSettings(), roster);
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        auto *heat = drive::find<QComboBox>(&w, "heat");
+        check(heat->count() == 3 && heat->itemText(0) == QStringLiteral("No heat") &&
+                  heat->itemText(1) == QStringLiteral("Heat 1") && heat->itemText(2) == QStringLiteral("Heat 2"),
+              "mangas: sin manga y las guardadas, en su orden");
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        drive::setRace(w, true);
+        for (int k = 0; k < 12; k++)
+            emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(kR3), pilot(5748, 18)}));  // ajeno, encima de R3
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Ana"), QStringLiteral("R3 · Bea")}),
+              "mangas: Heat 1 fija sus canales, cada uno con el nombre de su piloto", drive::raceRows(w).join(" / "));
+        check(drive::find<QLabel>(&w, "raceNotice")->toolTip().contains(QStringLiteral("R1 · Ana, R3 · Bea")),
+              "mangas: el aviso de carrera en marcha, con los fijados y sus pilotos");
+        drive::setRace(w, false);
+        const QString advice = drive::find<QLabel>(&w, "raceAdvice")->text();
+        check(advice.contains(QStringLiteral("R3 · Bea")), "mangas: el cambio para la siguiente dice de quien es",
+              advice);
+        const QString verdict = drive::find<QLabel>(&w, "historyVerdict")->text();
+        check(verdict.contains(QStringLiteral("<b>Bea (R3)</b>")) && verdict.contains(QStringLiteral("Ana (R1)")) &&
+                  !verdict.contains(QStringLiteral("Pilot ")),
+              "mangas: el Historial los llama por su nombre", verdict);
+        drive::find<QPushButton>(&w, "apply")->click();
+        const QStringList moved = drive::raceRows(w);
+        check(moved.size() == 2 && moved[0] == QStringLiteral("R1 · Ana") && moved[1] != QStringLiteral("R3 · Bea") &&
+                  moved[1].endsWith(QStringLiteral(" · Bea")) && heat->currentText() == QStringLiteral("Heat 1"),
+              "mangas: aplicado el cambio, Bea en su canal nuevo y la manga sigue elegida", moved.join(" / "));
+        {
+            // el cambio queda en la manga guardada: al elegirla otra vez (o editarla) Bea sigue en su canal nuevo
+            const heats::Roster now = heats::load(appSettings());
+            const heats::Heat *saved = heats::heat(now, h1);
+            const QString beaNow = moved.value(1).section(QStringLiteral(" · "), 0, 0);
+            check(saved && saved->lineup.size() == 2 && saved->lineup[1].pilotId == bea &&
+                      saved->lineup[1].channel == beaNow,
+                  "mangas: el cambio aplicado queda en la manga guardada", saved ? heats::pinsOf(*saved).join(" / ") : "");
+        }
+        {
+            FakeBackend b2;
+            ChannelAnalyzer w2(&b2);
+            open(b2);
+            drive::start(w2);
+            drive::setRace(w2, true);
+            emit b2.surveyUpdated(survey(0, {}));
+            check(drive::find<QComboBox>(&w2, "heat")->currentText() == QStringLiteral("Heat 1") &&
+                      drive::raceRows(w2) == moved,
+                  "mangas: al abrir otra vez, la misma manga y los mismos pilotos", drive::raceRows(w2).join(" / "));
+            drive::setRace(w2, false);
+        }
+        drive::setPinned(w, {QStringLiteral("R5")});
+        check(heat->currentIndex() == 0, "mangas: fijar a mano deja la manga");
+        drive::chooseHeat(w, QStringLiteral("Heat 2"));
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(20, {}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R8 · Bea")}), "mangas: Heat 2, solo Bea en R8",
+              drive::raceRows(w).join(" / "));
+        drive::chooseHeat(w, QStringLiteral("No heat"));
+        emit b.surveyUpdated(survey(21, {}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R8")}),
+              "mangas: sin manga, los mismos canales sin nombres", drive::raceRows(w).join(" / "));
+        drive::setRace(w, false);
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
+    {
+        // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
+        // cambiar el nombre de un piloto en carrera se ve en su fila; cancelar no cambia nada
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        const auto click = [](QDialog &d, const char *name) { drive::find<QPushButton>(&d, name)->click(); };
+        const auto renamePilot = [](QDialog &d, const QString &name) {
+            drive::find<QListWidget>(&d, "pilots")->item(0)->setText(name);
+        };
+        drive::editHeats(w, [&](QDialog &d) {
+            click(d, "addPilot");
+            renamePilot(d, QStringLiteral("Eva"));
+            click(d, "addHeat");
+            click(d, "addToHeat");
+        });
+        auto *heat = drive::find<QComboBox>(&w, "heat");
+        const heats::Roster saved = heats::load(appSettings());
+        check(heat->count() == 2 && heat->itemText(1) == QStringLiteral("Heat 1") && saved.pilots.size() == 1 &&
+                  saved.pilots[0].name == QStringLiteral("Eva"),
+              "ventana de mangas: aceptada, se guarda y sale en el selector");
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(0, {pilot(kR1)}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva")}), "ventana de mangas: Eva en R1",
+              drive::raceRows(w).join(" / "));
+        drive::editHeats(w, [&](QDialog &d) { renamePilot(d, QStringLiteral("Eva M")); });
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva M")}) && drive::raceOn(w),
+              "ventana de mangas: otro nombre en carrera, en su fila y sin parar", drive::raceRows(w).join(" / "));
+        drive::editHeats(w, [&](QDialog &d) { renamePilot(d, QStringLiteral("X")); }, false);
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva M")}) &&
+                  heats::load(appSettings()).pilots.value(0).name == QStringLiteral("Eva M"),
+              "ventana de mangas: cancelada, nada cambia");
+        drive::setRace(w, false);
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

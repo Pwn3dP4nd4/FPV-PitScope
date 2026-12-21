@@ -28,6 +28,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 
 #include "action_button.h"
 #include "channel_analyzer.h"
@@ -212,6 +213,41 @@ inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
         const bool hdz = p.startsWith(QLatin1String("hdz:"));
         emit v->pinToggled(hdz ? p.mid(4) : p, hdz);
     }
+}
+
+// Elegir una manga guardada (src/heats.h) por su nombre, en la pagina de la carrera ("No heat": ninguna)
+inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    auto *c = find<QComboBox>(&w, "heat");
+    const int i = c->findText(name);
+    if (i < 0) {
+        std::fprintf(stderr, "analyzer_driver: no hay la manga %s\n", qPrintable(name));
+        std::abort();
+    }
+    c->setCurrentIndex(i);
+}
+
+// Abrir la ventana de pilotos y mangas (boton junto a la manga), hacer en ella lo de edit y aceptarla (o cancelarla)
+inline void editHeats(ChannelAnalyzer &w, const std::function<void(QDialog &)> &edit, bool accept = true) {
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    QTimer::singleShot(0, [edit, accept] {
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!d) {
+            std::fprintf(stderr, "analyzer_driver: no se ha abierto la ventana de mangas\n");
+            std::abort();
+        }
+        edit(*d);
+        accept ? d->accept() : d->reject();
+    });
+    find<QAbstractButton>(&w, "editHeats")->click();
+}
+
+// La primera columna de la tabla de la carrera, fila a fila: el canal y, si lo tiene, su piloto ("R3 · Ana")
+inline QStringList raceRows(const ChannelAnalyzer &w) {
+    const auto *t = find<QTreeWidget>(&w, "raceTable");
+    QStringList out;
+    for (int i = 0; i < t->topLevelItemCount(); i++) out << t->topLevelItem(i)->text(0);
+    return out;
 }
 
 // Abrir el desplegable de canales de una banda ('R', 'A'...); nullptr si la banda no esta marcada

@@ -41,7 +41,12 @@ public:
     void setCompact(bool on);
 
     // Empieza una carrera: un piloto por canal fijado (por orden), con su canal (channels[i]); el reloj, a 0
-    void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels);
+    // who: el piloto de cada canal, si viene de una manga guardada (src/heats.h); si no, se le llama por su numero
+    struct Who {
+        QString id, name;
+    };
+    void beginRace(const std::vector<race::ChannelHealth> &pilots, const QStringList &channels,
+                   const QVector<Who> &who = {});
     // como le va a cada piloto de la carrera en marcha (race::Monitor::health(); tras moverlo, solo su canal nuevo)
     void syncHealth(const std::vector<race::ChannelHealth> &health);
     // un barrido de la carrera en marcha (race::Monitor::health() tras update(); sweep: race::Monitor::sweeps()): la
