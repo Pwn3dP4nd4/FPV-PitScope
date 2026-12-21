@@ -85,6 +85,16 @@ grep -E 'hump|picture' <<<"$weak" | head -3 || true
 if grep -qE 'picture of 576[89]\.[0-9] MHz' <<<"$weak" &&
    grep '^{"open"' <<<"$weak" | tail -1 | grep -qE '"pilots":\[\{"mhz":57(6[6-9]|7[0-2])[^}]*"name":"R4"'; then echo "ok"
 else echo "FALLO: se esperaba R4 listado y con imagen aunque no haga joroba"; failed+=("fijado sin joroba"); fi
+# un fijado cuyo VTX esta fuera de su canal: se comprueba donde esta el VTX, no en el centro del canal. Medido con el
+# adaptador (2026-12-21, B7 5847 fijado, el VTX en 5843): la comprobacion en 5847 enganchaba su video a 4 MHz, la
+# radio listaba un "B7 5847" ademas de R6 y la carrera tomaba el R6 de verdad como otro encima de su canal
+echo "==== analizador: fijado con el VTX fuera de su canal"
+off=$(KP_SIM_CENTRE=5844e6 KP_SIM_FILE="$SIM/fm.cs16" timeout 60 "$BUILD/radio_sim" --survey 5623 5952 --shots 5847 \
+      --seconds 25 2>&1 || true)
+grep -E 'picture of|^\{"open"' <<<"$off" | tail -2 | cut -c1-200 || true
+if grep -qE 'picture of 584[23]\.[0-9] MHz' <<<"$off" && ! grep -q '5847\.0 MHz picture' <<<"$off" &&
+   grep '^{"open"' <<<"$off" | tail -1 | grep -qE '"pilots":\[\{"mhz":584[23][^}]*"name":"R6"[^}]*\}\]'; then echo "ok"
+else echo "FALLO: se esperaba la imagen en 5843 (no en 5847) y solo R6"; failed+=("fijado fuera de su canal"); fi
 echo "==== analizador: imagen pedida de otro canal"
 other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
         grep -E 'picture|^\{"open"' | tail -3 || true)
