@@ -11,6 +11,7 @@
 #include <QTableWidget>
 #include <QTest>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 
 #include <algorithm>
@@ -141,6 +142,14 @@ void testConnection() {
     addr->setText(QStringLiteral("http://"));
     press();
     check(red() && says("Not valid", "not an address"), "probar: una direccion que no vale, rojo", seen());
+    // la x del campo: borra la direccion, y al aceptar deja de usarse
+    auto *x = addr->findChild<QToolButton *>();
+    check(x && x->isVisible(), "borrar: con direccion, una x dentro del campo");
+    if (x) x->click();
+    check(addr->text().isEmpty() && !test->isEnabled() && !red() && says("Not used", ""),
+          "borrar: sin direccion, sin usar y el circulo gris", seen());
+    find<QDialogButtonBox>(d, "heatsButtons")->button(QDialogButtonBox::Ok)->click();
+    check(d.result() == QDialog::Accepted && d.rotorHazard().isEmpty(), "borrar: se acepta sin direccion");
 }
 
 int main(int argc, char **argv) {

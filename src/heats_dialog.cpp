@@ -333,6 +333,7 @@ QWidget *HeatsDialog::buildRotorHazard() {
     v->addLayout(header);
     rotorHazard_ = new QLineEdit;
     rotorHazard_->setObjectName(QStringLiteral("rotorHazard"));
+    rotorHazard_->setClearButtonEnabled(true);  // una x dentro: borrarla es dejar de usarlo
     rotorHazard_->setPlaceholderText(tr("Timer address, for example 192.168.1.50"));
     rotorHazard_->setToolTip(tr("The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose "
                                 "RotorHazard as the heat: its pilots and channels are pinned and the race starts and "
