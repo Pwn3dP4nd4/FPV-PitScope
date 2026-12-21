@@ -1,0 +1,50 @@
+#pragma once
+// Un RotorHazard falso para las pruebas: un servidor HTTP local que contesta a cualquier GET con body (el JSON del
+// plugin fpvpitscope-rotorhazard, o lo que se quiera probar). Sin RotorHazard ni red de verdad.
+#include <QByteArray>
+#include <QHostAddress>
+#include <QString>
+#include <QTcpServer>
+#include <QTcpSocket>
+
+class FakeRotorHazard : public QTcpServer {
+public:
+    QByteArray body;
+    int requests = 0;
+    QByteArray lastPath;
+
+    FakeRotorHazard() {
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *s = nextPendingConnection()) {
+                connect(s, &QTcpSocket::readyRead, s, [this, s] {
+                    const QByteArray req = s->readAll();
+                    if (!req.contains("\r\n\r\n")) return;
+                    requests++;
+                    lastPath = req.split(' ').value(1);
+                    s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
+                             "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    s->disconnectFromHost();
+                });
+                connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
+            }
+        });
+        listen(QHostAddress::LocalHost);
+    }
+    QString address() const { return QStringLiteral("127.0.0.1:%1").arg(serverPort()); }
+};
+
+// el estado del plugin: manga, estado y los puestos "Ana=5658,=5732,Bea=5843" (sin nombre: puesto libre)
+inline QByteArray rhState(const QString &heat, const QString &status, const QString &seats) {
+    QByteArray s = "{\"format\": 1, \"plugin\": \"0.1.0\", \"heat\": ";
+    s += heat.isEmpty() ? QByteArray("null") : "{\"id\": 1, \"name\": \"" + heat.toUtf8() + "\"}";
+    s += ", \"status\": \"" + status.toUtf8() + "\", \"seats\": [";
+    const QStringList list = seats.split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (int i = 0; i < list.size(); i++) {
+        const QString who = list[i].section(QLatin1Char('='), 0, 0), mhz = list[i].section(QLatin1Char('='), 1);
+        s += (i ? ", " : "") + QByteArray("{\"seat\": ") + QByteArray::number(i) + ", \"pilot\": " +
+             (who.isEmpty() ? QByteArray("null") : "{\"id\": " + QByteArray::number(i + 1) + ", \"callsign\": \"" +
+                                                       who.toUtf8() + "\", \"name\": \"\"}") +
+             ", \"frequency\": " + mhz.toUtf8() + ", \"band\": null, \"channel\": null}";
+    }
+    return s + "]}";
+}

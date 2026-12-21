@@ -192,7 +192,7 @@ set(KP_GUI_SRC
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
   src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h src/pilot_log.cpp src/pilot_log.h
-  src/pilot_history.cpp src/pilot_history.h
+  src/pilot_history.cpp src/pilot_history.h src/rotorhazard.cpp src/rotorhazard.h
   src/race_report.cpp src/race_report.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
@@ -204,6 +204,10 @@ set(KP_GUI_SRC
   src/video_recorder.cpp src/video_recorder.h src/video_encoder.h src/video_params.cpp
   assets/icons.qrc
 )
+if(NOT EMSCRIPTEN)
+  # RotorHazard: se le pregunta por http (Qt Network); la web no puede (https), alli no sale
+  list(APPEND KP_GUI_SRC src/rotorhazard_link.cpp src/rotorhazard_link.h)
+endif()
 # La tarjeta WiFi del equipo (WifiScanner::system), solo en la app: Windows con wlanapi, Linux con NetworkManager por
 # D-Bus (QtDBus viene con qt6-base-dev / qt6-qtbase-devel); sin ninguna, sin nombres de redes WiFi
 if(WIN32)
@@ -354,10 +358,10 @@ add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
                src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
-               src/pilot_log.cpp src/pilot_history.cpp
+               src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
-target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
+target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets Qt6::Network kepyur_dsp)
 
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
@@ -389,10 +393,10 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
                src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
-               src/pilot_log.cpp src/pilot_history.cpp
-               src/backend.h src/video_widget.cpp)
-target_include_directories(analyzer_logic_test PRIVATE src)
-target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets kepyur_dsp)
+               src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
+               test/fake_rotorhazard.h src/backend.h src/video_widget.cpp)
+target_include_directories(analyzer_logic_test PRIVATE src test)
+target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test kepyur_dsp)
 
 # Medida del analizador (src/radio/survey.cpp) con IQ sinteticos: cmake --build <dir> --target survey_test
 add_executable(survey_test EXCLUDE_FROM_ALL test/survey_test.cpp src/radio/survey.cpp)
@@ -564,10 +568,17 @@ add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src
 target_include_directories(heats_test PRIVATE src)
 target_link_libraries(heats_test PRIVATE Qt6::Core)
 
+# RotorHazard: lo que sirve su plugin, la manga, la carrera y la conexion (con uno falso): --target rotorhazard_test
+add_executable(rotorhazard_test EXCLUDE_FROM_ALL test/rotorhazard_test.cpp test/fake_rotorhazard.h src/rotorhazard.cpp
+               src/rotorhazard.h src/rotorhazard_link.cpp src/rotorhazard_link.h src/heats.cpp src/heats.h
+               src/channel_advisor.cpp src/channel_advisor.h)
+target_include_directories(rotorhazard_test PRIVATE src test)
+target_link_libraries(rotorhazard_test PRIVATE Qt6::Network Qt6::Test kepyur_dsp)
+
 # Ventana de pilotos y mangas, por sus controles y sin pantalla: --target heats_dialog_test
 add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp src/heats_dialog.cpp src/heats_dialog.h
                src/heats.cpp src/heats.h src/channel_advisor.cpp src/pilot_log.cpp src/pilot_history.cpp
-               src/race_record.cpp)
+               src/race_record.cpp src/rotorhazard.cpp)
 target_include_directories(heats_dialog_test PRIVATE src)
 target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets kepyur_dsp)
 
@@ -597,7 +608,7 @@ target_link_libraries(pilot_card_test PRIVATE Qt6::Gui kepyur_dsp)
 add_executable(main_window_shot EXCLUDE_FROM_ALL test/main_window_shot.cpp ${KP_GUI_SRC} ${KP_VIDEO_SRC})
 target_include_directories(main_window_shot PRIVATE src)
 target_compile_definitions(main_window_shot PRIVATE KP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(main_window_shot PRIVATE Qt6::Widgets kepyur_dsp ${KP_VIDEO_LIBS})
+target_link_libraries(main_window_shot PRIVATE Qt6::Widgets Qt6::Network kepyur_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_shot PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
@@ -609,7 +620,7 @@ target_include_directories(main_window_test PRIVATE src)
 target_compile_definitions(main_window_test PRIVATE KP_VERSION="${PROJECT_VERSION}")
 # Qt Test (viene con qtbase): solo QTest::touchEvent, para tocar como en un movil (el desplazamiento con el dedo)
 find_package(Qt6 REQUIRED COMPONENTS Test)
-target_link_libraries(main_window_test PRIVATE Qt6::Widgets Qt6::Test kepyur_dsp ${KP_VIDEO_LIBS})
+target_link_libraries(main_window_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test kepyur_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_test PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")

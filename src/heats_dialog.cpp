@@ -6,6 +6,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -14,6 +15,7 @@
 
 #include "channel_advisor.h"
 #include "pilot_history.h"
+#include "rotorhazard.h"
 
 namespace {
 // "R3", "R3 HDZero": como en el resto de la app
@@ -44,13 +46,15 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
     h->addWidget(buildPilots(), 1);
     h->addWidget(buildHeats(), 2);
     v->addLayout(h, 1);
+    v->addLayout(buildRotorHazard());
     error_ = new QLabel;
     error_->setObjectName(QStringLiteral("heatsError"));
     error_->setStyleSheet(QStringLiteral("color:#d9534f;"));
     error_->setWordWrap(true);
     v->addWidget(error_);
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    box->setObjectName(QStringLiteral("heatsButtons"));
+    connect(box, &QDialogButtonBox::accepted, this, &HeatsDialog::tryAccept);
     connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
     v->addWidget(box);
     showPilots();
@@ -292,3 +296,38 @@ QString HeatsDialog::freeChannel(const heats::Heat &h) const {
 }
 
 void HeatsDialog::say(const QString &error) { error_->setText(error); }
+
+// RotorHazard como fuente de mangas: su direccion. En la web no se puede (va por https y el navegador no deja pedir a
+// un http:// de la red local): no sale
+QHBoxLayout *HeatsDialog::buildRotorHazard() {
+    auto *row = new QHBoxLayout;
+    auto *lbl = new QLabel(tr("RotorHazard:"));
+    rotorHazard_ = new QLineEdit;
+    rotorHazard_->setObjectName(QStringLiteral("rotorHazard"));
+    rotorHazard_->setPlaceholderText(tr("Timer address, for example 192.168.1.50"));
+    const QString tip = tr("The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose RotorHazard "
+                           "as the heat: its pilots and channels are pinned and the race starts and stops with its "
+                           "race.");
+    lbl->setToolTip(tip);
+    rotorHazard_->setToolTip(tip);
+    row->addWidget(lbl);
+    row->addWidget(rotorHazard_, 1);
+#ifdef Q_OS_WASM
+    lbl->hide();
+    rotorHazard_->hide();
+#endif
+    return row;
+}
+
+void HeatsDialog::setRotorHazard(const QString &address) { rotorHazard_->setText(address); }
+
+QString HeatsDialog::rotorHazard() const { return rotorHazard_->text().trimmed(); }
+
+void HeatsDialog::tryAccept() {
+    const QString a = rotorHazard();
+    if (!a.isEmpty() && rotorhazard::baseUrl(a).isEmpty()) {
+        say(tr("%1 is not an address: write the timer's, for example 192.168.1.50.").arg(a));
+        return;
+    }
+    accept();
+}

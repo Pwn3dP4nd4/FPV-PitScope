@@ -2,6 +2,8 @@
 //   heats_dialog_test       sale con 1 si algun caso falla
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
+#include <QLineEdit>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
@@ -192,6 +194,25 @@ int main(int argc, char **argv) {
         }
         check(summary.contains(QStringLiteral("No races")), "historial de Bea: aun sin carreras", summary);
         (void)bea;
+    }
+    {
+        // la direccion de RotorHazard (su plugin fpvpitscope-rotorhazard): se escribe aqui y se comprueba al aceptar
+        const auto ok = [](HeatsDialog &d) {
+            find<QDialogButtonBox>(d, "heatsButtons")->button(QDialogButtonBox::Ok)->click();
+            return d.result() == QDialog::Accepted;
+        };
+        HeatsDialog d(heats::Roster{});
+        d.setRotorHazard(QStringLiteral("10.0.0.2"));
+        auto *addr = find<QLineEdit>(d, "rotorHazard");
+        check(addr->text() == QStringLiteral("10.0.0.2"), "RotorHazard: la direccion guardada, a la vista");
+        addr->setText(QStringLiteral("http://"));
+        check(!ok(d) && find<QLabel>(d, "heatsError")->text().contains(QStringLiteral("address")),
+              "RotorHazard: una direccion que no vale, no se acepta y se dice",
+              find<QLabel>(d, "heatsError")->text());
+        addr->setText(QStringLiteral("  192.168.1.50 "));
+        check(ok(d) && d.rotorHazard() == QStringLiteral("192.168.1.50"), "RotorHazard: la direccion, sin espacios");
+        HeatsDialog none(heats::Roster{});
+        check(ok(none) && none.rotorHazard().isEmpty(), "RotorHazard: sin direccion, vale (no se usa)");
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
