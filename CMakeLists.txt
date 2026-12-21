@@ -555,6 +555,11 @@ add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src
 target_include_directories(app_settings_test PRIVATE src)
 target_link_libraries(app_settings_test PRIVATE Qt6::Core)
 
+# Pilotos con nombre y mangas guardadas: --target heats_test
+add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src/heats.h)
+target_include_directories(heats_test PRIVATE src)
+target_link_libraries(heats_test PRIVATE Qt6::Core)
+
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)
 target_include_directories(theme_test PRIVATE src)
