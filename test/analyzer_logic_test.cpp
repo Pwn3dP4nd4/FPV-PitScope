@@ -2104,6 +2104,15 @@ int main(int argc, char **argv) {
                   moved[1].endsWith(QStringLiteral(" · Bea")) && heat->currentText() == QStringLiteral("Heat 1"),
               "mangas: aplicado el cambio, Bea en su canal nuevo y la manga sigue elegida", moved.join(" / "));
         {
+            // el cambio queda en la manga guardada: al elegirla otra vez (o editarla) Bea sigue en su canal nuevo
+            const heats::Roster now = heats::load(appSettings());
+            const heats::Heat *saved = heats::heat(now, h1);
+            const QString beaNow = moved.value(1).section(QStringLiteral(" · "), 0, 0);
+            check(saved && saved->lineup.size() == 2 && saved->lineup[1].pilotId == bea &&
+                      saved->lineup[1].channel == beaNow,
+                  "mangas: el cambio aplicado queda en la manga guardada", saved ? heats::pinsOf(*saved).join(" / ") : "");
+        }
+        {
             FakeBackend b2;
             ChannelAnalyzer w2(&b2);
             open(b2);

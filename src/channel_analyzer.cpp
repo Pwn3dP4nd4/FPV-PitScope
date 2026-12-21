@@ -3400,12 +3400,16 @@ void ChannelAnalyzer::applyMoves(const std::vector<race::Move> &moves) {
                  tr("Moved to %1 (%2 MHz)").arg(QString::fromStdString(m.to.name)).arg(m.to.mhz, 0, 'f', 0),
                  tr("Pinned for the next race."), m.from, QString(), chName(m.to));
         pinned_[m.from] = Pin{QString::fromStdString(m.to.name), m.to.hdzero, pinned_[m.from].pilot};  // el mismo
+        // y en su manga: al elegirla otra vez (o editarla) sigue en el canal nuevo
+        if (!pinned_[m.from].pilot.isEmpty())
+            heats::assign(roster_, heatId_, pinned_[m.from].pilot, pinned_[m.from].name, m.to.hdzero);
         race_.moved(m.from, m.to);
         if (evidence_.open(m.from)) history_->episodeEnded(m.from, evidence_.episodes(m.from) - 1);  // canal nuevo
         evidence_.moved(m.from);
         any = true;
     }
     if (!any) return;
+    if (!heatId_.isEmpty()) heats::save(appSettings(), roster_);
     updateShots();  // los canales nuevos
     // las aplicadas se quitan; las demas siguen a la vista (cada una cuenta con las anteriores: canApplyAlone)
     moves_.erase(std::remove_if(moves_.begin(), moves_.end(),
