@@ -1509,12 +1509,16 @@
         <translation>Conectando con %1...</translation>
     </message>
     <message>
-        <source>Connected. Current heat: %1.</source>
-        <translation>Conectado. Manga actual: %1.</translation>
+        <source>Current heat: %1</source>
+        <translation>Manga actual: %1</translation>
     </message>
     <message>
-        <source>Connected. RotorHazard is in practice mode.</source>
-        <translation>Conectado. RotorHazard está en práctica.</translation>
+        <source>RotorHazard is in practice mode.</source>
+        <translation>RotorHazard está en práctica.</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
     </message>
     <message>
         <source>To follow it, choose RotorHazard as the heat.</source>

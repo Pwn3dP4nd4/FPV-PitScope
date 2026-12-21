@@ -26,6 +26,7 @@
 #include <QApplication>
 #include <QMenu>
 #include <QDir>
+#include <QEventLoop>
 #include <QSettings>
 #include <QThread>
 #include <QTranslator>
@@ -209,6 +210,9 @@ int main(int argc, char **argv) {
                 if (test->isEnabled()) {  // con direccion; apagado mientras prueba
                     test->click();
                     while (!test->isEnabled()) QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+                    QEventLoop settle;  // la ventana hace sitio al resultado: no basta una vuelta de eventos
+                    QTimer::singleShot(100, &settle, &QEventLoop::quit);
+                    settle.exec();
                 }
                 d.grab().save(a);
             }, false);

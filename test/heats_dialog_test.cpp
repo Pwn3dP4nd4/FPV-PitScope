@@ -104,9 +104,13 @@ void testConnection() {
     check(!test->isEnabled() && status->text().contains(QStringLiteral("Connecting")) && !green() && !red(),
           "probar: mientras contesta, lo dice", status->text());
     press();
-    check(green() && status->text().contains(QStringLiteral("Connected")) &&
-              status->text().contains(QStringLiteral("Final")),
-          "probar: conecta, circulo verde y su manga", status->text());
+    const QStringList lines = status->text().split(QLatin1Char('\n'));
+    check(green() && lines.value(0) == QStringLiteral("Connected") &&
+              lines.value(1) == QStringLiteral("Current heat: Final"),
+          "probar: conecta, circulo verde y, en otra linea, su manga", status->text());
+    QTest::qWait(100);  // la ventana le hace sitio
+    check(status->height() >= status->heightForWidth(status->width()), "probar: todas las lineas, a la vista",
+          QStringLiteral("%1 de %2").arg(status->height()).arg(status->heightForWidth(status->width())));
     const int asked = rh.requests;
     QTest::qWait(1200);
     check(asked == 1 && rh.requests == asked, "probar: pregunta una sola vez", QString::number(rh.requests));

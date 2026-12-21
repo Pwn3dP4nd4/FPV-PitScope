@@ -338,7 +338,7 @@ QWidget *HeatsDialog::buildRotorHazard() {
     rotorHazardStatus_->setTextFormat(Qt::PlainText);  // lleva el nombre de la manga, que viene de la red
     rotorHazardStatus_->setWordWrap(true);
     auto *state = new QHBoxLayout;
-    state->addWidget(rotorHazardDot_);
+    state->addWidget(rotorHazardDot_, 0, Qt::AlignTop);  // con la primera linea del texto
     state->addWidget(rotorHazardStatus_, 1);
     v->addLayout(state);
 #ifndef Q_OS_WASM
@@ -387,9 +387,11 @@ void HeatsDialog::rotorHazardReplied(const rotorhazard::Reply &r) {
         showCheck(Check::Failed, rotorhazard::problemText(r));
         return;
     }
-    const QString now = r.state.heatId ? tr("Connected. Current heat: %1.").arg(r.state.heatName)
-                                       : tr("Connected. RotorHazard is in practice mode.");
-    showCheck(Check::Connected, now + QLatin1Char(' ') + tr("To follow it, choose RotorHazard as the heat."));
+    // cada cosa en su linea: el estado (junto al circulo), que se corre alli y que hacer aqui
+    const QString now = r.state.heatId ? tr("Current heat: %1").arg(r.state.heatName)
+                                       : tr("RotorHazard is in practice mode.");
+    const QStringList lines{tr("Connected"), now, tr("To follow it, choose RotorHazard as the heat.")};
+    showCheck(Check::Connected, lines.join(QLatin1Char('\n')));
 }
 
 void HeatsDialog::showCheck(Check c, const QString &text) {
