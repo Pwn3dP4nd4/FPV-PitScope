@@ -58,6 +58,19 @@ void chooseChannel(const HeatsDialog &d, int row, const QString &text) {
 }
 }  // namespace
 
+// Pulsar History... y devolver su ventana, ya abierta: el clic no bloquea (en la web, Qt wasm, no se puede). Si
+// bloquea, a los 2 s se cierra sola y no hay ventana
+QDialog *openHistory(QPushButton *history) {
+    QDialog *const owner = qobject_cast<QDialog *>(history->window());
+    QTimer::singleShot(2000, history, [owner] {
+        auto *m = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (m && m != owner) m->reject();
+    });
+    history->click();
+    auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+    return d && d != owner ? d : nullptr;
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -150,9 +163,9 @@ int main(int argc, char **argv) {
         list->setCurrentRow(0);
         QString summary, channels;
         QStringList rows;
-        QTimer::singleShot(0, [&] {
-            auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            if (!d) return;
+        QDialog *d = openHistory(history);
+        check(d != nullptr, "historial: se abre sin bloquear (en la web no se puede, sin exec)");
+        if (d) {
             summary = find<QLabel>(*d, "pilotSummary")->text();
             channels = find<QLabel>(*d, "pilotChannels")->text();
             const auto *t = find<QTreeWidget>(*d, "pilotRaces");
@@ -162,8 +175,7 @@ int main(int argc, char **argv) {
                 rows << cells.join(QStringLiteral(" | "));
             }
             d->accept();
-        });
-        history->click();
+        }
         for (const QString &l : rows) std::printf("    %s\n", qUtf8Printable(l));
         check(summary.contains(QStringLiteral("Races: 3")) && summary.contains(QStringLiteral("13 dB")) &&
                   summary.contains(QStringLiteral("not seen in 1")),
@@ -176,13 +188,10 @@ int main(int argc, char **argv) {
               "historial de Ana: sus carreras, de la mas nueva a la mas vieja");
         list->setCurrentRow(1);
         summary.clear();
-        QTimer::singleShot(0, [&] {
-            if (auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
-                summary = find<QLabel>(*d, "pilotSummary")->text();
-                d->accept();
-            }
-        });
-        history->click();
+        if (QDialog *d2 = openHistory(history)) {
+            summary = find<QLabel>(*d2, "pilotSummary")->text();
+            d2->accept();
+        }
         check(summary.contains(QStringLiteral("No races")), "historial de Bea: aun sin carreras", summary);
         (void)bea;
     }

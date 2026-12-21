@@ -201,13 +201,11 @@ int main(int argc, char **argv) {
             a.replace(QStringLiteral(".png"), QStringLiteral("-pilot.png"));
             drive::editHeats(w, [a](QDialog &d) {
                 drive::find<QListWidget>(&d, "pilots")->setCurrentRow(0);
-                QTimer::singleShot(0, [a] {
-                    if (auto *h = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
-                        h->grab().save(a);
-                        h->reject();
-                    }
-                });
-                drive::find<QPushButton>(&d, "pilotHistory")->click();
+                drive::find<QPushButton>(&d, "pilotHistory")->click();  // se abre sin bloquear
+                if (auto *h = qobject_cast<QDialog *>(QApplication::activeModalWidget()); h && h != &d) {
+                    h->grab().save(a);
+                    h->reject();
+                }
             }, false);
         }
         if (legend) drive::find<QToolButton>(&w, "legendButton")->click();

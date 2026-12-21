@@ -2859,12 +2859,18 @@ void ChannelAnalyzer::reloadHeats() {
 }
 
 void ChannelAnalyzer::editHeats() {
-    HeatsDialog d(roster_, pilotlog::load(appSettings()), this);
-    d.setRotorHazard(appSettings().value(rotorhazard::kSettingsKey).toString());
-    if (d.exec() != QDialog::Accepted) return;
-    heats::save(appSettings(), d.roster());
-    if (d.rotorHazard().isEmpty()) appSettings().remove(rotorhazard::kSettingsKey);
-    else appSettings().setValue(rotorhazard::kSettingsKey, d.rotorHazard());
+    // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para. Lo aceptado, al cerrarla
+    auto *d = new HeatsDialog(roster_, pilotlog::load(appSettings()), this);
+    d->setRotorHazard(appSettings().value(rotorhazard::kSettingsKey).toString());
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    connect(d, &QDialog::accepted, this, [this, d] { heatsEdited(d->roster(), d->rotorHazard()); });
+    d->open();
+}
+
+void ChannelAnalyzer::heatsEdited(const heats::Roster &r, const QString &rotorHazard) {
+    heats::save(appSettings(), r);
+    if (rotorHazard.isEmpty()) appSettings().remove(rotorhazard::kSettingsKey);
+    else appSettings().setValue(rotorhazard::kSettingsKey, rotorHazard);
     reloadHeats();
     // la manga elegida, como haya quedado; en carrera no se cambian los fijados (volveria a empezar): solo los nombres
     if (!auto_.running() && !heatId_.isEmpty()) chooseHeat(heatId_);

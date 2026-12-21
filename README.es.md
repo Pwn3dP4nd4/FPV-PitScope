@@ -382,7 +382,7 @@ más. El panel de la izquierda controla la imagen resaltada; tocar otra pasa a c
 canal). Sirve
 cualquier placa ESP32-C5 con puerto **USB nativo** y 2 MB de flash o más (el firmware está probado en placas tipo
 ESP32-C5-DevKitC-1 y en la Seeed Studio XIAO ESP32-C5). Necesita el
-[firmware pitscope-c5](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), el fork de esta app del
+[firmware pitscope-c5](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (GPL-3.0), el fork de esta app del
 [firmware ESPsoup](https://github.com/pit711/espsoup-firmware); ESPsoup también sirve, con la orden `SWEEP` que usa la
 app. El firmware ESP-SDR de serie (el instalador web de ESPARGOS) no la tiene, y la app dice entonces que la placa "no
 tiene un firmware compatible".
@@ -394,7 +394,7 @@ más, el USB no deja pasar todas las líneas), a unas 25-30 imágenes por segund
 resto, con 40 píxeles por línea para que el color también quepa por el USB. El engranaje sobre la imagen (como en
 YouTube) elige **Nítida** (por defecto: 96 píxeles por línea, se lee el OSD, pero solo cabe la mitad de las líneas y
 cada una se renueva una imagen de cada dos) o **Fluida** (todas las líneas, de 40-48 píxeles), y **Color** (por defecto) o **Blanco y negro**. Con el
-[firmware pitscope-c5](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (el fork de ESPsoup de esta app) las
+[firmware pitscope-c5](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (el fork de ESPsoup de esta app) las
 líneas llegan comprimidas y la placa da para más píxeles: Fluida tiene 96 píxeles por línea y casi todas las
 líneas, Nítida 128 y unas cuatro quintas partes de ellas. Basta para reconocer
 un canal y un dron, no para volar con él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace
@@ -423,7 +423,7 @@ un ordenador (basta una vez).
 
 O con esptool:
 
-1. Descarga los ficheros de la [última versión](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware/releases/latest)
+1. Descarga los ficheros de la [última versión](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.
 2. Conecta la placa por su USB nativo (no por el puente UART), instala esptool (`pip install esptool`) y, en esa
    carpeta, guarda una copia de lo que tiene la placa y escribe el firmware (`PUERTO`: `/dev/ttyACM0` en Linux,
