@@ -22,10 +22,12 @@ ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn
 or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
 ([details](#esp32-c5-board-pitscope-c5-firmware)).
 
-It is an independent Qt 6 app based on [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), not its desktop
-version. The analog video decoder is kepyur's, at the version pinned in `third_party/kepyur`; the radio (`src/radio`)
-is this app's own, derived from kepyur's, and drives the adapter through
-[wifi-sdr](https://github.com/gilankpam/wifi-sdr) + [devourer](https://github.com/snokvist/devourer) + libusb.
+FPV-PitScope is its own Qt 6 app, not a version of kepyur: the channel analyzers, race tracking, the ELRS advice, the
+ESP32-C5 board and the web version are all its own. It stands on the work of others, with thanks: the analog and
+HDZero video decoders are those of [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), unmodified, at the
+version pinned in `third_party/kepyur`; the radio (`src/radio`) started from kepyur's and has grown on its own since;
+and the adapter is driven through [wifi-sdr](https://github.com/gilankpam/wifi-sdr) +
+[devourer](https://github.com/snokvist/devourer) + libusb.
 
 **For full video on a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog
 and HDZero on Android and Meta Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has
