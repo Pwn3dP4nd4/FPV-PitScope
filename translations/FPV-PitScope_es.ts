@@ -351,10 +351,6 @@
         <translation>Siguiendo la manga %1 de RotorHazard.</translation>
     </message>
     <message>
-        <source>RotorHazard is in practice mode: the pinned channels stay.</source>
-        <translation>RotorHazard está en modo práctica: los canales fijados se quedan.</translation>
-    </message>
-    <message>
         <source>Not pinned (switched off, outside the bands or on another pilot&apos;s channel): %1.</source>
         <translation>Sin fijar (apagado, fuera de las bandas o en el canal de otro piloto): %1.</translation>
     </message>
@@ -581,6 +577,10 @@
     <message>
         <source>No pinned channels left</source>
         <translation>No queda ningún canal fijado</translation>
+    </message>
+    <message>
+        <source>RotorHazard is in practice mode: the frequencies of its nodes are pinned.</source>
+        <translation>RotorHazard está en práctica: se fijan las frecuencias de sus nodos.</translation>
     </message>
     <message>
         <source>By hand</source>

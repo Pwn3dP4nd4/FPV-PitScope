@@ -88,6 +88,7 @@ void lineups() {
     check(roster.pilots.size() == before, "otra vez la misma manga: nadie nuevo");
 
     State odd;
+    odd.heatId = 1;
     odd.seats = {{QStringLiteral("Dani"), 5600, QStringLiteral(""), 0},   // fuera de las bandas
                  {QStringLiteral("Eva"), 5865, QStringLiteral("A"), 1},   // A1
                  {QStringLiteral("Fer"), 5864, QStringLiteral(""), 0},    // a 1 MHz de A1, que ya es de Eva
@@ -98,15 +99,32 @@ void lineups() {
     check(o.skipped == QStringList({QStringLiteral("Dani"), QStringLiteral("Fer"), QStringLiteral("Gus")}),
           "los que no se pueden fijar: fuera de canal, repetido o apagado");
     State near;  // R3 5732 y B1 5733: sin banda, el mas cercano
+    near.heatId = 1;
     near.seats = {{QStringLiteral("Ana"), 5732, QStringLiteral(""), 0}, {QStringLiteral("Bea"), 5733, QString(), 0}};
     const Lineup n = lineupOf(roster, near, channels);
     check(n.lineup.size() == 2 && n.lineup[0].channel == QLatin1String("R3") &&
               n.lineup[1].channel == QLatin1String("B1"),
           "a 1 MHz de dos canales: el mas cercano");
     State shared;  // F8 y R7 son la misma frecuencia (5880): el nombre que da RotorHazard
+    shared.heatId = 1;
     shared.seats = {{QStringLiteral("Ana"), 5880, QStringLiteral("F"), 8}};
     check(lineupOf(roster, shared, channels).lineup.value(0).channel == QLatin1String("F8"),
           "dos canales en la misma frecuencia: el de RotorHazard");
+
+    State practice;  // sin manga: las frecuencias de sus nodos, sin piloto
+    practice.seats = {{QString(), 5658, QStringLiteral("R"), 1},
+                      {QString(), 0, QString(), 0},       // nodo apagado: no se fija ni se avisa
+                      {QString(), 5600, QString(), 0},    // fuera de las bandas
+                      {QString(), 5732, QStringLiteral("R"), 3},
+                      {QString(), 5658, QStringLiteral("R"), 1}};  // dos nodos en R1
+    const int known = roster.pilots.size();
+    const Lineup p = lineupOf(roster, practice, channels);
+    check(p.lineup.size() == 2 && p.lineup[0].channel == QLatin1String("R1") &&
+              p.lineup[1].channel == QLatin1String("R3") && p.lineup[0].pilotId.isEmpty() &&
+              p.lineup[1].pilotId.isEmpty() && roster.pilots.size() == known,
+          "en practica: las frecuencias de los nodos, sin piloto");
+    check(p.skipped == QStringList({QStringLiteral("5600 MHz")}),
+          "en practica: fuera de canal, por su frecuencia: " + p.skipped.join(QStringLiteral(", ")).toStdString());
 }
 
 void races() {

@@ -56,7 +56,8 @@ QString stateUrl(const QString &base);
 // Los puestos con piloto, como los huecos de una manga (heats::Slot, en lineup), en su orden: el canal de PitScope en
 // su frecuencia (si hay dos, el nombre que da RotorHazard) y el piloto por su nombre, sin mirar mayusculas; el que no
 // esta se da de alta en el roster. skipped: los pilotos que no se pueden fijar (nodo apagado, fuera de los canales o
-// en el mismo canal que otro de la manga)
+// en el mismo canal que otro de la manga). En practica (sin manga), las frecuencias de los nodos encendidos, sin piloto
+// y sin repetir; skipped: las que no son de ningun canal ("5600 MHz")
 struct Lineup {
     QVector<heats::Slot> lineup;
     QStringList skipped;
