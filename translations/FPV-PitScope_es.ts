@@ -1663,6 +1663,10 @@ S: captura   R: grabar vídeo</translation>
         <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.</translation>
     </message>
     <message>
+        <source>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU USB WiFi adapter or an ESP32-C5 board.&lt;/p&gt;&lt;p&gt;It owes a lot to other free projects: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), for the analog and HDZero video decoders and the starting point of the radio; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; and libusb, for the adapter; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), for the board&apos;s firmware; and Qt and FFmpeg.&lt;/p&gt;&lt;p&gt;GPL-2.0 license &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo de 5,8 GHz, con un adaptador WiFi USB RTL8812BU o una placa ESP32-C5.&lt;/p&gt;&lt;p&gt;Debe mucho a otros proyectos libres: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), por los decodificadores de vídeo analógico y HDZero y el punto de partida de la radio; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb, por el adaptador; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), por el firmware de la placa; y Qt y FFmpeg.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
+    </message>
+    <message>
         <source>Exit full screen (Esc)</source>
         <translation>Salir de pantalla completa (Esc)</translation>
     </message>
@@ -1779,10 +1783,6 @@ Al terminar, cierra este programa y desenchufa y vuelve a enchufar el adaptador.
     <message>
         <source>About %1</source>
         <translation>Acerca de %1</translation>
-    </message>
-    <message>
-        <source>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;FPV channel analyzer and race assistant with an analog 5.8 GHz video receiver, using an RTL8812BU USB WiFi adapter, for Windows and Linux.&lt;/p&gt;&lt;p&gt;Independent app based on &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), whose analog video decoder it uses, with &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; and libusb.&lt;/p&gt;&lt;p&gt;GPL-2.0 license &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</source>
-        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo analógico de 5,8 GHz, con un adaptador WiFi USB RTL8812BU, para Windows y Linux.&lt;/p&gt;&lt;p&gt;App independiente basada en &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), de la que usa el decodificador de vídeo analógico, con &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Folder for the videos</source>

@@ -859,6 +859,16 @@ void c5Only() {
         if (a->text().contains(QLatin1String("About"))) about = a;
     check(about && !blocks([about] { about->trigger(); }), "Acerca de: no bloquea (sin exec)");
     QCoreApplication::processEvents();
+    // lo que lee el usuario: una app propia que da credito a quien debe (como el README), no "basada en kepyur"; y
+    // con solo la placa (como en la web) tiene que nombrarla, no solo el adaptador
+    QMessageBox *aboutBox = nullptr;
+    for (QMessageBox *b : w.findChildren<QMessageBox *>())
+        if (b->windowTitle().startsWith(QLatin1String("About"))) aboutBox = b;
+    const QString aboutText = aboutBox ? aboutBox->text() : QString();
+    check(!aboutText.contains(QLatin1String("based on")) && aboutText.contains(QLatin1String("ESP32-C5")) &&
+              aboutText.contains(QLatin1String("kepyur")) && aboutText.contains(QLatin1String("ESPsoup")),
+          "Acerca de: app propia, con la placa ESP32-C5 y los creditos (kepyur, ESPsoup)");
+    if (aboutBox) aboutBox->close();
     w.startup(true, 0, true);  // como --auto: a Video, como con el RTL
     QCoreApplication::processEvents();
     check(w.findChild<VideoWidget *>()->isVisible(), "solo C5: arrancar con --auto lleva a Video");
