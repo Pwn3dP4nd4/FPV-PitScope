@@ -7,6 +7,7 @@
 #include "heats.h"
 #include "pilot_log.h"
 
+class QBoxLayout;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -50,5 +51,7 @@ class HeatsDialog : public QDialog {
     QPushButton *removePilot_ = nullptr, *removeHeat_ = nullptr, *addToHeat_ = nullptr, *removeFromHeat_ = nullptr;
     QLabel *error_ = nullptr;
     QLineEdit *rotorHazard_ = nullptr;
+    QBoxLayout *buttonRow() const;
+    bool portrait_ = false;  // un movil en vertical: las mangas debajo de los pilotos y un boton por linea
     QStringList channels_;  // los que se pueden elegir, como heats::pinOf ("R1", "hdz:R1")
 };

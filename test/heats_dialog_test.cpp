@@ -2,6 +2,7 @@
 //   heats_dialog_test       sale con 1 si algun caso falla
 #include <QApplication>
 #include <QComboBox>
+#include <QFont>
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QLabel>
@@ -161,6 +162,24 @@ int main(int argc, char **argv) {
         if (page.width() < 600) {
             check(full && historyFull, "movil en vertical: mangas e historial, a pantalla completa", seen);
             check(hl.top() > pl.bottom(), "movil en vertical: mangas debajo de los pilotos", seen);
+            // y nada mas ancho que la pantalla, tambien con la letra de la web (16 px) y textos mas largos (espanol:
+            // "Anadir piloto a la manga" + "Quitar de la manga" no caben uno al lado del otro): un boton por linea
+            const QFont before = QApplication::font();
+            QFont big = before;
+            big.setPixelSize(16);
+            QApplication::setFont(big);
+            HeatsDialog wide{one, pilotlog::Log{}, &host};
+            const auto below = [&](const char *a, const char *b) {
+                const QWidget *x = find<QWidget>(wide, a), *y = find<QWidget>(wide, b);
+                return y->mapTo(&wide, QPoint()).y() > x->mapTo(&wide, QPoint()).y();
+            };
+            wide.show();
+            QApplication::processEvents();
+            check(wide.minimumSizeHint().width() <= page.width() && below("addPilot", "removePilot") &&
+                      below("addHeat", "removeHeat") && below("addToHeat", "removeFromHeat"),
+                  "movil en vertical: con letra grande cabe a lo ancho, un boton por linea",
+                  QString::number(wide.minimumSizeHint().width()));
+            QApplication::setFont(before);
         } else if (page.height() < 500) {
             check(full && historyFull, "movil en horizontal: mangas e historial, a pantalla completa", seen);
         } else {
