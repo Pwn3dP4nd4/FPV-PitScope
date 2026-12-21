@@ -93,20 +93,23 @@ QString baseUrl(const QString &typed) {
 QString stateUrl(const QString &base) { return base + QLatin1String("/fpvpitscope/state"); }
 
 Lineup lineupOf(heats::Roster &roster, const State &s, const std::vector<advisor::Candidate> &channels) {
+    const bool practice = s.heatId == 0;  // sin manga ni pilotos: lo que se vuela son las frecuencias de sus nodos
     Lineup l;
     for (const Seat &seat : s.seats) {
-        if (seat.pilot.isEmpty()) continue;
+        if (practice ? seat.mhz <= 0 : seat.pilot.isEmpty()) continue;
         const QString ch = channelOf(seat, channels);
         const bool taken =
             std::any_of(l.lineup.cbegin(), l.lineup.cend(), [&](const heats::Slot &o) { return o.channel == ch; });
+        if (practice && taken) continue;  // dos nodos en el mismo canal: basta con fijarlo una vez
         if (ch.isEmpty() || taken) {
-            l.skipped << seat.pilot;
+            l.skipped << (practice ? QStringLiteral("%1 MHz").arg(seat.mhz) : seat.pilot);
             continue;
         }
-        l.lineup.push_back({pilotNamed(roster, seat.pilot), ch, false});
+        l.lineup.push_back({practice ? QString() : pilotNamed(roster, seat.pilot), ch, false});
     }
     return l;
 }
+
 
 RaceCmd raceCommand(Status was, Status now) {
     if (now == Status::Racing && was != Status::Racing) return RaceCmd::Start;

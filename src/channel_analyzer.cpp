@@ -2935,8 +2935,8 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     }
     const rotorhazard::State &s = r.state;
     rhHeat_ = s.heatId ? s.heatName : QString();
-    // su manga: sus canales con sus pilotos (los que no estaban, dados de alta). En carrera no se cambian (volveria a
-    // empezar) y en practica no tiene pilotos: los fijados se quedan
+    // su manga: sus canales con sus pilotos (los que no estaban, dados de alta); en practica, las frecuencias de sus
+    // nodos, sin piloto. En carrera no se cambian (volveria a empezar)
     heats::Roster roster = roster_;
     const rotorhazard::Lineup line = rotorhazard::lineupOf(roster, s, advisor::analog_channels(kBands));
     if (roster.pilots.size() != roster_.pilots.size()) {
@@ -2953,9 +2953,9 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
         return a.name == b.name && a.hdzero == b.hdzero && a.pilot == b.pilot;
     };
     const bool changed = !std::equal(pins.cbegin(), pins.cend(), pinned_.cbegin(), pinned_.cend(), same);
-    if (s.heatId && changed && !auto_.running()) setPins(pins, kRotorHazardHeat);
+    if (changed && !auto_.running()) setPins(pins, kRotorHazardHeat);
     QString tip = s.heatId ? tr("Following heat %1 of RotorHazard.").arg(rhHeat_)
-                           : tr("RotorHazard is in practice mode: the pinned channels stay.");
+                           : tr("RotorHazard is in practice mode: the frequencies of its nodes are pinned.");
     if (!line.skipped.isEmpty())
         tip += QLatin1Char(' ') + tr("Not pinned (switched off, outside the bands or on another pilot's channel): %1.")
                                       .arg(line.skipped.join(QStringLiteral(", ")));

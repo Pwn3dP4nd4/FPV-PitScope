@@ -2266,6 +2266,14 @@ int main(int argc, char **argv) {
         check(drive::raceRows(w) == QStringList({QStringLiteral("R3 · Carlos")}), "RotorHazard: Carlos en R3",
               drive::raceRows(w).join(" / "));
         drive::setRace(w, false);
+        rh.body = rhState(QString(), QStringLiteral("ready"), QStringLiteral("=5658,=5843"));
+        check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · practice"); }),
+              "RotorHazard: en practica", heat->currentText());
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(11, {}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1"), QStringLiteral("R6")}),
+              "RotorHazard: en practica, las frecuencias de sus nodos", drive::raceRows(w).join(" / "));
+        drive::setRace(w, false);
         rh.body = R"({"format": 2})";
         check(waitFor([&] { return heat->currentText().contains(QStringLiteral("update")); }),
               "RotorHazard: otra version del formato, se dice", heat->currentText());
