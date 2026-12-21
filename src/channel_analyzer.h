@@ -21,6 +21,7 @@
 #include "card.h"
 #include "channel_advisor.h"
 #include "heats.h"
+#include "rotorhazard.h"
 #include "race_evidence.h"
 #include "race_history.h"
 #include "race_monitor.h"
@@ -318,6 +319,15 @@ private:
     QString raceLabel(int i) const;  // el del fijado i de la carrera (race_.health()[i])
     heats::Roster roster_;
     QString heatId_;  // la manga elegida ("analyzer/heat"); vacio: fijados a mano
+    // ---- RotorHazard (src/rotorhazard.h): con su direccion, una manga mas en el selector; elegida, se sigue la suya
+    // (sus canales y pilotos, fuera de carrera) y su carrera empieza y para la de aqui. Solo en el escritorio ----
+    void followRotorHazard(bool on);  // empezar o dejar de preguntarle
+    void rotorHazardReplied(const rotorhazard::Reply &r);
+    void rotorHazardLost(const QString &why);
+    void showRotorHazard(const QString &text, const QString &tip);  // su linea en el selector
+    QObject *rh_ = nullptr;  // la conexion (rotorhazard::Link); nullptr en la web
+    std::optional<rotorhazard::Status> rhStatus_;  // lo ultimo que dijo, para empezar o parar al cambiar
+    QString rhHeat_;  // el nombre de su manga; vacio en practica
     QLabel *heatLbl_ = nullptr;
     QComboBox *heat_ = nullptr;
     QToolButton *editHeats_ = nullptr;

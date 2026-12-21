@@ -12,6 +12,8 @@
 #include <QTemporaryDir>
 #include <QTextDocument>
 #include <QLabel>
+#include <QLineEdit>
+#include <QTest>
 #include <QLocale>
 #include <QPainter>
 #include <QTimer>
@@ -28,6 +30,7 @@
 #include "app_settings.h"
 #include "analyzer_style.h"  // kAnalogColour
 #include "channel_names.h"
+#include "fake_rotorhazard.h"
 #include "heats.h"
 #include "pilot_log.h"
 #include "race_history.h"
@@ -2197,6 +2200,84 @@ int main(int argc, char **argv) {
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
         appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
+    }
+    {
+        // RotorHazard (src/rotorhazard.h), uno falso (test/fake_rotorhazard.h): con su direccion sale en el selector
+        // de mangas; elegido, su manga fija los canales con sus pilotos (los nuevos, dados de alta) y la carrera
+        // empieza y para con la suya. Se apunta en el historial de cada piloto con el nombre de su manga
+        const auto waitFor = [](const std::function<bool()> &ok) {
+            for (int i = 0; i < 60 && !ok(); i++) QTest::qWait(50);
+            return ok();
+        };
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
+        FakeRotorHazard rh;
+        rh.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658,=5732,Bea=5843"));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        auto *heat = drive::find<QComboBox>(&w, "heat");
+        check(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith) < 0,
+              "RotorHazard: sin su direccion, no sale en el selector");
+        drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh.address()); });
+        check(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith) > 0,
+              "RotorHazard: con su direccion, sale en el selector");
+        drive::chooseHeat(w, heat->itemText(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith)));
+        check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · Final"); }),
+              "RotorHazard: elegido, sigue su manga", heat->currentText());
+        const heats::Roster added = heats::load(appSettings());
+        check(added.pilots.size() == 2 && added.pilots[0].name == QStringLiteral("Ana") &&
+                  added.pilots[1].name == QStringLiteral("Bea"),
+              "RotorHazard: sus pilotos, dados de alta");
+        drive::start(w);
+        rh.body = rhState(QStringLiteral("Final"), QStringLiteral("racing"), QStringLiteral("Ana=5658,=5732,Bea=5843"));
+        check(waitFor([&] { return drive::raceOn(w); }), "RotorHazard: su carrera empieza, la de aqui tambien");
+        for (int k = 0; k < 4; k++) emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(5843)}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Ana"), QStringLiteral("R6 · Bea")}),
+              "RotorHazard: sus canales fijados, cada uno con su piloto", drive::raceRows(w).join(" / "));
+        rh.body = rhState(QStringLiteral("Final"), QStringLiteral("done"), QStringLiteral("Ana=5658,=5732,Bea=5843"));
+        check(waitFor([&] { return !drive::raceOn(w); }), "RotorHazard: su carrera acaba, la de aqui tambien");
+        const pilotlog::Log log = pilotlog::load(appSettings());
+        check(log.entries.size() == 2 && log.entries[0].heat == QStringLiteral("Final"),
+              "RotorHazard: cada piloto a su historial, con su manga");
+        rh.body = rhState(QStringLiteral("Heat 2"), QStringLiteral("ready"), QStringLiteral("Carlos=5732"));
+        check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · Heat 2"); }),
+              "RotorHazard: otra manga, sus canales", heat->currentText());
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(10, {}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R3 · Carlos")}), "RotorHazard: Carlos en R3",
+              drive::raceRows(w).join(" / "));
+        drive::setRace(w, false);
+        rh.body = R"({"format": 2})";
+        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("update")); }),
+              "RotorHazard: otra version del formato, se dice", heat->currentText());
+        rh.body = "<html>Not found</html>";
+        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("no plugin")); }),
+              "RotorHazard: sin el plugin, se dice", heat->currentText());
+        rh.close();
+        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("no answer")); }),
+              "RotorHazard: apagado, se dice", heat->currentText());
+        FakeRotorHazard rh2;  // otra vez en marcha (en otro puerto: el de antes puede tardar en quedar libre)
+        rh2.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
+        appSettings().setValue(QStringLiteral("rotorhazard/address"), rh2.address());
+        {
+            FakeBackend b2;
+            ChannelAnalyzer w2(&b2);
+            auto *heat2 = drive::find<QComboBox>(&w2, "heat");
+            check(waitFor([&] { return heat2->currentText() == QStringLiteral("RotorHazard · Final"); }),
+                  "RotorHazard: al abrir otra vez, lo sigue", heat2->currentText());
+        }
+        drive::chooseHeat(w, QStringLiteral("No heat"));
+        QTest::qWait(200);
+        drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh2.address()); });
+        const int asked = rh2.requests;
+        QTest::qWait(1200);
+        check(rh2.requests == asked, "RotorHazard: con otra manga, deja de preguntarle");
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
+        appSettings().remove(QStringLiteral("rotorhazard/address"));
     }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;

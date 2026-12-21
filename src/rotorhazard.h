@@ -22,6 +22,7 @@ namespace rotorhazard {
 // La version del formato que entiende esta app: el plugin la sube si un campo cambia de sentido o desaparece
 constexpr int kFormat = 1;
 constexpr int kDefaultPort = 5000;  // el de RotorHazard (GENERAL/HTTP_PORT)
+constexpr const char *kSettingsKey = "rotorhazard/address";  // como se escribio (baseUrl al usarla); vacia: no se usa
 
 enum class Status { Ready, Staging, Racing, Done };  // los de RotorHazard (RaceStatus)
 

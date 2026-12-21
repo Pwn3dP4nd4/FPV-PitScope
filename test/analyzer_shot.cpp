@@ -5,6 +5,8 @@
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
 // --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png.
 // --pilot-history: el historial del primer piloto (con --heat y --stop, su carrera); su captura, SALIDA-pilot.png.
+// --rotorhazard DIRECCION: un RotorHazard con el plugin fpvpitscope-rotorhazard (src/rotorhazard.h), elegido como
+// manga: sus pilotos y canales, y su carrera.
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
 // con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
@@ -31,6 +33,7 @@
 #include "app_settings.h"
 #include "heats.h"
 #include "pilot_log.h"
+#include "rotorhazard.h"
 #include "stub_backend.h"
 #include "theme.h"
 #include "wifi_scanner.h"
@@ -44,6 +47,7 @@ int main(int argc, char **argv) {
          reportsMenu = false;
     bool heatsDialog = false;  // --heats-dialog (SALIDA-heats.png)
     bool pilotHistory = false;  // --pilot-history (SALIDA-pilot.png)
+    QString rotorHazard;        // --rotorhazard DIRECCION
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
@@ -70,6 +74,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--race-menu")) raceMenu = true;
         else if (a == QLatin1String("--heats-dialog")) heatsDialog = true;
         else if (a == QLatin1String("--pilot-history")) pilotHistory = true;
+        else if (a == QLatin1String("--rotorhazard") && i + 1 < argc) rotorHazard = QString::fromLocal8Bit(argv[++i]);
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
@@ -111,6 +116,8 @@ int main(int argc, char **argv) {
     }
     heats::save(appSettings(), roster);
     appSettings().remove(QLatin1String(pilotlog::kSettingsKey));  // el historial por piloto, solo el de esta captura
+    if (rotorHazard.isEmpty()) appSettings().remove(QLatin1String(rotorhazard::kSettingsKey));
+    else appSettings().setValue(QLatin1String(rotorhazard::kSettingsKey), rotorHazard);
     qRegisterMetaType<SurveyData>();
     qRegisterMetaType<RadioStatus>();
     StubBackend backend;
@@ -126,6 +133,7 @@ int main(int argc, char **argv) {
     w.setAdapterOpen(true);
     drive::setPinned(w, pins);  // tambien sin --pin: lo de una captura anterior no se queda
     if (!heat.isEmpty()) drive::chooseHeat(w, QStringLiteral("Heat 1"));
+    if (!rotorHazard.isEmpty()) drive::chooseHeat(w, QStringLiteral("RotorHazard"));
     w.show();
     const QString out = pos[0];
     const int na = pos.size() > 2 ? pos[1].toInt() : -1, nh = pos.size() > 2 ? pos[2].toInt() : -1;

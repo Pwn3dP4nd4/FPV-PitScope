@@ -17,6 +17,8 @@
 #include "wrap_label.h"
 #ifdef Q_OS_WASM
 #include "web_save.h"
+#else
+#include "rotorhazard_link.h"
 #endif
 
 #include <QApplication>
@@ -66,6 +68,8 @@
 
 namespace {
 const char kBands[] = "ABEFRL";
+// el id de RotorHazard en el selector de mangas ("analyzer/heat"): no es el de ninguna guardada (son UUID)
+const QString kRotorHazardHeat = QStringLiteral("rotorhazard");
 // MHz analizados a cada lado de los canales elegidos. 15 bastaba para su propio ancho (HDZero: 13.5), pero una senal
 // digital que empieza justo debajo del canal mas bajo (un DJI pegado a R1, medido) salia siempre cortada por el
 // borde del primer paso y no se reconocia nunca (src/kp_ext/digital_scan.cpp une un corte solo con el paso vecino):
@@ -941,6 +945,12 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
 
     pinned_ = parsePins(appSettings().value("analyzer/pinned").toStringList());
     heatId_ = appSettings().value("analyzer/heat").toString();
+#ifndef Q_OS_WASM
+    auto *rh = new rotorhazard::Link(this);
+    rh_ = rh;
+    connect(rh, &rotorhazard::Link::replied, this, &ChannelAnalyzer::rotorHazardReplied);
+    connect(rh, &rotorhazard::Link::unreachable, this, &ChannelAnalyzer::rotorHazardLost);
+#endif
     reloadHeats();
     connect(view_, &SpectrumView::pinToggled, this, &ChannelAnalyzer::togglePin);
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
@@ -2794,6 +2804,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins, const QString &heat) {
         heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
     }
     savePins();
+    followRotorHazard(heatId_ == kRotorHazardHeat);  // otra manga, o fijados a mano: deja de seguirle
     moves_.clear();
     auto_.pinsChanged();  // otros fijados: lo de cada uno vuelve a empezar
     noBetter_.clear();
@@ -2834,18 +2845,26 @@ bool ChannelAnalyzer::pinnedMine(const Pilot &p) const { return onPinned(pinnedC
 
 void ChannelAnalyzer::reloadHeats() {
     roster_ = heats::load(appSettings());
-    if (!heats::heat(roster_, heatId_)) heatId_.clear();  // borrada
-    const QSignalBlocker block(heat_);
-    heat_->clear();
-    heat_->addItem(tr("No heat"), QString());
-    for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
-    heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
+    const bool rh = rh_ && !rotorhazard::baseUrl(appSettings().value(rotorhazard::kSettingsKey).toString()).isEmpty();
+    if (heatId_ == kRotorHazardHeat ? !rh : !heats::heat(roster_, heatId_)) heatId_.clear();  // borrada
+    {
+        const QSignalBlocker block(heat_);
+        heat_->clear();
+        heat_->addItem(tr("No heat"), QString());
+        for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
+        if (rh) heat_->addItem(QStringLiteral("RotorHazard"), kRotorHazardHeat);
+        heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
+    }
+    followRotorHazard(heatId_ == kRotorHazardHeat);
 }
 
 void ChannelAnalyzer::editHeats() {
     HeatsDialog d(roster_, pilotlog::load(appSettings()), this);
+    d.setRotorHazard(appSettings().value(rotorhazard::kSettingsKey).toString());
     if (d.exec() != QDialog::Accepted) return;
     heats::save(appSettings(), d.roster());
+    if (d.rotorHazard().isEmpty()) appSettings().remove(rotorhazard::kSettingsKey);
+    else appSettings().setValue(rotorhazard::kSettingsKey, d.rotorHazard());
     reloadHeats();
     // la manga elegida, como haya quedado; en carrera no se cambian los fijados (volveria a empezar): solo los nombres
     if (!auto_.running() && !heatId_.isEmpty()) chooseHeat(heatId_);
@@ -2853,6 +2872,10 @@ void ChannelAnalyzer::editHeats() {
 }
 
 void ChannelAnalyzer::chooseHeat(const QString &id) {
+    if (id == kRotorHazardHeat) {  // sus canales llegan con su respuesta: hasta entonces, los mismos
+        setPins(pinned_, id);
+        return;
+    }
     QVector<Pin> pins;
     if (const heats::Heat *h = heats::heat(roster_, id)) {
         for (const heats::Slot &s : h->lineup)
@@ -2865,6 +2888,84 @@ void ChannelAnalyzer::chooseHeat(const QString &id) {
         for (Pin &p : pins) p.pilot.clear();
     }
     setPins(pins, heats::heat(roster_, id) ? id : QString());
+}
+
+void ChannelAnalyzer::followRotorHazard(bool on) {
+#ifndef Q_OS_WASM
+    auto *rh = static_cast<rotorhazard::Link *>(rh_);
+    if (!rh) return;
+    const QString typed = appSettings().value(rotorhazard::kSettingsKey).toString();
+    const QString base = on ? rotorhazard::baseUrl(typed) : QString();
+    if (base == rh->base()) return;
+    rh->setBase(base);
+    rhStatus_.reset();  // otra direccion, o ya no se le sigue: lo que dijo ya no cuenta
+    if (!base.isEmpty()) showRotorHazard(QStringLiteral("RotorHazard"), tr("Connecting to %1...").arg(base));
+#else
+    (void)on;
+#endif
+}
+
+void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip) {
+    const int i = heat_->findData(kRotorHazardHeat);
+    if (i < 0) return;
+    heat_->setItemText(i, text);
+    heat_->setItemData(i, tip, Qt::ToolTipRole);
+}
+
+void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
+    if (heatId_ != kRotorHazardHeat) return;
+    if (r.problem == rotorhazard::Problem::OtherFormat) {
+        showRotorHazard(tr("RotorHazard (update the plugin or the app)"),
+                        tr("Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.")
+                            .arg(r.format)
+                            .arg(rotorhazard::kFormat));
+        return;
+    }
+    if (r.problem == rotorhazard::Problem::NotState) {
+        showRotorHazard(tr("RotorHazard (no plugin)"),
+                        tr("The timer answers, but without the FPV-PitScope plugin: install it from Settings > Plugins "
+                           "> Community Plugins in RotorHazard."));
+        return;
+    }
+    const rotorhazard::State &s = r.state;
+    rhHeat_ = s.heatId ? s.heatName : QString();
+    // su manga: sus canales con sus pilotos (los que no estaban, dados de alta). En carrera no se cambian (volveria a
+    // empezar) y en practica no tiene pilotos: los fijados se quedan
+    heats::Roster roster = roster_;
+    const rotorhazard::Lineup line = rotorhazard::lineupOf(roster, s, advisor::analog_channels(kBands));
+    if (roster.pilots.size() != roster_.pilots.size()) {
+        roster_ = roster;
+        heats::save(appSettings(), roster_);
+    }
+    QVector<Pin> pins;
+    for (const heats::Slot &sl : line.lineup)
+        for (Pin p : parsePins({heats::pinOf(sl)})) {
+            p.pilot = sl.pilotId;
+            pins.push_back(p);
+        }
+    const auto same = [](const Pin &a, const Pin &b) {
+        return a.name == b.name && a.hdzero == b.hdzero && a.pilot == b.pilot;
+    };
+    const bool changed = !std::equal(pins.cbegin(), pins.cend(), pinned_.cbegin(), pinned_.cend(), same);
+    if (s.heatId && changed && !auto_.running()) setPins(pins, kRotorHazardHeat);
+    QString tip = s.heatId ? tr("Following heat %1 of RotorHazard.").arg(rhHeat_)
+                           : tr("RotorHazard is in practice mode: the pinned channels stay.");
+    if (!line.skipped.isEmpty())
+        tip += QLatin1Char(' ') + tr("Not pinned (switched off, outside the bands or on another pilot's channel): %1.")
+                                      .arg(line.skipped.join(QStringLiteral(", ")));
+    showRotorHazard(tr("RotorHazard · %1").arg(s.heatId ? rhHeat_ : tr("practice")), tip);
+    // su carrera, la de aqui
+    const rotorhazard::RaceCmd cmd = rotorhazard::raceCommand(rhStatus_.value_or(rotorhazard::Status::Ready), s.status);
+    rhStatus_ = s.status;
+    if (cmd == rotorhazard::RaceCmd::Start && !auto_.running()) setRace(true, tr("Started by RotorHazard"));
+    else if (cmd == rotorhazard::RaceCmd::Stop && auto_.running()) setRace(false, tr("Stopped by RotorHazard"));
+}
+
+void ChannelAnalyzer::rotorHazardLost(const QString &why) {
+    if (heatId_ != kRotorHazardHeat) return;
+    // la carrera sigue: se para con la siguiente respuesta (o a mano)
+    showRotorHazard(tr("RotorHazard (no answer)"),
+                    tr("No answer from the timer (%1): is it on and on this network?").arg(why));
 }
 
 QString ChannelAnalyzer::pinText(const Pin &p) const {
@@ -3047,7 +3148,7 @@ void ChannelAnalyzer::beginRaceRec() {
     }
     history_->beginRace(race_.health(), channels, who);
     const heats::Heat *h = heats::heat(roster_, heatId_);
-    raceHeat_ = h ? h->name : QString();
+    raceHeat_ = heatId_ == kRotorHazardHeat ? rhHeat_ : h ? h->name : QString();
     evidence_.start(race_.health().size());
     pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
 }

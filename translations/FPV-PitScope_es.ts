@@ -327,6 +327,62 @@
         <translation>Señal muy fuerte cerca de %1 MHz: el adaptador ha bajado ahí su ganancia (¿un VTX justo al lado?). Las señales flojas de esa zona pueden no verse.</translation>
     </message>
     <message>
+        <source>Connecting to %1...</source>
+        <translation>Conectando con %1...</translation>
+    </message>
+    <message>
+        <source>RotorHazard (update the plugin or the app)</source>
+        <translation>RotorHazard (actualiza el plugin o la app)</translation>
+    </message>
+    <message>
+        <source>Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.</source>
+        <translation>Su plugin de FPV-PitScope habla la versión %1 y esta app la %2: actualiza el más antiguo.</translation>
+    </message>
+    <message>
+        <source>RotorHazard (no plugin)</source>
+        <translation>RotorHazard (sin el plugin)</translation>
+    </message>
+    <message>
+        <source>The timer answers, but without the FPV-PitScope plugin: install it from Settings &gt; Plugins &gt; Community Plugins in RotorHazard.</source>
+        <translation>El cronometrador contesta, pero sin el plugin de FPV-PitScope: instálalo en RotorHazard desde Settings &gt; Plugins &gt; Community Plugins.</translation>
+    </message>
+    <message>
+        <source>Following heat %1 of RotorHazard.</source>
+        <translation>Siguiendo la manga %1 de RotorHazard.</translation>
+    </message>
+    <message>
+        <source>RotorHazard is in practice mode: the pinned channels stay.</source>
+        <translation>RotorHazard está en modo práctica: los canales fijados se quedan.</translation>
+    </message>
+    <message>
+        <source>Not pinned (switched off, outside the bands or on another pilot&apos;s channel): %1.</source>
+        <translation>Sin fijar (apagado, fuera de las bandas o en el canal de otro piloto): %1.</translation>
+    </message>
+    <message>
+        <source>RotorHazard · %1</source>
+        <translation>RotorHazard · %1</translation>
+    </message>
+    <message>
+        <source>practice</source>
+        <translation>práctica</translation>
+    </message>
+    <message>
+        <source>Started by RotorHazard</source>
+        <translation>Empezada por RotorHazard</translation>
+    </message>
+    <message>
+        <source>Stopped by RotorHazard</source>
+        <translation>Parada por RotorHazard</translation>
+    </message>
+    <message>
+        <source>RotorHazard (no answer)</source>
+        <translation>RotorHazard (no contesta)</translation>
+    </message>
+    <message>
+        <source>No answer from the timer (%1): is it on and on this network?</source>
+        <translation>El cronometrador no contesta (%1): ¿está encendido y en esta red?</translation>
+    </message>
+    <message>
         <source>Race in progress</source>
         <translation>Carrera en curso</translation>
     </message>
@@ -1447,6 +1503,22 @@
     <message>
         <source>%1 is already %2&apos;s channel in this heat: two video transmitters on the same frequency interfere.</source>
         <translation>%1 ya es el canal de %2 en esta manga: dos transmisores de vídeo en la misma frecuencia se pisan.</translation>
+    </message>
+    <message>
+        <source>RotorHazard:</source>
+        <translation>RotorHazard:</translation>
+    </message>
+    <message>
+        <source>Timer address, for example 192.168.1.50</source>
+        <translation>Dirección del cronometrador, por ejemplo 192.168.1.50</translation>
+    </message>
+    <message>
+        <source>The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose RotorHazard as the heat: its pilots and channels are pinned and the race starts and stops with its race.</source>
+        <translation>La dirección de un cronometrador RotorHazard con el plugin de FPV-PitScope. Después elige RotorHazard como manga: se fijan sus pilotos y canales, y la carrera empieza y para con la suya.</translation>
+    </message>
+    <message>
+        <source>%1 is not an address: write the timer&apos;s, for example 192.168.1.50.</source>
+        <translation>%1 no es una dirección: escribe la del cronometrador, por ejemplo 192.168.1.50.</translation>
     </message>
 </context>
 <context>
