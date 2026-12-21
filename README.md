@@ -374,7 +374,7 @@ more. The panel on the left controls the highlighted picture; click another one 
 watching their channel). Any ESP32-C5 board
 with a **native USB** port and 2 MB of flash or more (the firmware is tested on ESP32-C5-DevKitC-1 type boards and on
 the Seeed Studio XIAO ESP32-C5). It needs the
-[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (GPL-3.0), this app's fork of the
+[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (GPL-3.0), this app's fork of the
 [ESPsoup firmware](https://github.com/pit711/espsoup-firmware); ESPsoup works too, with the `SWEEP` command that the
 app uses. The stock ESP-SDR firmware (the ESPARGOS browser installer) does not have it, and the app then says that the
 board "does not have a compatible firmware".
@@ -386,7 +386,7 @@ the USB cannot carry all the lines), at about 25-30 pictures per second. With ES
 in the rest, with 40 pixels per line so that the colour fits through the USB too. The gear on the picture (as on
 YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read, but only half of the lines fit, so
 each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels), and **Colour** (the default) or **Black and white**. With the
-[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware) (this app's fork of ESPsoup) the lines
+[pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (this app's fork of ESPsoup) the lines
 arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels per line with almost every line,
 Sharp 128 with about four fifths of them. Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
@@ -415,7 +415,7 @@ computer (once is enough).
 
 Or with esptool:
 
-1. Download the files of the [latest release](https://github.com/Pwn3dP4nd4/pitscope-c5-firmware/releases/latest)
+1. Download the files of the [latest release](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
 2. Connect the board by its native USB port (not the UART bridge), install esptool (`pip install esptool`) and, in
    that folder, back up what the board has and write the firmware (`PORT`: `/dev/ttyACM0` on Linux, `COM5` or the
