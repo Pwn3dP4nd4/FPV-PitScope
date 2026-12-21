@@ -154,6 +154,12 @@ void link() {
     t.start();
     while (got.size() < 3 && t.elapsed() < 3000) got.wait(100);
     check(got.size() >= 3 && t.elapsed() >= 2 * kPollMs - 100, "pregunta otra vez cada medio segundo");
+    rh.status = "404 NOT FOUND";
+    rh.body = "<html>Not Found</html>";
+    t.restart();
+    const auto noPlugin = [&] { return got.last().at(0).value<Reply>().problem == Problem::NotState; };
+    while (!noPlugin() && t.elapsed() < 3000) got.wait(100);
+    check(noPlugin() && lost.isEmpty(), "sin el plugin (404): contesta, pero no es su pagina");
     rh.close();
     check(lost.wait(kTimeoutMs + 2000), "RotorHazard apagado: no contesta");
     l.setBase(QString());
