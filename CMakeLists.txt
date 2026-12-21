@@ -191,7 +191,7 @@ set(KP_GUI_SRC
   src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
-  src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h
+  src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h src/pilot_log.cpp src/pilot_log.h
   src/race_report.cpp src/race_report.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
@@ -353,6 +353,7 @@ add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
                src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
+               src/pilot_log.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
 target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets kepyur_dsp)
@@ -387,6 +388,7 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
                src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
+               src/pilot_log.cpp
                src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src)
 target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets kepyur_dsp)
