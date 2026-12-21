@@ -48,8 +48,13 @@ Spanish). Measured on an AMD PC: on a chipset port shared with mouse, keyboard a
 Windows 10/11 x64: download the `.zip` of the latest version from
 [Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest), unzip it and double-click
 `FPV-PitScope.exe`. The first time, install the adapter's WinUSB driver from the app: *File → Install adapter driver* (see
-[Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6,
-libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
+[Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6, Qt 6
+SerialPort, libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
+
+From then on the app tells you when a new version is out: a notice at the top of the window offers **Update** (it
+downloads the new version, checks it and restarts the app) and **What's new**. It waits while a race is on, and
+**Options → Check for new versions** turns it off. Only one copy of the app opens at a time: opening it again brings
+the window that is already open to the front.
 
 ## Feedback
 
@@ -272,8 +277,9 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   the program is closed abruptly (crash, killed, power cut) only the last moment is lost, not the whole file. If
   writing fails or the disk is about to fill up, it stops at once and says why. Both folders can be changed in **File → Snapshots
   folder / Videos folder → Change...** and are remembered.
-- **F** or double-click on the video: full screen · **O**: OSD · **S**: snapshot · **R**: record video ·
-  **Page Down / Page Up**: watch the next / previous pilot of the list · **Esc**: leave full screen.
+- **F**, double-click on the video or the button at its bottom right corner: full screen · **O**: OSD · **S**: snapshot
+  · **R**: record video · **Page Down / Page Up**: watch the next / previous pilot of the list · **Esc**: leave full
+  screen.
 - In every section: **Ctrl+1 / Ctrl+2 / Ctrl+3** open 5.8 GHz channels, ELRS and Video; **F5** starts or stops
   the analysis of the analyzer on screen.
 - **View** menu: picture shape 4:3 (analog standard), 16:9 (cameras in widescreen mode) or stretched to the
@@ -305,31 +311,38 @@ that graph; a click on it, or the button again, closes it:
    unticks the band.
 2. **Start analysis**: the adapter sweeps those bands continuously (no video meanwhile). Anything on the air is
    treated as taken, except pilots on a pinned channel (step 4): switch your other VTXs off or tick them in the
-   **On the air** list (for that analysis only): their signal and sidebands do not count as interference. An analog
+   **On the air** list (for that analysis only): their signal and sidebands do not count as interference. Your pilots
+   and pinned channels stay in that list even when they are not seen (a green dot when on the air, a grey circle when
+   not), and **+** adds one of your pilots before it is seen. With your channel pinned, losing your picture for a
+   while or a weak reading does not make your channel look busy or invent WiFi networks next to it. An analog
    pilot more than 3 MHz from its channel gets a thermometer there and on the graph, where the gap from its channel
    is shaded: it may be on a nearby channel, or its VTX may be drifting because it is overheating.
 3. The graph shows the average level over the noise floor, the strongest recent burst and the areas with bursty
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
-   the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or
-   leaves shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep as a row (newest
-   on top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
+   the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or leaves
+   shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep as a row (newest on
+   top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
    warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
-   or start the analysis. **Export...** saves what has been measured: the data as CSV (one row per frequency, in dB
-   over the noise floor) or the graph as a PNG picture. The answer warns when the receiver is overloaded: the noise
-   floor of the whole band rising since the start (a radio transmitting at high power next to the adapter, even
-   outside 5.8 GHz) or a signal so strong near the adapter that it had to lower its gain there.
+   or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
+   from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV
+   (one row per frequency, in dB over the noise floor) or the graph as a PNG picture. The answer warns when the
+   receiver is overloaded: the noise floor of the whole band rising since the start (a radio transmitting at high
+   power next to the adapter, even outside 5.8 GHz) or a signal so strong near the adapter that it had to lower its
+   gain there.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
    kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when
    the race stops, it says which channel to give each pilot for the next race (*R3 → F3*) when another free channel
    would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
    pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
-   pilot's weak video and its dropouts. After the race, the *Report...* button makes a web page with an SNR chart per
-   pilot, its weak-video episodes and dropouts, a thermometer on the pilots that flew off their channel (an
-   overheating VTX drifts), the channel changes for the next race, and a day summary by channel; the report and the
-   data (CSV and pictures) can also be saved by themselves after each race
+   pilot's weak video and its dropouts, and which foreign signal is on a channel (analog, HDZero, DJI or WiFi, and at
+   what frequency). After the race, the *Report...* button makes a web page with an SNR chart per pilot, its
+   weak-video episodes with their pictures and its dropouts, a thermometer on the pilots that flew off their channel
+   (an overheating VTX drifts), the channel changes for the next race, and a day summary by channel. The report is
+   saved by itself when each race stops (the gear next to *Report...* also saves the data, CSV and pictures), and the
+   folder button next to it opens the reports saved before
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
@@ -391,7 +404,12 @@ The **web version**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-Pi
 the browser: Chrome or Edge on a computer (Web Serial), or Chrome on Android with the board on a USB-C OTG adapter
 (WebUSB). On a small screen, such as a phone, the sections go in a bar at the bottom, the analyzer's settings are folded
 above the chart, and the video's controls go above the picture. It can be installed as an app (the browser's *Install*
-button) and, once loaded, works without a network. The board needs the same firmware there too.
+button) and, once loaded, works without a network. It also warns when there is a new version, keeps the screen on
+while a board is open, keeps the race history after reloading the page and reconnects by itself when the board is
+plugged back in. On a phone held sideways the analyzer keeps the spectrum in view and Video puts the picture next to
+its controls; the button at the bottom right of the picture puts it in full screen (on Android, also turned
+sideways). On Android the race report and the exported files are shared instead of downloaded. The board needs the
+same firmware there too.
 
 To install it, once, the easy way: in Chrome or Edge on a computer, open the installer of the web version,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (in the app, **Help >

@@ -49,7 +49,12 @@ Windows 10/11 x64: descarga el `.zip` de la última versión en
 [Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest), descomprímelo y abre
 `FPV-PitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app: *Archivo → Instalar driver del
 adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario x64 en el mismo sitio (necesita Qt 6,
-libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
+Qt 6 SerialPort, libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
+
+Desde entonces la app avisa cuando sale una versión nueva: un aviso arriba de la ventana ofrece **Actualizar** (descarga
+la versión nueva, la comprueba y reinicia la app) y **Novedades**. Espera mientras hay una carrera en marcha, y
+**Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la app a la vez: si la abres otra vez,
+trae al frente la ventana que ya está abierta.
 
 ## Opiniones y fallos
 
@@ -277,11 +282,16 @@ español, inglés en otro caso).
   instante, no todo el archivo. Si falla la escritura o el disco está a punto de llenarse, para en el acto y
   avisa. Las dos carpetas se cambian en
   **Archivo → Carpeta de capturas / Carpeta de vídeos → Cambiar...** y se recuerdan.
-- **F** o doble clic en el vídeo: pantalla completa · **O**: OSD · **S**: captura · **R**: grabar vídeo ·
+- **F**, doble clic en el vídeo o el botón de su esquina inferior derecha: pantalla completa · **O**: OSD ·
+  **S**: captura · **R**: grabar vídeo · **Av Pág / Re Pág**: ver el piloto siguiente / anterior de la lista ·
   **Esc**: salir de pantalla completa.
+- En todas las secciones: **Ctrl+1 / Ctrl+2 / Ctrl+3** abren Canales 5,8 GHz, ELRS y Vídeo; **F5** empieza o para
+  el análisis del analizador que está en pantalla.
 - Menú **Ver**: forma de la imagen 4:3 (analógico estándar), 16:9 (cámaras en modo panorámico) o estirada a la
   ventana, y *Recortar los bordes* (activo por defecto: oculta un 3 % por lado, los bordes sucios de la imagen
-  analógica, como hace un televisor). Ambos se recuerdan.
+  analógica, como hace un televisor). Ambos se recuerdan. *Colores para daltónicos* (desactivado por defecto, se
+  recuerda): limpio, algo de interferencia y ocupado en azul, amarillo y rojo en lugar de verde, amarillo y rojo, y las
+  marcas de canal de los dos analizadores también cambian de forma (llena, a medias, tachada).
 - Menú **Opciones**: *Conectar el adaptador al abrir* (activado por defecto) y qué hacer al entrar en Vídeo por primera vez
   (*Volver al último canal visto* o *Escanear las bandas*). *Modo desarrollador*. Menú **Archivo**: captura, grabar vídeo, carpetas de
   capturas, vídeos y log (grabaciones IQ en modo desarrollador), acceso directo en el escritorio (Windows).
@@ -297,7 +307,10 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
 
 ## Analizador de 5,8 GHz (vídeo)
 
-**Canales 5,8 GHz**, en la barra lateral (en versiones anteriores, *Herramientas → Analizador de 5,8 GHz (vídeo)*; hasta la v0.12, *Analizador de canales*), recomienda qué canales usar cuando varios pilotos vuelan a la vez:
+**Canales 5,8 GHz**, en la barra lateral (en versiones anteriores, *Herramientas → Analizador de 5,8 GHz (vídeo)*;
+hasta la v0.12, *Analizador de canales*), recomienda qué canales usar cuando varios pilotos vuelan a la vez. Cada
+gráfica (espectro y cascada) tiene un botón **Leyenda** en la línea de encima, que muestra sobre ella qué significa
+cada color y marca; se cierra con un clic encima o con el mismo botón:
 
 1. Elige las **bandas** a analizar (A, B, E, F, R, L) y cuántos pilotos **analógicos** y **HDZero** van a volar
    (y si los HDZero van en modo estrecho, unos 17 MHz). El ▾ junto a cada banda deja fuera canales sueltos
@@ -306,33 +319,39 @@ Opciones de línea de comandos (opcionales, para pruebas): `--demo` sin hardware
 2. **Empezar el análisis**: el adaptador barre esas bandas sin parar (no se ve vídeo mientras tanto). Todo lo que
    esté en el aire se toma como ocupado, salvo los pilotos en un canal fijado (paso 4): apaga tus otros VTX o
    márcalos en la lista **En el aire** (solo para ese análisis): su señal y sus bandas laterales no cuentan como
-   interferencia. Un piloto analógico a más de 3 MHz de su canal lleva ahí y en la gráfica un termómetro, y en la
+   interferencia. Tus pilotos y los canales fijados siguen en esa lista aunque no se vean (un punto verde si están en
+   el aire, un círculo gris si no), y **+** añade uno de tus pilotos antes de verlo. Con tu canal fijado, perder la
+   imagen un rato o una lectura floja no hacen que tu canal parezca ocupado ni se inventan redes WiFi a su lado. Un
+   piloto analógico a más de 3 MHz de su canal lleva ahí y en la gráfica un termómetro, y en la
    gráfica se sombrea lo que se aparta de su canal: puede estar en un canal cercano, o su VTX desviándose porque se ha
    calentado demasiado.
 3. La gráfica muestra el nivel medio sobre el ruido, la ráfaga más fuerte reciente y las zonas con interferencia a
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
-   limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con
-   su interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que
-   aparece o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido en
-   una fila (el más reciente arriba, unos 3 minutos), así que hasta las ráfagas cortas de WiFi se ven: cuándo se
-   encendió un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la
-   gráfica, guarda el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar
-   las señales que van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Exportar...** guarda lo
+   limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con su
+   interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que aparece
+   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido en una
+   fila (el más reciente arriba, unos 3 minutos), así que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
+   un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la gráfica, guarda
+   el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
+   van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,
+   borra las gráficas y la media y vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo
    medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG. La
    respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
-   a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el
-   adaptador ha tenido que bajar ahí su ganancia.
+   a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
+   ha tenido que bajar ahí su ganancia.
 4. **Fija** los canales que ya has dado a los pilotos (casilla en la tabla, o clic derecho sobre una marca de
    canal): se conservan entre análisis y la recomendación solo elige los demás. En carrera, el **Seguimiento de
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y dice cuáles tienen
    un problema; al parar la carrera, dice a qué canal cambiar a cada piloto para la próxima (*R3 → F3*) cuando otro
    canal libre sería claramente mejor, y *Aplicar* lo fija (en plena carrera no se mueve a nadie). Puede empezar
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos, con una
-   imagen del vídeo degradado de cada piloto y sus cortes. Al acabar, el botón *Informe...* crea una página web con
-   una gráfica de SNR por piloto, sus vídeos degradados y cortes, un termómetro en los pilotos que volaron fuera de
-   su canal (un VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día
-   por canal; el informe y los datos (CSV e imágenes) también se pueden guardar solos al acabar cada
-   carrera ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
+   imagen del vídeo degradado de cada piloto y sus cortes, y qué señal ajena pisa un canal (analógica, HDZero, DJI o
+   WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica de SNR por piloto,
+   sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un
+   VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día por canal. El
+   informe se guarda solo al parar cada carrera (el engranaje junto a *Informe...* guarda también los datos, CSV e
+   imágenes), y el botón de la carpeta, a su lado, abre los informes guardados antes
+   ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su
@@ -391,7 +410,12 @@ La **versión web**, [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-Pi
 navegador: Chrome o Edge en un ordenador (Web Serial), o Chrome en Android con la placa en un adaptador USB-C OTG
 (WebUSB). En una pantalla pequeña, como la de un móvil, las secciones van en una barra abajo, los ajustes del analizador
 se pliegan encima de la gráfica y los controles del vídeo van encima de la imagen. Se puede instalar como una app (el
-botón *Instalar* del navegador) y, una vez cargada, funciona sin red. Ahí la placa también necesita el mismo firmware.
+botón *Instalar* del navegador) y, una vez cargada, funciona sin red. También avisa cuando hay una versión nueva,
+mantiene la pantalla encendida mientras hay una placa abierta, conserva el historial de carreras al recargar la página
+y se vuelve a conectar sola al enchufar otra vez la placa. Con el móvil en horizontal, el analizador deja el espectro a
+la vista y Vídeo pone la imagen al lado de sus controles; el botón de abajo a la derecha de la imagen la pone en
+pantalla completa (en Android, también en horizontal). En Android, el informe de carrera y los archivos exportados se
+comparten en lugar de descargarse. Ahí la placa también necesita el mismo firmware.
 
 Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre el instalador de la versión web,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (en la app, **Ayuda >
