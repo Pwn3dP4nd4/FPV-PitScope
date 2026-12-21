@@ -4,7 +4,6 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -18,6 +17,9 @@
 #include "screen_shape.h"
 #include "pilot_history.h"
 #include "rotorhazard.h"
+#ifndef Q_OS_WASM
+#include "rotorhazard_link.h"
+#endif
 
 namespace {
 // "R3", "R3 HDZero": como en el resto de la app
@@ -50,7 +52,7 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidg
     h->addWidget(buildPilots(), 1);
     h->addWidget(buildHeats(), 2);
     v->addLayout(h, 1);
-    v->addLayout(buildRotorHazard());
+    v->addWidget(buildRotorHazard());
     error_ = new QLabel;
     error_->setObjectName(QStringLiteral("heatsError"));
     error_->setStyleSheet(QStringLiteral("color:#d9534f;"));
@@ -307,36 +309,104 @@ QBoxLayout *HeatsDialog::buttonRow() const {
 
 void HeatsDialog::say(const QString &error) { error_->setText(error); }
 
-// RotorHazard como fuente de mangas: su direccion. En la web no se puede (va por https y el navegador no deja pedir a
-// un http:// de la red local): no sale
-QHBoxLayout *HeatsDialog::buildRotorHazard() {
-    auto *row = new QHBoxLayout;
-    auto *lbl = new QLabel(tr("RotorHazard:"));
+// RotorHazard como fuente de mangas: su direccion y como va la conexion. En la web no se puede (va por https y el
+// navegador no deja pedir a un http:// de la red local): no sale
+QWidget *HeatsDialog::buildRotorHazard() {
+    auto *g = new QGroupBox(QStringLiteral("RotorHazard"));
+    auto *v = new QVBoxLayout(g);
     rotorHazard_ = new QLineEdit;
     rotorHazard_->setObjectName(QStringLiteral("rotorHazard"));
     rotorHazard_->setPlaceholderText(tr("Timer address, for example 192.168.1.50"));
-    const QString tip = tr("The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose RotorHazard "
-                           "as the heat: its pilots and channels are pinned and the race starts and stops with its "
-                           "race.");
-    lbl->setToolTip(tip);
-    rotorHazard_->setToolTip(tip);
-    row->addWidget(lbl);
+    rotorHazard_->setToolTip(tr("The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose "
+                                "RotorHazard as the heat: its pilots and channels are pinned and the race starts and "
+                                "stops with its race."));
+    rotorHazardTest_ = button("rotorHazardTest", g);
+    rotorHazardTest_->setText(tr("Test connection"));
+    auto *row = buttonRow();
     row->addWidget(rotorHazard_, 1);
-#ifdef Q_OS_WASM
-    lbl->hide();
-    rotorHazard_->hide();
+    row->addWidget(rotorHazardTest_);
+    v->addLayout(row);
+    rotorHazardDot_ = new QLabel;
+    rotorHazardDot_->setObjectName(QStringLiteral("rotorHazardDot"));
+    rotorHazardDot_->setFixedSize(12, 12);
+    rotorHazardStatus_ = new QLabel;
+    rotorHazardStatus_->setObjectName(QStringLiteral("rotorHazardStatus"));
+    rotorHazardStatus_->setTextFormat(Qt::PlainText);  // lleva el nombre de la manga, que viene de la red
+    rotorHazardStatus_->setWordWrap(true);
+    auto *state = new QHBoxLayout;
+    state->addWidget(rotorHazardDot_);
+    state->addWidget(rotorHazardStatus_, 1);
+    v->addLayout(state);
+#ifndef Q_OS_WASM
+    link_ = new rotorhazard::Link(this);
+    connect(link_, &rotorhazard::Link::replied, this, &HeatsDialog::rotorHazardReplied);
+    connect(link_, &rotorhazard::Link::unreachable, this,
+            [this](const QString &why) { showCheck(Check::Failed, rotorhazard::noAnswerText(why)); });
+#else
+    g->hide();
 #endif
-    return row;
+    connect(rotorHazardTest_, &QPushButton::clicked, this, &HeatsDialog::testRotorHazard);
+    // otra direccion: lo que se probo era de la de antes
+    const auto untested = [this] {
+        showCheck(Check::Untested, rotorHazard().isEmpty() ? tr("Not used: write the timer's address to follow its heats.")
+                                                           : tr("Not tested yet."));
+    };
+    connect(rotorHazard_, &QLineEdit::textChanged, this, untested);
+    untested();
+    return g;
 }
 
 void HeatsDialog::setRotorHazard(const QString &address) { rotorHazard_->setText(address); }
 
 QString HeatsDialog::rotorHazard() const { return rotorHazard_->text().trimmed(); }
 
-void HeatsDialog::tryAccept() {
+QString HeatsDialog::addressError() const {
     const QString a = rotorHazard();
-    if (!a.isEmpty() && rotorhazard::baseUrl(a).isEmpty()) {
-        say(tr("%1 is not an address: write the timer's, for example 192.168.1.50.").arg(a));
+    if (a.isEmpty() || !rotorhazard::baseUrl(a).isEmpty()) return {};
+    return tr("%1 is not an address: write the timer's, for example 192.168.1.50.").arg(a);
+}
+
+void HeatsDialog::testRotorHazard() {
+#ifndef Q_OS_WASM
+    if (const QString e = addressError(); !e.isEmpty()) {
+        showCheck(Check::Failed, e);
+        return;
+    }
+    const QString base = rotorhazard::baseUrl(rotorHazard());
+    showCheck(Check::Testing, tr("Connecting to %1...").arg(base));
+    link_->setBase(base);
+#endif
+}
+
+void HeatsDialog::rotorHazardReplied(const rotorhazard::Reply &r) {
+    if (r.problem != rotorhazard::Problem::None) {
+        showCheck(Check::Failed, rotorhazard::problemText(r));
+        return;
+    }
+    const QString now = r.state.heatId ? tr("Connected. Current heat: %1.").arg(r.state.heatName)
+                                       : tr("Connected. RotorHazard is in practice mode.");
+    showCheck(Check::Connected, now + QLatin1Char(' ') + tr("To follow it, choose RotorHazard as the heat."));
+}
+
+void HeatsDialog::showCheck(Check c, const QString &text) {
+#ifndef Q_OS_WASM
+    if (c != Check::Testing) link_->setBase(QString());  // con una respuesta basta (o ya no interesa)
+#endif
+    const char *colour = "#8c959f";
+    switch (c) {
+    case Check::Untested: break;
+    case Check::Testing: colour = "#d4a72c"; break;
+    case Check::Connected: colour = "#2da44e"; break;
+    case Check::Failed: colour = "#d9534f"; break;
+    }
+    rotorHazardDot_->setStyleSheet(QStringLiteral("background:%1; border-radius:6px;").arg(QLatin1String(colour)));
+    rotorHazardStatus_->setText(text);
+    rotorHazardTest_->setEnabled(c != Check::Testing && !rotorHazard().isEmpty());
+}
+
+void HeatsDialog::tryAccept() {
+    if (const QString e = addressError(); !e.isEmpty()) {
+        say(e);
         return;
     }
     accept();

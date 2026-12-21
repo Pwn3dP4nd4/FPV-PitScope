@@ -1505,8 +1505,20 @@
         <translation>%1 ya es el canal de %2 en esta manga: dos transmisores de vídeo en la misma frecuencia se pisan.</translation>
     </message>
     <message>
-        <source>RotorHazard:</source>
-        <translation>RotorHazard:</translation>
+        <source>Connecting to %1...</source>
+        <translation>Conectando con %1...</translation>
+    </message>
+    <message>
+        <source>Connected. Current heat: %1.</source>
+        <translation>Conectado. Manga actual: %1.</translation>
+    </message>
+    <message>
+        <source>Connected. RotorHazard is in practice mode.</source>
+        <translation>Conectado. RotorHazard está en práctica.</translation>
+    </message>
+    <message>
+        <source>To follow it, choose RotorHazard as the heat.</source>
+        <translation>Para seguirlo, elige RotorHazard como manga.</translation>
     </message>
     <message>
         <source>Timer address, for example 192.168.1.50</source>
@@ -1515,6 +1527,18 @@
     <message>
         <source>The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose RotorHazard as the heat: its pilots and channels are pinned and the race starts and stops with its race.</source>
         <translation>La dirección de un cronometrador RotorHazard con el plugin de FPV-PitScope. Después elige RotorHazard como manga: se fijan sus pilotos y canales, y la carrera empieza y para con la suya.</translation>
+    </message>
+    <message>
+        <source>Test connection</source>
+        <translation>Probar conexión</translation>
+    </message>
+    <message>
+        <source>Not used: write the timer&apos;s address to follow its heats.</source>
+        <translation>Sin usar: escribe la dirección del cronometrador para seguir sus mangas.</translation>
+    </message>
+    <message>
+        <source>Not tested yet.</source>
+        <translation>Sin probar.</translation>
     </message>
     <message>
         <source>%1 is not an address: write the timer&apos;s, for example 192.168.1.50.</source>

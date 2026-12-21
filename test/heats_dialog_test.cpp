@@ -9,6 +9,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTest>
 #include <QTimer>
 #include <QTreeWidget>
 
@@ -16,6 +17,7 @@
 #include <cstdio>
 #include <string>
 
+#include "fake_rotorhazard.h"
 #include "heats_dialog.h"
 
 namespace {
@@ -71,6 +73,66 @@ QDialog *openHistory(QPushButton *history) {
     history->click();
     auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
     return d && d != owner ? d : nullptr;
+}
+
+// Probar la conexion con RotorHazard (Test connection) desde la ventana: lo que dice al lado del circulo y su color
+void testConnection() {
+    FakeRotorHazard rh;
+    HeatsDialog d(heats::Roster{});
+    d.show();
+    auto *addr = find<QLineEdit>(d, "rotorHazard");
+    auto *test = find<QPushButton>(d, "rotorHazardTest");
+    auto *status = find<QLabel>(d, "rotorHazardStatus");
+    const auto dot = [&] {
+        const QImage i = find<QLabel>(d, "rotorHazardDot")->grab().toImage();
+        return i.pixelColor(i.width() / 2, i.height() / 2);
+    };
+    const auto green = [&] { return dot().green() > dot().red() + 40; };
+    // el ambar (probando) no es rojo
+    const auto red = [&] { return dot().red() > dot().green() + 80; };
+    // pulsar y esperar a que acabe (mientras prueba, el boton esta apagado)
+    const auto press = [&] {
+        test->click();
+        for (int i = 0; i < 100 && !test->isEnabled(); i++) QTest::qWait(50);
+    };
+    check(!test->isEnabled() && !green() && !red(), "probar: sin direccion, el boton apagado y el circulo gris");
+
+    addr->setText(rh.address());
+    rh.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
+    test->click();
+    check(!test->isEnabled() && status->text().contains(QStringLiteral("Connecting")) && !green() && !red(),
+          "probar: mientras contesta, lo dice", status->text());
+    press();
+    check(green() && status->text().contains(QStringLiteral("Connected")) &&
+              status->text().contains(QStringLiteral("Final")),
+          "probar: conecta, circulo verde y su manga", status->text());
+    const int asked = rh.requests;
+    QTest::qWait(1200);
+    check(asked == 1 && rh.requests == asked, "probar: pregunta una sola vez", QString::number(rh.requests));
+
+    addr->setText(rh.address() + QLatin1Char('/'));
+    check(!green() && !red() && !status->text().contains(QStringLiteral("Connected")),
+          "probar: otra direccion, lo de antes ya no vale", status->text());
+    rh.body = rhState(QString(), QStringLiteral("ready"), QStringLiteral("=5658"));
+    press();
+    check(green() && status->text().contains(QStringLiteral("practice")), "probar: en practica, tambien conecta",
+          status->text());
+    rh.body = R"({"format": 2})";
+    press();
+    check(red() && status->text().contains(QStringLiteral("update")), "probar: otra version del plugin, rojo",
+          status->text());
+    rh.status = "404 NOT FOUND";
+    rh.body = "<html>Not Found</html>";
+    press();
+    check(red() && status->text().contains(QStringLiteral("without the FPV-PitScope plugin")),
+          "probar: sin el plugin, rojo y lo que hay que hacer", status->text());
+    rh.close();
+    press();
+    check(red() && status->text().contains(QStringLiteral("No answer")), "probar: no contesta, rojo", status->text());
+    addr->setText(QStringLiteral("http://"));
+    press();
+    check(red() && status->text().contains(QStringLiteral("not an address")), "probar: una direccion que no vale, rojo",
+          status->text());
 }
 
 int main(int argc, char **argv) {
@@ -270,6 +332,7 @@ int main(int argc, char **argv) {
         HeatsDialog none(heats::Roster{});
         check(ok(none) && none.rotorHazard().isEmpty(), "RotorHazard: sin direccion, vale (no se usa)");
     }
+    testConnection();
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
 }

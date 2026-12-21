@@ -7,12 +7,15 @@
 #include "heats.h"
 #include "pilot_log.h"
 
+namespace rotorhazard {
+class Link;
+struct Reply;
+}
 class QBoxLayout;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
-class QHBoxLayout;
 class QPushButton;
 class QTableWidget;
 
@@ -30,7 +33,13 @@ class HeatsDialog : public QDialog {
    private:
     QWidget *buildPilots();
     QWidget *buildHeats();
-    QHBoxLayout *buildRotorHazard();
+    // Probar la conexion con RotorHazard: en que esta, y con ello el color del circulo
+    enum class Check { Untested, Testing, Connected, Failed };
+    QWidget *buildRotorHazard();
+    void testRotorHazard();
+    void rotorHazardReplied(const rotorhazard::Reply &r);
+    void showCheck(Check c, const QString &text);
+    QString addressError() const;  // por que no vale la direccion escrita; vacio si vale (o no hay)
     void tryAccept();
     void showPilots();
     void showHeats();
@@ -51,6 +60,9 @@ class HeatsDialog : public QDialog {
     QPushButton *removePilot_ = nullptr, *removeHeat_ = nullptr, *addToHeat_ = nullptr, *removeFromHeat_ = nullptr;
     QLabel *error_ = nullptr;
     QLineEdit *rotorHazard_ = nullptr;
+    QPushButton *rotorHazardTest_ = nullptr;
+    QLabel *rotorHazardDot_ = nullptr, *rotorHazardStatus_ = nullptr;
+    rotorhazard::Link *link_ = nullptr;  // solo pregunta mientras se prueba; en la web no hay
     QBoxLayout *buttonRow() const;
     bool portrait_ = false;  // un movil en vertical: las mangas debajo de los pilotos y un boton por linea
     QStringList channels_;  // los que se pueden elegir, como heats::pinOf ("R1", "hdz:R1")
