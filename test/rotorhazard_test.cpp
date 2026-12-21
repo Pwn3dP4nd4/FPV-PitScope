@@ -2,12 +2,17 @@
 // y cuando empieza y para la carrera. Sin red ni RotorHazard.
 //   rotorhazard_test        sale con 1 si algun caso falla
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QSignalSpy>
+#include <QTest>
 
 #include <cstdio>
 #include <string>
 
 #include "channel_advisor.h"
+#include "fake_rotorhazard.h"
 #include "rotorhazard.h"
+#include "rotorhazard_link.h"
 
 namespace {
 int failures = 0;
@@ -110,6 +115,28 @@ void races() {
               raceCommand(Status::Done, Status::Ready) == RaceCmd::None,
           "lo demas (cuenta atras, cancelada, guardar): nada");
 }
+// La conexion, contra un RotorHazard falso (test/fake_rotorhazard.h)
+void link() {
+    using namespace rotorhazard;
+    FakeRotorHazard rh;
+    rh.body = rhState(QStringLiteral("Final"), QStringLiteral("racing"), QStringLiteral("Ana=5658"));
+    Link l;
+    QSignalSpy got(&l, &Link::replied), lost(&l, &Link::unreachable);
+    l.setBase(baseUrl(rh.address()));
+    check(got.wait(3000) && got.last().at(0).value<Reply>().state.heatName == QLatin1String("Final") &&
+              rh.lastPath == "/fpvpitscope/state",
+          "conexion: pide la pagina del plugin y lee la manga");
+    QElapsedTimer t;
+    t.start();
+    while (got.size() < 3 && t.elapsed() < 3000) got.wait(100);
+    check(got.size() >= 3 && t.elapsed() >= 2 * kPollMs - 100, "pregunta otra vez cada medio segundo");
+    rh.close();
+    check(lost.wait(kTimeoutMs + 2000), "RotorHazard apagado: no contesta");
+    l.setBase(QString());
+    const int asked = rh.requests;
+    QTest::qWait(3 * kPollMs);
+    check(rh.requests == asked, "sin direccion: deja de preguntar");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -118,6 +145,7 @@ int main(int argc, char **argv) {
     addresses();
     lineups();
     races();
+    link();
     std::printf(failures ? "HAY %d FALLO(S)\n" : "TODO OK\n", failures);
     return failures ? 1 : 0;
 }

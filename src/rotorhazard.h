@@ -4,6 +4,7 @@
 // ni red: aqui se lee ese JSON (parse, donde entra; dentro solo circula un State valido), se pasan sus puestos a
 // canales fijados con el nombre de cada piloto (lineupOf) y se decide cuando empieza y para la carrera (raceCommand).
 #include <QByteArray>
+#include <QMetaType>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -67,3 +68,5 @@ enum class RaceCmd { None, Start, Stop };
 RaceCmd raceCommand(Status was, Status now);
 
 }  // namespace rotorhazard
+
+Q_DECLARE_METATYPE(rotorhazard::Reply)
