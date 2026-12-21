@@ -567,6 +567,12 @@ add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp src
 target_include_directories(heats_dialog_test PRIVATE src)
 target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets kepyur_dsp)
 
+# Historial por piloto entre sesiones: --target pilot_log_test
+add_executable(pilot_log_test EXCLUDE_FROM_ALL test/pilot_log_test.cpp src/pilot_log.cpp src/pilot_log.h
+               src/race_record.cpp src/race_record.h)
+target_include_directories(pilot_log_test PRIVATE src)
+target_link_libraries(pilot_log_test PRIVATE Qt6::Gui kepyur_dsp)
+
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)
 target_include_directories(theme_test PRIVATE src)
