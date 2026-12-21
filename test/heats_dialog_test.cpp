@@ -6,7 +6,10 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTimer>
+#include <QTreeWidget>
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -53,6 +56,19 @@ void chooseChannel(const HeatsDialog &d, int row, const QString &text) {
     c->setCurrentIndex(c->findText(text));
 }
 }  // namespace
+
+// Pulsar History... y devolver su ventana, ya abierta: el clic no bloquea (en la web, Qt wasm, no se puede). Si
+// bloquea, a los 2 s se cierra sola y no hay ventana
+QDialog *openHistory(QPushButton *history) {
+    QDialog *const owner = qobject_cast<QDialog *>(history->window());
+    QTimer::singleShot(2000, history, [owner] {
+        auto *m = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (m && m != owner) m->reject();
+    });
+    history->click();
+    auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+    return d && d != owner ? d : nullptr;
+}
 
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -122,9 +138,17 @@ int main(int argc, char **argv) {
         QWidget host;
         host.resize(page);
         host.show();
-        HeatsDialog m{heats::Roster{}, &host};
+        heats::Roster one;
+        heats::addPilot(one, QStringLiteral("Ana"));
+        HeatsDialog m{one, pilotlog::Log{}, &host};
         m.show();
         QApplication::processEvents();
+        QSize history;  // la del historial (History...), que se abre desde esta
+        find<QListWidget>(m, "pilots")->setCurrentRow(0);
+        if (QDialog *h = openHistory(find<QPushButton>(m, "pilotHistory"))) {
+            history = h->size();
+            h->accept();
+        }
         const QRect pl(find<QListWidget>(m, "pilots")->mapTo(&m, QPoint()), find<QListWidget>(m, "pilots")->size());
         const QRect hl(find<QListWidget>(m, "heats")->mapTo(&m, QPoint()), find<QListWidget>(m, "heats")->size());
         const QString seen = QStringLiteral("%1x%2").arg(m.width()).arg(m.height());
@@ -133,8 +157,74 @@ int main(int argc, char **argv) {
                   "movil en vertical: cabe, mangas debajo de los pilotos", seen);
         else
             check(hl.left() > pl.right(), "ordenador: mangas al lado de los pilotos", seen);
+        check(history.isValid() && history.width() <= page.width() && history.height() <= page.height() &&
+                  history.width() >= std::min(760, page.width() - 16),
+              page.width() < 600 ? "movil en vertical: el historial cabe" : "ordenador: el historial, de su tamano",
+              QStringLiteral("%1x%2").arg(history.width()).arg(history.height()));
     }
 
+    {
+        // el historial del piloto elegido (src/pilot_log.h): su resumen, sus mejores canales y sus carreras
+        heats::Roster r;
+        const QString ana = heats::addPilot(r, QStringLiteral("Ana")), bea = heats::addPilot(r, QStringLiteral("Bea"));
+        const QDateTime t0(QDate(2026, 12, 20), QTime(18, 30));
+        const auto line = [&](int day, const char *ch, float q, bool seen) {
+            pilotlog::Entry e;
+            e.pilotId = ana;
+            e.when = t0.addDays(day);
+            e.heat = QStringLiteral("Heat 1");
+            e.channels = {QString::fromLatin1(ch)};
+            e.sweeps = 50;
+            e.seen = seen ? 45 : 0;
+            e.quality = q;
+            e.snrMed = q + 6;
+            e.snrLow = q + 2;
+            e.lostPct = seen ? 8 : 0;
+            e.serious = seen && q < 10 ? 2 : 0;
+            return e;
+        };
+        pilotlog::Log log;
+        log.add({line(0, "R1", 20, true), line(1, "R3", 6, true), line(2, "R1", 0, false)});
+        HeatsDialog h(r, log);
+        auto *list = find<QListWidget>(h, "pilots");
+        auto *history = find<QPushButton>(h, "pilotHistory");
+        list->setCurrentRow(-1);
+        check(!history->isEnabled(), "historial: sin piloto elegido, el boton apagado");
+        list->setCurrentRow(0);
+        QString summary, channels;
+        QStringList rows;
+        QDialog *d = openHistory(history);
+        check(d != nullptr, "historial: se abre sin bloquear (en la web no se puede, sin exec)");
+        if (d) {
+            summary = find<QLabel>(*d, "pilotSummary")->text();
+            channels = find<QLabel>(*d, "pilotChannels")->text();
+            const auto *t = find<QTreeWidget>(*d, "pilotRaces");
+            for (int i = 0; i < t->topLevelItemCount(); i++) {
+                QStringList cells;
+                for (int c = 0; c < t->columnCount(); c++) cells << t->topLevelItem(i)->text(c);
+                rows << cells.join(QStringLiteral(" | "));
+            }
+            d->accept();
+        }
+        for (const QString &l : rows) std::printf("    %s\n", qUtf8Printable(l));
+        check(summary.contains(QStringLiteral("Races: 3")) && summary.contains(QStringLiteral("13 dB")) &&
+                  summary.contains(QStringLiteral("not seen in 1")),
+              "historial de Ana: 3 carreras, calidad mediana 13 dB, en una no se la vio", summary);
+        check(channels.indexOf(QStringLiteral("R1")) >= 0 && channels.indexOf(QStringLiteral("R1")) <
+                                                                    channels.indexOf(QStringLiteral("R3")),
+              "historial de Ana: R1 antes que R3 (mejor calidad)", channels);
+        check(rows.size() == 3 && rows[0].contains(QStringLiteral("not seen")) && rows[1].contains(QStringLiteral("R3")) &&
+                  rows[1].contains(QStringLiteral("Heat 1")) && rows[2].contains(QStringLiteral("20 dB")),
+              "historial de Ana: sus carreras, de la mas nueva a la mas vieja");
+        list->setCurrentRow(1);
+        summary.clear();
+        if (QDialog *d2 = openHistory(history)) {
+            summary = find<QLabel>(*d2, "pilotSummary")->text();
+            d2->accept();
+        }
+        check(summary.contains(QStringLiteral("No races")), "historial de Bea: aun sin carreras", summary);
+        (void)bea;
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
 }

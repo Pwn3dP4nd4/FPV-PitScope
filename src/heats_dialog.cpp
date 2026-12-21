@@ -9,13 +9,13 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
-#include <QScreen>
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
 #include "channel_advisor.h"
 #include "screen_shape.h"
+#include "pilot_history.h"
 
 namespace {
 // "R3", "R3 HDZero": como en el resto de la app
@@ -34,15 +34,15 @@ QPushButton *button(const char *name, QWidget *parent) {
 }
 }  // namespace
 
-HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(parent), roster_(r) {
+HeatsDialog::HeatsDialog(const heats::Roster &r, const pilotlog::Log &log, QWidget *parent)
+    : QDialog(parent), roster_(r), log_(log) {
     setWindowTitle(tr("Pilots and heats"));
     // Raceband primero (la mas usada en carrera), luego las demas; HDZero al final
     for (const char *b : {"R", "F", "A", "B", "E", "L"})
         for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
     for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
     // en un movil en vertical (en la web la ventana es la pagina) no caben al lado: las mangas, debajo
-    // (y nunca mas que la pantalla: la ventana de debajo puede pedir mas alto del que hay)
-    const QSize page = parent ? parent->window()->size().boundedTo(parent->screen()->availableSize()) : QSize();
+    const QSize page = parent ? pageOf(parent) : QSize();
     const bool portrait = parent && screenShape(page) == ScreenShape::Portrait;
     auto *v = new QVBoxLayout(this);
     auto *h = new QBoxLayout(portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -60,9 +60,8 @@ HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(pare
     v->addWidget(box);
     showPilots();
     showHeats();
-    // y que quepa en la pagina, con sitio para el marco y la barra de titulo de la ventana
-    if (!parent) resize(640, 460);
-    else resize(std::min(640, page.width() - 16), std::min(portrait ? page.height() : 460, page.height() - 64));
+    // y que quepa en la pagina (en vertical, toda la altura)
+    resize(parent ? fitIn(QSize(640, portrait ? page.height() : 460), page) : QSize(640, 460));
 }
 
 QWidget *HeatsDialog::buildPilots() {
@@ -95,6 +94,20 @@ QWidget *HeatsDialog::buildPilots() {
     row->addWidget(removePilot_);
     row->addStretch(1);
     v->addLayout(row);
+    pilotHistory_ = button("pilotHistory", g);
+    pilotHistory_->setText(tr("History..."));
+    pilotHistory_->setToolTip(tr("How the chosen pilot has done in each race."));
+    connect(pilotHistory_, &QPushButton::clicked, this, [this] {
+        const QListWidgetItem *it = pilots_->currentItem();
+        if (!it) return;
+        // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para
+        auto *d = new PilotHistoryDialog(it->text(), log_.of(it->data(Qt::UserRole).toString()), this);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->open();
+    });
+    connect(pilots_, &QListWidget::currentRowChanged, this,
+            [this](int row) { pilotHistory_->setEnabled(row >= 0); });
+    v->addWidget(pilotHistory_, 0, Qt::AlignLeft);
     return g;
 }
 
@@ -167,8 +180,9 @@ void HeatsDialog::showPilots() {
         it->setData(Qt::UserRole, p.id);
         it->setFlags(it->flags() | Qt::ItemIsEditable);
     }
-    pilots_->setCurrentRow(std::min(keep, pilots_->count() - 1));
+    pilots_->setCurrentRow(std::min(std::max(keep, 0), pilots_->count() - 1));  // al abrir, el primero
     removePilot_->setEnabled(pilots_->count() > 0);
+    pilotHistory_->setEnabled(pilots_->currentRow() >= 0);
 }
 
 void HeatsDialog::showHeats() {

@@ -5,6 +5,7 @@
 #include <QDialog>
 
 #include "heats.h"
+#include "pilot_log.h"
 
 class QLabel;
 class QListWidget;
@@ -15,7 +16,8 @@ class QTableWidget;
 class HeatsDialog : public QDialog {
     Q_OBJECT
    public:
-    explicit HeatsDialog(const heats::Roster &r, QWidget *parent = nullptr);
+    // log: el historial de los pilotos (src/pilot_log.h), para verlo desde aqui
+    explicit HeatsDialog(const heats::Roster &r, const pilotlog::Log &log = {}, QWidget *parent = nullptr);
     heats::Roster roster() const { return roster_; }
 
    private:
@@ -33,6 +35,8 @@ class HeatsDialog : public QDialog {
     void say(const QString &error);  // un cambio no aceptado, y por que; vacio: nada que decir
 
     heats::Roster roster_;
+    pilotlog::Log log_;
+    QPushButton *pilotHistory_ = nullptr;
     QListWidget *pilots_ = nullptr, *heats_ = nullptr;
     QTableWidget *lineup_ = nullptr;
     QPushButton *removePilot_ = nullptr, *removeHeat_ = nullptr, *addToHeat_ = nullptr, *removeFromHeat_ = nullptr;

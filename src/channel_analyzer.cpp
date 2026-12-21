@@ -9,6 +9,7 @@
 #include "receiver_picker.h"
 #include "channel_names.h"
 #include "heats_dialog.h"
+#include "pilot_log.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
 #include "waterfall_view.h"
@@ -2801,7 +2802,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins, const QString &heat) {
     if (auto_.running() && !pinned_.isEmpty()) {
         // otros pilotos: lo de hasta ahora se cierra con su resumen y sigue como otra carrera
         addSummary();
-        history_->raceEnded();
+        endRaceRec();
         race_.start(pinnedCandidates());
         beginRaceRec();
         updateShots();
@@ -2843,7 +2844,7 @@ void ChannelAnalyzer::reloadHeats() {
 
 void ChannelAnalyzer::editHeats() {
     // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para. Lo aceptado, al cerrarla
-    auto *d = new HeatsDialog(roster_, this);
+    auto *d = new HeatsDialog(roster_, pilotlog::load(appSettings()), this);
     d->setAttribute(Qt::WA_DeleteOnClose);
     connect(d, &QDialog::accepted, this, [this, d] { heatsEdited(d->roster()); });
     d->open();
@@ -2911,7 +2912,7 @@ void ChannelAnalyzer::setRace(bool on, const QString &why) {
             nextRaceMoves();
             addEvent(Ev::Info, QString(), tr("Race stopped"),
                      tr("%1, after %n sweep(s).", nullptr, race_.sweeps()).arg(how));
-            history_->raceEnded();  // se guarda automaticamente, si se ha pedido
+            endRaceRec();  // se guarda automaticamente, si se ha pedido
         }
         updateShots();
         updateAir();
@@ -3051,8 +3052,20 @@ void ChannelAnalyzer::beginRaceRec() {
         who.push_back({p.pilot, named ? named->name : QString()});
     }
     history_->beginRace(race_.health(), channels, who);
+    const heats::Heat *h = heats::heat(roster_, heatId_);
+    raceHeat_ = h ? h->name : QString();
     evidence_.start(race_.health().size());
     pendingShots_.clear();  // las que no se llegaron a usar son de la carrera anterior
+}
+
+void ChannelAnalyzer::endRaceRec() {
+    history_->raceEnded();
+    if (history_->races().isEmpty()) return;
+    const QVector<pilotlog::Entry> lines = pilotlog::entriesOf(history_->races().back(), history_->events(), raceHeat_);
+    if (lines.isEmpty()) return;  // nadie con nombre, o nadie en el aire
+    pilotlog::Log log = pilotlog::load(appSettings());
+    log.add(lines);
+    pilotlog::save(appSettings(), log);
 }
 
 void ChannelAnalyzer::keepShots(const QVector<PilotShot> &shots) {
