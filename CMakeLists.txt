@@ -564,6 +564,12 @@ add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src
 target_include_directories(heats_test PRIVATE src)
 target_link_libraries(heats_test PRIVATE Qt6::Core)
 
+# RotorHazard: lo que sirve su plugin, la manga y la carrera, sin red: --target rotorhazard_test
+add_executable(rotorhazard_test EXCLUDE_FROM_ALL test/rotorhazard_test.cpp src/rotorhazard.cpp src/rotorhazard.h
+               src/heats.cpp src/heats.h src/channel_advisor.cpp src/channel_advisor.h)
+target_include_directories(rotorhazard_test PRIVATE src)
+target_link_libraries(rotorhazard_test PRIVATE Qt6::Core kepyur_dsp)
+
 # Ventana de pilotos y mangas, por sus controles y sin pantalla: --target heats_dialog_test
 add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp src/heats_dialog.cpp src/heats_dialog.h
                src/heats.cpp src/heats.h src/channel_advisor.cpp src/pilot_log.cpp src/pilot_history.cpp
