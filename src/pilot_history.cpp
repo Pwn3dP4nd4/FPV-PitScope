@@ -53,7 +53,7 @@ PilotHistoryDialog::PilotHistoryDialog(const QString &name, const QVector<pilotl
     auto *box = new QDialogButtonBox(QDialogButtonBox::Close);
     connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
     v->addWidget(box);
-    resize(parent ? fitIn(QSize(760, 420), pageOf(parent)) : QSize(760, 420));  // en un movil, que quepa
+    placeDialog(this, parent, QSize(760, 420));  // en un movil, a pantalla completa
 }
 
 QString PilotHistoryDialog::summaryText(const pilotlog::Summary &s) const {

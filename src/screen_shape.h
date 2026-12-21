@@ -22,13 +22,17 @@ inline QSize pageOf(const QWidget *w) {
     return w->size().boundedTo(w->screen()->availableSize());
 }
 
-// Lo que mide una ventana que querria want, en esa pagina: con sitio para su marco y su barra de titulo
-inline QSize fitIn(QSize want, QSize page) {
-    return {std::min(want.width(), page.width() - 16), std::min(want.height(), page.height() - 64)};
-}
-
 inline ScreenShape screenShape(QSize s) {
     if (s.width() < kPortraitWidth) return ScreenShape::Portrait;
     if (s.height() < kLandscapeHeight) return ScreenShape::Landscape;
     return ScreenShape::Desktop;
+}
+
+// Como se abre una ventana (un dialogo) que querria medir want, sobre parent: en un movil, a pantalla completa (una
+// ventana flotante encima de la pagina parece rara); en un ordenador, de ese tamano sin pasar de la pagina, con sitio
+// para su marco y su barra de titulo. Sin parent (pruebas), de ese tamano
+inline void placeDialog(QWidget *dialog, const QWidget *parent, QSize want) {
+    const QSize page = parent ? pageOf(parent) : want + QSize(16, 64);
+    if (screenShape(page) != ScreenShape::Desktop) dialog->setWindowState(Qt::WindowFullScreen);
+    else dialog->resize(std::min(want.width(), page.width() - 16), std::min(want.height(), page.height() - 64));
 }
