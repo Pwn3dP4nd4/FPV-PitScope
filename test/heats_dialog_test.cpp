@@ -96,52 +96,51 @@ void testConnection() {
         test->click();
         for (int i = 0; i < 100 && !test->isEnabled(); i++) QTest::qWait(50);
     };
-    check(!test->isEnabled() && !green() && !red(), "probar: sin direccion, el boton apagado y el circulo gris");
+    // la palabra junto al circulo; debajo de la direccion, que hacer (solo si falla)
+    const auto says = [&](const char *word, const char *help) {
+        const auto *detail = find<QLabel>(d, "rotorHazardDetail");
+        return status->text() == QLatin1String(word) && detail->isVisible() == (*help != 0) &&
+               detail->text().contains(QLatin1String(help));
+    };
+    const auto seen = [&] { return status->text() + QStringLiteral(" / ") + find<QLabel>(d, "rotorHazardDetail")->text(); };
+    check(!test->isEnabled() && !green() && !red() && says("Not used", ""),
+          "probar: sin direccion, el boton apagado y el circulo gris", seen());
 
     addr->setText(rh.address());
+    check(test->isEnabled() && !green() && !red() && says("Not tested", ""), "probar: con direccion, sin probar", seen());
     rh.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
     test->click();
-    check(!test->isEnabled() && status->text().contains(QStringLiteral("Connecting")) && !green() && !red(),
-          "probar: mientras contesta, lo dice", status->text());
+    check(!test->isEnabled() && says("Connecting...", "") && !green() && !red(), "probar: mientras contesta, lo dice",
+          seen());
     press();
-    const QStringList lines = status->text().split(QLatin1Char('\n'));
-    check(green() && lines.value(0) == QStringLiteral("Connected") &&
-              lines.value(1) == QStringLiteral("Current heat: Final"),
-          "probar: conecta, circulo verde y, en otra linea, su manga", status->text());
-    QTest::qWait(100);  // la ventana le hace sitio
-    check(status->height() >= status->heightForWidth(status->width()), "probar: todas las lineas, a la vista",
-          QStringLiteral("%1 de %2").arg(status->height()).arg(status->heightForWidth(status->width())));
+    check(green() && says("Connected", ""), "probar: conecta, circulo verde", seen());
     const int asked = rh.requests;
     QTest::qWait(1200);
     check(asked == 1 && rh.requests == asked, "probar: pregunta una sola vez", QString::number(rh.requests));
 
     addr->setText(rh.address() + QLatin1Char('/'));
-    check(!green() && !red() && !status->text().contains(QStringLiteral("Connected")),
-          "probar: otra direccion, lo de antes ya no vale", status->text());
-    rh.body = rhState(QString(), QStringLiteral("ready"), QStringLiteral("=5658"));
-    press();
-    check(green() && status->text().contains(QStringLiteral("practice")), "probar: en practica, tambien conecta",
-          status->text());
+    check(!green() && !red() && says("Not tested", ""), "probar: otra direccion, lo de antes ya no vale", seen());
     setColourBlind(true);
     press();
     check(dot() == goodColour(), "probar: con los colores para daltonicos, el suyo (azul)", dot().name());
     setColourBlind(false);
     rh.body = R"({"format": 2})";
     press();
-    check(red() && status->text().contains(QStringLiteral("update")), "probar: otra version del plugin, rojo",
-          status->text());
+    check(red() && says("Different version", "update"), "probar: otra version del plugin, rojo", seen());
     rh.status = "404 NOT FOUND";
     rh.body = "<html>Not Found</html>";
     press();
-    check(red() && status->text().contains(QStringLiteral("without the FPV-PitScope plugin")),
-          "probar: sin el plugin, rojo y lo que hay que hacer", status->text());
+    check(red() && says("No plugin", "install it"), "probar: sin el plugin, rojo y lo que hay que hacer", seen());
+    QTest::qWait(100);  // la ventana le hace sitio
+    const auto *detail = find<QLabel>(d, "rotorHazardDetail");
+    check(detail->height() >= detail->heightForWidth(detail->width()), "probar: lo que hay que hacer, entero a la vista",
+          QStringLiteral("%1 de %2").arg(detail->height()).arg(detail->heightForWidth(detail->width())));
     rh.close();
     press();
-    check(red() && status->text().contains(QStringLiteral("No answer")), "probar: no contesta, rojo", status->text());
+    check(red() && says("No answer", "is it on"), "probar: no contesta, rojo", seen());
     addr->setText(QStringLiteral("http://"));
     press();
-    check(red() && status->text().contains(QStringLiteral("not an address")), "probar: una direccion que no vale, rojo",
-          status->text());
+    check(red() && says("Not valid", "not an address"), "probar: una direccion que no vale, rojo", seen());
 }
 
 int main(int argc, char **argv) {

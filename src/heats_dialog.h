@@ -38,7 +38,8 @@ class HeatsDialog : public QDialog {
     QWidget *buildRotorHazard();
     void testRotorHazard();
     void rotorHazardReplied(const rotorhazard::Reply &r);
-    void showCheck(Check c, const QString &text);
+    // state: una palabra junto al circulo; help: que hacer, debajo (vacio: no sale)
+    void showCheck(Check c, const QString &state, const QString &help = {});
     QString addressError() const;  // por que no vale la direccion escrita; vacio si vale (o no hay)
     void tryAccept();
     void showPilots();
@@ -61,7 +62,7 @@ class HeatsDialog : public QDialog {
     QLabel *error_ = nullptr;
     QLineEdit *rotorHazard_ = nullptr;
     QPushButton *rotorHazardTest_ = nullptr;
-    QLabel *rotorHazardDot_ = nullptr, *rotorHazardStatus_ = nullptr;
+    QLabel *rotorHazardDot_ = nullptr, *rotorHazardStatus_ = nullptr, *rotorHazardDetail_ = nullptr;
     rotorhazard::Link *link_ = nullptr;  // solo pregunta mientras se prueba; en la web no hay
     QBoxLayout *buttonRow() const;
     bool portrait_ = false;  // un movil en vertical: las mangas debajo de los pilotos y un boton por linea

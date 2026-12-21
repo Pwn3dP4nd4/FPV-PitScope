@@ -1505,24 +1505,36 @@
         <translation>%1 ya es el canal de %2 en esta manga: dos transmisores de vídeo en la misma frecuencia se pisan.</translation>
     </message>
     <message>
-        <source>Connecting to %1...</source>
-        <translation>Conectando con %1...</translation>
+        <source>No answer</source>
+        <translation>No contesta</translation>
     </message>
     <message>
-        <source>Current heat: %1</source>
-        <translation>Manga actual: %1</translation>
+        <source>Not used</source>
+        <translation>Sin usar</translation>
     </message>
     <message>
-        <source>RotorHazard is in practice mode.</source>
-        <translation>RotorHazard está en práctica.</translation>
+        <source>Not tested</source>
+        <translation>Sin probar</translation>
+    </message>
+    <message>
+        <source>Not valid</source>
+        <translation>No válida</translation>
+    </message>
+    <message>
+        <source>Connecting...</source>
+        <translation>Conectando...</translation>
+    </message>
+    <message>
+        <source>No plugin</source>
+        <translation>Sin el plugin</translation>
+    </message>
+    <message>
+        <source>Different version</source>
+        <translation>Otra versión</translation>
     </message>
     <message>
         <source>Connected</source>
         <translation>Conectado</translation>
-    </message>
-    <message>
-        <source>To follow it, choose RotorHazard as the heat.</source>
-        <translation>Para seguirlo, elige RotorHazard como manga.</translation>
     </message>
     <message>
         <source>Timer address, for example 192.168.1.50</source>
@@ -1535,14 +1547,6 @@
     <message>
         <source>Test connection</source>
         <translation>Probar conexión</translation>
-    </message>
-    <message>
-        <source>Not used: write the timer&apos;s address to follow its heats.</source>
-        <translation>Sin usar: escribe la dirección del cronometrador para seguir sus mangas.</translation>
-    </message>
-    <message>
-        <source>Not tested yet.</source>
-        <translation>Sin probar.</translation>
     </message>
     <message>
         <source>%1 is not an address: write the timer&apos;s, for example 192.168.1.50.</source>
