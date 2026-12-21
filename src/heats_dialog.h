@@ -8,8 +8,10 @@
 #include "pilot_log.h"
 
 class QLabel;
+class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
+class QHBoxLayout;
 class QPushButton;
 class QTableWidget;
 
@@ -19,10 +21,16 @@ class HeatsDialog : public QDialog {
     // log: el historial de los pilotos (src/pilot_log.h), para verlo desde aqui
     explicit HeatsDialog(const heats::Roster &r, const pilotlog::Log &log = {}, QWidget *parent = nullptr);
     heats::Roster roster() const { return roster_; }
+    // la direccion de RotorHazard con su plugin (src/rotorhazard.h), como se escribio; vacia: no se usa. Al aceptar
+    // se comprueba: una que no vale no se acepta
+    void setRotorHazard(const QString &address);
+    QString rotorHazard() const;
 
    private:
     QWidget *buildPilots();
     QWidget *buildHeats();
+    QHBoxLayout *buildRotorHazard();
+    void tryAccept();
     void showPilots();
     void showHeats();
     void showLineup();  // la manga elegida
@@ -41,5 +49,6 @@ class HeatsDialog : public QDialog {
     QTableWidget *lineup_ = nullptr;
     QPushButton *removePilot_ = nullptr, *removeHeat_ = nullptr, *addToHeat_ = nullptr, *removeFromHeat_ = nullptr;
     QLabel *error_ = nullptr;
+    QLineEdit *rotorHazard_ = nullptr;
     QStringList channels_;  // los que se pueden elegir, como heats::pinOf ("R1", "hdz:R1")
 };
