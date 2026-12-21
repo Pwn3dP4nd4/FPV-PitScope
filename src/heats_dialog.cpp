@@ -15,6 +15,7 @@
 
 #include "analyzer_style.h"
 #include "channel_advisor.h"
+#include "icons.h"
 #include "screen_shape.h"
 #include "pilot_history.h"
 #include "rotorhazard.h"
@@ -323,6 +324,8 @@ QWidget *HeatsDialog::buildRotorHazard() {
                                 "stops with its race."));
     rotorHazardTest_ = button("rotorHazardTest", g);
     rotorHazardTest_->setText(tr("Test connection"));
+    // el enchufe del boton Conectar de la ventana principal
+    rotorHazardTest_->setIcon(icons::make(icons::Kind::Plug, palette().color(QPalette::ButtonText)));
     auto *row = buttonRow();
     row->addWidget(rotorHazard_, 1);
     row->addWidget(rotorHazardTest_);
