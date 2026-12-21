@@ -15,7 +15,7 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "FPV-PitScope"
-      VALUE "FileDescription", "FPV-PitScope - receptor FPV analogico 5.8 GHz"
+      VALUE "FileDescription", "FPV-PitScope - analizador de canales y receptor FPV"
       VALUE "FileVersion", "@PROJECT_VERSION@"
       VALUE "InternalName", "FPV-PitScope"
       VALUE "LegalCopyright", "GPL-2.0 (incluye codigo de kepyur, wifi-sdr y devourer)"
