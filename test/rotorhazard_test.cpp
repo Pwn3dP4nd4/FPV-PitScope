@@ -97,6 +97,12 @@ void lineups() {
           "por la frecuencia, con su nombre de canal");
     check(o.skipped == QStringList({QStringLiteral("Dani"), QStringLiteral("Fer"), QStringLiteral("Gus")}),
           "los que no se pueden fijar: fuera de canal, repetido o apagado");
+    State near;  // R3 5732 y B1 5733: sin banda, el mas cercano
+    near.seats = {{QStringLiteral("Ana"), 5732, QStringLiteral(""), 0}, {QStringLiteral("Bea"), 5733, QString(), 0}};
+    const Lineup n = lineupOf(roster, near, channels);
+    check(n.lineup.size() == 2 && n.lineup[0].channel == QLatin1String("R3") &&
+              n.lineup[1].channel == QLatin1String("B1"),
+          "a 1 MHz de dos canales: el mas cercano");
     State shared;  // F8 y R7 son la misma frecuencia (5880): el nombre que da RotorHazard
     shared.seats = {{QStringLiteral("Ana"), 5880, QStringLiteral("F"), 8}};
     check(lineupOf(roster, shared, channels).lineup.value(0).channel == QLatin1String("F8"),

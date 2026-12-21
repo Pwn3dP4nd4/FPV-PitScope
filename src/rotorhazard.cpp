@@ -33,16 +33,20 @@ Seat seatOf(const QJsonObject &o) {
             o.value(QLatin1String("channel")).toInt()};
 }
 
-// El canal de PitScope de un puesto: en su frecuencia; si hay dos (R7 y F8), el nombre que da RotorHazard
+// El canal de PitScope de un puesto: el mas cercano a su frecuencia (R3 5732 y B1 5733); si hay dos en la misma (R7
+// y F8), el nombre que da RotorHazard
 QString channelOf(const Seat &s, const std::vector<advisor::Candidate> &channels) {
     if (s.mhz <= 0) return {};
     const QString named = s.band + QString::number(s.channel);
     QString found;
+    double best = kSameChannelMhz;
     for (const advisor::Candidate &c : channels) {
-        if (std::abs(c.mhz - s.mhz) > kSameChannelMhz) continue;
+        const double d = std::abs(c.mhz - s.mhz);
         const QString n = QString::fromStdString(c.name);
-        if (n == named) return n;
-        if (found.isEmpty()) found = n;
+        if (d < best || (d <= best && (found.isEmpty() || n == named))) {
+            best = d;
+            found = n;
+        }
     }
     return found;
 }
