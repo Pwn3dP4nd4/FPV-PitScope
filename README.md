@@ -22,16 +22,9 @@ ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn
 or Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
 ([details](#esp32-c5-board-pitscope-c5-firmware)).
 
-FPV-PitScope is its own Qt 6 app, not a version of kepyur: the channel analyzers, race tracking, the ELRS advice,
-receiving with the ESP32-C5 board and the web version are ours. It owes a lot to other projects: the analog and HDZero
-video decoders are those of [kepyur](https://github.com/gilankpam/kepyur) (by gilankpam), unmodified, at the version
-pinned in `third_party/kepyur`; the radio (`src/radio`) started from kepyur's and has grown on its own since; and the
-adapter is driven through [wifi-sdr](https://github.com/gilankpam/wifi-sdr) +
-[devourer](https://github.com/snokvist/devourer) + libusb.
-
-**For full video on a phone or a headset, or for HDZero with both antennas and its OSD, use kepyur:** it receives analog
-and HDZero on Android and Meta Quest 3 / 3S and can combine the adapter's two antennas (this app uses one). It also has
-a web version for Chrome and Edge, analog only.
+**For full video on a phone or a headset, or for HDZero with both antennas and its OSD, use
+[kepyur](https://github.com/gilankpam/kepyur):** it receives analog and HDZero on Android and Meta Quest 3 / 3S and can
+combine the adapter's two antennas (this app uses one). It also has a web version for Chrome and Edge, analog only.
 
 Adapters: any RTL8812BU — BrosTrend AC1200 (AC1L/AC3L/AC5L, USB `0bda:b812`), TP-Link Archer T4U v3
 (`2357:0115`), T3U (`2357:012d`), T3U Plus (`2357:0138`), Linksys WUSB6300 **V2** (`13b1:0045`; the V1,
@@ -542,6 +535,18 @@ Linguist (or any editor). Another language: add `translations/FPV-PitScope_<code
 `KP_TS_FILES` in `CMakeLists.txt` and an entry in the Language menu (`src/main_window.cpp`, `src/i18n.cpp`).
 Building needs Qt Linguist (`lrelease`): MSYS2 `qt6-tools`, Debian/Ubuntu `qt6-tools-dev qt6-l10n-tools`; without
 it the program builds in English only.
+
+## Credits
+
+FPV-PitScope owes a lot to other free projects:
+
+- [kepyur](https://github.com/gilankpam/kepyur), by gilankpam: the analog and HDZero video decoders, and the starting
+  point of the radio.
+- [wifi-sdr](https://github.com/gilankpam/wifi-sdr) (gilankpam), [devourer](https://github.com/snokvist/devourer)
+  (snokvist) and [libusb](https://libusb.info): they turn the WiFi adapter into a receiver.
+- [ESPsoup](https://github.com/pit711/espsoup-firmware), by pit711: the firmware that the ESP32-C5 board's
+  pitscope-c5 comes from.
+- [Qt](https://www.qt.io), for the interface, and [FFmpeg](https://ffmpeg.org), for video recording on Linux.
 
 ## License
 
