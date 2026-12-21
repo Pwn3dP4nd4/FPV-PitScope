@@ -113,6 +113,20 @@ void unassign(Roster &r, const QString &heatId, const QString &pilotId) {
     if (Heat *h = heatOf(r, heatId)) h->lineup.removeIf([&](const Slot &s) { return s.pilotId == pilotId; });
 }
 
+Refusal setSlot(Roster &r, const QString &heatId, int index, const Slot &s) {
+    Heat *h = heatOf(r, heatId);
+    if (!h || index < 0 || index >= h->lineup.size()) return Refusal::NoSuchSlot;
+    if (!pilot(r, s.pilotId)) return Refusal::NoSuchPilot;
+    if (s.channel.isEmpty()) return Refusal::NoChannel;
+    for (int i = 0; i < h->lineup.size(); i++) {
+        if (i == index) continue;
+        if (h->lineup[i].pilotId == s.pilotId) return Refusal::PilotTaken;
+        if (h->lineup[i].channel == s.channel) return Refusal::ChannelTaken;
+    }
+    h->lineup[index] = s;
+    return Refusal::None;
+}
+
 QString pinOf(const Slot &s) { return s.hdzero ? QLatin1String("hdz:") + s.channel : s.channel; }
 
 QStringList pinsOf(const Heat &h) {

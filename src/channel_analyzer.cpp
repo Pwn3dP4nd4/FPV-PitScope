@@ -8,6 +8,7 @@
 #include "icons.h"
 #include "receiver_picker.h"
 #include "channel_names.h"
+#include "heats_dialog.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "log.h"
 #include "waterfall_view.h"
@@ -1423,6 +1424,10 @@ QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     heat_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
     row->addWidget(heat_);
+    editHeats_ = new QToolButton;
+    editHeats_->setObjectName(QStringLiteral("editHeats"));
+    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
+    row->addWidget(editHeats_);
     row->addSpacing(12);
     raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
     raceBtn_->setObjectName(QStringLiteral("race"));
@@ -1574,6 +1579,8 @@ void ChannelAnalyzer::retranslate() {
     if (heat_->count() > 0) heat_->setItemText(0, tr("No heat"));
     heat_->setToolTip(tr("A saved group of pilots with their channels: choosing one pins its channels, each with "
                          "its pilot's name."));
+    editHeats_->setText(tr("Edit..."));
+    editHeats_->setToolTip(tr("Pilots and heats: names, and which channel each pilot flies in each heat."));
     static_cast<AllSpinBox *>(armCount_)->setAllText(tr("all"));
     armCount_->setToolTip(tr("How many pilots on their pinned channels start the race (all = every pinned channel)."));
     autoStop_->setText(tr("Stop when all have landed"));
@@ -2823,6 +2830,16 @@ void ChannelAnalyzer::reloadHeats() {
     heat_->addItem(tr("No heat"), QString());
     for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
     heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
+}
+
+void ChannelAnalyzer::editHeats() {
+    HeatsDialog d(roster_, this);
+    if (d.exec() != QDialog::Accepted) return;
+    heats::save(appSettings(), d.roster());
+    reloadHeats();
+    // la manga elegida, como haya quedado; en carrera no se cambian los fijados (volveria a empezar): solo los nombres
+    if (!auto_.running() && !heatId_.isEmpty()) chooseHeat(heatId_);
+    else updateRace();
 }
 
 void ChannelAnalyzer::chooseHeat(const QString &id) {

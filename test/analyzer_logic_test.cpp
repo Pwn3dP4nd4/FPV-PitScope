@@ -2130,6 +2130,46 @@ int main(int argc, char **argv) {
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
     }
+    {
+        // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
+        // cambiar el nombre de un piloto en carrera se ve en su fila; cancelar no cambia nada
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        const auto click = [](QDialog &d, const char *name) { drive::find<QPushButton>(&d, name)->click(); };
+        const auto renamePilot = [](QDialog &d, const QString &name) {
+            drive::find<QListWidget>(&d, "pilots")->item(0)->setText(name);
+        };
+        drive::editHeats(w, [&](QDialog &d) {
+            click(d, "addPilot");
+            renamePilot(d, QStringLiteral("Eva"));
+            click(d, "addHeat");
+            click(d, "addToHeat");
+        });
+        auto *heat = drive::find<QComboBox>(&w, "heat");
+        const heats::Roster saved = heats::load(appSettings());
+        check(heat->count() == 2 && heat->itemText(1) == QStringLiteral("Heat 1") && saved.pilots.size() == 1 &&
+                  saved.pilots[0].name == QStringLiteral("Eva"),
+              "ventana de mangas: aceptada, se guarda y sale en el selector");
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        drive::setRace(w, true);
+        emit b.surveyUpdated(survey(0, {pilot(kR1)}));
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva")}), "ventana de mangas: Eva en R1",
+              drive::raceRows(w).join(" / "));
+        drive::editHeats(w, [&](QDialog &d) { renamePilot(d, QStringLiteral("Eva M")); });
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva M")}) && drive::raceOn(w),
+              "ventana de mangas: otro nombre en carrera, en su fila y sin parar", drive::raceRows(w).join(" / "));
+        drive::editHeats(w, [&](QDialog &d) { renamePilot(d, QStringLiteral("X")); }, false);
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Eva M")}) &&
+                  heats::load(appSettings()).pilots.value(0).name == QStringLiteral("Eva M"),
+              "ventana de mangas: cancelada, nada cambia");
+        drive::setRace(w, false);
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "todo bien");
     return failures ? 1 : 0;
 }

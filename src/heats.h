@@ -50,6 +50,9 @@ void removeHeat(Roster &r, const QString &id);
 // un analogico y un HDZero)
 bool assign(Roster &r, const QString &heatId, const QString &pilotId, const QString &channel, bool hdzero);
 void unassign(Roster &r, const QString &heatId, const QString &pilotId);
+// Cambia la fila index de la manga (piloto y canal) en su sitio. Si no se puede, por que, y no cambia nada
+enum class Refusal { None, NoSuchSlot, NoSuchPilot, NoChannel, PilotTaken, ChannelTaken };
+Refusal setSlot(Roster &r, const QString &heatId, int index, const Slot &s);
 
 // El canal de un hueco, o de toda la manga en su orden, como los guarda el analizador en "analyzer/pinned" ("R3",
 // "hdz:R3")

@@ -3,6 +3,7 @@
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
 //   [--hold] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
+// --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png.
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
 // con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
@@ -39,6 +40,7 @@ int main(int argc, char **argv) {
     bool legend = false, waterfallLegend = false;
     bool race = false, stop = false, apply = false, history = false, historyWindow = false, autosaveMenu = false,
          reportsMenu = false;
+    bool heatsDialog = false;  // --heats-dialog (SALIDA-heats.png)
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
@@ -63,6 +65,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--autosave-menu")) autosaveMenu = true;
         else if (a == QLatin1String("--reports-menu")) reportsMenu = true;
         else if (a == QLatin1String("--race-menu")) raceMenu = true;
+        else if (a == QLatin1String("--heats-dialog")) heatsDialog = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
@@ -174,6 +177,11 @@ int main(int argc, char **argv) {
             QString a = out;
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-race-menu.png")));
             m->hide();
+        }
+        if (heatsDialog) {
+            QString a = out;
+            a.replace(QStringLiteral(".png"), QStringLiteral("-heats.png"));
+            drive::editHeats(w, [a](QDialog &d) { d.grab().save(a); }, false);
         }
         if (legend) drive::find<QToolButton>(&w, "legendButton")->click();
         if (waterfallLegend) drive::find<QToolButton>(&w, "waterfallLegendButton")->click();

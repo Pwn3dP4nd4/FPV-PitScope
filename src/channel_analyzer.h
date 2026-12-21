@@ -312,12 +312,14 @@ private:
     // ---- mangas guardadas (src/heats.h): elegir una fija sus canales con el nombre de cada piloto ----
     void reloadHeats();  // roster_ del .ini y el selector
     void chooseHeat(const QString &id);  // vacio: sin manga (los mismos fijados, sin nombres)
+    void editHeats();  // la ventana de pilotos y mangas (src/heats_dialog.h); aceptada, se guarda
     QString pinText(const Pin &p) const;  // "R3 · Ana", "R3 HDZero"; el nombre, el de ahora del piloto
     QString raceLabel(int i) const;  // el del fijado i de la carrera (race_.health()[i])
     heats::Roster roster_;
     QString heatId_;  // la manga elegida ("analyzer/heat"); vacio: fijados a mano
     QLabel *heatLbl_ = nullptr;
     QComboBox *heat_ = nullptr;
+    QToolButton *editHeats_ = nullptr;
     // why: por que empieza o para (para el historial); vacio = a mano con la casilla
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();

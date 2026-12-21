@@ -73,6 +73,31 @@ void heatsAndChannels() {
           "cambiar el nombre de una manga");
 }
 
+void slots_() {
+    // cambiar una fila de la manga en su sitio (la ventana de mangas): por que no, si no se puede
+    heats::Roster r;
+    const QString ana = heats::addPilot(r, QStringLiteral("Ana")), bea = heats::addPilot(r, QStringLiteral("Bea")),
+                  car = heats::addPilot(r, QStringLiteral("Carlos"));
+    const QString h = heats::addHeat(r, QStringLiteral("M"));
+    heats::assign(r, h, ana, QStringLiteral("R1"), false);
+    heats::assign(r, h, bea, QStringLiteral("R2"), false);
+    using heats::Refusal;
+    check(heats::setSlot(r, h, 1, {car, QStringLiteral("R2"), false}) == Refusal::None &&
+              heats::heat(r, h)->lineup[1].pilotId == car,
+          "fila 2: Carlos en lugar de Bea, en el mismo canal");
+    check(heats::setSlot(r, h, 1, {ana, QStringLiteral("R2"), false}) == Refusal::PilotTaken,
+          "fila 2: Ana, que ya esta en la fila 1: no");
+    check(heats::setSlot(r, h, 1, {car, QStringLiteral("R1"), true}) == Refusal::ChannelTaken,
+          "fila 2: R1 HDZero, el canal de Ana: no");
+    check(heats::setSlot(r, h, 1, {car, QString(), false}) == Refusal::NoChannel, "fila 2: sin canal: no");
+    check(heats::setSlot(r, h, 1, {QStringLiteral("nadie"), QStringLiteral("R5"), false}) == Refusal::NoSuchPilot,
+          "fila 2: un piloto que no existe: no");
+    check(heats::setSlot(r, h, 2, {car, QStringLiteral("R5"), false}) == Refusal::NoSuchSlot &&
+              heats::setSlot(r, QStringLiteral("x"), 0, {car, QStringLiteral("R5"), false}) == Refusal::NoSuchSlot,
+          "una fila o una manga que no existen: no");
+    check(heats::pinsOf(*heats::heat(r, h)) == QStringList({"R1", "R2"}), "lo rechazado no cambia nada");
+}
+
 void json() {
     heats::Roster r;
     const QString ana = heats::addPilot(r, QStringLiteral("Ana"));
@@ -133,6 +158,7 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     pilots();
     heatsAndChannels();
+    slots_();
     json();
     settings();
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");

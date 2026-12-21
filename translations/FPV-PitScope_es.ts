@@ -203,6 +203,14 @@
         <translation>Un grupo guardado de pilotos con sus canales: al elegirlo se fijan sus canales, cada uno con el nombre de su piloto.</translation>
     </message>
     <message>
+        <source>Edit...</source>
+        <translation>Editar...</translation>
+    </message>
+    <message>
+        <source>Pilots and heats: names, and which channel each pilot flies in each heat.</source>
+        <translation>Pilotos y mangas: nombres y el canal de cada piloto en cada manga.</translation>
+    </message>
+    <message>
         <source>all</source>
         <translation>todos</translation>
     </message>
@@ -1360,6 +1368,77 @@
     <message>
         <source>max %1 dB</source>
         <translation>máx. %1 dB</translation>
+    </message>
+</context>
+<context>
+    <name>HeatsDialog</name>
+    <message>
+        <source>Pilots and heats</source>
+        <translation>Pilotos y mangas</translation>
+    </message>
+    <message>
+        <source>Pilots</source>
+        <translation>Pilotos</translation>
+    </message>
+    <message>
+        <source>Double-click a name to change it.</source>
+        <translation>Doble clic en un nombre para cambiarlo.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Añadir</translation>
+    </message>
+    <message>
+        <source>Pilot %1</source>
+        <translation>Piloto %1</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <source>Heats</source>
+        <translation>Mangas</translation>
+    </message>
+    <message>
+        <source>New heat</source>
+        <translation>Nueva manga</translation>
+    </message>
+    <message>
+        <source>Heat %1</source>
+        <translation>Manga %1</translation>
+    </message>
+    <message>
+        <source>Remove heat</source>
+        <translation>Quitar manga</translation>
+    </message>
+    <message>
+        <source>Pilot</source>
+        <translation>Piloto</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Add pilot to heat</source>
+        <translation>Añadir piloto a la manga</translation>
+    </message>
+    <message>
+        <source>Remove from heat</source>
+        <translation>Quitar de la manga</translation>
+    </message>
+    <message>
+        <source>Every pilot is already in this heat: add pilots on the left.</source>
+        <translation>Todos los pilotos ya están en esta manga: añade pilotos a la izquierda.</translation>
+    </message>
+    <message>
+        <source>%1 is already in this heat.</source>
+        <translation>%1 ya está en esta manga.</translation>
+    </message>
+    <message>
+        <source>%1 is already %2&apos;s channel in this heat: two video transmitters on the same frequency interfere.</source>
+        <translation>%1 ya es el canal de %2 en esta manga: dos transmisores de vídeo en la misma frecuencia se pisan.</translation>
     </message>
 </context>
 <context>

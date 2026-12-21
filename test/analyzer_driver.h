@@ -28,6 +28,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 
 #include "action_button.h"
 #include "channel_analyzer.h"
@@ -224,6 +225,21 @@ inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
         std::abort();
     }
     c->setCurrentIndex(i);
+}
+
+// Abrir la ventana de pilotos y mangas (boton junto a la manga), hacer en ella lo de edit y aceptarla (o cancelarla)
+inline void editHeats(ChannelAnalyzer &w, const std::function<void(QDialog &)> &edit, bool accept = true) {
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    QTimer::singleShot(0, [edit, accept] {
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!d) {
+            std::fprintf(stderr, "analyzer_driver: no se ha abierto la ventana de mangas\n");
+            std::abort();
+        }
+        edit(*d);
+        accept ? d->accept() : d->reject();
+    });
+    find<QAbstractButton>(&w, "editHeats")->click();
 }
 
 // La primera columna de la tabla de la carrera, fila a fila: el canal y, si lo tiene, su piloto ("R3 · Ana")

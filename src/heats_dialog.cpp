@@ -1,0 +1,277 @@
+#include "heats_dialog.h"
+
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+#include "channel_advisor.h"
+
+namespace {
+// "R3", "R3 HDZero": como en el resto de la app
+QString channelText(const QString &pin) {
+    return pin.startsWith(QLatin1String("hdz:")) ? pin.mid(4) + QStringLiteral(" HDZero") : pin;
+}
+heats::Slot slotOf(const QString &pilotId, const QString &pin) {
+    const bool hdz = pin.startsWith(QLatin1String("hdz:"));
+    return {pilotId, hdz ? pin.mid(4) : pin, hdz};
+}
+QPushButton *button(const char *name, QWidget *parent) {
+    auto *b = new QPushButton(parent);
+    b->setObjectName(QString::fromLatin1(name));
+    b->setAutoDefault(false);  // Intro acaba de editar un nombre, no cierra la ventana
+    return b;
+}
+}  // namespace
+
+HeatsDialog::HeatsDialog(const heats::Roster &r, QWidget *parent) : QDialog(parent), roster_(r) {
+    setWindowTitle(tr("Pilots and heats"));
+    // Raceband primero (la mas usada en carrera), luego las demas; HDZero al final
+    for (const char *b : {"R", "F", "A", "B", "E", "L"})
+        for (const auto &c : advisor::analog_channels(b)) channels_ << QString::fromStdString(c.name);
+    for (const auto &c : advisor::hdzero_channels("RFABEL")) channels_ << QStringLiteral("hdz:") + QString::fromStdString(c.name);
+    auto *v = new QVBoxLayout(this);
+    auto *h = new QHBoxLayout;
+    h->addWidget(buildPilots(), 1);
+    h->addWidget(buildHeats(), 2);
+    v->addLayout(h, 1);
+    error_ = new QLabel;
+    error_->setObjectName(QStringLiteral("heatsError"));
+    error_->setStyleSheet(QStringLiteral("color:#d9534f;"));
+    error_->setWordWrap(true);
+    v->addWidget(error_);
+    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    v->addWidget(box);
+    showPilots();
+    showHeats();
+    resize(640, 460);
+}
+
+QWidget *HeatsDialog::buildPilots() {
+    auto *g = new QGroupBox(tr("Pilots"));
+    auto *v = new QVBoxLayout(g);
+    pilots_ = new QListWidget;
+    pilots_->setObjectName(QStringLiteral("pilots"));
+    pilots_->setToolTip(tr("Double-click a name to change it."));
+    connect(pilots_, &QListWidget::itemChanged, this, &HeatsDialog::pilotEdited);
+    v->addWidget(pilots_, 1);
+    auto *row = new QHBoxLayout;
+    auto *add = button("addPilot", g);
+    add->setText(tr("Add"));
+    connect(add, &QPushButton::clicked, this, [this] {
+        say(QString());
+        heats::addPilot(roster_, tr("Pilot %1").arg(roster_.pilots.size() + 1));
+        showPilots();
+        pilots_->setCurrentRow(pilots_->count() - 1);
+        pilots_->editItem(pilots_->currentItem());
+        showLineup();
+    });
+    removePilot_ = button("removePilot", g);
+    removePilot_->setText(tr("Remove"));
+    connect(removePilot_, &QPushButton::clicked, this, [this] {
+        if (const QListWidgetItem *it = pilots_->currentItem()) heats::removePilot(roster_, it->data(Qt::UserRole).toString());
+        showPilots();
+        showLineup();
+    });
+    row->addWidget(add);
+    row->addWidget(removePilot_);
+    row->addStretch(1);
+    v->addLayout(row);
+    return g;
+}
+
+QWidget *HeatsDialog::buildHeats() {
+    auto *g = new QGroupBox(tr("Heats"));
+    auto *v = new QVBoxLayout(g);
+    heats_ = new QListWidget;
+    heats_->setObjectName(QStringLiteral("heats"));
+    heats_->setToolTip(tr("Double-click a name to change it."));
+    heats_->setMaximumHeight(90);  // la manga elegida, debajo, necesita mas sitio
+    connect(heats_, &QListWidget::itemChanged, this, &HeatsDialog::heatEdited);
+    connect(heats_, &QListWidget::currentRowChanged, this, [this] {
+        say(QString());
+        showLineup();
+    });
+    v->addWidget(heats_);
+    auto *row = new QHBoxLayout;
+    auto *add = button("addHeat", g);
+    add->setText(tr("New heat"));
+    connect(add, &QPushButton::clicked, this, [this] {
+        heats::addHeat(roster_, tr("Heat %1").arg(roster_.heats.size() + 1));
+        showHeats();
+        heats_->setCurrentRow(heats_->count() - 1);
+    });
+    removeHeat_ = button("removeHeat", g);
+    removeHeat_->setText(tr("Remove heat"));
+    connect(removeHeat_, &QPushButton::clicked, this, [this] {
+        heats::removeHeat(roster_, currentHeat());
+        showHeats();
+    });
+    row->addWidget(add);
+    row->addWidget(removeHeat_);
+    row->addStretch(1);
+    v->addLayout(row);
+
+    lineup_ = new QTableWidget(0, 2);
+    lineup_->setObjectName(QStringLiteral("lineup"));
+    lineup_->setHorizontalHeaderLabels({tr("Pilot"), tr("Channel")});
+    lineup_->horizontalHeader()->setStretchLastSection(true);
+    lineup_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    lineup_->verticalHeader()->setVisible(false);
+    lineup_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    lineup_->setSelectionMode(QAbstractItemView::SingleSelection);
+    v->addWidget(lineup_, 1);
+    auto *row2 = new QHBoxLayout;
+    addToHeat_ = button("addToHeat", g);
+    addToHeat_->setText(tr("Add pilot to heat"));
+    connect(addToHeat_, &QPushButton::clicked, this, &HeatsDialog::addToHeat);
+    removeFromHeat_ = button("removeFromHeat", g);
+    removeFromHeat_->setText(tr("Remove from heat"));
+    connect(removeFromHeat_, &QPushButton::clicked, this, [this] {
+        const heats::Heat *h = heats::heat(roster_, currentHeat());
+        const int r = lineup_->currentRow();
+        if (h && r >= 0 && r < h->lineup.size()) heats::unassign(roster_, h->id, h->lineup[r].pilotId);
+        showLineup();
+    });
+    row2->addWidget(addToHeat_);
+    row2->addWidget(removeFromHeat_);
+    row2->addStretch(1);
+    v->addLayout(row2);
+    return g;
+}
+
+void HeatsDialog::showPilots() {
+    const QSignalBlocker block(pilots_);
+    const int keep = pilots_->currentRow();
+    pilots_->clear();
+    for (const heats::Pilot &p : roster_.pilots) {
+        auto *it = new QListWidgetItem(p.name, pilots_);
+        it->setData(Qt::UserRole, p.id);
+        it->setFlags(it->flags() | Qt::ItemIsEditable);
+    }
+    pilots_->setCurrentRow(std::min(keep, pilots_->count() - 1));
+    removePilot_->setEnabled(pilots_->count() > 0);
+}
+
+void HeatsDialog::showHeats() {
+    {
+        const QSignalBlocker block(heats_);
+        const int keep = heats_->currentRow();
+        heats_->clear();
+        for (const heats::Heat &h : roster_.heats) {
+            auto *it = new QListWidgetItem(h.name, heats_);
+            it->setData(Qt::UserRole, h.id);
+            it->setFlags(it->flags() | Qt::ItemIsEditable);
+        }
+        heats_->setCurrentRow(std::max(0, std::min(keep, heats_->count() - 1)));
+    }
+    removeHeat_->setEnabled(heats_->count() > 0);
+    showLineup();
+}
+
+void HeatsDialog::showLineup() {
+    const heats::Heat *h = heats::heat(roster_, currentHeat());
+    lineup_->setRowCount(0);
+    const int n = h ? int(h->lineup.size()) : 0;
+    lineup_->setRowCount(n);
+    for (int r = 0; r < n; r++) {
+        const heats::Slot s = h->lineup[r];
+        auto *who = new QComboBox;
+        for (const heats::Pilot &p : roster_.pilots) who->addItem(p.name, p.id);
+        who->setCurrentIndex(who->findData(s.pilotId));
+        auto *ch = new QComboBox;
+        for (const QString &pin : channels_) ch->addItem(channelText(pin), pin);
+        ch->setCurrentIndex(ch->findData(heats::pinOf(s)));
+        lineup_->setCellWidget(r, 0, who);
+        lineup_->setCellWidget(r, 1, ch);
+        connect(who, &QComboBox::currentIndexChanged, this, [this, r, who, ch] {
+            slotChanged(r, who->currentData().toString(), ch->currentData().toString());
+        });
+        connect(ch, &QComboBox::currentIndexChanged, this, [this, r, who, ch] {
+            slotChanged(r, who->currentData().toString(), ch->currentData().toString());
+        });
+    }
+    const bool someoneOut = h && h->lineup.size() < roster_.pilots.size();
+    addToHeat_->setEnabled(someoneOut);
+    addToHeat_->setToolTip(h && !someoneOut ? tr("Every pilot is already in this heat: add pilots on the left.")
+                                            : QString());
+    removeFromHeat_->setEnabled(n > 0);
+}
+
+void HeatsDialog::pilotEdited(QListWidgetItem *it) {
+    const QString id = it->data(Qt::UserRole).toString();
+    heats::renamePilot(roster_, id, it->text());
+    const QSignalBlocker block(pilots_);
+    if (const heats::Pilot *p = heats::pilot(roster_, id)) it->setText(p->name);  // sin espacios, o el de antes
+    showLineup();
+}
+
+void HeatsDialog::heatEdited(QListWidgetItem *it) {
+    const QString id = it->data(Qt::UserRole).toString();
+    heats::renameHeat(roster_, id, it->text());
+    const QSignalBlocker block(heats_);
+    if (const heats::Heat *h = heats::heat(roster_, id)) it->setText(h->name);
+}
+
+void HeatsDialog::addToHeat() {
+    const heats::Heat *h = heats::heat(roster_, currentHeat());
+    if (!h) return;
+    for (const heats::Pilot &p : roster_.pilots) {
+        const bool in = std::any_of(h->lineup.cbegin(), h->lineup.cend(),
+                                    [&](const heats::Slot &s) { return s.pilotId == p.id; });
+        if (in) continue;
+        const heats::Slot s = slotOf(p.id, freeChannel(*h));
+        heats::assign(roster_, h->id, s.pilotId, s.channel, s.hdzero);
+        break;
+    }
+    say(QString());
+    showLineup();
+}
+
+void HeatsDialog::slotChanged(int row, const QString &pilotId, const QString &pin) {
+    const QString heatId = currentHeat();
+    const heats::Heat *h = heats::heat(roster_, heatId);
+    if (!h || row >= h->lineup.size()) return;
+    const heats::Slot s = slotOf(pilotId, pin);
+    const heats::Pilot *who = heats::pilot(roster_, pilotId);
+    QString other;  // de quien es ya ese canal
+    for (const heats::Slot &o : h->lineup)
+        if (o.channel == s.channel && o.pilotId != h->lineup[row].pilotId && heats::pilot(roster_, o.pilotId))
+            other = heats::pilot(roster_, o.pilotId)->name;
+    switch (heats::setSlot(roster_, heatId, row, s)) {
+        case heats::Refusal::None: say(QString()); break;
+        case heats::Refusal::PilotTaken: say(tr("%1 is already in this heat.").arg(who ? who->name : QString())); break;
+        case heats::Refusal::ChannelTaken:
+            say(tr("%1 is already %2's channel in this heat: two video transmitters on the same frequency "
+                   "interfere.").arg(s.channel, other));
+            break;
+        default: break;
+    }
+    showLineup();  // lo que quede (lo rechazado vuelve a como estaba)
+}
+
+QString HeatsDialog::currentHeat() const {
+    const QListWidgetItem *it = heats_->currentItem();
+    return it ? it->data(Qt::UserRole).toString() : QString();
+}
+
+QString HeatsDialog::freeChannel(const heats::Heat &h) const {
+    for (const QString &pin : channels_) {
+        const heats::Slot s = slotOf(QString(), pin);
+        const bool taken = std::any_of(h.lineup.cbegin(), h.lineup.cend(),
+                                       [&](const heats::Slot &o) { return o.channel == s.channel; });
+        if (!taken) return pin;
+    }
+    return channels_.value(0);
+}
+
+void HeatsDialog::say(const QString &error) { error_->setText(error); }
