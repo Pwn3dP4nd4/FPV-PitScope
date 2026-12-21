@@ -2842,9 +2842,15 @@ void ChannelAnalyzer::reloadHeats() {
 }
 
 void ChannelAnalyzer::editHeats() {
-    HeatsDialog d(roster_, this);
-    if (d.exec() != QDialog::Accepted) return;
-    heats::save(appSettings(), d.roster());
+    // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para. Lo aceptado, al cerrarla
+    auto *d = new HeatsDialog(roster_, this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    connect(d, &QDialog::accepted, this, [this, d] { heatsEdited(d->roster()); });
+    d->open();
+}
+
+void ChannelAnalyzer::heatsEdited(const heats::Roster &r) {
+    heats::save(appSettings(), r);
     reloadHeats();
     // la manga elegida, como haya quedado; en carrera no se cambian los fijados (volveria a empezar): solo los nombres
     if (!auto_.running() && !heatId_.isEmpty()) chooseHeat(heatId_);
