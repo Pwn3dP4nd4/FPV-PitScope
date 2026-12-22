@@ -52,6 +52,14 @@ struct Sample {
     float snr = 0;          // dB
     bool intruder = false;  // una senal ajena encima de su canal (video flojo aunque la SNR sea buena)
 };
+// su video llego bien en este barrido: ni flojo ni con otro encima (solo vale si x.measured)
+inline bool goodVideo(const Sample &x) { return x.snr >= race::kLowSnrDb && !x.intruder; }
+// una vuelta segun el cronometrador (RotorHazard): va del paso por meta anterior a este
+struct Lap {
+    int number = 0;    // 0: de la salida al primer paso
+    double atS = 0;    // cuando paso por meta, s desde que empezo el seguimiento (negativo: antes de empezarlo)
+    double timeS = 0;  // lo que tardo
+};
 // un piloto por canal fijado al empezar (por orden), su canal (channels), como le ha ido y
 // su SNR barrido a barrido (24 B cada uno: ~8 KB en la carrera mas larga medida, 342 barridos)
 struct Pilot {
@@ -59,6 +67,9 @@ struct Pilot {
     QStringList channels;
     race::ChannelHealth health;
     QVector<Sample> samples;
+    // vacio sin cronometrador. pack no las guarda: solo lo usa la version web, que no puede conectar con RotorHazard,
+    // y cambiar lo guardado (kMagic) borraria los historiales que ya hay
+    QVector<Lap> laps{};
 };
 struct Race {
     int no = 0;
@@ -90,6 +101,25 @@ struct Gap {
 // Los cortes de p, como ChannelHealth::lost: ni antes de salir ni tras aterrizar; tampoco el hueco en que se aplica
 // un cambio de canal (movesS: cuando, s desde el seguimiento), mientras el piloto pasa al nuevo
 QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS);
+
+// Como llego el video de un piloto en una vuelta. Se mide una vez por barrido (~3 s): con menos de kMinLapSamples no
+// se puntua
+constexpr int kMinLapSamples = 4;
+struct LapVideo {
+    int measured = 0;      // cuantas medidas; las tres siguientes solo valen si rated()
+    int goodPercent = 0;   // de ellas, cuantas con buen video (goodVideo)
+    float snrMed = 0, snrLow = 0;
+    bool intruder = false;  // alguna vez, otro encima de su canal
+    double unseenS = 0;     // lo que duraron en ella sus cortes
+    bool rated() const { return measured >= kMinLapSamples; }
+};
+LapVideo lapVideo(const Pilot &p, const Lap &lap, const QVector<Gap> &gaps);
+// La vuelta mas rapida (la salida no cuenta) y la de peor video de las puntuadas, si no fue bueno todo el tiempo:
+// indices en Pilot::laps, -1 si no hay con que compararla
+struct LapPicks {
+    int best = -1, worst = -1;
+};
+LapPicks pickLaps(const QVector<Lap> &laps, const QVector<LapVideo> &video);
 
 // Los barridos sin ver a su piloto (ChannelHealth::lost) son de los que hay entre la primera y la ultima vez que se le
 // vio (antes no habia salido, despues ya habia aterrizado): de cuantos y que porcentaje (0 si no se le ha visto)

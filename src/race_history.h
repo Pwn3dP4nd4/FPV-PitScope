@@ -52,6 +52,11 @@ public:
     // un barrido de la carrera en marcha (race::Monitor::health() tras update(); sweep: race::Monitor::sweeps()): la
     // SNR de cada piloto, para la grafica del informe; si vuelve a verse a uno tras un corte, el evento Lost
     void addSweep(int sweep, const std::vector<race::ChannelHealth> &health);
+    // las vueltas del piloto pilot de la ultima carrera, todas otra vez (el cronometrador las corrige, tambien ya
+    // parada); sus tiempos, con el reloj de raceS()
+    void setLaps(int pilot, const QVector<racerec::Lap> &laps);
+    // s desde que empezo la ultima carrera; sigue contando al pararla. 0 sin ninguna
+    double raceS() const { return raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0; }
     // pilot: indice en la carrera en marcha (= fijado); -1 = de toda la carrera. sweep: race::Monitor::sweeps()
     // stats: como iba ese piloto en ese momento (healthText), aparte del detalle; to: Move, a que canal
     void addEvent(Ev kind, int sweep, const QString &channel, const QString &what, const QString &detail = QString(),

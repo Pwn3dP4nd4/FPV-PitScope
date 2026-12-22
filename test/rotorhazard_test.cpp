@@ -56,6 +56,26 @@ void parsing() {
           "un estado que no se conoce: no vale");
 }
 
+void laps() {
+    using namespace rotorhazard;
+    const auto seat = [](const char *laps) {
+        return parse(rhState(QStringLiteral("Final"), QStringLiteral("racing"), QStringLiteral("Ana=5658"), 40250,
+                             {laps}));
+    };
+    const Reply r = seat(R"([{"number": 0, "at_ms": 2500, "time_ms": 2500},
+                             {"number": 1, "at_ms": 32500, "time_ms": 30000}])");
+    check(r.state.elapsedS == 40.25, "el reloj de su carrera");
+    const QVector<Lap> l = r.state.seats.value(0).laps;
+    check(l.size() == 2 && l[0].number == 0 && l[1].number == 1 && l[1].atS == 32.5 && l[1].timeS == 30,
+          "vueltas: numero, cuando paso por meta y su tiempo");
+    check(seat(R"([{"number": 1, "at_ms": "x", "time_ms": 1}, {"at_ms": 5, "time_ms": 5}, 7,
+                   {"number": 2, "at_ms": 9000, "time_ms": -1}])").state.seats.value(0).laps.isEmpty(),
+          "vueltas que no se entienden: fuera");
+    const Reply old = parse(kRacing);  // el plugin 0.1.0, sin vueltas
+    check(old.problem == Problem::None && !old.state.elapsedS && old.state.seats[0].laps.isEmpty(),
+          "un plugin sin vueltas: vale, sin ellas");
+}
+
 void addresses() {
     using rotorhazard::baseUrl;
     check(baseUrl(QStringLiteral(" 192.168.1.50 ")) == QLatin1String("http://192.168.1.50:5000"),
@@ -82,6 +102,7 @@ void lineups() {
               l.lineup[1].channel == QLatin1String("R6") && l.lineup[2].channel == QLatin1String("R7") &&
               !l.lineup[0].hdzero,
           "canales de la manga, en el orden de los puestos; el vacio no");
+    check(l.seats == QVector<int>({0, 2, 3}), "de que puesto es cada canal");
     check(l.lineup[1].pilotId == bea && roster.pilots.size() == 3, "el piloto que ya estaba (sin mirar mayusculas)");
     const heats::Pilot *ana = heats::pilot(roster, l.lineup[0].pilotId);
     check(ana && ana->name == QLatin1String("Ana"), "el que no estaba, dado de alta con su nombre");
@@ -174,6 +195,7 @@ void link() {
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     parsing();
+    laps();
     addresses();
     lineups();
     races();

@@ -9,6 +9,7 @@
 #include <QStringList>
 #include <QVector>
 
+#include <optional>
 #include <vector>
 
 #include "heats.h"
@@ -26,12 +27,19 @@ constexpr const char *kSettingsKey = "rotorhazard/address";  // como se escribio
 
 enum class Status { Ready, Staging, Racing, Done };  // los de RotorHazard (RaceStatus)
 
+// un paso por meta de los que cuentan (sin los borrados), con el reloj de su carrera
+struct Lap {
+    int number = 0;    // el que muestra RotorHazard; 0: el primer paso, que cierra la salida y no una vuelta
+    double atS = 0;    // cuando
+    double timeS = 0;  // lo que tardo desde el paso anterior (o desde la salida)
+};
 // un nodo receptor de RotorHazard y el piloto que tiene en la manga
 struct Seat {
     QString pilot;    // su callsign (o su nombre si no tiene); vacio: puesto libre
     double mhz = 0;   // 0: nodo apagado
     QString band;     // la de RotorHazard ("R"), vacia si la frecuencia no es de ninguna banda
     int channel = 0;  // 1-8, 0 sin banda
+    QVector<Lap> laps{};
 };
 struct State {
     int heatId = 0;  // 0: en practica, sin manga
@@ -39,6 +47,9 @@ struct State {
     Status status = Status::Ready;
     QVector<Seat> seats;
     QString plugin;  // version del plugin
+    // el reloj de su carrera al contestar, en marcha o acabada y sin guardar; nada sin carrera, o si el plugin (0.1.0)
+    // o RotorHazard no dan las vueltas
+    std::optional<double> elapsedS;
 };
 
 enum class Problem { None, NotState, OtherFormat };
@@ -64,6 +75,7 @@ QString stateUrl(const QString &base);
 // y sin repetir; skipped: las que no son de ningun canal ("5600 MHz")
 struct Lineup {
     QVector<heats::Slot> lineup;
+    QVector<int> seats;  // de que puesto (State::seats) es cada hueco de lineup
     QStringList skipped;
 };
 Lineup lineupOf(heats::Roster &roster, const State &s, const std::vector<advisor::Candidate> &channels);

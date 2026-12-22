@@ -243,6 +243,14 @@ private:
     QObject *rh_ = nullptr;  // la conexion (rotorhazard::Link); nullptr en la web
     std::optional<rotorhazard::Status> rhStatus_;  // lo ultimo que dijo, para empezar o parar al cambiar
     QString rhHeat_;  // el nombre de su manga; vacio en practica
+    // la carrera de RotorHazard que va a la vez que la de aqui, para apuntar sus vueltas: hasta que las guarda o las
+    // borra, tambien parada (se corrigen)
+    struct RhRace {
+        int heatId = 0;
+        double startS = 0;  // cuando empezo, con el reloj de la de aqui (RaceHistory::raceS)
+    };
+    std::optional<RhRace> rhRace_;
+    void takeLaps(const rotorhazard::State &s, const rotorhazard::Lineup &line);
     QLabel *heatLbl_ = nullptr;
     QComboBox *heat_ = nullptr;
     QToolButton *editHeats_ = nullptr;

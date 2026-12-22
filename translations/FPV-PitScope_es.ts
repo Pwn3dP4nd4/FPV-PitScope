@@ -3066,6 +3066,46 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>sin problemas</translation>
     </message>
     <message>
+        <source>Lap</source>
+        <translation>Vuelta</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Tiempo</translation>
+    </message>
+    <message>
+        <source>few data (%1)</source>
+        <translation>pocos datos (%1)</translation>
+    </message>
+    <message>
+        <source>best lap</source>
+        <translation>mejor vuelta</translation>
+    </message>
+    <message>
+        <source>worst video</source>
+        <translation>peor vídeo</translation>
+    </message>
+    <message>
+        <source>not seen for %1</source>
+        <translation>%1 sin verlo</translation>
+    </message>
+    <message>
+        <source>intruder</source>
+        <translation>intruso</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Salida</translation>
+    </message>
+    <message>
+        <source>Laps</source>
+        <translation>Vueltas</translation>
+    </message>
+    <message>
+        <source>Lap times from RotorHazard. The video is what the adapter received in the pits; laps with fewer than %1 measurements are not rated.</source>
+        <translation>Tiempos de RotorHazard. El vídeo es el que recibió el adaptador en boxes; las vueltas con menos de %1 medidas no se puntúan.</translation>
+    </message>
+    <message>
         <source>Not seen in any of the %1 sweeps: its VTX was off, on another channel or out of reach of the adapter.</source>
         <translation>No se le ha visto en ninguno de los %1 barridos: su VTX estaba apagado, en otro canal o fuera del alcance del adaptador.</translation>
     </message>
