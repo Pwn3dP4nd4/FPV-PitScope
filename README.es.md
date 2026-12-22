@@ -562,14 +562,19 @@ qt6-l10n-tools`; sin él el programa se compila solo en inglés.
 
 FPV-PitScope debe mucho a otros proyectos libres:
 
-- [kepyur](https://github.com/gilankpam/kepyur), de gilankpam: el punto de partida de la radio y de los
-  decodificadores de vídeo.
-- [fpvDROID](https://github.com/Auburn/fpvDROID), de Auburn: los decodificadores de vídeo analógico y HDZero, y el
-  dibujo del OSD de HDZero, con la fuente de las [gafas HDZero](https://github.com/hd-zero/hdzero-goggle) (MIT).
+- [kepyur](https://github.com/gilankpam/kepyur), de gilankpam: el punto de partida de la radio y los
+  decodificadores originales de vídeo analógico y HDZero.
+- [fpvDROID](https://github.com/Auburn/fpvDROID), de Auburn, que partió de kepyur: la versión mejorada de esos
+  decodificadores que usa esta app, y el dibujo del OSD de HDZero.
+- [Play RX](https://github.com/scerstt/PlayRX), de scerstt: las líneas suaves del vídeo analógico, que llegaron a
+  través de fpvDROID.
+- [hdzero-goggle](https://github.com/hd-zero/hdzero-goggle), de The HDZero Goggle Project: la fuente y la disposición
+  del OSD de HDZero.
 - [wifi-sdr](https://github.com/gilankpam/wifi-sdr) (gilankpam), [devourer](https://github.com/snokvist/devourer)
   (snokvist) y [libusb](https://libusb.info): convierten el adaptador WiFi en un receptor.
 - [ESPsoup](https://github.com/pit711/espsoup-firmware), de pit711: el firmware del que sale pitscope-c5, el de la
   placa ESP32-C5.
+- [esptool-js](https://github.com/espressif/esptool-js), de Espressif: lo usa la página web que instala ese firmware.
 - [Qt](https://www.qt.io), para la interfaz, y [FFmpeg](https://ffmpeg.org), para grabar vídeo en Linux.
 
 ## Licencia
