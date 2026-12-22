@@ -540,7 +540,7 @@ UI texts are written in English in the code (`tr()`); the Spanish translation is
 `translations/FPV-PitScope_es.ts` and is compiled into the executable. After changing texts, update the
 `.ts` files with `cmake --build build/release --target update_translations` (`build/msys2` on Windows) and translate the new entries with Qt
 Linguist (or any editor). Another language: add `translations/FPV-PitScope_<code>.ts` to
-`KP_TS_FILES` in `CMakeLists.txt` and an entry in the Language menu (`src/main_window.cpp`, `src/i18n.cpp`).
+`KP_TS_FILES` in `CMakeLists.txt` and an entry in the Language menu (`src/main_window_build.cpp`, `src/i18n.cpp`).
 Building needs Qt Linguist (`lrelease`): MSYS2 `qt6-tools`, Debian/Ubuntu `qt6-tools-dev qt6-l10n-tools`; without
 it the program builds in English only.
 

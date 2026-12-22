@@ -206,16 +206,20 @@ endif()
 # El barrido de los analizadores con la radio que toca (RTL8812BU o ESP32-C5) y el control para elegirla
 set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp src/receiver_picker.h
                   src/receivers.cpp src/receivers.h)
+# La ventana del analizador de 5,8 GHz: ChannelAnalyzer va repartida en varios .cpp, y su grafica aparte
+set(KP_ANALYZER_SRC src/channel_analyzer.cpp src/channel_analyzer.h src/channel_analyzer_build.cpp
+  src/channel_analyzer_pins.cpp src/channel_analyzer_race.cpp src/analyzer_parts.h src/spectrum_view.cpp src/spectrum_view.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
-  src/main_window.cpp src/main_window.h src/c5_firmware.h
+  src/main_window.cpp src/main_window.h src/main_window_build.cpp src/main_window_media.cpp src/main_window_radios.cpp
+  src/c5_firmware.h
   src/video_widget.cpp src/video_widget.h src/video_mosaic.cpp src/video_mosaic.h
   src/mosaic_layout.cpp src/mosaic_layout.h
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
   src/scan_plan.cpp src/scan_plan.h
   src/scan_channels_dialog.cpp src/scan_channels_dialog.h
-  src/channel_analyzer.cpp src/channel_analyzer.h src/channel_advisor.cpp src/channel_advisor.h
+  ${KP_ANALYZER_SRC} src/channel_advisor.cpp src/channel_advisor.h
   src/waterfall.cpp src/waterfall.h src/waterfall_view.cpp src/waterfall_view.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h ${KP_SURVEY_SRC}
@@ -383,7 +387,7 @@ if(WIN32)
 endif()
 
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
-add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src/channel_analyzer.h
+add_executable(analyzer_shot test/analyzer_shot.cpp ${KP_ANALYZER_SRC}
                ${KP_SURVEY_SRC}
                src/waterfall.cpp src/waterfall_view.cpp src/waterfall_view.h
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
@@ -418,13 +422,13 @@ target_link_libraries(elrs_shot PRIVATE Qt6::Widgets fpv_dsp)
 
 # Logica de la ventana del analizador (ritmo de barridos, parar/empezar, auto-inicio y fin de la carrera) con un
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
-add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp src/channel_analyzer.cpp
+add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp ${KP_ANALYZER_SRC}
                ${KP_SURVEY_SRC}
                src/waterfall.cpp src/waterfall_view.cpp src/waterfall_view.h
                src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
-               src/channel_analyzer.h src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
+               src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
                src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
                src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                test/fake_rotorhazard.h src/backend.h src/video_widget.cpp)

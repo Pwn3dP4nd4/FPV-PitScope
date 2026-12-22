@@ -32,6 +32,7 @@
 
 #include "action_button.h"
 #include "channel_analyzer.h"
+#include "spectrum_view.h"
 #include "waterfall_view.h"
 
 namespace drive {
