@@ -781,13 +781,9 @@ void ChannelAnalyzer::retranslate() {
     applyBtn_->setText(tr("Apply"));
     applyBtn_->setToolTip(tr("Pins the new channel instead of the old one (tell the pilot to change it). The other "
                              "channels keep their history."));
-    raceTable_->setHeaderLabels({tr("Channel"), tr("MHz"), tr("SNR (median / low)"), tr("Dropouts"), tr("Intruders"),
-                                 tr("Interference"), tr("Quality"), tr("Recommendation")});
-    raceTable_->headerItem()->setToolTip(7, tr("What to do with each channel: move it (→ new channel, tell the "
-                                               "pilot and Apply), or why not. Right-click a row to apply only that "
-                                               "one."));
-    raceTable_->headerItem()->setToolTip(2, tr("Signal-to-noise ratio of its pilot while seen: the median and the "
-                                               "worst moments (10th percentile)."));
+    // la 2 y la 7 cambian con la carrera (raceColumns, en updateRace)
+    raceTable_->setHeaderLabels({tr("Channel"), tr("MHz"), QString(), tr("Dropouts"), tr("Intruders"),
+                                 tr("Interference"), tr("Quality"), QString()});
     raceTable_->headerItem()->setToolTip(3, tr("Sweeps in which its pilot was missing, between the first and the "
                                                "last time it was seen (take-off and landing do not count)."));
     raceTable_->headerItem()->setToolTip(4, tr("Share of the sweeps in which someone else's signal overlapped its "

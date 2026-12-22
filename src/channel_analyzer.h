@@ -268,8 +268,13 @@ private:
     QVector<bool> noBetter_;  // por fila de la carrera: la ultima vez decia "sin canal mejor" (margen para quitarlo)
     void logRaceRow(int i, const QString &rec, const QString &tip, const QColor &col);  // al log y al Historial
     QString raceStateText() const;
+    // la tabla antes de la carrera (o esperando a los pilotos), en vivo: quien esta en el aire, quien falta y si lo que
+    // hay sin fijar puede ser suyo (race::roll_call)
+    void addWaitingRows(const QFont &bold);
+    void raceColumns(bool waiting);  // las columnas y sus cabeceras: antes de la carrera (addWaitingRows) o en ella
     bool canApplyAlone(const race::Move &m) const;  // compatible con los fijados de ahora (sin las demas)
-    // lo que esta en el aire para el seguimiento (visto hace menos de kRaceHoldS), con su SNR
+    QVector<Pilot> racePilots() const;  // los vistos hace menos de kRaceHoldS
+    // racePilots, en su orden, para el seguimiento: con su SNR
     std::vector<advisor::Signal> raceSignals() const;
     void logIntruders() const;
 

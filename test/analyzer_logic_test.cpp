@@ -445,6 +445,52 @@ int main(int argc, char **argv) {
         drive::setRace(w, false);
         check(racing == QList<bool>{true, false, true, false}, "en carrera: a mano, igual");
     }
+    {
+        // antes de la carrera, la tabla dice en vivo quien esta en el aire y quien falta, y si hay una senal sin fijar que
+        // podria ser la suya
+        heats::Roster roster;
+        const QString h1 = heats::addHeat(roster, QStringLiteral("Heat 1"));
+        heats::assign(roster, h1, heats::addPilot(roster, QStringLiteral("Ana")), QStringLiteral("R1"), false);
+        heats::assign(roster, h1, heats::addPilot(roster, QStringLiteral("Bea")), QStringLiteral("R3"), false);
+        heats::save(appSettings(), roster);
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        const auto *table = drive::find<QTreeWidget>(&w, "raceTable");
+        // una fila como se ve: canal y piloto, SNR y recomendacion
+        const auto row = [&](int i) {
+            const auto *it = table->topLevelItem(i);
+            return QStringList{it->text(0), it->text(2), it->text(7)}.join(QLatin1Char('|'));
+        };
+        drive::start(w);
+        const auto headers = [&] { return table->headerItem()->text(2) + QLatin1Char('|') + table->headerItem()->text(7); };
+        check(headers() == QStringLiteral("SNR|Status"), "quien falta: sin carrera, cabeceras de lo que hay", headers());
+        check(row(0) == QStringLiteral("R1 · Ana|-|"), "quien falta: antes del primer barrido no se dice", row(0));
+        emit b.surveyUpdated(survey(1, {pilot(kR1, 31)}));
+        check(row(0) == QStringLiteral("R1 · Ana|31 dB|On the air") && row(1) == QStringLiteral("R3 · Bea|-|Not seen yet"),
+              "quien falta: Ana en el aire, Bea no", row(0) + QStringLiteral(" / ") + row(1));
+        check(table->isColumnHidden(3) && table->isColumnHidden(6) && !table->isColumnHidden(7),
+              "quien falta: sin carrera, las columnas de la carrera no se ven");
+        emit b.surveyUpdated(survey(2, {pilot(kR1), pilot(5917)}));
+        check(row(1) == QStringLiteral("R3 · Bea|-|Not seen yet. On R8?"),
+              "quien falta: una senal sin fijar que puede ser la suya", row(1));
+        drive::arm(w, 0);
+        emit b.surveyUpdated(survey(3, {pilot(kR1), pilot(kR3), pilot(5917)}));
+        check(drive::raceOn(w) && !table->isColumnHidden(3) && !row(1).contains(QStringLiteral("On the air")),
+              "quien falta: ya estan todos, empieza y la tabla es la de la carrera", row(1));
+        check(headers() == QStringLiteral("SNR (median / low)|Recommendation"),
+              "quien falta: en carrera, las cabeceras de la carrera", headers());
+        drive::setRace(w, false);
+        check(!table->isColumnHidden(3), "quien falta: parada, sigue a la vista como ha ido");
+        emit b.surveyUpdated(survey(4, {pilot(kR1)}));
+        drive::arm(w, 0);
+        check(drive::armed(w) && table->isColumnHidden(3) && row(1) == QStringLiteral("R3 · Bea|-|Not seen yet"),
+              "quien falta: al esperar para la siguiente, otra vez quien falta", row(1));
+        drive::setRace(w, false);
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
 
     {
         // barra de barrido: lo que se ha vuelto a medir desde la actualizacion anterior (seq cambia) es donde va

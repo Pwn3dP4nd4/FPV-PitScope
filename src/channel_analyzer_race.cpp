@@ -158,6 +158,13 @@ void ChannelAnalyzer::updateRaceControls() {
     }
 }
 
+QVector<Pilot> ChannelAnalyzer::racePilots() const {
+    QVector<Pilot> out;
+    for (const Pilot &p : last_.pilots)
+        if (p.ageS < kRaceHoldS) out << p;
+    return out;
+}
+
 std::vector<advisor::Signal> ChannelAnalyzer::raceSignals() const {
     // visto hace menos de kRaceHoldS: los pilotos se miden menos a menudo que el espectro. Su SNR cuenta si se midio
     // desde el barrido anterior: el seguimiento va al acabar el barrido y el piloto se mide en su paso, segundos
@@ -165,12 +172,11 @@ std::vector<advisor::Signal> ChannelAnalyzer::raceSignals() const {
     // carrera con R1 medido a 53, 47, 21 y 39 dB
     const double since = raceFedT_ < 0 ? kRaceHoldS : session_.now() - raceFedT_;
     std::vector<advisor::Signal> now;
-    for (const Pilot &p : last_.pilots)
-        if (p.ageS < kRaceHoldS) {
-            advisor::Signal s = toSignal(p);
-            s.fresh = p.ageS == 0 || p.ageS < since;
-            now.push_back(s);
-        }
+    for (const Pilot &p : racePilots()) {
+        advisor::Signal s = toSignal(p);
+        s.fresh = p.ageS == 0 || p.ageS < since;
+        now.push_back(s);
+    }
     return now;
 }
 
@@ -539,6 +545,50 @@ QString ChannelAnalyzer::raceAdviceText(bool allOk) const {
     return QString();
 }
 
+void ChannelAnalyzer::addWaitingRows(const QFont &bold) {
+    const QVector<Pilot> air = racePilots();
+    const std::vector<race::Seat> seats = race::roll_call(pinnedCandidates(), raceSignals());
+    const bool known = session_.running() && last_.sweeps > 0;  // sin un barrido entero no se sabe quien falta
+    for (int i = 0; i < pinned_.size(); i++) {
+        const Pin &p = pinned_[i];
+        auto *it = new QTreeWidgetItem(raceTable_, {pinText(p)});
+        it->setIcon(0, pinIcon(p.hdzero ? kHdzColour : kAnalogColour));
+        it->setText(1, QString::number(pinnedCandidates()[size_t(i)].mhz, 'f', 0));
+        for (int c = 2; c < 7; c++) it->setText(c, QStringLiteral("-"));
+        if (!known) continue;
+        const race::Seat &s = seats[size_t(i)];
+        it->setFont(7, bold);
+        if (s.pilot >= 0) {
+            it->setText(2, QStringLiteral("%1 dB").arg(air[s.pilot].snrDb, 0, 'f', 0));
+            it->setText(7, tr("On the air"));
+            it->setForeground(7, goodColour());
+            continue;
+        }
+        QStringList maybe;
+        for (int k : s.maybe) maybe << pilotShown(air[k]);
+        it->setText(7, maybe.isEmpty() ? tr("Not seen yet")
+                                       : tr("Not seen yet. On %1?").arg(maybe.join(QStringLiteral(", "))));
+        it->setForeground(7, warnColour());
+        if (!maybe.isEmpty())
+            it->setToolTip(7, tr("These signals are on the air and on no pinned channel: one of them may be this pilot's "
+                                 "VTX, on the wrong channel."));
+    }
+}
+
+void ChannelAnalyzer::raceColumns(bool waiting) {
+    for (int c = 3; c < 7; c++) raceTable_->setColumnHidden(c, waiting);  // lo que solo se mide en carrera
+    QTreeWidgetItem *h = raceTable_->headerItem();
+    h->setText(2, waiting ? tr("SNR") : tr("SNR (median / low)"));
+    h->setToolTip(2, waiting ? tr("Signal-to-noise ratio of its pilot, as last measured.")
+                             : tr("Signal-to-noise ratio of its pilot while seen: the median and the "
+                                  "worst moments (10th percentile)."));
+    h->setText(7, waiting ? tr("Status") : tr("Recommendation"));
+    h->setToolTip(7, waiting ? tr("Whether its pilot is on the air and, if not, on which unpinned channels it may be.")
+                             : tr("What to do with each channel: move it (→ new channel, tell the "
+                                  "pilot and Apply), or why not. Right-click a row to apply only that "
+                                  "one."));
+}
+
 void ChannelAnalyzer::updateRace() {
     if (!raceTable_) return;
     updateRaceControls();
@@ -546,14 +596,13 @@ void ChannelAnalyzer::updateRace() {
     QFont bold = raceTable_->font();
     bold.setBold(true);
     const int n = static_cast<int>(race_.health().size()), worst = race_.worst();
-    bool allOk = true;
-    for (int i = 0; i < n; i++) allOk = addRaceRow(i, i == worst && n > 1, bold) && allOk;
-    if (n == 0)  // antes de la carrera: los que se van a seguir, a la espera
-        for (const Pin &p : pinned_) {
-            auto *it = new QTreeWidgetItem(raceTable_, {pinText(p)});
-            it->setIcon(0, pinIcon(p.hdzero ? kHdzColour : kAnalogColour));
-            for (int c = 1; c < 7; c++) it->setText(c, QStringLiteral("-"));
-        }
+    // antes de la carrera, los que se van a seguir; al esperar para otra, en lugar de como fue la anterior
+    const bool waiting = n == 0 || auto_.armed();
+    bool allOk = !waiting;
+    if (waiting) addWaitingRows(bold);
+    else
+        for (int i = 0; i < n; i++) allOk = addRaceRow(i, i == worst && n > 1, bold) && allOk;
+    raceColumns(waiting);
     for (int c = 0; c < 7; c++) raceTable_->resizeColumnToContents(c);
     raceState_->setText(raceStateText());
     // lo que pasa, en el color del texto; lo que hay que hacer, como ayuda (secundario)

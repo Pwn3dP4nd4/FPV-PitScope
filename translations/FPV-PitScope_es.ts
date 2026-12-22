@@ -411,6 +411,34 @@
         <translation>No hace falta ningún cambio para la próxima carrera: ningún piloto estaría claramente mejor en otro canal libre.</translation>
     </message>
     <message>
+        <source>Not seen yet</source>
+        <translation>Sin ver aún</translation>
+    </message>
+    <message>
+        <source>Not seen yet. On %1?</source>
+        <translation>Sin ver aún. ¿En %1?</translation>
+    </message>
+    <message>
+        <source>These signals are on the air and on no pinned channel: one of them may be this pilot&apos;s VTX, on the wrong channel.</source>
+        <translation>Estas señales están en el aire y en ningún canal fijado: una de ellas puede ser el VTX de este piloto, en un canal equivocado.</translation>
+    </message>
+    <message>
+        <source>SNR</source>
+        <translation>SNR</translation>
+    </message>
+    <message>
+        <source>Signal-to-noise ratio of its pilot, as last measured.</source>
+        <translation>Relación señal/ruido de su piloto, la última medida.</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Estado</translation>
+    </message>
+    <message>
+        <source>Whether its pilot is on the air and, if not, on which unpinned channels it may be.</source>
+        <translation>Si su piloto está en el aire y, si no, en qué canales sin fijar puede estar.</translation>
+    </message>
+    <message>
         <source>Pinned for the next race.</source>
         <translation>Fijado para la próxima carrera.</translation>
     </message>

@@ -625,6 +625,29 @@ int main() {
         check(race::present(kRace, two) == 2, "present: otro sistema o lejos de los fijados no cuenta");
     }
     {
+        // pasar lista: el piloto de cada fijado y, si falta, que senales del aire sin fijar podrian ser la suya
+        using advisor::Signal;
+        using Idx = std::vector<int>;
+        const Candidate r1{"R1", 5658, false}, r3{"R3", 5732, false}, h6{"R6", 5843, true};
+        const Signal onR1{5659, 0, VideoSystem::Analog, "", 20}, onF4{5800, 0, VideoSystem::Analog, "", 20},
+            hdzF1{5740, 27, VideoSystem::HDZero, "", 20}, dji{5800, 20, VideoSystem::Dji, "", 20};
+        const auto is = [](const race::Seat &s, int pilot, const Idx &maybe) {
+            return s.pilot == pilot && s.maybe == maybe;
+        };
+        auto c = race::roll_call({r1, r3}, {});
+        check(c.size() == 2 && is(c[0], -1, {}) && is(c[1], -1, {}), "lista: nadie en el aire, faltan todos");
+        c = race::roll_call({r1, r3}, {onF4, onR1});
+        check(is(c[0], 1, {}) && is(c[1], -1, {0}), "lista: falta R3 y hay un analogico sin fijar");
+        c = race::roll_call({r1}, {onR1, onF4});
+        check(is(c[0], 0, {}), "lista: sin nadie que falte, una senal ajena no se pregunta");
+        c = race::roll_call({r1, r3}, {onR1, hdzF1, dji});
+        check(is(c[1], -1, {}), "lista: una digital no puede ser el analogico que falta");
+        c = race::roll_call({r1, r3, h6}, {onR1, onF4, hdzF1, dji});
+        check(is(c[1], -1, {1}) && is(c[2], -1, {2}), "lista: a cada uno que falta, solo las de su sistema");
+        c = race::roll_call({r1, r3}, {Signal{5655, 0, VideoSystem::Analog, "", 20}, onR1});
+        check(is(c[0], 1, {}) && is(c[1], -1, {}), "lista: dos en el mismo canal, la mas cercana; la otra no es de nadie");
+    }
+    {
         // inicio y fin automaticos (race::AutoRun): esperar a los pilotos, empezar, y parar cuando ya no queda ninguno
         using advisor::Signal;
         using Phase = race::AutoRun::Phase;
