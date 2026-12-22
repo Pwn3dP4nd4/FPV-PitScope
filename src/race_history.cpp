@@ -71,6 +71,11 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(4, 4, 4, 4);
     v->addLayout(topRow_ = buildTop());
+    histVerdict_ = new QLabel;
+    histVerdict_->setObjectName(QStringLiteral("historyVerdict"));
+    histVerdict_->setWordWrap(true);
+    histVerdict_->setTextFormat(Qt::RichText);
+    v->addWidget(histVerdict_);  // a lo ancho: entre los botones, en una ventana estrecha, se partia en 7 lineas
     histStack_ = new QStackedWidget;
     histStack_->addWidget(buildPilotView());
     histStack_->addWidget(buildTimeline());
@@ -82,7 +87,7 @@ RaceHistory::RaceHistory(QWidget *parent) : QWidget(parent) {
     retranslate();
 }
 
-// arriba: que carrera, que vista (por piloto / cronologica) y el veredicto
+// arriba: que carrera, que vista (por piloto / cronologica) y los informes; debajo, el veredicto
 void RaceHistory::setCompact(bool on) {
     for (QBoxLayout *row : {topRow_, buttonRow_})
         row->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -110,12 +115,8 @@ QHBoxLayout *RaceHistory::buildTop() {
     histView_->addItem(QString());  // cronologico
     connect(histView_, &QComboBox::currentIndexChanged, this, [this](int i) { histStack_->setCurrentIndex(i); });
     top->addWidget(histView_);
-    histVerdict_ = new QLabel;
-    histVerdict_->setObjectName(QStringLiteral("historyVerdict"));
-    histVerdict_->setWordWrap(true);
-    histVerdict_->setTextFormat(Qt::RichText);
-    top->addWidget(histVerdict_, 1);
-    // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha (el veredicto se parte)
+    top->addStretch(1);
+    // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha
     histReport_ = new QPushButton;
     histReport_->setObjectName(QStringLiteral("historyReport"));
     connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);

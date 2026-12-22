@@ -2166,6 +2166,22 @@ int main(int argc, char **argv) {
             check(drive::raceChoices(reload).size() == 2, "historial guardado: con cambios seguidos, se guarda igual",
                   drive::raceChoices(reload).join(QStringLiteral(" / ")));
         }
+        {
+            // ventana estrecha: el resumen, a lo ancho, bajo los botones. En su fila se partia en 7 lineas y le quitaba
+            // el alto a la tabla (visto el 2026-12-22 con 650 px)
+            RaceHistory narrow;
+            narrow.beginRace(pilots, {QStringLiteral("R1 · Ana"), QStringLiteral("R3 · Bea")});
+            narrow.addSweep(1, pilots);
+            narrow.addEvent(RaceHistory::Ev::Problem, 1, QStringLiteral("R3"), QStringLiteral("Weak video"), QString(), 1);
+            narrow.resize(650, 400);
+            narrow.show();
+            QApplication::processEvents();
+            const auto *said = drive::find<QLabel>(&narrow, "historyVerdict");
+            const auto *report = drive::find<QPushButton>(&narrow, "historyReport");
+            check(!said->text().isEmpty() && said->width() > 600 && said->y() >= report->geometry().bottom(),
+                  "historial: en una ventana estrecha, el resumen a lo ancho y bajo los botones",
+                  QStringLiteral("%1 px, y %2: %3").arg(said->width()).arg(said->y()).arg(said->text()));
+        }
         appSettings().setValue(key, QStringLiteral("no es un historial"));
         RaceHistory h4;
         h4.keepIn(key);
