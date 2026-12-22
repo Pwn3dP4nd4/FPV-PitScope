@@ -2098,7 +2098,7 @@ int main(int argc, char **argv) {
         open(b);
         drive::setPinned(w, {});
         auto *heat = drive::find<QComboBox>(&w, "heat");
-        check(heat->count() == 3 && heat->itemText(0) == QStringLiteral("No heat") &&
+        check(heat->count() == 3 && heat->itemText(0) == QStringLiteral("Analysis mode") &&
                   heat->itemText(1) == QStringLiteral("Heat 1") && heat->itemText(2) == QStringLiteral("Heat 2"),
               "mangas: sin manga y las guardadas, en su orden");
         drive::chooseHeat(w, QStringLiteral("Heat 1"));
@@ -2160,7 +2160,7 @@ int main(int argc, char **argv) {
         emit b.surveyUpdated(survey(20, {}));
         check(drive::raceRows(w) == QStringList({QStringLiteral("R8 · Bea")}), "mangas: Heat 2, solo Bea en R8",
               drive::raceRows(w).join(" / "));
-        drive::chooseHeat(w, QStringLiteral("No heat"));
+        drive::chooseHeat(w, QStringLiteral("Analysis mode"));
         emit b.surveyUpdated(survey(21, {}));
         check(drive::raceRows(w) == QStringList({QStringLiteral("R8")}),
               "mangas: sin manga, los mismos canales sin nombres", drive::raceRows(w).join(" / "));
@@ -2216,7 +2216,7 @@ int main(int argc, char **argv) {
         const QStringList many = drive::adviceRows(w);
         check(many.size() >= 6 && many.mid(0, 3) == mine && many.filter(QStringLiteral("# ")).size() == 2,
               "canales: los de la manga, juntos y los primeros", many.join(QStringLiteral(" / ")));
-        drive::chooseHeat(w, QStringLiteral("No heat"));
+        drive::chooseHeat(w, QStringLiteral("Analysis mode"));
         check(analog->value() == 1 && hdz->value() == 1, "canales: sin manga, otra vez los pilotos puestos a mano");
         drive::setPinned(w, {});
         drive::stop(w);
@@ -2274,7 +2274,7 @@ int main(int argc, char **argv) {
         drive::setRace(w, false);
         emit b.surveyUpdated(survey(16, {intruder}));
         check(!better().hasMatch(), "mejor canal: tras la carrera, solo el que diga ella", drive::answer(w));
-        drive::chooseHeat(w, QStringLiteral("No heat"));
+        drive::chooseHeat(w, QStringLiteral("Analysis mode"));
         emit b.surveyUpdated(survey(17, {intruder}));
         check(!better().hasMatch(), "mejor canal: sin manga, no", drive::answer(w));
         drive::setPinned(w, {});
@@ -2355,7 +2355,12 @@ int main(int argc, char **argv) {
         open(b);
         drive::setPinned(w, {});
         auto *heat = drive::find<QComboBox>(&w, "heat");
-        const auto *following = drive::find<QLabel>(&w, "heatState");
+        auto *link = drive::find<QLabel>(&w, "heatState"), *dot = drive::find<QLabel>(&w, "heatDot");
+        // al lado de la manga: la palabra y el color de su circulo, como en la ventana de mangas
+        const auto linkIs = [&](const char *word, const QColor &colour) {
+            return link->isVisibleTo(&w) && dot->isVisibleTo(&w) && link->text() == QLatin1String(word) &&
+                   dot->grab().toImage().pixelColor(dot->width() / 2, dot->height() / 2) == colour;
+        };
         {
             // la manga manda en toda la ventana: en la cabecera, se vea la pestana que se vea
             const auto *tabs = drive::find<QTabWidget>(&w, "tabs");
@@ -2365,7 +2370,7 @@ int main(int argc, char **argv) {
             const auto middle = [&w](const QWidget *c) { return c->mapTo(&w, c->rect().center()).y(); };
             check(!tabs->isAncestorOf(heat) && heat->isVisibleTo(&w) && std::abs(middle(heat) - middle(start)) < 4,
                   "mangas: el selector, en la linea del titulo, fuera de las pestanas");
-            check(!following->isVisibleTo(&w), "RotorHazard: sin elegirlo, no dice que lo sigue");
+            check(!link->isVisibleTo(&w) && !dot->isVisibleTo(&w), "RotorHazard: sin elegirlo, sin su estado");
         }
         check(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith) < 0,
               "RotorHazard: sin su direccion, no sale en el selector");
@@ -2375,8 +2380,7 @@ int main(int argc, char **argv) {
         drive::chooseHeat(w, heat->itemText(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith)));
         check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · Final"); }),
               "RotorHazard: elegido, sigue su manga", heat->currentText());
-        check(following->isVisibleTo(&w) && following->text() == QStringLiteral("Following RotorHazard"),
-              "RotorHazard: al lado de la manga, que lo sigue", following->text());
+        check(linkIs("Connected", goodColour()), "RotorHazard: conectado, al lado de la manga", link->text());
         const heats::Roster added = heats::load(appSettings());
         check(added.pilots.size() == 2 && added.pilots[0].name == QStringLiteral("Ana") &&
                   added.pilots[1].name == QStringLiteral("Bea"),
@@ -2409,16 +2413,16 @@ int main(int argc, char **argv) {
               "RotorHazard: en practica, las frecuencias de sus nodos", drive::raceRows(w).join(" / "));
         drive::setRace(w, false);
         rh.body = R"({"format": 2})";
-        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("update")); }),
-              "RotorHazard: otra version del formato, se dice", heat->currentText());
+        check(waitFor([&] { return linkIs("Different version", badColour()); }),
+              "RotorHazard: otra version del formato, se dice", link->text());
         rh.body = "<html>Not found</html>";
-        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("no plugin")); }),
-              "RotorHazard: sin el plugin, se dice", heat->currentText());
+        check(waitFor([&] { return linkIs("No plugin", badColour()); }),
+              "RotorHazard: sin el plugin, se dice", link->text());
         rh.close();
-        check(waitFor([&] { return heat->currentText().contains(QStringLiteral("no answer")); }),
-              "RotorHazard: apagado, se dice", heat->currentText());
-        check(following->text() == QStringLiteral("Not following RotorHazard"),
-              "RotorHazard: apagado, al lado de la manga tambien", following->text());
+        check(waitFor([&] { return linkIs("No answer", badColour()); }),
+              "RotorHazard: apagado, se dice", link->text());
+        check(heat->currentText() == QStringLiteral("RotorHazard"), "RotorHazard: y el selector, sin la manga de antes",
+              heat->currentText());
         FakeRotorHazard rh2;  // otra vez en marcha (en otro puerto: el de antes puede tardar en quedar libre)
         rh2.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
         appSettings().setValue(QStringLiteral("rotorhazard/address"), rh2.address());
@@ -2429,8 +2433,8 @@ int main(int argc, char **argv) {
             check(waitFor([&] { return heat2->currentText() == QStringLiteral("RotorHazard · Final"); }),
                   "RotorHazard: al abrir otra vez, lo sigue", heat2->currentText());
         }
-        drive::chooseHeat(w, QStringLiteral("No heat"));
-        check(!following->isVisibleTo(&w), "RotorHazard: con otra manga, ya no dice que lo sigue");
+        drive::chooseHeat(w, QStringLiteral("Analysis mode"));
+        check(!link->isVisibleTo(&w) && !dot->isVisibleTo(&w), "RotorHazard: con otra manga, ya sin su estado");
         QTest::qWait(200);
         drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh2.address()); });
         const int asked = rh2.requests;

@@ -1526,12 +1526,6 @@ QWidget *ChannelAnalyzer::buildHeat() {
     heatBox_ = new QWidget;
     auto *row = new QHBoxLayout(heatBox_);
     row->setContentsMargins(0, 0, 0, 0);
-    heatState_ = new QLabel;
-    heatState_->setObjectName(QStringLiteral("heatState"));
-    heatState_->setContentsMargins(0, 0, 8, 0);
-    heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
-    heatState_->hide();
-    row->addWidget(heatState_);
     heatLbl_ = new QLabel;
     row->addWidget(heatLbl_);
     row->addSpacing(4);
@@ -1542,6 +1536,15 @@ QWidget *ChannelAnalyzer::buildHeat() {
     heat_->setMinimumContentsLength(12);
     connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
     row->addWidget(heat_);
+    heatDot_ = new QLabel;
+    heatDot_->setObjectName(QStringLiteral("heatDot"));
+    heatState_ = new QLabel;
+    heatState_->setObjectName(QStringLiteral("heatState"));
+    heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
+    for (QLabel *l : {heatDot_, heatState_}) {
+        l->hide();
+        row->addWidget(l);
+    }
     editHeats_ = new QToolButton;
     editHeats_->setObjectName(QStringLiteral("editHeats"));
     connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
@@ -1564,8 +1567,12 @@ void ChannelAnalyzer::placeHeat(ScreenShape shape) {
     showHeatState();
 }
 
-// en un movil no cabe: ahi lo dice el selector ("RotorHazard (no answer)")
-void ChannelAnalyzer::showHeatState() { heatState_->setVisible(heatId_ == kRotorHazardHeat && !compact_); }
+// en un movil la palabra no cabe: solo el circulo
+void ChannelAnalyzer::showHeatState() {
+    const bool on = heatId_ == kRotorHazardHeat;
+    heatDot_->setVisible(on);
+    heatState_->setVisible(on && !compact_);
+}
 
 // parar lo que este en marcha (la carrera, o la espera); si no, empezar como diga el desplegable
 void ChannelAnalyzer::raceButtonClicked() {
@@ -1663,7 +1670,7 @@ void ChannelAnalyzer::retranslate() {
     raceMenuBtn_->setToolTip(tr("How the race starts, and whether it stops by itself"));
     armLbl_->setText(tr("Pilots:"));
     heatLbl_->setText(tr("Heat:"));
-    if (heat_->count() > 0) heat_->setItemText(0, tr("No heat"));
+    if (heat_->count() > 0) heat_->setItemText(0, tr("Analysis mode"));
     heat_->setToolTip(tr("A saved group of pilots with their channels: choosing one pins its channels, each with "
                          "its pilot's name."));
     editHeats_->setText(tr("Edit..."));
@@ -3036,7 +3043,7 @@ void ChannelAnalyzer::reloadHeats() {
     {
         const QSignalBlocker block(heat_);
         heat_->clear();
-        heat_->addItem(tr("No heat"), QString());
+        heat_->addItem(tr("Analysis mode"), QString());
         for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
         if (rh) heat_->addItem(QStringLiteral("RotorHazard"), kRotorHazardHeat);
         heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
@@ -3114,28 +3121,29 @@ void ChannelAnalyzer::followRotorHazard(bool on) {
     if (base == rh->base()) return;
     rh->setBase(base);
     rhStatus_.reset();  // otra direccion, o ya no se le sigue: lo que dijo ya no cuenta
-    if (!base.isEmpty()) showRotorHazard(QStringLiteral("RotorHazard"), tr("Connecting to %1...").arg(base), false);
+    if (!base.isEmpty()) 
+        showRotorHazard(QString(), LinkState::Testing, tr("Connecting..."), tr("Connecting to %1...").arg(base));
 #else
     (void)on;
 #endif
 }
 
-void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip, bool ok) {
-    heatState_->setText(ok ? tr("Following RotorHazard") : tr("Not following RotorHazard"));
-    heatState_->setToolTip(tip);
-    heatState_->setStyleSheet(QStringLiteral("color:%1;").arg((ok ? goodColour() : warnColour()).name()));
+void ChannelAnalyzer::showRotorHazard(const QString &heat, LinkState s, const QString &state, const QString &tip) {
+    heatDot_->setStyleSheet(dotStyle(s));
+    heatState_->setText(state);
+    for (QLabel *l : {heatDot_, heatState_}) l->setToolTip(tip);
     const int i = heat_->findData(kRotorHazardHeat);
     if (i < 0) return;
-    heat_->setItemText(i, text);
+    heat_->setItemText(i, heat.isEmpty() ? QStringLiteral("RotorHazard") : tr("RotorHazard · %1").arg(heat));
     heat_->setItemData(i, tip, Qt::ToolTipRole);
 }
 
 void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (heatId_ != kRotorHazardHeat) return;
     if (r.problem != rotorhazard::Problem::None) {
-        showRotorHazard(r.problem == rotorhazard::Problem::OtherFormat ? tr("RotorHazard (update the plugin or the app)")
-                                                                       : tr("RotorHazard (no plugin)"),
-                        rotorhazard::problemText(r), false);
+        showRotorHazard(QString(), LinkState::Failed,
+                        r.problem == rotorhazard::Problem::OtherFormat ? tr("Different version") : tr("No plugin"),
+                        rotorhazard::problemText(r));
         return;
     }
     const rotorhazard::State &s = r.state;
@@ -3164,7 +3172,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (!line.skipped.isEmpty())
         tip += QLatin1Char(' ') + tr("Not pinned (switched off, outside the bands or on another pilot's channel): %1.")
                                       .arg(line.skipped.join(QStringLiteral(", ")));
-    showRotorHazard(tr("RotorHazard · %1").arg(s.heatId ? rhHeat_ : tr("practice")), tip, true);
+    showRotorHazard(s.heatId ? rhHeat_ : tr("practice"), LinkState::Connected, tr("Connected"), tip);
     // su carrera, la de aqui
     const rotorhazard::RaceCmd cmd = rotorhazard::raceCommand(rhStatus_.value_or(rotorhazard::Status::Ready), s.status);
     rhStatus_ = s.status;
@@ -3175,7 +3183,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
 void ChannelAnalyzer::rotorHazardLost(const QString &why) {
     if (heatId_ != kRotorHazardHeat) return;
     // la carrera sigue: se para con la siguiente respuesta (o a mano)
-    showRotorHazard(tr("RotorHazard (no answer)"), rotorhazard::noAnswerText(why), false);
+    showRotorHazard(QString(), LinkState::Failed, tr("No answer"), rotorhazard::noAnswerText(why));
 }
 
 QString ChannelAnalyzer::pinText(const Pin &p) const {

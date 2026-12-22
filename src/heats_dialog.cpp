@@ -322,7 +322,6 @@ QWidget *HeatsDialog::buildRotorHazard() {
     title->setFont(bold);
     rotorHazardDot_ = new QLabel;
     rotorHazardDot_->setObjectName(QStringLiteral("rotorHazardDot"));
-    rotorHazardDot_->setFixedSize(12, 12);
     rotorHazardStatus_ = new QLabel;
     rotorHazardStatus_->setObjectName(QStringLiteral("rotorHazardStatus"));
     auto *header = new QHBoxLayout;
@@ -406,14 +405,7 @@ void HeatsDialog::showCheck(Check c, const QString &state, const QString &help) 
 #ifndef Q_OS_WASM
     if (c != Check::Testing) link_->setBase(QString());  // con una respuesta basta (o ya no interesa)
 #endif
-    QColor colour = kNeutralColour;
-    switch (c) {
-    case Check::Untested: break;
-    case Check::Testing: colour = warnColour(); break;
-    case Check::Connected: colour = goodColour(); break;
-    case Check::Failed: colour = badColour(); break;
-    }
-    rotorHazardDot_->setStyleSheet(QStringLiteral("background:%1; border-radius:6px;").arg(colour.name()));
+    rotorHazardDot_->setStyleSheet(dotStyle(c));
     rotorHazardStatus_->setText(state);
     rotorHazardDetail_->setText(help);
     rotorHazardDetail_->setVisible(!help.isEmpty());

@@ -203,10 +203,6 @@
         <translation>Manga:</translation>
     </message>
     <message>
-        <source>No heat</source>
-        <translation>Sin manga</translation>
-    </message>
-    <message>
         <source>A saved group of pilots with their channels: choosing one pins its channels, each with its pilot&apos;s name.</source>
         <translation>Un grupo guardado de pilotos con sus canales: al elegirlo se fijan sus canales, cada uno con el nombre de su piloto.</translation>
     </message>
@@ -355,24 +351,8 @@
         <translation>Conectando con %1...</translation>
     </message>
     <message>
-        <source>Following RotorHazard</source>
-        <translation>Siguiendo a RotorHazard</translation>
-    </message>
-    <message>
-        <source>Not following RotorHazard</source>
-        <translation>Sin seguir a RotorHazard</translation>
-    </message>
-    <message>
-        <source>RotorHazard (update the plugin or the app)</source>
-        <translation>RotorHazard (actualiza el plugin o la app)</translation>
-    </message>
-    <message>
         <source>Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.</source>
         <translation>Su plugin de FPV-PitScope habla la versión %1 y esta app la %2: actualiza el más antiguo.</translation>
-    </message>
-    <message>
-        <source>RotorHazard (no plugin)</source>
-        <translation>RotorHazard (sin el plugin)</translation>
     </message>
     <message>
         <source>The timer answers, but without the FPV-PitScope plugin: install it from Settings &gt; Plugins &gt; Community Plugins in RotorHazard.</source>
@@ -401,10 +381,6 @@
     <message>
         <source>Stopped by RotorHazard</source>
         <translation>Parada por RotorHazard</translation>
-    </message>
-    <message>
-        <source>RotorHazard (no answer)</source>
-        <translation>RotorHazard (no contesta)</translation>
     </message>
     <message>
         <source>No answer from the timer (%1): is it on and on this network?</source>
@@ -453,6 +429,10 @@
     <message>
         <source>Channels</source>
         <translation>Canales</translation>
+    </message>
+    <message>
+        <source>Analysis mode</source>
+        <translation>Modo análisis</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>
@@ -627,8 +607,28 @@
         <translation>No queda ningún canal fijado</translation>
     </message>
     <message>
+        <source>Connecting...</source>
+        <translation>Conectando...</translation>
+    </message>
+    <message>
+        <source>Different version</source>
+        <translation>Otra versión</translation>
+    </message>
+    <message>
+        <source>No plugin</source>
+        <translation>Sin el plugin</translation>
+    </message>
+    <message>
         <source>RotorHazard is in practice mode: the frequencies of its nodes are pinned.</source>
         <translation>RotorHazard está en práctica: se fijan las frecuencias de sus nodos.</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <translation>No contesta</translation>
     </message>
     <message>
         <source>By hand</source>

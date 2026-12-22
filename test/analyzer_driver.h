@@ -231,7 +231,7 @@ inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
     }
 }
 
-// Elegir una manga guardada (src/heats.h) por su nombre, en la cabecera ("No heat": ninguna)
+// Elegir una manga guardada (src/heats.h) por su nombre, en la cabecera ("Analysis mode": ninguna)
 inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
     auto *c = find<QComboBox>(&w, "heat");
     const int i = c->findText(name);

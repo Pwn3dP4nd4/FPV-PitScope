@@ -338,7 +338,8 @@ private:
     void followRotorHazard(bool on);  // empezar o dejar de preguntarle
     void rotorHazardReplied(const rotorhazard::Reply &r);
     void rotorHazardLost(const QString &why);
-    void showRotorHazard(const QString &text, const QString &tip, bool ok);  // su linea en el selector y, al lado, si va bien
+    // su manga, en el selector (vacia: solo su nombre), y como va: el circulo, state (una palabra) y tip (mas)
+    void showRotorHazard(const QString &heat, LinkState s, const QString &state, const QString &tip);
     QObject *rh_ = nullptr;  // la conexion (rotorhazard::Link); nullptr en la web
     std::optional<rotorhazard::Status> rhStatus_;  // lo ultimo que dijo, para empezar o parar al cambiar
     QString rhHeat_;  // el nombre de su manga; vacio en practica
@@ -346,7 +347,7 @@ private:
     QComboBox *heat_ = nullptr;
     QToolButton *editHeats_ = nullptr;
     QWidget *heatBox_ = nullptr;    // los de arriba, juntos (placeHeat)
-    QLabel *heatState_ = nullptr;  // si se sigue a RotorHazard, al lado de la manga
+    QLabel *heatDot_ = nullptr, *heatState_ = nullptr;  // como va RotorHazard, al lado de la manga: circulo y palabra
     // why: por que empieza o para (para el historial); vacio = a mano con la casilla
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();

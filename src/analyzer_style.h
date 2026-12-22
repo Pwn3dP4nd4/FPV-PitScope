@@ -71,6 +71,18 @@ using race::kLowSnrDb;
 
 // Marca de un canal (5,8 GHz y ELRS) segun como esta. Con los colores para daltonicos, tambien con su forma: limpio,
 // lleno; algo de interferencia, a medias; ocupado, hueco con un aspa. Asi no depende solo del color
+// como va la conexion con RotorHazard: el color de su circulo, en el analizador y en la ventana de mangas
+enum class LinkState { Untested, Testing, Connected, Failed };
+inline QString dotStyle(LinkState s) {
+    const QColor c = s == LinkState::Connected ? goodColour()
+                     : s == LinkState::Testing ? warnColour()
+                     : s == LinkState::Failed  ? badColour()
+                                               : kNeutralColour;
+    return QStringLiteral("background:%1; border-radius:6px; min-width:12px; max-width:12px; min-height:12px; "
+                          "max-height:12px;")
+        .arg(c.name());
+}
+
 enum class Mark { Good, Warn, Bad };
 inline QColor markColour(Mark m) {
     return m == Mark::Good ? goodColour() : m == Mark::Warn ? warnColour() : badColour();
