@@ -3,6 +3,7 @@
 #include <QAbstractTextDocumentLayout>
 #include <QBuffer>
 #include <QPainter>
+#include <QPalette>
 #include <QPdfWriter>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -156,12 +157,17 @@ QByteArray pdf(const Document &d) {
     w.setCreator(QLatin1String(kAppName));
     QPainter p(&w);
     p.scale(w.resolution() / kDpi, w.resolution() / kDpi);
+    // con su color, no el del tema de la app: en oscuro el texto es blanco, y aqui el papel tambien
+    QAbstractTextDocumentLayout::PaintContext ink;
+    ink.palette.setColor(QPalette::Text, QColor(0x1f, 0x23, 0x28));
     const int pages = doc.pageCount();
     for (int i = 0; i < pages; i++) {
         if (i > 0) w.newPage();
         p.save();
         p.translate(kMarginX, kMarginTop - i * kBodyH);
-        doc.drawContents(&p, QRectF(0, i * kBodyH, kWidth, kBodyH));
+        ink.clip = QRectF(0, i * kBodyH, kWidth, kBodyH);
+        p.setClipRect(ink.clip);
+        doc.documentLayout()->draw(&p, ink);
         p.restore();
         p.setFont(textFont(10));
         p.setPen(QColor(0x63, 0x6c, 0x76));

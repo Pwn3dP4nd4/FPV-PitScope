@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QPalette>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
@@ -181,6 +182,24 @@ void comparisonCases() {
     const QByteArray p1 = racereport::pdf({r}, {}, weak, 0);
     check(p1.startsWith("%PDF-") && p1.trimmed().endsWith("%%EOF"), "PDF: un fichero entero");
     check(count(p1, "/Subtype /Image") == 0, "PDF: las graficas, como trazos (se amplian sin pixeles)");
+    // con el PC en tema oscuro, el texto salia blanco sobre el papel
+    const auto drawn = [](const QByteArray &p) {  // lo que se pinta, sin las fechas del fichero
+        QByteArrayList out;
+        for (qsizetype i = p.indexOf("\nstream"); i >= 0; i = p.indexOf("\nstream", i + 1))
+            if (const QByteArray x = p.mid(i, p.indexOf("endstream", i) - i); !x.contains("xmpmeta")) out << x;
+        return out;
+    };
+    const QPalette before = QGuiApplication::palette();
+    QPalette dark = before;
+    dark.setColor(QPalette::Text, Qt::white);
+    QGuiApplication::setPalette(dark);
+    const QByteArrayList inDark = drawn(racereport::pdf({r}, {}, weak, 0));
+    QPalette light = before;
+    light.setColor(QPalette::Text, Qt::black);
+    QGuiApplication::setPalette(light);
+    check(!inDark.isEmpty() && inDark == drawn(racereport::pdf({r}, {}, weak, 0)),
+          "PDF: igual con el tema oscuro que con el claro");
+    QGuiApplication::setPalette(before);
     racerec::Event shot = event(70, Ev::Shot, 1, QStringLiteral("R3"), QStringLiteral("Weak video: picture"));
     shot.episode = 0;
     shot.jpeg = jpeg();
