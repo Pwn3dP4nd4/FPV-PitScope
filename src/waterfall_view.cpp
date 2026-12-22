@@ -7,7 +7,7 @@
 #include <cmath>
 
 #include "analyzer_style.h"
-#include "channel_analyzer.h"  // SpectrumView::plotLeft
+#include "spectrum_view.h"  // SpectrumView::plotLeft
 #include "channel_names.h"
 
 namespace {

@@ -554,7 +554,7 @@ Los textos de la interfaz están en inglés en el código (`tr()`); la traducci�
 `translations/FPV-PitScope_es.ts` y va compilada dentro del ejecutable. Tras cambiar textos, actualiza
 los `.ts` con `cmake --build build/release --target update_translations` (`build/msys2` en Windows) y traduce las entradas nuevas con Qt
 Linguist (o cualquier editor). Otro idioma: añade `translations/FPV-PitScope_<código>.ts` a
-`KP_TS_FILES` en `CMakeLists.txt` y una entrada en el menú Idioma (`src/main_window.cpp`, `src/i18n.cpp`).
+`KP_TS_FILES` en `CMakeLists.txt` y una entrada en el menú Idioma (`src/main_window_build.cpp`, `src/i18n.cpp`).
 Para compilar hace falta Qt Linguist (`lrelease`): MSYS2 `qt6-tools`, Debian/Ubuntu `qt6-tools-dev
 qt6-l10n-tools`; sin él el programa se compila solo en inglés.
 
