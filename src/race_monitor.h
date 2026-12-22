@@ -107,6 +107,14 @@ struct Move {
 // su fin automatico (ya no queda ninguno)
 int present(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now);
 
+// Pasar lista antes de la carrera, por fijado: la senal de su piloto (como present; la mas cercana si hay dos) y, si no
+// esta, las que no casan con ningun fijado y son de su sistema: puede ser la suya, con el VTX en otro canal
+struct Seat {
+    int pilot = -1;          // indice en now; -1: falta
+    std::vector<int> maybe;  // indices en now; vacio si no falta
+};
+std::vector<Seat> roll_call(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now);
+
 // Inicio y fin automaticos de la carrera, y en que fase esta: sin carrera, armada (esperando a que salgan los pilotos)
 // o en marcha. La ventana le pasa lo que hay en el aire (y el reloj del analisis, s) en cada actualizacion y hace lo
 // que devuelve: empezar, parar o avisar.

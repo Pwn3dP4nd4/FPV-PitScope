@@ -235,16 +235,26 @@ void Monitor::moved(int i, const advisor::Candidate &c) {
 }
 
 int present(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now) {
-    std::vector<bool> got(pinned.size(), false);
-    for (const auto &s : now) {
+    const std::vector<Seat> seats = roll_call(pinned, now);
+    return static_cast<int>(std::count_if(seats.begin(), seats.end(), [](const Seat &s) { return s.pilot >= 0; }));
+}
+
+std::vector<Seat> roll_call(const std::vector<advisor::Candidate> &pinned, const std::vector<advisor::Signal> &now) {
+    std::vector<Seat> out(pinned.size());
+    std::vector<int> loose;  // las que no casan con ningun fijado
+    const auto off = [&](int k, size_t i) { return std::fabs(now[k].mhz - pinned[i].mhz); };
+    for (int k = 0; k < static_cast<int>(now.size()); k++) {
         int best = -1;
         for (size_t i = 0; i < pinned.size(); i++)
-            if (matches(s, pinned[i]) &&
-                (best < 0 || std::fabs(s.mhz - pinned[i].mhz) < std::fabs(s.mhz - pinned[best].mhz)))
-                best = static_cast<int>(i);
-        if (best >= 0) got[best] = true;
+            if (matches(now[k], pinned[i]) && (best < 0 || off(k, i) < off(k, best))) best = static_cast<int>(i);
+        if (best < 0) loose.push_back(k);
+        else if (int &p = out[best].pilot; p < 0 || off(k, best) < off(p, best)) p = k;
     }
-    return static_cast<int>(std::count(got.begin(), got.end(), true));
+    for (size_t i = 0; i < pinned.size(); i++)
+        if (out[i].pilot < 0)
+            for (int k : loose)
+                if (same_system(now[k].system, pinned[i])) out[i].maybe.push_back(k);
+    return out;
 }
 
 void AutoRun::arm() {

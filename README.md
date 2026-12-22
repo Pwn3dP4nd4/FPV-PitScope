@@ -337,7 +337,8 @@ that graph; a click on it, or the button again, closes it:
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when
    the race stops, it says which channel to give each pilot for the next race (*R3 → F3*) when another free channel
    would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
-   pilots take off (*Start when the pilots are up*) and keeps a *History* (in the same tab) of its warnings, with a picture of each
+   pilots take off (*Start when the pilots are up*): before the race the table shows live who is on the air,
+   who is missing and which unpinned signals could be theirs, on the wrong channel. It keeps a *History* (in the same tab) of its warnings, with a picture of each
    pilot's weak video and its dropouts, and which foreign signal is on a channel (analog, HDZero, DJI or WiFi, and at
    what frequency). After the race, the *Report...* button makes a web page with an SNR chart per pilot, its
    weak-video episodes with their pictures and its dropouts, a thermometer on the pilots that flew off their channel
