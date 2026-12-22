@@ -2382,6 +2382,12 @@ int main(int argc, char **argv) {
         drive::setRace(w, false);
         emit b.surveyUpdated(survey(16, {intruder}));
         check(!better().hasMatch(), "mejor canal: tras la carrera, solo el que diga ella", drive::answer(w));
+        drive::arm(w, 0);
+        check(drive::armed(w) && better().captured(1) == QStringLiteral("R6 · Bea"),
+              "mejor canal: esperando para otra carrera, se vuelve a proponer", drive::answer(w));
+        drive::raceButton(w)->click();
+        check(!drive::armed(w) && !better().hasMatch(), "mejor canal: sin esperar, otra vez lo de la carrera anterior",
+              drive::answer(w));
         drive::chooseHeat(w, QStringLiteral("Analysis mode"));
         emit b.surveyUpdated(survey(17, {intruder}));
         check(!better().hasMatch(), "mejor canal: sin manga, no", drive::answer(w));

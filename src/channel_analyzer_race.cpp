@@ -196,6 +196,7 @@ void ChannelAnalyzer::setArmed(bool on) {
         if (on) KP_LOGI("carrera: esperando a %d de %d piloto(s) para empezar", want, n);
         else KP_LOGI("carrera: ya no se espera a los pilotos");
         if (on && session_.running() && last_.sweeps > 0) checkArmed(raceSignals());  // ya pueden estar todos
+        recompute();  // a que canal estaria mejor cada uno: solo antes de la carrera (beforeRace)
     }
     updateRace();
 }
@@ -596,8 +597,7 @@ void ChannelAnalyzer::updateRace() {
     QFont bold = raceTable_->font();
     bold.setBold(true);
     const int n = static_cast<int>(race_.health().size()), worst = race_.worst();
-    // antes de la carrera, los que se van a seguir; al esperar para otra, en lugar de como fue la anterior
-    const bool waiting = n == 0 || auto_.armed();
+    const bool waiting = beforeRace();
     bool allOk = !waiting;
     if (waiting) addWaitingRows(bold);
     else

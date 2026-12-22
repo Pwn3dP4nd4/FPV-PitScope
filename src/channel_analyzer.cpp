@@ -940,8 +940,8 @@ void ChannelAnalyzer::recompute() {
                                        : pinnedOnlyAdvice();
     if (!heatId_.isEmpty())  // vienen por frecuencia: los de la manga, juntos y los primeros
         std::stable_partition(a.picks.begin(), a.picks.end(), [](const advisor::Pick &p) { return p.pinned; });
-    better_ = haveData && !heatId_.isEmpty() && race_.health().empty() ? betterChannels(bins, seen, wifi, a)
-                                                                      : QMap<QString, QString>();
+    better_ = haveData && !heatId_.isEmpty() && beforeRace() ? betterChannels(bins, seen, wifi, a)
+                                                             : QMap<QString, QString>();
     if (t.elapsed() > 100) KP_LOGW("analizador: recomendar ha tardado %lld ms", static_cast<long long>(t.elapsed()));
     recomputes_++;
     advice_ = a;

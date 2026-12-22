@@ -271,6 +271,8 @@ private:
     // la tabla antes de la carrera (o esperando a los pilotos), en vivo: quien esta en el aire, quien falta y si lo que
     // hay sin fijar puede ser suyo (race::roll_call)
     void addWaitingRows(const QFont &bold);
+    // sin carrera que ensenar: ninguna con estos fijados, o esperando a los pilotos para otra (en lugar de la anterior)
+    bool beforeRace() const { return race_.health().empty() || auto_.armed(); }
     void raceColumns(bool waiting);  // las columnas y sus cabeceras: antes de la carrera (addWaitingRows) o en ella
     bool canApplyAlone(const race::Move &m) const;  // compatible con los fijados de ahora (sin las demas)
     QVector<Pilot> racePilots() const;  // los vistos hace menos de kRaceHoldS
