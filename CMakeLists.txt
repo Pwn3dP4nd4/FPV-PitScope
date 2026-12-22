@@ -559,14 +559,15 @@ target_include_directories(waterfall_test PRIVATE src)
 target_link_libraries(waterfall_test PRIVATE Qt6::Gui kepyur_dsp)
 
 # Ajustes tras el cambio de nombre (se copia el .ini del nombre anterior): --target app_settings_test
-add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src/app_settings.h src/app_name.h)
+add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src/app_settings.h src/app_name.h
+               src/log_file.h)
 target_include_directories(app_settings_test PRIVATE src)
 target_link_libraries(app_settings_test PRIVATE Qt6::Core)
 
 # Pilotos con nombre y mangas guardadas: --target heats_test
-add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src/heats.h)
+add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src/heats.h src/stored_json.h)
 target_include_directories(heats_test PRIVATE src)
-target_link_libraries(heats_test PRIVATE Qt6::Core)
+target_link_libraries(heats_test PRIVATE Qt6::Core kepyur_dsp)
 
 # RotorHazard: lo que sirve su plugin, la manga, la carrera y la conexion (con uno falso): --target rotorhazard_test
 add_executable(rotorhazard_test EXCLUDE_FROM_ALL test/rotorhazard_test.cpp test/fake_rotorhazard.h src/rotorhazard.cpp

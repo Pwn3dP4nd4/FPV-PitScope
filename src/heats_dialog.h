@@ -21,6 +21,7 @@ class HeatsDialog : public QDialog {
    public:
     // log: el historial de los pilotos (src/pilot_log.h), para verlo desde aqui
     explicit HeatsDialog(const heats::Roster &r, const pilotlog::Log &log = {}, QWidget *parent = nullptr);
+    void setNotice(const QString &text);  // abajo, donde los errores (lo guardado no se pudo leer)
     heats::Roster roster() const { return roster_; }
     // la direccion de RotorHazard con su plugin (src/rotorhazard.h), como se escribio; vacia: no se usa. Al aceptar
     // se comprueba: una que no vale no se acepta

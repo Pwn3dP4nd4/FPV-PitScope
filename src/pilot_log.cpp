@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "stored_json.h"
+
 namespace pilotlog {
 namespace {
 
@@ -154,7 +156,7 @@ Log parse(const QByteArray &json) {
     return l;
 }
 
-Log load(QSettings &s) { return parse(s.value(QLatin1String(kSettingsKey)).toByteArray()); }
+Log load(QSettings &s) { return parse(readStoredJson(s, kSettingsKey)); }
 void save(QSettings &s, const Log &l) { s.setValue(QLatin1String(kSettingsKey), QString::fromUtf8(toJson(l))); }
 
 }  // namespace pilotlog

@@ -45,6 +45,7 @@
 #include "i18n.h"
 #include "theme.h"
 #include "log.h"
+#include "log_file.h"
 
 namespace {
 std::mutex g_log_m;
@@ -170,6 +171,7 @@ void openLog(bool verbose) {
     const QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QDir().mkpath(logDir);
     const QString logPath = logDir + QLatin1Char('/') + kAppName + QStringLiteral(".log");
+    rotateLog(logPath);
     g_log = std::fopen(QFile::encodeName(logPath).constData(), "a");
     kp::set_log_sink(file_sink);
     kp::set_log_debug(verbose);

@@ -341,3 +341,5 @@ void HeatsDialog::tryAccept() {
     }
     accept();
 }
+
+void HeatsDialog::setNotice(const QString &text) { error_->setText(text); }

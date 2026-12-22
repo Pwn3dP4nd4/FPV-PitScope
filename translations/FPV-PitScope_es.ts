@@ -20,6 +20,10 @@
         <translation>La placa de %1 no tiene un firmware compatible (pitscope-c5, o ESPsoup con SWEEP). Cómo instalarlo: %2</translation>
     </message>
     <message>
+        <source>The board on %1 does not answer. If it is your ESP32-C5, press Connect to restart it.</source>
+        <translation>La placa de %1 no contesta. Si es tu ESP32-C5, pulsa Conectar para reiniciarla.</translation>
+    </message>
+    <message>
         <source>ESP32-C5 connected (%1, %2)</source>
         <translation>ESP32-C5 conectado (%1, %2)</translation>
     </message>
@@ -325,6 +329,10 @@
     <message>
         <source>Very strong signal near %1 MHz: the adapter lowered its gain there (a VTX right next to it?). Weak signals there may not show.</source>
         <translation>Señal muy fuerte cerca de %1 MHz: el adaptador ha bajado ahí su ganancia (¿un VTX justo al lado?). Las señales flojas de esa zona pueden no verse.</translation>
+    </message>
+    <message>
+        <source>The saved pilots and heats, or their history, could not be read. A copy is kept in the settings file: %1</source>
+        <translation>Los pilotos y mangas guardados, o su historial, no se pueden leer. Queda una copia en el fichero de ajustes: %1</translation>
     </message>
     <message>
         <source>Connecting to %1...</source>
