@@ -341,11 +341,13 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
    ha tenido que bajar ahí su ganancia.
 4. **Fija** los canales que ya has dado a los pilotos (casilla en la tabla, o clic derecho sobre una marca de
-   canal): se conservan entre análisis y la recomendación solo elige los demás. En carrera, el **Seguimiento de
+   canal): se conservan entre análisis y la recomendación solo elige los demás. O elige una **manga** arriba (una
+   guardada, o la que lleve RotorHazard): fija sus canales, cada uno con el nombre de su piloto, y antes de la carrera la
+   respuesta dice qué pilotos irían mejor en otro canal. En carrera, el **Seguimiento de
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y dice cuáles tienen
    un problema; al parar la carrera, dice a qué canal cambiar a cada piloto para la próxima (*R3 → F3*) cuando otro
    canal libre sería claramente mejor, y *Aplicar* lo fija (en plena carrera no se mueve a nadie). Puede empezar
-   solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* de sus avisos, con una
+   solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* (en la misma pestaña) de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes, y qué señal ajena pisa un canal (analógica, HDZero, DJI o
    WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica de SNR por piloto,
    sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un

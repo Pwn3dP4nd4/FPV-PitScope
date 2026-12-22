@@ -2219,6 +2219,57 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(heats::kSettingsKey));
     }
     {
+        // un canal de la manga con problemas: a cual estaria mejor, en la respuesta y en su fila. Se mantiene mientras
+        // valga (si no, cambiaba de un barrido a otro) y no sale en carrera ni despues: ahi lo dice ella, con lo medido
+        heats::Roster r;
+        const QString id = heats::addHeat(r, QStringLiteral("Heat 1"));
+        heats::assign(r, id, heats::addPilot(r, QStringLiteral("Ana")), QStringLiteral("R1"), false);
+        heats::assign(r, id, heats::addPilot(r, QStringLiteral("Bea")), QStringLiteral("R6"), false);
+        heats::save(appSettings(), r);
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        const auto better = [&w] {
+            return QRegularExpression(QStringLiteral("(R\\d · \\w+) → (\\w+)")).match(drive::answer(w));
+        };
+        emit b.surveyUpdated(survey(5, {}));
+        check(!better().hasMatch(), "mejor canal: con los de la manga limpios, nada que decir", drive::answer(w));
+        const Pilot intruder = digital(kR6, "dji", 20);
+        emit b.surveyUpdated(survey(6, {intruder}));
+        const QString to = better().captured(2);
+        check(better().captured(1) == QStringLiteral("R6 · Bea") && !to.isEmpty() && to != QStringLiteral("R6"),
+              "mejor canal: el de otro emitiendo encima, a uno libre", drive::answer(w));
+        const auto *t = drive::find<QTreeWidget>(&w, "advice");
+        check(t->topLevelItem(2)->text(6).contains(QStringLiteral("better on ") + to) &&
+                  !t->topLevelItem(1)->text(6).contains(QStringLiteral("better on")),
+              "mejor canal: en su fila, y solo en la suya", t->topLevelItem(2)->text(6));
+        SurveyData d = survey(7, {intruder});  // el propuesto, algo menos limpio que los demas, pero bueno
+        const double at = [&] {
+            for (const auto &c : advisor::analog_channels("ABEFR"))
+                if (QString::fromStdString(c.name) == to) return c.mhz;
+            return 0.0;
+        }();
+        for (SpectrumPoint &p : d.bins)
+            if (std::abs(p.mhz - at) < 8) p.meanDb += 1.f;
+        emit b.surveyUpdated(d);
+        check(at > 0 && better().captured(2) == to, "mejor canal: se mantiene mientras siga siendo bueno",
+              drive::answer(w));
+        drive::setRace(w, true);
+        for (int k = 8; k < 16; k++) emit b.surveyUpdated(survey(k, {pilot(kR1), intruder}));
+        check(!better().hasMatch(), "mejor canal: en carrera no se propone mover a nadie", drive::answer(w));
+        drive::setRace(w, false);
+        emit b.surveyUpdated(survey(16, {intruder}));
+        check(!better().hasMatch(), "mejor canal: tras la carrera, solo el que diga ella", drive::answer(w));
+        drive::chooseHeat(w, QStringLiteral("No heat"));
+        emit b.surveyUpdated(survey(17, {intruder}));
+        check(!better().hasMatch(), "mejor canal: sin manga, no", drive::answer(w));
+        drive::setPinned(w, {});
+        drive::stop(w);
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
+    {
         // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
         // cambiar el nombre de un piloto en carrera se ve en su fila; cancelar no cambia nada
         appSettings().remove(QLatin1String(heats::kSettingsKey));

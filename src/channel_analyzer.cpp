@@ -2555,6 +2555,8 @@ void ChannelAnalyzer::recompute() {
     const advisor::Advice a = haveData ? advisor::advise(bins, seen, analogCands(), hdzCands(), nAnalog_->value(),
                                                          nHdz_->value(), &wifi, pinnedCandidates())
                                        : pinnedOnlyAdvice();
+    better_ = haveData && !heatId_.isEmpty() && race_.health().empty() ? betterChannels(bins, seen, wifi, a)
+                                                                      : QMap<QString, QString>();
     if (t.elapsed() > 100) KP_LOGW("analizador: recomendar ha tardado %lld ms", static_cast<long long>(t.elapsed()));
     recomputes_++;
     advice_ = a;
@@ -2605,6 +2607,53 @@ void ChannelAnalyzer::recompute() {
     for (int c = 0; c < 6; c++) table_->resizeColumnToContents(c);
     showAnswer(answerFor(a, toMove));
     logAdvice(a, toMove);
+}
+
+namespace {
+QString pinKey(const QString &name, bool hdz) { return (hdz ? QStringLiteral("hdz:") : QString()) + name; }
+}  // namespace
+
+QMap<QString, QString> ChannelAnalyzer::betterChannels(const std::vector<advisor::Bin> &bins,
+                                                       const std::vector<advisor::Signal> &seen,
+                                                       const std::vector<advisor::Wifi> &wifi,
+                                                       const advisor::Advice &a) const {
+    QMap<QString, QString> out;
+    std::vector<advisor::Candidate> pins = pinnedCandidates();
+    // el mejor libre y limpio de estos, con los demas fijados donde estan
+    const auto best = [&](const std::vector<advisor::Candidate> &from, bool hdz,
+                          const std::vector<advisor::Candidate> &rest) -> std::optional<advisor::Candidate> {
+        const auto same = std::count_if(rest.begin(), rest.end(), [hdz](const auto &c) { return c.hdzero == hdz; });
+        const int n = int(same) + 1, others = int(rest.size() - size_t(same));
+        const std::vector<advisor::Candidate> none;
+        const advisor::Advice alt = advisor::advise(bins, seen, hdz ? none : from, hdz ? from : none, hdz ? others : n,
+                                                    hdz ? n : others, &wifi, rest);
+        for (const advisor::Pick &q : alt.picks)
+            if (!q.pinned && alt.complete && ratingMark(q.r) == Mark::Good) return q.r.ch;
+        return std::nullopt;
+    };
+    for (const advisor::Pick &p : a.picks) {
+        if (!p.pinned || ratingMark(p.r) != Mark::Bad) continue;
+        const bool hdz = p.r.ch.hdzero;
+        const auto at = std::find_if(pins.begin(), pins.end(), [&](const advisor::Candidate &c) {
+            return c.name == p.r.ch.name && c.hdzero == hdz;
+        });
+        if (at == pins.end()) continue;
+        std::vector<advisor::Candidate> rest = pins;
+        rest.erase(rest.begin() + (at - pins.begin()));
+        const std::vector<advisor::Candidate> all = hdz ? hdzCands() : analogCands();
+        const QString key = pinKey(QString::fromStdString(p.r.ch.name), hdz);
+        // el que ya se decia, mientras valga: con varios parecidos, el mejor cambia de un barrido a otro
+        std::vector<advisor::Candidate> said;
+        std::copy_if(all.begin(), all.end(), std::back_inserter(said), [&](const advisor::Candidate &c) {
+            return QString::fromStdString(c.name) == better_.value(key);
+        });
+        std::optional<advisor::Candidate> to = said.empty() ? std::nullopt : best(said, hdz, rest);
+        if (!to) to = best(all, hdz, rest);
+        if (!to) continue;
+        out[key] = QString::fromStdString(to->name);
+        *at = *to;  // los siguientes cuentan con este ya cambiado
+    }
+    return out;
 }
 
 // la columna de fijar y lo que dice debajo: con manga, los canales los pone ella (sin casillas)
@@ -2726,6 +2775,9 @@ void ChannelAnalyzer::addAdviceRow(const advisor::Pick &p, const std::vector<adv
                             .arg(pilotShown(pl));
                 break;
             }
+    if (const QString to = better_.value(pinKey(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero));
+        p.pinned && !to.isEmpty())
+        note << tr("better on %1").arg(to);
     for (const QString &m : mineHere) note << tr("your pilot %1 is already here").arg(m);
     it->setText(6, note.join(QStringLiteral("; ")));
     it->setForeground(4, ratingColour(p.r));
@@ -2763,6 +2815,14 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
                              "channels: unpin some, add bands or fly fewer at once."));
     else if (worstSuggested >= 8)
         details << tr("Even the best channels have noticeable interference here.");
+    QStringList better;
+    for (const Pin &p : pinned_)
+        if (const QString to = better_.value(pinKey(p.name, p.hdzero)); !to.isEmpty())
+            better << QStringLiteral("<b>%1 → %2</b>").arg(pinText(p).toHtmlEscaped(), to);
+    if (!better.isEmpty()) {
+        details << tr("Better on another channel: %1.").arg(better.join(QStringLiteral(", ")));
+        if (out.tone == Card::Tone::Accent) out.tone = Card::Tone::Warn;
+    }
     // los nombres de red son de cualquiera: texto, no HTML (details va en un QLabel con texto enriquecido)
     if (!a.wifi.empty())
         details << tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "

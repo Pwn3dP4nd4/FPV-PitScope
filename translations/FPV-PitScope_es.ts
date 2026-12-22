@@ -327,8 +327,16 @@
         <translation>Aún sin medir</translation>
     </message>
     <message>
+        <source>better on %1</source>
+        <translation>mejor en %1</translation>
+    </message>
+    <message>
         <source>For more pilots: %1.</source>
         <translation>Para más pilotos: %1.</translation>
+    </message>
+    <message>
+        <source>Better on another channel: %1.</source>
+        <translation>Mejor en otro canal: %1.</translation>
     </message>
     <message>
         <source>The noise floor has risen %1 dB since the start: is a radio transmitting at high power close to the adapter (ELRS, Crossfire)? Move it away or lower its power; meanwhile every channel reads noisier.</source>

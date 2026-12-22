@@ -221,6 +221,11 @@ private:
     void applyHeatCounts();        // cuantos pilotos: los de la manga; sin manga, los puestos a mano
     QStringList pinnedLabels() const;  // los fijados para la respuesta, con su piloto si vienen de una manga (HTML)
     void updatePinHint();
+    // con manga y antes de la carrera: a que canal estaria mejor cada fijado malo ("R6" o "hdz:R6" -> "E5"),
+    // compatibles entre si. Parada una carrera lo dice ella, con todo lo medido (nextRaceMoves)
+    QMap<QString, QString> better_;
+    QMap<QString, QString> betterChannels(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &seen,
+                                          const std::vector<advisor::Wifi> &wifi, const advisor::Advice &a) const;
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();

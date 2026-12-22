@@ -331,11 +331,13 @@ that graph; a click on it, or the button again, closes it:
    power next to the adapter, even outside 5.8 GHz) or a signal so strong near the adapter that it had to lower its
    gain there.
 4. **Pin** the channels already given to pilots (tick box in the table, or right-click a channel mark): they are
-   kept between analyses and the advice only picks the rest. During the race, **Race tracking** (*Race* tab)
+   kept between analyses and the advice only picks the rest. Or choose a **heat** at the top (a saved one, or the one
+   RotorHazard is running): it pins its channels, each with its pilot's name, and before the race the answer says which
+   pilots would do better on another channel. During the race, **Race tracking** (*Race* tab)
    follows each pinned channel (SNR, dropouts, intruders, interference) and says which ones have a problem; when
    the race stops, it says which channel to give each pilot for the next race (*R3 → F3*) when another free channel
    would clearly be better, and *Apply* pins it (nobody is moved mid-race). It can start by itself when the
-   pilots take off (*Start when the pilots are up*) and keeps a *History* of its warnings, with a picture of each
+   pilots take off (*Start when the pilots are up*) and keeps a *History* (in the same tab) of its warnings, with a picture of each
    pilot's weak video and its dropouts, and which foreign signal is on a channel (analog, HDZero, DJI or WiFi, and at
    what frequency). After the race, the *Report...* button makes a web page with an SNR chart per pilot, its
    weak-video episodes with their pictures and its dropouts, a thermometer on the pilots that flew off their channel
