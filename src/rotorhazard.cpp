@@ -87,7 +87,11 @@ QString baseUrl(const QString &typed) {
     const QUrl u(t, QUrl::StrictMode);
     const bool web = u.scheme() == QLatin1String("http") || u.scheme() == QLatin1String("https");
     if (!u.isValid() || u.host().isEmpty() || !web) return {};
-    return QStringLiteral("%1://%2:%3").arg(u.scheme(), u.host()).arg(u.port(kDefaultPort));
+    QUrl base;  // no a mano: host() da una IPv6 sin sus corchetes
+    base.setScheme(u.scheme());
+    base.setHost(u.host());
+    base.setPort(u.port(kDefaultPort));
+    return base.toString();
 }
 
 QString stateUrl(const QString &base) { return base + QLatin1String("/fpvpitscope/state"); }

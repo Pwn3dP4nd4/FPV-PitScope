@@ -431,6 +431,9 @@ int main(int argc, char **argv) {
         check(!racerec::unpack(QByteArray()).has_value() && !racerec::unpack("no es esto").has_value(),
               "guardado: nada, o otra cosa, no se recupera");
         check(!racerec::unpack(packed.left(packed.size() / 2)).has_value(), "guardado: cortado, no se recupera");
+        racerec::Session odd = s;
+        odd.events[0].kind = static_cast<racerec::Ev>(99);
+        check(!racerec::unpack(racerec::pack(odd)).has_value(), "guardado: con un aviso que no existe, no se recupera");
     }
 
     {
