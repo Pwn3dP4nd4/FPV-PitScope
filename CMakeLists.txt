@@ -577,11 +577,12 @@ target_include_directories(rotorhazard_test PRIVATE src test)
 target_link_libraries(rotorhazard_test PRIVATE Qt6::Network Qt6::Test kepyur_dsp)
 
 # Ventana de pilotos y mangas, por sus controles y sin pantalla: --target heats_dialog_test
-add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp src/heats_dialog.cpp src/heats_dialog.h
+add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp test/fake_rotorhazard.h
+               src/heats_dialog.cpp src/heats_dialog.h src/icons.cpp src/icons.h
                src/heats.cpp src/heats.h src/channel_advisor.cpp src/pilot_log.cpp src/pilot_history.cpp
-               src/race_record.cpp src/rotorhazard.cpp)
-target_include_directories(heats_dialog_test PRIVATE src)
-target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets kepyur_dsp)
+               src/race_record.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp src/rotorhazard_link.h)
+target_include_directories(heats_dialog_test PRIVATE src test)
+target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test kepyur_dsp)
 
 # Historial por piloto entre sesiones: --target pilot_log_test
 add_executable(pilot_log_test EXCLUDE_FROM_ALL test/pilot_log_test.cpp src/pilot_log.cpp src/pilot_log.h

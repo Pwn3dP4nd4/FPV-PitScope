@@ -3,7 +3,8 @@
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
 //   [--hold] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
-// --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png.
+// --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png. Con
+// --rotorhazard, tras probar la conexion.
 // --size ANCHOxALTO: el tamano de la ventana, como la pagina de un movil en la web (412x860: un Pixel en vertical).
 // --pilot-history: el historial del primer piloto (con --heat y --stop, su carrera); su captura, SALIDA-pilot.png.
 // --rotorhazard DIRECCION: un RotorHazard con el plugin fpvpitscope-rotorhazard (src/rotorhazard.h), elegido como
@@ -25,6 +26,7 @@
 #include <QApplication>
 #include <QMenu>
 #include <QDir>
+#include <QEventLoop>
 #include <QSettings>
 #include <QThread>
 #include <QTranslator>
@@ -203,7 +205,17 @@ int main(int argc, char **argv) {
         if (heatsDialog) {
             QString a = out;
             a.replace(QStringLiteral(".png"), QStringLiteral("-heats.png"));
-            drive::editHeats(w, [a](QDialog &d) { d.grab().save(a); }, false);
+            drive::editHeats(w, [a](QDialog &d) {
+                auto *test = drive::find<QPushButton>(&d, "rotorHazardTest");
+                if (test->isEnabled()) {  // con direccion; apagado mientras prueba
+                    test->click();
+                    while (!test->isEnabled()) QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+                    QEventLoop settle;  // la ventana hace sitio al resultado: no basta una vuelta de eventos
+                    QTimer::singleShot(100, &settle, &QEventLoop::quit);
+                    settle.exec();
+                }
+                d.grab().save(a);
+            }, false);
         }
         if (pilotHistory) {
             QString a = out;

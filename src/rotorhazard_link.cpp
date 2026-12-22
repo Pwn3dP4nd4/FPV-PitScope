@@ -40,7 +40,8 @@ void Link::ask() {
     connect(pending_, &QNetworkReply::finished, this, [this, r = pending_] {
         r->deleteLater();
         pending_ = nullptr;
-        if (r->error() != QNetworkReply::NoError) {
+        // un 404 es RotorHazard sin el plugin: contesta, y parse dice que no es su pagina
+        if (r->error() != QNetworkReply::NoError && r->error() != QNetworkReply::ContentNotFoundError) {
             emit unreachable(r->errorString());
             return;
         }

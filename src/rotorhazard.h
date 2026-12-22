@@ -48,6 +48,10 @@ struct Reply {
     State state;     // solo vale si problem es None
 };
 Reply parse(const QByteArray &json);
+// Por que no sirve lo que ha contestado y que hacer; vacio si sirve
+QString problemText(const Reply &r);
+// No ha contestado (why: el error de la red)
+QString noAnswerText(const QString &why);
 
 // Lo que se escribe ("192.168.1.50", "http://timer.local:8080/") como "http://host:puerto"; vacia si no vale
 QString baseUrl(const QString &typed);

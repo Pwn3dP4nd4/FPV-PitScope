@@ -10,6 +10,7 @@
 class FakeRotorHazard : public QTcpServer {
 public:
     QByteArray body;
+    QByteArray status = "200 OK";  // "404 NOT FOUND": RotorHazard sin el plugin
     int requests = 0;
     QByteArray lastPath;
     bool sayLength = true;  // false: sin Content-Length (el cuerpo acaba al cerrar)
@@ -22,7 +23,7 @@ public:
                     if (!req.contains("\r\n\r\n")) return;
                     requests++;
                     lastPath = req.split(' ').value(1);
-                    s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n");
+                    s->write("HTTP/1.1 " + status + "\r\nContent-Type: application/json\r\nConnection: close\r\n");
                     if (sayLength) s->write("Content-Length: " + QByteArray::number(body.size()) + "\r\n");
                     s->write("\r\n" + body);
                     s->disconnectFromHost();
