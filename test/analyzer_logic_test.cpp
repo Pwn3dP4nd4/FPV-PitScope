@@ -2371,7 +2371,21 @@ int main(int argc, char **argv) {
             check(!tabs->isAncestorOf(heat) && heat->isVisibleTo(&w) && std::abs(middle(heat) - middle(start)) < 4,
                   "mangas: el selector, en la linea del titulo, fuera de las pestanas");
             check(!link->isVisibleTo(&w) && !dot->isVisibleTo(&w), "RotorHazard: sin elegirlo, sin su estado");
+            QStringList heights;
+            for (const char *name : {"heat", "editHeats", "clearGraphs", "start"})
+                heights << QString::number(drive::find<QWidget>(&w, name)->height());
+            check(heights.count(heights[0]) == heights.size(), "cabecera: sus controles, igual de altos",
+                  heights.join(QStringLiteral(", ")));
         }
+        const auto header = [&w] {  // donde esta cada control
+            QList<QRect> l;
+            for (const char *name : {"heat", "editHeats", "clearGraphs", "start"}) {
+                const auto *c = drive::find<QWidget>(&w, name);
+                l << QRect(c->mapTo(&w, QPoint()), c->size());
+            }
+            return l;
+        };
+        const QList<QRect> before = header();
         check(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith) < 0,
               "RotorHazard: sin su direccion, no sale en el selector");
         drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh.address()); });
@@ -2381,6 +2395,9 @@ int main(int argc, char **argv) {
         check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · Final"); }),
               "RotorHazard: elegido, sigue su manga", heat->currentText());
         check(linkIs("Connected", goodColour()), "RotorHazard: conectado, al lado de la manga", link->text());
+        w.grab();
+        check(header() == before && link->geometry().right() < heat->geometry().left(),
+              "RotorHazard: su estado, al salir, no mueve los controles de la cabecera");
         const heats::Roster added = heats::load(appSettings());
         check(added.pilots.size() == 2 && added.pilots[0].name == QStringLiteral("Ana") &&
                   added.pilots[1].name == QStringLiteral("Bea"),

@@ -1541,14 +1541,15 @@ QWidget *ChannelAnalyzer::buildHeat() {
     heatState_ = new QLabel;
     heatState_->setObjectName(QStringLiteral("heatState"));
     heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
-    for (QLabel *l : {heatDot_, heatState_}) {
-        l->hide();
-        row->addWidget(l);
-    }
+    for (QLabel *l : {heatDot_, heatState_}) l->hide();  // su sitio, segun la pantalla (placeHeat)
     editHeats_ = new QToolButton;
     editHeats_->setObjectName(QStringLiteral("editHeats"));
     connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
     row->addWidget(editHeats_);
+    // tan altos como Empezar y Limpiar, que van al lado
+    for (QWidget *w : {static_cast<QWidget *>(heat_), static_cast<QWidget *>(editHeats_)}) w->setFixedHeight(kButtonHeight);
+    row->insertWidget(0, heatDot_);
+    row->insertWidget(1, heatState_);
     return heatBox_;
 }
 
@@ -1563,6 +1564,12 @@ void ChannelAnalyzer::placeHeat(ScreenShape shape) {
     if (shape == ScreenShape::Desktop) headRow_->insertWidget(headRow_->indexOf(clearBtn_), heatBox_, 0, Qt::AlignVCenter);
     else if (shape == ScreenShape::Portrait) page->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
     else left->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
+    // el estado de RotorHazard sale y se va: en el extremo donde sobra sitio, para que no mueva los controles
+    auto *row = static_cast<QHBoxLayout *>(heatBox_->layout());
+    for (QLabel *l : {heatDot_, heatState_}) row->removeWidget(l);
+    const int at = shape == ScreenShape::Desktop ? 0 : row->count();
+    row->insertWidget(at, heatDot_);
+    row->insertWidget(at + 1, heatState_);
     heatLbl_->setVisible(shape != ScreenShape::Landscape);
     showHeatState();
 }
