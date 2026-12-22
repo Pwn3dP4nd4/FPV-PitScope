@@ -62,6 +62,8 @@ void addresses() {
           "direccion: sin http ni puerto, los de RotorHazard");
     check(baseUrl(QStringLiteral("http://timer.local:8080/")) == QLatin1String("http://timer.local:8080"),
           "direccion con puerto y barra final");
+    check(baseUrl(QStringLiteral("[fd00::5]")) == QLatin1String("http://[fd00::5]:5000"),
+          "direccion: una IPv6, con sus corchetes");
     check(baseUrl(QStringLiteral("")).isEmpty() && baseUrl(QStringLiteral("http://")).isEmpty() &&
               baseUrl(QStringLiteral("ftp://x")).isEmpty(),
           "vacia o que no vale: vacia");

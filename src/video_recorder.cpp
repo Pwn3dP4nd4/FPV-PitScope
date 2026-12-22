@@ -55,11 +55,12 @@ bool VideoRecorder::available() {
     return ok;
 }
 
-bool VideoRecorder::start(const QString &path, double displayAspect) {
+bool VideoRecorder::start(const QString &path, double displayAspect, double fps) {
     if (running_ || !available()) return false;
     join();
     path_ = path;
     aspect_ = displayAspect;
+    fps_ = fps;
     {
         std::lock_guard<std::mutex> l(mu_);
         queue_.clear();
@@ -161,7 +162,7 @@ void VideoRecorder::run() {
     while (nextItem(it)) {
         const auto c0 = std::chrono::steady_clock::now();
         if (!enc) {  // primer fotograma: tamano y ritmo
-            p = VideoEncoder::paramsFor(it.img.width(), it.img.height(), aspect_);
+            p = VideoEncoder::paramsFor(it.img.width(), it.img.height(), aspect_, fps_);
             if (!VideoEncoder::valid(p)) continue;
             enc = VideoEncoder::create();
             if (!enc || !enc->open(path_, p, &res.error)) {

@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QThread>
@@ -53,6 +54,14 @@ RadioBackend::RadioBackend(QObject *parent) : Backend(parent) {}
 
 RadioBackend::~RadioBackend() = default;  // closeDevice() se llama desde el hilo del backend al salir
 
+// La fuente del OSD de HDZero: la de Betaflight de las gafas HDZero, que trae fpvDROID
+static void loadOsdFont(fpv::Radio &radio) {
+    const QImage font = QImage(QStringLiteral(":/osd/BTFL_000.bmp")).convertToFormat(QImage::Format_ARGB32);
+    const bool ok = !font.isNull() && font.bytesPerLine() == font.width() * 4 &&
+                    radio.set_osd_font(reinterpret_cast<const uint32_t *>(font.constBits()), font.width(), font.height());
+    if (!ok) KP_LOGW("radio: sin la fuente del OSD: HDZero se vera sin el");
+}
+
 void RadioBackend::ensureObjects() {
     if (!poll_) {  // creados en el hilo del backend
         poll_ = new QTimer(this);
@@ -68,10 +77,12 @@ void RadioBackend::ensureObjects() {
         // senales digitales (src/kp_ext/digital_scan.h) siempre al escanear: HDZero se lista siempre y las demas en
         // el modo experimental (MainWindow::listed). Un escaneo nunca se queda viendo una digital (no tiene imagen).
         radio_->set_digital_scan(true);
-        // Filtro peine (PictureOpts::comb, de kepyur): un peine de 3 lineas enteras, NTSC y PAL; conserva el detalle
-        // fino sin arcoiris en el ni en el texto del OSD. Siempre activo. Con el decodificador de kepyur 3c9f51d
-        // no se ha medido su CPU (kepyur: quitarlo ahorra un octavo del decodificador con senal limpia).
-        radio_->set_comb(true);
+        // Video analogico: todas las mejoras de fpvDROID que en su app van activas de serie (PictureOpts, video.h):
+        // filtro peine (detalle sin arcoiris), lineas intermedias suaves, lineas rotas por interferencias con la
+        // imagen anterior, negro y blanco segun la camara, y menos grano en las zonas lisas
+        radio_->set_picture({.comb = true, .smooth_lines = true, .hold_torn = true, .auto_levels = true,
+                             .noise_filter = true});
+        loadOsdFont(*radio_);
         radio_->set_survey_shots(surveyShots_);
     }
 }
@@ -352,7 +363,10 @@ bool RadioBackend::handleFailure(const RadioStatus &s) {
         adapterLost(s.mode, s.mode == RadioMode::Watch ? s.watchMHz : lastWatchMHz_);
         return true;
     }
-    if (s.mode == RadioMode::Watch && s.watchMHz > 0) lastWatchMHz_ = s.watchMHz;
+    if (s.mode == RadioMode::Watch && s.watchMHz > 0) {
+        lastWatchMHz_ = s.watchMHz;
+        watchHdz_ = s.hdzero;  // lo que ve de verdad: tras un escaneo sin nada, la radio vuelve al HDZero de antes
+    }
     // Atascado. Antes de llegar aqui, en cada fallo por tiempo se reinicia el RX DMA (parche rxdma) y wifi-sdr reabre
     // el adaptador tras el 2.o y el 4.o fallo seguido. Si no puede reabrirlo, o se rinde al 5.o, esto queda de ultimo
     // recurso: cerrarlo y reabrirlo desde aqui (~10 s). Como mucho una vez cada 15 s.

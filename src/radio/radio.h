@@ -20,6 +20,8 @@
 #include <thread>
 #include <vector>
 
+#include "dc_restore.h"
+#include "osd_draw.h"
 #include "spectrum.h"
 #include "video.h"
 
@@ -33,13 +35,14 @@ namespace fpv {
 
 class HdzGain;  // hdz_gain.h
 
-// kepyur native/dsp types this interface uses
+// fpvDROID native/dsp types this interface uses
 using kp::cf;
 using kp::DecoderStats;
 using kp::Frame;
 using kp::FrameSink;
 using kp::FrontEnd;
 using kp::Hump;
+using kp::PictureOpts;
 using kp::Psd;
 
 struct Pilot {
@@ -122,9 +125,11 @@ public:
   void set_watch_rate(int rate_sel);
   // Debug: gain for the next tune: < 0 = the chip's AGC, else fixed gain in dB (CCA off, IGI pinned).
   void set_gain(double db);
-  // The comb filter (PictureOpts::comb: one 3-line comb over whole lines, NTSC and PAL), taken at the next watch():
-  // fine detail kept, no rainbow fringes on it or on OSD text, for more decode CPU. Off by default.
-  void set_comb(bool on);
+  // How analog video is drawn (PictureOpts: comb, noise filter...), taken at the next watch(). All off by default.
+  void set_picture(const PictureOpts &p);
+  // The font HDZero's OSD is drawn with (kp::OsdPainter: 0xAARRGGBB pixels, 16 x 32 glyphs of 24 x 36). Without one,
+  // no OSD. False: too small. Any time.
+  bool set_osd_font(const uint32_t *argb, int w, int h) { return _osd.set_font(argb, w, h); }
   // Debug: save the next `seconds` of watched IQ as PREFIX.cs16 + PREFIX.json (kp_replay reads them).
   void record(double seconds, const std::string &prefix);
 
@@ -140,6 +145,7 @@ private:
     double fs, centre_hz, shift_hz;
     bool gapped = false;  // wsdr::BankMeta::gapped: not contiguous with the bank before (survey)
   };
+  void set_mode(Mode m);  // (under _m) another order: the DSP thread starts it, and the video stats begin anew
   void dsp_loop();
   // ---- dsp_loop(), in parts ----
   enum class Got { Bank, Nothing, Stopped };  // Nothing: no bank in 200 ms; Stopped: the receiver stopped
@@ -205,13 +211,13 @@ private:
   Mode _mode = Mode::Idle;
   uint64_t _mode_epoch = 0;  // bumped on every mode change; the DSP thread restarts its state
   double _watch_hz = 0, _req_hz = 0;
-  VideoKind _watch_kind = VideoKind::Analog;
+  VideoKind _watch_kind = VideoKind::Analog;  // of _watch_hz: what is there (end_scan)
   int _req_rate = 1;
   int _watch_rate = 1;
   bool _fallback = false;  // 40 MS/s kept faulting during a watch: watch at 20 MS/s until open() / set_watch_rate()
   double _gain_db = -1;
-  bool _comb = false;
-  bool _watch_comb = false;  // _comb as of the current watch (DSP thread only)
+  PictureOpts _picture;
+  PictureOpts _watch_picture;  // _picture as of the current watch (DSP thread only)
   // recording (DSP thread writes; the request is under _m)
   double _rec_req_s = 0;
   std::string _rec_req_prefix;
@@ -242,6 +248,8 @@ private:
   struct DBlock {
     std::shared_ptr<FrontEnd> fe;
     std::vector<float> d;
+    uint64_t lost;   // samples of d's kind lost just before it (FrontEnd::lost)
+    uint64_t epoch;  // the _mode_epoch it was watched in: its stats are not a later watch's
   };
   std::thread _decoder;
   std::mutex _dqm;
@@ -252,6 +260,7 @@ private:
   double _dload = 0;
 
   // HDZero: its decoder (built in open(), idle until a watch feeds it) and its gain
+  kp::OsdPainter _osd;  // (_hdz reads it: it goes after)
   std::unique_ptr<HdzWatch> _hdz;
   std::unique_ptr<HdzGain> _hdz_gc;      // only with automatic gain (DSP thread)
   double _hdz_shift = NAN;                   // the decoder's offset (DSP thread); NAN: restart it
@@ -265,6 +274,9 @@ private:
   bool mode_changed() const { return _mode_epoch != _epoch_seen; }  // (under _m) an order not started yet
   std::shared_ptr<FrontEnd> _fe;
   uint32_t _fe_gen = ~0u;
+  uint64_t _fe_seq = 0;                // the last bank watched, for the ones lost before the next
+  uint64_t banks_lost(const Bank &b);  // of the watched stream, just before b; to be asked once for each bank
+  kp::DcRestore _dc;                   // the chip's DC filter undone, ahead of the analog decoder
   std::deque<int64_t> _watch_faults;  // ms of the stream restarts seen in this watch at 40 MS/s
   // live SNR of the watched carrier: a spectrum of kPsdSpan of IQ every kSnrEveryMs
   std::unique_ptr<Psd> _snr_psd;

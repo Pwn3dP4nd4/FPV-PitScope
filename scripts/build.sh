@@ -54,7 +54,7 @@ if [ "$DEPS" = 1 ]; then
   fi
 fi
 
-[ -f third_party/kepyur/native/CMakeLists.txt ] || scripts/update-deps.sh --init
+[ -f third_party/kepyur/native/CMakeLists.txt ] && [ -f third_party/fpvdroid/native/dsp/video.cpp ] || scripts/update-deps.sh --init
 
 ARGS=(-DKP_WITH_RADIO=$RADIO)
 if [ "$RADIO" = ON ]; then

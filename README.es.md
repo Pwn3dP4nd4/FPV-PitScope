@@ -12,15 +12,15 @@ analógico, una placa **ESP32-C5**):
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
-- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** (con el
-  decodificador de kepyur, 960 × 720, una antena y aún sin OSD: [detalles](#hdzero)).
+- **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** con su OSD
+  (720p60, 540p y 1080p30, una antena: [detalles](#hdzero)).
 
 **Versión web** del analizador de 5,8 GHz y del vídeo analógico (de poca resolución y color aproximado, experimental),
 con una placa ESP32-C5 en lugar del adaptador: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en
 Chrome o Edge en un ordenador o en Chrome en Android. Cabe en la pantalla de un móvil, se instala como una app y
 funciona sin red ([detalles](#placa-esp32-c5-firmware-pitscope-c5)).
 
-**Para ver vídeo de verdad en un móvil o unas gafas, o HDZero con las dos antenas y su OSD, usa
+**Para ver vídeo de verdad en un móvil o unas gafas, o con las dos antenas, usa
 [kepyur](https://github.com/gilankpam/kepyur):** recibe analógico y HDZero en Android y Meta Quest 3 / 3S y puede
 combinar las dos antenas del adaptador (esta app usa una). También tiene una versión web para Chrome y Edge, solo con
 analógico.
@@ -65,7 +65,7 @@ capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre vie
   (*Archivo → Abrir carpeta del log*).
 - Ideas y preguntas: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
 
-## Cómo usa kepyur esta app
+## Cómo usa kepyur y fpvDROID esta app
 
 ```
 FPV-PitScope/
@@ -73,9 +73,10 @@ FPV-PitScope/
 │   ├── radio/               fpv::Radio: la radio (escaneo, vista, grabación IQ), derivada de la de kepyur
 │   └── kp_ext/              detector de señales digitales (HDZero; las demás, experimental)
 ├── third_party/kepyur/      submódulo -> github.com/gilankpam/kepyur  (SIN modificar)
-│   ├── native/dsp           el decodificador de vídeo analógico de kepyur, en la versión fijada
 │   └── third_party/wifi-sdr, libusb (submódulos fijados por kepyur)
 │       └── external/devourer
+├── third_party/fpvdroid/    submódulo -> github.com/Auburn/fpvDROID  (SIN modificar)
+│   └── native/dsp           sus decodificadores de vídeo analógico y HDZero
 ├── test/                    bancos de prueba; radio_sim.cpp: fpv::Radio sin adaptador (grabación)
 ├── compat/win32/            WinUSB en Windows (RAW_IO en el endpoint de streaming)
 ├── scripts/                 build, actualización de dependencias, binutils MIPS, despliegue Windows
@@ -84,14 +85,18 @@ FPV-PitScope/
 └── packaging/               Linux: regla udev y .desktop · Windows: icono y versión del .exe
 ```
 
-- De kepyur se usa lo difícil y bien ajustado: `native/dsp` (el decodificador de vídeo analógico: `FrontEnd`,
-  `Psd`, `find_humps`, `check_video`, la tabla de canales `kp::fpv_channels()`), sin modificar, y wifi-sdr +
-  devourer, que llegan como submódulos suyos. Todo se compila con `add_subdirectory(third_party/kepyur/native)`.
+- Los decodificadores de vídeo son los de [fpvDROID](https://github.com/Auburn/fpvDROID), que partió de los de
+  kepyur: `native/dsp` (`FrontEnd`, `Psd`, `find_humps`, `check_video`, la tabla de canales `kp::fpv_channels()` y, en
+  `native/dsp/hdz`, HDZero) y el dibujo del OSD de HDZero (`native/radio/osd_draw`), sin modificar. De fpvDROID no se
+  compila nada más, y sus submódulos no hacen falta.
+- De kepyur se usan wifi-sdr + devourer, que llegan como submódulos suyos, con
+  `add_subdirectory(third_party/kepyur/native)`. Su `native/dsp` no se enlaza: define los mismos nombres que el de
+  fpvDROID.
 - La radio es propia: `src/radio` (`fpv::Radio`, GPL-2.0-only) deriva de una versión anterior de
   `native/radio/radio.cpp` de kepyur y va directamente sobre `wsdr::Receiver`, así que los cambios en la radio de
   kepyur no llegan al actualizar el submódulo. De ella conserva la parte analógica (escaneo por pasos a 40 MS/s,
   vista con el decodificador en otro hilo, caída a 20 MS/s, prueba de flujo, grabación IQ) y añade, como código
-  normal: escanear solo los canales elegidos (`set_scan_plan`), el filtro peine de croma NTSC (`set_comb`), las
+  normal: escanear solo los canales elegidos (`set_scan_plan`), cómo se dibuja la imagen (`set_picture`), las
   señales digitales en el escaneo (`set_digital_scan`, detector en `src/kp_ext/digital_scan.cpp`) y los huecos del
   flujo en el `.json` de las grabaciones IQ. `native/radio` de kepyur ya no se compila.
 - `src/radio_backend.cpp` cumple el papel de `native/jni/kepyur_jni.cpp` en Android: crea un `fpv::Radio`, pide el
@@ -101,8 +106,7 @@ FPV-PitScope/
 - Los submódulos no se modifican nunca. Lo poco que sigue cambiando en kepyur se aplica al compilar sobre copias
   en la carpeta de compilación, como sustituciones de texto listadas en `cmake/kepyur_patches.cmake`: `rxdma`
   (desatascar el RX DMA del 8822B en wifi-sdr), `gapped` (capturar a huecos para el analizador, también en
-  wifi-sdr) y `linksys` (el Linksys WUSB6300 V2 en la lista de adaptadores de wifi-sdr). El filtro peine de croma
-  NTSC ya está en kepyur. Si upstream cambia alguna de esas líneas, CMake se para diciendo cuál.
+  wifi-sdr) y `linksys` (el Linksys WUSB6300 V2 en la lista de adaptadores de wifi-sdr). Si upstream cambia alguna de esas líneas, CMake se para diciendo cuál.
 - Sin adaptador: `cmake --build build/msys2 --target radio_sim` y
   `KP_SIM_FILE=grabacion.cs16 build/msys2/radio_sim --scan [--digital]` (o `--watch MHZ`), que reproduce una
   grabación de 40 MS/s centrada en 5770 MHz como si fuera el adaptador (`sim_receiver.cpp` de kepyur).
@@ -111,7 +115,7 @@ FPV-PitScope/
 ## Actualizar las dependencias cuando haya mejoras en los repos originales
 
 ```bash
-scripts/update-deps.sh          # kepyur -> último main; wifi-sdr/devourer/libusb -> lo que kepyur fije
+scripts/update-deps.sh          # kepyur y fpvDROID -> último main; wifi-sdr/devourer/libusb -> lo que kepyur fije
 scripts/build.sh                # recompilar y probar
 git commit -am "deps: kepyur $(git -C third_party/kepyur rev-parse --short HEAD)"
 ```
@@ -256,8 +260,8 @@ español, inglés en otro caso).
   estar. Un termómetro recuerda que un VTX también puede desviarse tanto si se calienta demasiado.
   **Sintonizar** va a esa frecuencia; **Ignorar** lo quita hasta que se sintonice otra. Nunca cambia de
   frecuencia por su cuenta.
-  Las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz) siempre; con **Opciones → Modo
-  experimental** activado, además *HDZero estrecho* (17 MHz, modo 540p60) u otra señal digital con su ancho (DJI,
+  Las **señales digitales** también salen en la lista, en cursiva: *HDZero* (27 MHz) y *HDZero estrecho* (17 MHz, modo 540p60) siempre; con **Opciones → Modo
+  experimental** activado, además las otras señales digitales con su ancho (DJI,
   Walksnail...). Solo las HDZero llevan nombre de canal; de las
   demás salen sus MHz. Un clic en una *HDZero* muestra su vídeo (ver [HDZero](#hdzero)); el de las
   demás no se puede ver: sirven para saber qué canales están ocupados y para grabar su señal.
@@ -471,10 +475,10 @@ de lo que mide (2402–2482 MHz). La lógica está en `src/elrs_advisor.cpp` (ba
 ## HDZero
 
 HDZero es un sistema de vídeo **digital** (OFDM de unos 27 MHz, con un códec propio de Divimath, sin
-documentación pública). Este programa lo decodifica con el **decodificador de kepyur** (`native/dsp/hdz`, el de su
-app de Android y Quest).
+documentación pública). Este programa lo decodifica con el **decodificador de fpvDROID** (`native/dsp/hdz`), una
+versión mejorada del de kepyur.
 El **escaneo** y el **analizador de 5,8 GHz** buscan siempre las señales digitales. Las HDZero salen siempre; las
-demás (*HDZero estrecho*, DJI...) solo con **Opciones → Modo experimental** activado (desactivado por defecto, se
+demás (DJI...) solo con **Opciones → Modo experimental** activado (desactivado por defecto, se
 recuerda). Lo que hace:
 
 1. **Lo detecta al escanear.** Busca bloques anchos y planos en el espectro (así es una señal OFDM), presentes todo
@@ -485,9 +489,13 @@ recuerda). Lo que hace:
    señal de 27 MHz casi nunca cabe en uno: si un paso la ve cortada por un borde y el anterior por el otro, se
    unen (un DJI de 40 MHz puede ocupar tres pasos, todos con su trama). Al terminar el escaneo se sintoniza el
    piloto **analógico** más fuerte, nunca uno digital.
-2. **Muestra su vídeo**: clic en un piloto *HDZero* (ancho normal; el modo estrecho no, sin probar). Se sintoniza
-   en la frecuencia de su canal, siempre a **40 MS/s** (sus 27 MHz no caben en 20: necesita un puerto USB 3),
-   960 × 720 a 60 imágenes/s, solo con la antena A y sin el OSD. La ganancia es fija: la elegida en modo
+2. **Muestra su vídeo**: clic en un piloto *HDZero*. Se sintoniza en la frecuencia de su canal, siempre a **40 MS/s**
+   (sus 27 MHz no caben en 20: necesita un puerto USB 3), solo con la antena A. El modo del VTX se reconoce solo:
+   720p60 y 960x720p60 (960 × 720 a 60 imágenes/s), 540p90, 540p90 crop y 540p60, el estrecho (720 × 536), y 1080p30
+   (1440 × 1080). En un modo que no sabe decodificar (720p50, 720p30, 1080p24) lo dice, en vez de mostrar ruido. El
+   **OSD** se dibuja como en las gafas HDZero, con su fuente de Betaflight, y sale en las capturas y grabaciones. Los
+   bloques mal recibidos dejan ver un momento la imagen anterior en vez de parpadear, y perder unas pocas muestras ya
+   no cuesta una imagen. La ganancia es fija: la elegida en modo
    desarrollador o, con AGC, sigue el nivel de la señal (`src/radio/hdz_gain.h`, desde 12 dB). A 40 MS/s, el USB de
    Windows hace que el chip termine algunos bancos tarde o los corte, y cada uno reiniciaba el flujo: ahora wifi-sdr
    los entrega (desde kepyur 2c27910, wifi-sdr 7619def; lo que falta, a ceros) en todo flujo continuo a 40 MS/s,
@@ -495,18 +503,19 @@ recuerda). Lo que hace:
    (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin ella, un 3 % de las muestras
    y 66 reinicios; con ella, un 99 % y ninguno. La de wifi-sdr aún no se ha probado con esta app y el adaptador. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
    imágenes en 5 s (59 por segundo), EVM −24 dB, y las dañadas donde llegaron bancos tarde. Las capturas y la
-   grabación en MP4 van a 960 × 720 y 60 imágenes/s. Si no sale imagen, la señal puede ser demasiado fuerte: a 60 cm
+   grabación en MP4 van al tamaño y ritmo de su modo. Si no sale imagen, la señal puede ser demasiado fuerte: a 60 cm
    y 200 mW no salió imagen.
 3. **Graba su señal** para analizarla: en modo desarrollador, **Grabar IQ 5 s** mientras se ve (o viendo su
    frecuencia a **40 MS/s**: a 20 MS/s, lo que usa Windows por defecto, solo cabe parte de los 27 MHz). El `.json` anota los huecos del flujo (`gaps`, `gap_at`: muestra del fichero tras cada uno) y el
    `.sigmf-meta` los marca como discontinuidades, con la señal anotada. A 40 MS/s son 160 MB por segundo.
 
 Límites conocidos del vídeo: probado con **un VTX, en R1 y en un PC**, con un programa de prueba y grabaciones; en
-esta app con el adaptador, aún sin probar. En todas las imágenes salen puntos de colores sueltos, también con buena
-señal y lejos de los bancos tarde: no se sabe por qué (el decodificador o el modo del VTX). En el otro controlador USB
+esta app con el adaptador, aún sin probar. Los demás modos solo se han probado con un transmisor sintético. Los puntos
+de colores sueltos de versiones anteriores son menos, pero no han desaparecido: en una grabación de R1 saltan unos 21
+bloques por imagen, frente a 136 antes; en una de R2 quedan más. En el otro controlador USB
 de este PC (el de la CPU), una prueba anterior a 40 MS/s tuvo unos 2 cortes `no packet` por segundo, que
 entregar los bancos tarde no cubre; ese día otras pruebas también los tuvieron hasta reconectar el adaptador, así que puede que no
-sea el puerto. Un hilo decodifica a 1,7-1,9 veces tiempo real en un Ryzen 7 3800X; un PC más lento puede perder
+sea el puerto. Un hilo decodifica a unas 1,7 veces tiempo real en un Ryzen 7 3800X; un PC más lento puede perder
 imágenes.
 
 Límites conocidos del detector: se ha probado con señales sintéticas (`test/digital_scan_test.cpp`: OFDM continuo
@@ -553,8 +562,10 @@ qt6-l10n-tools`; sin él el programa se compila solo en inglés.
 
 FPV-PitScope debe mucho a otros proyectos libres:
 
-- [kepyur](https://github.com/gilankpam/kepyur), de gilankpam: los decodificadores de vídeo analógico y HDZero, y el
-  punto de partida de la radio.
+- [kepyur](https://github.com/gilankpam/kepyur), de gilankpam: el punto de partida de la radio y de los
+  decodificadores de vídeo.
+- [fpvDROID](https://github.com/Auburn/fpvDROID), de Auburn: los decodificadores de vídeo analógico y HDZero, y el
+  dibujo del OSD de HDZero, con la fuente de las [gafas HDZero](https://github.com/hd-zero/hdzero-goggle) (MIT).
 - [wifi-sdr](https://github.com/gilankpam/wifi-sdr) (gilankpam), [devourer](https://github.com/snokvist/devourer)
   (snokvist) y [libusb](https://libusb.info): convierten el adaptador WiFi en un receptor.
 - [ESPsoup](https://github.com/pit711/espsoup-firmware), de pit711: el firmware del que sale pitscope-c5, el de la
@@ -563,4 +574,4 @@ FPV-PitScope debe mucho a otros proyectos libres:
 
 ## Licencia
 
-GPL-2.0 (como kepyur y wifi-sdr, que es GPL-2.0-only).
+GPL-2.0 (como kepyur, fpvDROID y wifi-sdr, que es GPL-2.0-only).

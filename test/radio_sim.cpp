@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
   }
   radio.set_digital_scan(digital);
   if (shots) radio.set_survey_shots({{shots_mhz - 5, shots_mhz + 5}});
-  radio.set_comb(comb);
+  radio.set_picture({.comb = comb});
   if (watch_rate) radio.set_watch_rate(watch_rate);
   if (gain >= 0) radio.set_gain(gain);
   if (mode == "survey") {

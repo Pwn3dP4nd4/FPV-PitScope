@@ -15,12 +15,13 @@ case "$(uname -s)" in
 esac
 [ -f "$BUILD/CMakeCache.txt" ] || { echo "No hay compilacion en $BUILD: ejecuta antes scripts/build.sh" >&2; exit 2; }
 grep -q '^KP_WITH_RADIO:BOOL=ON' "$BUILD/CMakeCache.txt" || { echo "$BUILD no lleva la radio (--demo): nada que probar"; exit 0; }
-cmake --build "$BUILD" --target radio_sim radio_stream_test digital_scan_test
+cmake --build "$BUILD" --target radio_sim radio_stream_test digital_scan_test hdz_watch_test
 
 SIM=$(mktemp -d)
 trap 'rm -rf "$SIM"' EXIT
 "$BUILD/digital_scan_test" --write "$SIM/fm.cs16" fm 5769 20 >/dev/null
 "$BUILD/digital_scan_test" --write "$SIM/hdz.cs16" hdzero 5769 15 >/dev/null
+"$BUILD/hdz_watch_test" --write "$SIM/hdz-video.cs16" -1e6  # un VTX HDZero de verdad (con video) en 5769
 "$BUILD/digital_scan_test" --write "$SIM/dji10.cs16" dji10 5768.5 15 >/dev/null
 "$BUILD/digital_scan_test" --write "$SIM/dji40.cs16" dji40 5770 15 >/dev/null
 
@@ -38,6 +39,8 @@ run() {
 }
 # FM en R4: el escaneo lo lista (sincronismo de video) y se queda viendolo, enganchado
 run "escaneo: FM en R4" fm.cs16 20 '"mode":"watch".*"locked":true.*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' --scan
+# HDZero en R4, con video: llegan sus imagenes y dice su modo
+run "HDZero en R4" hdz-video.cs16 8 '"locked":true.*"std":"HDZero 720p60","rate":(60|59[.]9)' --watch 5769 --hdzero
 # el VTX, en 5769 (R4): su desplazamiento, sintonizado ahi, 4,5 MHz por debajo y 3,5 por encima (src/tuning_hint.h).
 # Por encima no mas: con 4,5 el sincronismo de esta senal (8 MHz de desviacion) queda a -8,5 y no engancha
 run "sintonia: en su sitio" fm.cs16 6 '"locked":true.*"off_mhz":-?[01][.]' --watch 5769

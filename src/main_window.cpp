@@ -533,6 +533,7 @@ void MainWindow::setupVideo() {
 
 // lo que llega de cada radio: de la del video, a la pagina Video; de la otra, sus avisos a la barra de estado
 void MainWindow::connectBackend(Backend *b) {
+    connect(this, &MainWindow::openAsked, b, &Backend::setUserAsked);
     connect(this, &MainWindow::requestOpen, b, &Backend::openDevice);  // abrir y cerrar: todas
     connect(this, &MainWindow::requestClose, b, &Backend::closeDevice);
     connect(b, &Backend::frameReady, this, [this, b](const QImage &img, qint64 producedNs) {
@@ -1252,8 +1253,8 @@ void MainWindow::retranslate() {
     checkUpdatesAct_->setText(tr("Check for new &versions"));
     checkUpdatesAct_->setToolTip(tr("Ask GitHub every hour whether there is a new version, and offer to install it"));
     expModeAct_->setText(tr("E&xperimental mode"));
-    expModeAct_->setToolTip(tr("Features still being tested: the scan also lists the other digital signals (DJI, "
-                               "HDZero narrow...), so you can see which channels are taken and record their signal "
+    expModeAct_->setToolTip(tr("Features still being tested: the scan also lists the other digital signals "
+                               "(DJI...), so you can see which channels are taken and record their signal "
                                "in developer mode. HDZero is always listed."));
     onConnectSection_->setText(tr("When Video is first opened"));
     resumeLastAct_->setText(tr("Go back to the &last channel"));
@@ -1344,6 +1345,11 @@ void MainWindow::updatePlaceholder() {
             const Pilot &p = digitalPilot_;
             const QString where = p.name.isEmpty() ? QStringLiteral("%1 MHz").arg(p.freqMHz, 0, 'f', 0)
                                                    : QStringLiteral("%1 (%2 MHz)").arg(p.name).arg(p.freqMHz, 0, 'f', 0);
+            if (lastStatus_.unsupported) {
+                video_->setPlaceholder(tr("%1 on %2: this program cannot show this video mode.\n\nChoose 720p60, 540p "
+                                          "or 1080p30 in the VTX.").arg(lastStatus_.videoStd, where));
+                break;
+            }
             if (lastStatus_.hdzero) {  // su decodificador, aun sin imagen
                 video_->setPlaceholder(
                     tr("HDZero on %1: looking for the picture...\n\nIt needs 40 MS/s on a USB 3 port. If "
@@ -1450,8 +1456,10 @@ void MainWindow::showAbout() {
                     "<p>FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU "
                     "USB WiFi adapter or an ESP32-C5 board.</p>"
                     "<p>It owes a lot to other free projects: "
-                    "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), for the analog and "
-                    "HDZero video decoders and the starting point of the radio; "
+                    "<a href='https://github.com/gilankpam/kepyur'>kepyur</a> (gilankpam), for the starting point of "
+                    "the radio and of the video decoders; "
+                    "<a href='https://github.com/Auburn/fpvDROID'>fpvDROID</a> (Auburn), for the analog and HDZero "
+                    "video decoders; "
                     "<a href='https://github.com/gilankpam/wifi-sdr'>wifi-sdr</a>, "
                     "<a href='https://github.com/snokvist/devourer'>devourer</a> and libusb, for the adapter; "
                     "<a href='https://github.com/pit711/espsoup-firmware'>ESPsoup</a> (pit711), for the board's "
@@ -1547,7 +1555,7 @@ void MainWindow::toggleVideoRecording() {
     const auto asp = video_->aspect();
     const double aspect = asp == VideoWidget::Aspect::R16x9 ? 16.0 / 9 : asp == VideoWidget::Aspect::R4x3 ? 4.0 / 3 : 0;
     const QString path = mediaFileName(dir, QStringLiteral(".mp4"));
-    if (!dvr_->start(path, aspect)) return;
+    if (!dvr_->start(path, aspect, lastStatus_.rate)) return;
     VideoRecorder *rec = dvr_;
     videoBackend()->setFrameTap([rec](const QImage &img, qint64 ns) { rec->push(img, ns); });
     statusBar()->showMessage(tr("Recording video to %1").arg(QDir::toNativeSeparators(path)), 8000);
@@ -1676,6 +1684,7 @@ void MainWindow::connectAdapter(bool userInitiated) {
     updatePlaceholder();
     resetRadios(true);
     chooseVideoRadio();  // la elegida, aunque abra despues que la otra
+    emit openAsked(userInitiated);
     emit requestOpen();  // todas las radios (connectBackend)
 }
 
@@ -1894,7 +1903,7 @@ void MainWindow::showConnectionMessage(const QString &why) {
 }
 
 void MainWindow::watchPilot(double mhz) {
-    // HDZero (solo el ancho normal): su decodificador, en la frecuencia de su canal
+    // HDZero (normal o estrecho): su decodificador, en la frecuencia de su canal
     for (const Pilot &p : pilots_)
         if (listed(p) && qAbs(p.freqMHz - mhz) < 0.05) {
             const double hdz = chnames::hdzeroWatchMHz(p);
@@ -2015,6 +2024,7 @@ void MainWindow::choosePilotChannel(double mhz, const QPoint &at) {
 }
 
 void MainWindow::onStatus(const RadioStatus &s) {
+    const bool wasUnsupported = lastStatus_.unsupported;
     lastStatus_ = s;
     watching_ = s.mode == RadioMode::Watch ? s.watchMHz : 0;
     // Viendo una senal digital de la lista: sin imagen (no se decodifica), con un aviso en su lugar. Si el
@@ -2027,6 +2037,8 @@ void MainWindow::onStatus(const RadioStatus &s) {
             video_->clear();
         }
         updatePlaceholder();
+    } else if (dp && s.unsupported != wasUnsupported) {
+        updatePlaceholder();  // el VTX acaba de decir su modo
     }
     updateRecordButton();
     updateMediaButtons();

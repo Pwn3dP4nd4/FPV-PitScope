@@ -61,6 +61,8 @@ RadioStatus parseStatus(const QJsonObject &o) {
     s.restarts = counter(o.value("restarts"));
     s.hdzero = o.value("kind").toString() == QLatin1String("hdzero");
     s.evmDb = v.value("evm_db").toDouble();
+    s.unsupported = v.value("unsupported").toBool();
+    s.rate = v.value("rate").toDouble();
     s.lateBanks = counter(o.value("late_banks"));
     s.missingPackets = counter(o.value("missing_packets"));
     return s;

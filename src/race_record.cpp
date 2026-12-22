@@ -14,10 +14,12 @@ constexpr quint32 kMagic = 0x50534833;  // "PSH3": cambiarlo si cambia lo que se
 
 template <class E>
 static void putEnum(QDataStream &d, E v) { d << qint32(v); }
+// last: el ultimo valor de E; otro es que lo guardado esta danado (unpack no lo recupera)
 template <class E>
-static void getEnum(QDataStream &d, E &v) {
+static void getEnum(QDataStream &d, E &v, E last) {
     qint32 x = 0;
     d >> x;
+    if (x < 0 || x > qint32(last)) return d.setStatus(QDataStream::ReadCorruptData);
     v = static_cast<E>(x);
 }
 
@@ -40,7 +42,7 @@ static QDataStream &operator<<(QDataStream &d, const race::ChannelHealth &h) {
 static QDataStream &operator>>(QDataStream &d, race::ChannelHealth &h) {
     d >> h.ch >> h.sweeps >> h.seen >> h.lost >> h.snr_med >> h.snr_low >> h.intruders >> h.channel_cost
       >> h.penalty >> h.quality;
-    getEnum(d, h.now);
+    getEnum(d, h.now, race::Look::Good);
     return d >> h.now_db >> h.now_seen >> h.now_snr >> h.drifted >> h.drift_mhz;
 }
 
@@ -69,7 +71,7 @@ static QDataStream &operator<<(QDataStream &d, const Event &e) {
 }
 static QDataStream &operator>>(QDataStream &d, Event &e) {
     d >> e.when >> e.raceS >> e.sweep;
-    getEnum(d, e.kind);
+    getEnum(d, e.kind, Ev::Lost);
     return d >> e.channel >> e.what >> e.detail >> e.to >> e.stats >> e.race >> e.pilot >> e.episode >> e.jpeg
            >> e.thumb >> e.fromS;
 }

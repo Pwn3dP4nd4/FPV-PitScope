@@ -1,12 +1,16 @@
 #include "video_encoder.h"
 
+#include <cmath>
 #include <numeric>
 
-VideoEncoder::Params VideoEncoder::paramsFor(int frameW, int frameH, double displayAspect) {
+#include "picture_size.h"
+
+VideoEncoder::Params VideoEncoder::paramsFor(int frameW, int frameH, double displayAspect, double fps) {
     Params p;
     p.width = frameW & ~1;
     p.height = frameH & ~1;
-    if (p.height > 650) p.fpsNum = 60, p.fpsDen = 1;          // HDZero (960x720 a 60, src/radio/hdz_watch.h)
+    if (fps >= 1) p.fpsNum = std::lround(fps), p.fpsDen = 1;  // HDZero: el de su modo (30, 60 o 90)
+    else if (isHdzeroPicture(p.height)) p.fpsNum = p.height > 720 ? 30 : p.height < 700 ? 90 : 60, p.fpsDen = 1;
     else if (p.height > 500) p.fpsNum = 50, p.fpsDen = 1;     // PAL (576 lineas)
     else p.fpsNum = 60000, p.fpsDen = 1001;                   // NTSC
     if (displayAspect > 0 && valid(p)) {  // forma del pixel = forma de la imagen / forma en pixeles

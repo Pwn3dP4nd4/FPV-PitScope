@@ -4,6 +4,7 @@
 #include "icons.h"
 #include "app_settings.h"
 #include "log.h"
+#include "plain_tip.h"
 #include "race_report.h"
 #ifdef Q_OS_WASM
 #include "web_save.h"
@@ -777,8 +778,8 @@ void RaceHistory::addHistRow(int index) {
     it->setText(2, e.channel);
     it->setText(3, e.what);
     it->setText(4, racerec::detailWithStats(e));
-    it->setToolTip(4, racerec::detailWithStats(e));
-    it->setToolTip(2, pilotLabel(e.race, e.pilot, true));
+    it->setToolTip(4, plainTip(racerec::detailWithStats(e)));
+    it->setToolTip(2, plainTip(pilotLabel(e.race, e.pilot, true)));
     const QColor red = badColour(), orange = warnColour(), green = goodColour(), blue = kInfoColour;
     QColor col;
     switch (kind) {
@@ -985,7 +986,7 @@ std::array<int, RaceHistory::kGroups> RaceHistory::addPilotEvents(int race, int 
         it->setToolTip(1, e.when.toString(QStringLiteral("HH:mm:ss")) + QStringLiteral(" · ") +
                               tr("Sweep %1").arg(e.sweep));
         it->setText(2, racerec::detailWithStats(e));
-        it->setToolTip(2, racerec::detailWithStats(e));
+        it->setToolTip(2, plainTip(racerec::detailWithStats(e)));
         if (e.kind == Ev::Ok) it->setForeground(0, goodColour());
         setShotCell(it, 0, e, i);
     }

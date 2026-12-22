@@ -18,7 +18,7 @@ BEGIN
       VALUE "FileDescription", "FPV-PitScope - analizador de canales y receptor FPV"
       VALUE "FileVersion", "@PROJECT_VERSION@"
       VALUE "InternalName", "FPV-PitScope"
-      VALUE "LegalCopyright", "GPL-2.0 (incluye codigo de kepyur, wifi-sdr y devourer)"
+      VALUE "LegalCopyright", "GPL-2.0 (incluye codigo de kepyur, fpvDROID, wifi-sdr y devourer)"
       VALUE "OriginalFilename", "FPV-PitScope.exe"
       VALUE "ProductName", "FPV-PitScope"
       VALUE "ProductVersion", "@PROJECT_VERSION@"

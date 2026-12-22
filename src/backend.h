@@ -19,7 +19,7 @@ struct Pilot {
     QString name;   // canal estandar ("R4"), vacio si no coincide
     QString stdName;  // NTSC / PAL
     int ageS = 0;   // segundos desde el ultimo barrido que lo vio
-    // Senal digital (no se decodifica): "hdzero", "hdzero_narrow", "dji" o "digital"; vacio = video analogico
+    // Senal digital (con video, solo las de HDZero): "hdzero", "hdzero_narrow", "dji" o "digital"; vacio = video analogico
     QString digital;
     double bwMHz = 0;  // ancho ocupado de la senal digital
     // La GUI (chnames::apply, src/channel_names.h): los canales estandar que puede ser ("R5", "A4"...), primero
@@ -65,6 +65,8 @@ struct RadioStatus {
     // que wifi-sdr entrego tarde y los trozos de banco (de 4 cada uno) que no llegaron y van a ceros (RxStatus)
     bool hdzero = false;
     double evmDb = 0;
+    bool unsupported = false;  // el VTX dice que esta en un modo que no se decodifica (videoStd: cual)
+    double rate = 0;           // fotogramas por segundo de su modo de video; 0: no se sabe
     quint64 lateBanks = 0, missingPackets = 0;
 };
 
@@ -145,6 +147,8 @@ private:
     std::atomic<bool> tapOn_{false};
 
 public slots:
+    // antes de openDevice: lo ha pedido el usuario (Conectar), no se conecta sola al abrir la app
+    virtual void setUserAsked(bool on) { Q_UNUSED(on); }
     virtual void openDevice() = 0;            // abrir el adaptador (bloqueante)
     virtual void closeDevice() = 0;
     virtual void startScan() = 0;             // barrer 5.8 GHz; al terminar sintoniza el piloto mas fuerte

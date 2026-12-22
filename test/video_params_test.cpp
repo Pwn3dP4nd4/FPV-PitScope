@@ -30,6 +30,10 @@ int main() {
     check(hdz.fpsNum == 60 && hdz.fpsDen == 1, "HDZero: 60 fotogramas/s (no es PAL)");
     check(hdz.sarNum == 1 && hdz.sarDen == 1, "HDZero a 4:3: pixel cuadrado");
 
+    check(VideoEncoder::paramsFor(720, 536, 4.0 / 3).fpsNum == 90, "HDZero 540p: 90 fotogramas/s si no se dice");
+    check(VideoEncoder::paramsFor(720, 536, 4.0 / 3, 59.95).fpsNum == 60, "HDZero 540p60: los de su modo");
+    check(VideoEncoder::paramsFor(1440, 1080, 4.0 / 3, 30.0008).fpsNum == 30, "HDZero 1080p30: 30");
+
     const auto wide = VideoEncoder::paramsFor(720, 480, 16.0 / 9);
     check(wide.sarNum == 32 && wide.sarDen == 27, "NTSC a 16:9: pixel 32:27");
 

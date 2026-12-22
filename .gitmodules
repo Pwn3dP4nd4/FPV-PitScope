@@ -1,3 +1,6 @@
 [submodule "third_party/kepyur"]
 	path = third_party/kepyur
 	url = https://github.com/gilankpam/kepyur.git
+[submodule "third_party/fpvdroid"]
+	path = third_party/fpvdroid
+	url = https://github.com/Auburn/fpvDROID.git

@@ -10,7 +10,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 SECS=${FUZZ_SECONDS:-120}
 B=build/fuzz
-[ -f third_party/kepyur/native/CMakeLists.txt ] || scripts/update-deps.sh --init
+[ -f third_party/kepyur/native/CMakeLists.txt ] && [ -f third_party/fpvdroid/native/dsp/video.cpp ] || scripts/update-deps.sh --init
 CC=clang CXX=clang++ cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DKP_WITH_RADIO=OFF -DKP_FUZZ=ON
 cmake --build "$B" --target c5_sweep_fuzz c5_video_fuzz radio_status_fuzz c5_fuzz_seeds
 

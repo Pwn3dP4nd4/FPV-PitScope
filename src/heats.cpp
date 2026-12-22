@@ -8,6 +8,8 @@
 #include <QSettings>
 #include <QUuid>
 
+#include "stored_json.h"
+
 namespace heats {
 namespace {
 
@@ -162,7 +164,7 @@ Roster parse(const QByteArray &json) {
     return r;
 }
 
-Roster load(QSettings &s) { return parse(s.value(QLatin1String(kSettingsKey)).toByteArray()); }
+Roster load(QSettings &s) { return parse(readStoredJson(s, kSettingsKey)); }
 void save(QSettings &s, const Roster &r) { s.setValue(QLatin1String(kSettingsKey), QString::fromUtf8(toJson(r))); }
 
 }  // namespace heats

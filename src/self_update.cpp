@@ -5,15 +5,19 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QProcess>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 #include <memory>
-#include <vector>
 
 #include "log.h"
+#include "net_limit.h"
 
 namespace updates {
 
@@ -47,32 +51,44 @@ QString packageRoot(const QString &dir, const QString &exeName) {
     return {};
 }
 
-struct Moved {
-    QString from, to;
-    bool hadOld;  // habia uno en to: ahora es to.old
+// lo apartado que Windows no deja borrar (una DLL en uso si se puede cambiar de nombre): se borra al abrir otra vez
+const QString kDropped = QStringLiteral(".dropped");
+
+// Una instalacion en curso: los ficheros que cambia, y si ya habia uno (que pasa a .old)
+struct Step {
+    QString rel;
+    bool hadOld;
 };
 
-void undo(const std::vector<Moved> &done) {
-    for (auto it = done.rbegin(); it != done.rend(); ++it) {
-        QFile::rename(it->to, it->from);
-        if (it->hadOld) QFile::rename(it->to + kOld, it->to);
-    }
+QString journalPath(const QString &appDir) { return appDir + QLatin1Char('/') + QString::fromLatin1(kJournal); }
+
+bool writeJournal(const QString &appDir, const QVector<Step> &steps) {
+    QJsonArray files;
+    for (const Step &s : steps) files.append(QJsonObject{{"file", s.rel}, {"old", s.hadOld}});
+    QSaveFile f(journalPath(appDir));
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    f.write(QJsonDocument(files).toJson());
+    return f.commit();
+}
+
+// el fichero que hay en path, fuera de ahi: borrado o, si esta en uso, con otro nombre
+bool clear(const QString &path) {
+    if (!QFile::exists(path) || QFile::remove(path)) return true;
+    QFile::remove(path + kDropped);
+    return QFile::rename(path, path + kDropped);
+}
+
+bool undo(const QString &appDir, const Step &s) {
+    const QString to = appDir + QLatin1Char('/') + s.rel;
+    if (!s.hadOld) return clear(to);
+    if (!QFile::exists(to + kOld)) return QFile::exists(to);  // a este no se llego: sigue el de antes
+    return clear(to) && QFile::rename(to + kOld, to);
 }
 
 // un fichero: el que habia, a .old; el nuevo, en su sitio
-bool moveOne(const QString &from, const QString &to, std::vector<Moved> &done) {
-    if (!QDir().mkpath(QFileInfo(to).absolutePath()) || QFileInfo(to).isDir()) return false;
-    const bool had = QFile::exists(to);
-    if (had) {
-        QFile::remove(to + kOld);  // de una actualizacion anterior que no se pudo borrar
-        if (!QFile::rename(to, to + kOld)) return false;
-    }
-    if (!QFile::rename(from, to)) {
-        if (had) QFile::rename(to + kOld, to);
-        return false;
-    }
-    done.push_back({from, to, had});
-    return true;
+bool moveOne(const QString &from, const QString &to, bool had) {
+    if (!QDir().mkpath(QFileInfo(to).absolutePath())) return false;
+    return (!had || QFile::rename(to, to + kOld)) && QFile::rename(from, to);
 }
 }  // namespace
 
@@ -91,22 +107,62 @@ QString tarProgram() {
 #endif
 }
 
-bool install(const QString &appDir, const QString &from) {
-    std::vector<Moved> done;
-    for (const QString &rel : filesIn(from)) {
-        if (moveOne(from + QLatin1Char('/') + rel, appDir + QLatin1Char('/') + rel, done)) continue;
-        KP_LOGW("actualizar: no se puede poner %s; se deja como estaba", qPrintable(rel));
-        undo(done);
+bool install(const QString &appDir, const QString &from, const QString &last) {
+    if (!recover(appDir)) return false;
+    QStringList rels = filesIn(from);
+    if (rels.removeOne(last)) rels << last;
+    QVector<Step> steps;
+    for (const QString &rel : rels) {
+        const QString to = appDir + QLatin1Char('/') + rel;
+        const QFileInfo at(to);
+        // un .old de antes no puede quedar: recover lo tomaria por el de esta version
+        if (at.isDir() || !clear(to + kOld)) {
+            KP_LOGW("actualizar: no se puede poner %s; no se instala", qPrintable(rel));
+            return false;
+        }
+        steps.push_back({rel, at.exists()});
+    }
+    if (!writeJournal(appDir, steps)) return false;
+    for (const Step &s : steps) {
+        if (moveOne(from + QLatin1Char('/') + s.rel, appDir + QLatin1Char('/') + s.rel, s.hadOld)) continue;
+        KP_LOGW("actualizar: no se puede poner %s; se deja como estaba", qPrintable(s.rel));
+        recover(appDir);
         return false;
     }
-    return true;
+    return QFile::remove(journalPath(appDir)) || (recover(appDir), false);
+}
+
+bool recover(const QString &appDir) {
+    QFile f(journalPath(appDir));
+    if (!f.exists()) return true;
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    const QJsonArray files = QJsonDocument::fromJson(f.readAll()).array();
+    f.close();
+    bool ok = true;
+    for (const QJsonValue &v : files) {
+        const Step s{v.toObject().value(QLatin1String("file")).toString(),
+                     v.toObject().value(QLatin1String("old")).toBool()};
+        // el apunte es de la app, pero esta en su carpeta: nada de rutas que se salgan de ella
+        if (s.rel.isEmpty() || QDir::isAbsolutePath(s.rel) || QDir::cleanPath(s.rel).startsWith(QLatin1String("..")))
+            continue;
+        if (undo(appDir, s)) continue;
+        KP_LOGE("actualizar: no se puede devolver %s", qPrintable(s.rel));
+        ok = false;
+    }
+    if (!ok) return false;
+    KP_LOGW("actualizar: una instalacion a medias, deshecha");
+    return f.remove();
 }
 
 void removeLeftovers(const QString &appDir) {
-    if (!QFile::exists(appDir + QLatin1Char('/') + QString::fromLatin1(kMarker))) return;
+    if (!QFile::exists(appDir + QLatin1Char('/') + QString::fromLatin1(kMarker)) &&
+        !QFile::exists(journalPath(appDir)))
+        return;
     QDir(appDir + QStringLiteral("/.update")).removeRecursively();
+    if (!recover(appDir)) return;  // los .old hacen falta
     for (const QString &rel : filesIn(appDir))
-        if (rel.endsWith(kOld)) QFile::remove(appDir + QLatin1Char('/') + rel);  // en uso aun: a la proxima
+        if (rel.endsWith(kOld) || rel.endsWith(kDropped))
+            QFile::remove(appDir + QLatin1Char('/') + rel);  // en uso aun: a la proxima
 }
 
 Updater::Updater(const QString &appDir, const QString &exeName, QObject *parent)
@@ -127,18 +183,19 @@ void Updater::fetch(const Release &release) {
     QNetworkRequest req(release.asset);
     req.setTransferTimeout(60 * 1000);  // sin recibir nada en un minuto
     QNetworkReply *reply = net_->get(req);
-    connect(reply, &QNetworkReply::readyRead, this, [reply, file, hash] {
+    limitReply(reply, kMaxPackageBytes);
+    const auto save = [reply, file, hash] {  // si no cabe (disco lleno), QFile lo recuerda en error()
         const QByteArray chunk = reply->readAll();
         hash->addData(chunk);
         file->write(chunk);
-    });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, file, hash, release, package] {
+    };
+    connect(reply, &QNetworkReply::readyRead, this, save);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, file, hash, release, package, save] {
         reply->deleteLater();
-        const QByteArray rest = reply->readAll();
-        hash->addData(rest);
-        file->write(rest);
-        file->close();
         if (reply->error() != QNetworkReply::NoError) return fail(release.version, "sin descargar");
+        save();
+        file->close();
+        if (file->error() != QFileDevice::NoError) return fail(release.version, "no se puede escribir el paquete");
         if (hash->result() != release.sha256) return fail(release.version, "SHA-256 distinto");
         extract(package, release.version);
     });
@@ -174,7 +231,7 @@ void Updater::fail(const QString &version, const char *why) {
 
 bool Updater::installReady() {
     if (readyRoot_.isEmpty()) return false;
-    const bool ok = install(appDir_, readyRoot_);
+    const bool ok = install(appDir_, readyRoot_, exeName_);
     readyRoot_.clear();
     QDir(staging()).removeRecursively();
     if (ok) KP_LOGI("actualizar: instalada");

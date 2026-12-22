@@ -70,8 +70,13 @@ void osdCases() {
               "OSD viendo HDZero, aun sin imagen");
     hw.locked = true;
     hw.colour = true;
-    hw.videoStd = QStringLiteral("HDZero");
-    checkText(statustext::osd(hw, nullptr), QStringLiteral("R4  5769 MHz  HDZero"), "OSD viendo HDZero con imagen");
+    hw.videoStd = QStringLiteral("HDZero 720p60");
+    checkText(statustext::osd(hw, nullptr), QStringLiteral("R4  5769 MHz  HDZero 720p60"), "OSD viendo HDZero con imagen");
+    hw.locked = false;
+    hw.unsupported = true;
+    hw.videoStd = QStringLiteral("HDZero 720p50");
+    checkText(statustext::osd(hw, &hdz), QStringLiteral("R4  5769 MHz  HDZero 720p50: this video mode cannot be shown"),
+              "OSD viendo HDZero en un modo que no se decodifica");
     Pilot dji;
     dji.digital = QStringLiteral("dji");
     dji.freqMHz = 5769;

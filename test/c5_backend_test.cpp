@@ -66,6 +66,8 @@ public:
     // como el C5 con ESPsoup tras enchufarlo (medido): no contesta hasta reiniciarlo por el USB (resetBoard)
     bool silentUntilReset = false;
     int resets = 0;
+    bool known = true;     // ya se abrio alguna vez
+    int remembered = 0;
     bool gainOk = true;        // GAIN contesta OK
     // a VFM: 3 imagenes PAL blancas, enganchado (st 3: lineas y cuadro)
     QByteArray video = QByteArray::fromStdString(vfl::palPictures(3, 213));
@@ -92,6 +94,8 @@ public:
         silentUntilReset = false;
         reply("ESP-ROM:esp32c5-eco2-20250121\nI (200) main_task: Calling app_main()\nC5SDR 6 burst 16380\n");
     }
+    bool knownBoard() const override { return known; }
+    void rememberBoard() override { ++remembered; }
     void unplug() {
         open_ = present = false;
         error_ = QStringLiteral("unplugged");
@@ -267,6 +271,23 @@ void silentUntilReset() {
     db.openDevice();
     check(spinUntil([&] { return ds.opened > 0; }, 12000) && !ds.ok && dead->resets == 1,
           "la que no contesta ni tras reiniciarla: un solo reinicio y opened(false)");
+}
+
+// Otra cosa con el VID de Espressif (un ESP32 de otro proyecto): al conectar sola no se reinicia
+void unknownBoard() {
+    auto *link = new FakeC5;
+    link->silentUntilReset = true;
+    link->known = false;
+    C5Backend b(link);
+    Seen seen(b);
+    b.openDevice();
+    check(spinUntil([&] { return seen.opened > 0; }, 8000) && !seen.ok && link->resets == 0 && !link->remembered,
+          "placa desconocida y muda: no se reinicia sola");
+    check(seen.error.contains(QLatin1String("press Connect")), "placa desconocida y muda: dice como reiniciarla");
+    b.setUserAsked(true);  // Conectar
+    b.openDevice();
+    check(spinUntil([&] { return seen.opened > 1; }, 8000) && seen.ok && link->resets == 1 && link->remembered == 1,
+          "placa desconocida y muda, al pulsar Conectar: se reinicia, se abre y queda conocida");
 }
 
 void noGainOk() {
@@ -724,6 +745,7 @@ int main(int argc, char **argv) {
     opensWithoutWaiting();
     silentBoard();
     silentUntilReset();
+    unknownBoard();
     noGainOk();
     unpluggedWhileOpening();
     surveyWhileOpening();

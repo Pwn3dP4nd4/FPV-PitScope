@@ -234,6 +234,38 @@ int main(int argc, char **argv) {
   }
 
   {
+    // escanear viendo HDZero: el VTX analogico que encuentra se ve como analogico. Antes heredaba el tipo de lo que se
+    // veia y lo decodificaba como HDZero: sin imagen hasta elegir el canal a mano
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.watch(5658e6, fpv::VideoKind::Hdzero);
+    wait_for([&] { return has(radio.status_json(), "\"kind\":\"hdzero\""); }, 5);
+    radio.scan();
+    const bool found = wait_for([&] {
+      const std::string st = radio.status_json();
+      return has(st, "\"mode\":\"watch\"") && has(st, "\"locked\":true");
+    }, 20);
+    check(found && has(radio.status_json(), "\"kind\":\"analog\""), "escaneo viendo HDZero: el VTX analogico, enganchado");
+    // sin encontrar nada vuelve a lo de antes, con su tipo
+    radio.watch(5658e6, fpv::VideoKind::Hdzero);
+    g_noise = 400;
+    radio.scan();
+    const bool back = wait_for([&] {
+      const std::string st = radio.status_json();
+      return has(st, "\"mode\":\"watch\"") && has(st, "\"watch_hz\":5.658e+09");
+    }, 20);
+    check(back && has(radio.status_json(), "\"kind\":\"hdzero\""), "escaneo viendo HDZero, sin nada: vuelve a HDZero");
+    g_noise = 3;
+    // al cambiar de canal, el estado no dice que el nuevo engancha con lo que se midio en el de antes
+    radio.watch(5769e6);
+    const bool was = wait_for([&] { return has(radio.status_json(), "\"locked\":true"); }, 10);
+    radio.watch(5880e6);
+    const std::string st = radio.status_json();
+    check(was && has(st, "\"locked\":false") && has(st, "\"fps\":0,"), "otro canal: el estado empieza de cero");
+  }
+
+  {
     g_break_run = true;
     fpv::Radio radio([](const kp::Frame &) {});
     radio.open(-1);

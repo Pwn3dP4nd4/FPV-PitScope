@@ -4,6 +4,7 @@
 #include "table_rows.h"
 #include "app_name.h"
 #include "app_settings.h"
+#include "stored_json.h"
 #include "collapsible.h"
 #include "icons.h"
 #include "receiver_picker.h"
@@ -2860,7 +2861,11 @@ void ChannelAnalyzer::reloadHeats() {
 
 void ChannelAnalyzer::editHeats() {
     // sin exec(): en la web (Qt wasm, un solo hilo) no se puede bloquear y la app se para. Lo aceptado, al cerrarla
+    const bool damaged = isDamaged(appSettings(), heats::kSettingsKey) || isDamaged(appSettings(), pilotlog::kSettingsKey);
     auto *d = new HeatsDialog(roster_, pilotlog::load(appSettings()), this);
+    if (damaged)
+        d->setNotice(tr("The saved pilots and heats, or their history, could not be read. A copy is kept in the "
+                        "settings file: %1").arg(appSettings().fileName()));
     d->setRotorHazard(appSettings().value(rotorhazard::kSettingsKey).toString());
     d->setAttribute(Qt::WA_DeleteOnClose);
     connect(d, &QDialog::accepted, this, [this, d] { heatsEdited(d->roster(), d->rotorHazard()); });

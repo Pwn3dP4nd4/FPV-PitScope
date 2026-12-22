@@ -34,6 +34,7 @@ public:
     void setOptional(bool on) { optional_ = on; }
 
 public slots:
+    void setUserAsked(bool on) override { userAsked_ = on; }  // solo entonces se reinicia una placa desconocida
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
@@ -58,6 +59,7 @@ private:
         bool reset = false;  // ya se reinicio una vez en esta apertura
     };
     bool optional_ = false;
+    bool userAsked_ = false;
     bool ready() const { return conn_.step == Step::Ready; }
     // Lo que hace la placa, una cosa cada vez: el analizador, un escaneo o el video
     enum class Job { Idle, Survey, Scan, Video };
@@ -85,7 +87,9 @@ private:
     void nextSweep();
     // para lo que haga la placa (un SWEEP o el VFM en curso); si era el analizador, surveyStopped (tellSurvey)
     void endJob(bool tellSurvey = true);
-    void resetBoard();  // abriendo, sin respuesta a INFO: se reinicia una vez (Step::Booting) y se pregunta otra
+    // abriendo, sin respuesta a INFO: si es de las nuestras (knownBoard) o lo pide el usuario, se reinicia una vez
+    // (Step::Booting) y se pregunta otra
+    void resetBoard();
     // una orden a la placa; tras parar el video o un barrido a medias, cuando la placa ya lo ha parado (holdTimer_)
     void send(const QByteArray &line);
     void startSweeps(Job job, double loMHz, double hiMHz, int perSurvey);

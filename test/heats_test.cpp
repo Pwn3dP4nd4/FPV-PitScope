@@ -151,6 +151,15 @@ void settings() {
     const heats::Roster back = heats::load(again);
     check(back.pilots.size() == 1 && back.heats.size() == 1 && heats::pinsOf(back.heats[0]) == QStringList({"R8"}),
           "guardado en el .ini y leido de nuevo");
+
+    // danado (a medio escribir): se lee vacio, pero lo que habia no se pierde al guardar otra vez
+    const QString broken = QStringLiteral("{\"pilots\":[{\"id\":\"1\",\"name\":\"Ana\"");
+    again.setValue(QLatin1String(heats::kSettingsKey), broken);
+    check(heats::load(again).pilots.isEmpty(), "danado: se lee vacio");
+    heats::save(again, r);
+    check(again.value(QLatin1String(heats::kSettingsKey) + QLatin1String("Damaged")).toString() == broken,
+          "danado: al guardar otra vez queda una copia de lo que habia");
+    check(heats::load(again).pilots.size() == 1, "danado: lo guardado despues se lee");
 }
 }  // namespace
 

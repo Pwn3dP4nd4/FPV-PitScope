@@ -10,6 +10,7 @@
 #include <string>
 
 #include "app_settings.h"
+#include "log_file.h"
 
 namespace {
 int failures = 0;
@@ -61,6 +62,23 @@ int main(int argc, char **argv) {
     const QString none = root.filePath(QStringLiteral("nada/nada.ini"));
     const QString fresh = root.filePath(QStringLiteral("nuevo/nuevo.ini"));
     check(!copyLegacySettings(none, fresh) && !QFile::exists(fresh), "sin .ini anterior no se crea ninguno");
+
+    // el log: al pasar del limite se aparta en .1 y se empieza otro
+    const QString log = root.filePath(QStringLiteral("app.log"));
+    const auto put = [&](const char *text) {
+        QFile f(log);
+        if (f.open(QIODevice::WriteOnly)) f.write(text);
+    };
+    const auto kept = [&] {
+        QFile f(log + QStringLiteral(".1"));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    put("12345");
+    check(!rotateLog(log, 5) && QFile::exists(log) && kept().isEmpty(), "log por debajo del limite: sigue");
+    put("123456");
+    check(rotateLog(log, 5) && !QFile::exists(log) && kept() == "123456", "log por encima: se aparta en .1");
+    put("abcdefg");
+    check(rotateLog(log, 5) && kept() == "abcdefg", "otra vez por encima: solo queda el ultimo apartado");
 
     root.removeRecursively();
     std::printf("%s\n", failures ? "HAY FALLOS" : "TODO OK");
