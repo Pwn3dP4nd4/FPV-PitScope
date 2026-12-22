@@ -1616,6 +1616,19 @@ int main(int argc, char **argv) {
         auto *video = w.findChild<VideoWidget *>();
         check(video->hasLiveFrame(), "HDZero: su imagen se ve aunque aun no diga que engancha");
         check(video->snapshot().size() == QSize(960, 720), "HDZero: sin recortar bordes (no tiene sobrebarrido)");
+        QImage small(720, 536, QImage::Format_RGBX8888);  // sus modos 540p
+        small.fill(Qt::darkCyan);
+        emit b.frameReady(small, 0);
+        check(video->snapshot().height() >= 536, "HDZero 540p: tampoco se recorta");
+        // sin imagen, y el VTX dice despues que esta en un modo que no se decodifica
+        video->clear();
+        s.videoStd = QStringLiteral("HDZero 720p50");
+        s.unsupported = true;
+        emit b.statusChanged(s);
+        check(video->placeholder().contains(QLatin1String("HDZero 720p50")), "HDZero: un modo que no se ve, y lo dice");
+        s.unsupported = false;
+        emit b.statusChanged(s);
+        check(!video->placeholder().contains(QLatin1String("720p50")), "HDZero: el VTX cambia de modo, ya no lo dice");
         // cambiar la ganancia vuelve a pedir lo que se ve: HDZero, no analogico
         b.watched.clear();
         b.watchedHdz.clear();

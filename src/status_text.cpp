@@ -19,6 +19,7 @@ QString watchOsd(const RadioStatus &s, const Pilot *digital) {
     QString osd = QStringLiteral("%1%2 MHz").arg(ch.isEmpty() ? QString() : ch + QStringLiteral("  "))
                       .arg(s.watchMHz, 0, 'f', 0);
     if (s.snrDb >= 0) osd += QStringLiteral("  SNR %1 dB").arg(s.snrDb, 0, 'f', 0);
+    if (s.unsupported) return osd + QStringLiteral("  ") + T::tr("%1: this video mode cannot be shown").arg(s.videoStd);
     if (s.hdzero && !s.locked) return osd + QStringLiteral("  ") + T::tr("HDZero: no picture yet");
     if (digital) return osd + QStringLiteral("  ") + T::tr("%1 (digital, no picture)").arg(digitalKind(*digital));
     if (!s.locked) return osd + QStringLiteral("  ") + T::tr("no sync");

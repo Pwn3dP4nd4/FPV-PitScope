@@ -11,6 +11,7 @@
 
 #include "backend.h"  // Backend::gatedFrames
 #include "log.h"
+#include "picture_size.h"
 
 qint64 perf_now_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -52,8 +53,8 @@ void VideoWidget::clear() {
 
 QRectF VideoWidget::sourceRect() const {
     QRectF src(frame_.rect());
-    // el sobrebarrido es del video analogico (720x484 / 720x576); HDZero (960x720) se ve entero
-    if (crop_ && frame_.height() < 700)
+    // el sobrebarrido es del video analogico (720x484 / 720x576); HDZero se ve entero
+    if (crop_ && !isHdzeroPicture(frame_.height()))
         src.adjust(src.width() * kCropX, src.height() * kCropY, -src.width() * kCropX, -src.height() * kCropY);
     return src;
 }

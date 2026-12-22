@@ -32,7 +32,7 @@ public:
 
     static bool available();  // esta compilacion lleva codificador
     // displayAspect: forma con la que se ve la imagen (4/3, 16/9; 0 = pixeles cuadrados), va en el MP4.
-    bool start(const QString &path, double displayAspect);
+    bool start(const QString &path, double displayAspect, double fps = 0);  // fps: 0, segun el primer fotograma
     void push(const QImage &frame, qint64 producedNs);  // thread-safe
     void stop();          // asincrono: finished() al terminar el archivo
     void waitFinished();  // bloquea hasta terminar (al cerrar la ventana)
@@ -62,6 +62,7 @@ private:
     void join();
 
     QString path_;
+    double fps_ = 0;
     double aspect_ = 4.0 / 3;
     bool running_ = false;  // GUI
     QElapsedTimer elapsed_;

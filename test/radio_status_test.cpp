@@ -60,11 +60,16 @@ int main() {
     // radio_sim --watch 5658 --hdzero (src/radio/hdz_watch.h), recortado
     const RadioStatus h = radio::parseStatus(json(
         R"j({"open":true,"mode":"watch","watch_hz":5.658e+09,"watch_msps":40,"kind":"hdzero","late_banks":3,)j"
-        R"j("missing_packets":1,"restarts":0,"video":{"locked":true,"lock":1,"std":"HDZero","fps":59.8,"colour":true,)j"
+        R"j("missing_packets":1,"restarts":0,"video":{"locked":true,"lock":1,"std":"HDZero 720p60","rate":60,"fps":59.8,"colour":true,)j"
         R"j("evm_db":-24.1,"frames":282,"frames_dropped":4,"queue_dropped":0,"gain_db":12,"level":316}})j"));
-    check(h.hdzero && h.locked && h.videoStd == QStringLiteral("HDZero") && h.fps > 59, "HDZero: viendolo, con imagen");
+    check(h.hdzero && h.locked && h.videoStd == QStringLiteral("HDZero 720p60") && h.fps > 59, "HDZero: viendolo, con imagen");
     check(std::abs(h.evmDb + 24.1) < 1e-6 && h.lateBanks == 3 && h.missingPackets == 1,
           "HDZero: EVM, bancos tarde y paquetes que no llegaron");
+
+    check(h.rate == 60 && !h.unsupported, "HDZero: su modo se decodifica, a 60 imagenes por segundo");
+    const RadioStatus u = radio::parseStatus(json(
+        R"j({"open":true,"mode":"watch","kind":"hdzero","video":{"locked":false,"std":"HDZero 720p50","unsupported":true}})j"));
+    check(u.unsupported && u.videoStd == QStringLiteral("HDZero 720p50"), "HDZero: un modo que no se decodifica");
 
     const QVector<Pilot> ps = radio::parsePilots(o);
     check(ps.size() == 2, "dos pilotos");

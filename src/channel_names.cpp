@@ -57,7 +57,7 @@ Drift drift(const Pilot &p) {
 }
 
 double hdzeroWatchMHz(const Pilot &p) {
-    if (p.digital != QLatin1String("hdzero")) return 0;
+    if (p.digital != QLatin1String("hdzero") && p.digital != QLatin1String("hdzero_narrow")) return 0;
     return channelMHz(resolve(p.freqMHz, VideoSystem::HDZero).name);
 }
 

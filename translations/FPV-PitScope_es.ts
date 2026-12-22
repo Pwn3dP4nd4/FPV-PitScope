@@ -1556,10 +1556,6 @@
         <translation>Modo e&amp;xperimental</translation>
     </message>
     <message>
-        <source>Features still being tested: the scan also lists the other digital signals (DJI, HDZero narrow...), so you can see which channels are taken and record their signal in developer mode. HDZero is always listed.</source>
-        <translation>Funciones aún en pruebas: el escaneo también lista las demás señales digitales (DJI, HDZero estrecho...), para ver qué canales están ocupados y grabar su señal en modo desarrollador. HDZero sale siempre.</translation>
-    </message>
-    <message>
         <source>An analyzer is using the adapter to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el adaptador para medir: no hay vídeo hasta que pare.</translation>
     </message>
@@ -1808,6 +1804,10 @@ Toca para controlarla</translation>
         <translation>Pregunta a GitHub cada hora si hay una versión nueva y ofrece instalarla</translation>
     </message>
     <message>
+        <source>Features still being tested: the scan also lists the other digital signals (DJI...), so you can see which channels are taken and record their signal in developer mode. HDZero is always listed.</source>
+        <translation>Funciones aún en pruebas: el escaneo también lista las demás señales digitales (DJI...), para ver qué canales están ocupados y grabar su señal en modo desarrollador. HDZero sale siempre.</translation>
+    </message>
+    <message>
         <source>When Video is first opened</source>
         <translation>Al entrar en Vídeo por primera vez</translation>
     </message>
@@ -1840,10 +1840,6 @@ S: captura   R: grabar vídeo</translation>
     <message>
         <source>Press &quot;%1&quot; and then &quot;Scan&quot;.</source>
         <translation>Pulsa &quot;%1&quot; y luego &quot;Escanear&quot;.</translation>
-    </message>
-    <message>
-        <source>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU USB WiFi adapter or an ESP32-C5 board.&lt;/p&gt;&lt;p&gt;It owes a lot to other free projects: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), for the analog and HDZero video decoders and the starting point of the radio; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; and libusb, for the adapter; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), for the board&apos;s firmware; and Qt and FFmpeg.&lt;/p&gt;&lt;p&gt;GPL-2.0 license &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</source>
-        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo de 5,8 GHz, con un adaptador WiFi USB RTL8812BU o una placa ESP32-C5.&lt;/p&gt;&lt;p&gt;Debe mucho a otros proyectos libres: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), por los decodificadores de vídeo analógico y HDZero y el punto de partida de la radio; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb, por el adaptador; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), por el firmware de la placa; y Qt y FFmpeg.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Exit full screen (Esc)</source>
@@ -1922,6 +1918,14 @@ S: captura   R: grabar vídeo</translation>
         <translation>Conectando con el adaptador...</translation>
     </message>
     <message>
+        <source>%1 on %2: this program cannot show this video mode.
+
+Choose 720p60, 540p or 1080p30 in the VTX.</source>
+        <translation>%1 en %2: este programa no puede mostrar este modo de vídeo.
+
+Elige 720p60, 540p o 1080p30 en el VTX.</translation>
+    </message>
+    <message>
         <source>%1 on %2, %3 MHz wide.
 
 It is digital video: this program shows analog video only and cannot decode it.
@@ -1962,6 +1966,10 @@ Al terminar, cierra este programa y desenchufa y vuelve a enchufar el adaptador.
     <message>
         <source>About %1</source>
         <translation>Acerca de %1</translation>
+    </message>
+    <message>
+        <source>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU USB WiFi adapter or an ESP32-C5 board.&lt;/p&gt;&lt;p&gt;It owes a lot to other free projects: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), for the starting point of the radio and of the video decoders; &lt;a href=&apos;https://github.com/Auburn/fpvDROID&apos;&gt;fpvDROID&lt;/a&gt; (Auburn), for the analog and HDZero video decoders; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; and libusb, for the adapter; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), for the board&apos;s firmware; and Qt and FFmpeg.&lt;/p&gt;&lt;p&gt;GPL-2.0 license &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;%1 %2&lt;/h3&gt;&lt;p&gt;Analizador de canales y asistente de carreras FPV con receptor de vídeo de 5,8 GHz, con un adaptador WiFi USB RTL8812BU o una placa ESP32-C5.&lt;/p&gt;&lt;p&gt;Debe mucho a otros proyectos libres: &lt;a href=&apos;https://github.com/gilankpam/kepyur&apos;&gt;kepyur&lt;/a&gt; (gilankpam), por el punto de partida de la radio y de los decodificadores de vídeo; &lt;a href=&apos;https://github.com/Auburn/fpvDROID&apos;&gt;fpvDROID&lt;/a&gt; (Auburn), por los decodificadores de vídeo analógico y HDZero; &lt;a href=&apos;https://github.com/gilankpam/wifi-sdr&apos;&gt;wifi-sdr&lt;/a&gt;, &lt;a href=&apos;https://github.com/snokvist/devourer&apos;&gt;devourer&lt;/a&gt; y libusb, por el adaptador; &lt;a href=&apos;https://github.com/pit711/espsoup-firmware&apos;&gt;ESPsoup&lt;/a&gt; (pit711), por el firmware de la placa; y Qt y FFmpeg.&lt;/p&gt;&lt;p&gt;Licencia GPL-2.0 &amp;middot; &lt;a href=&apos;%3&apos;&gt;%3&lt;/a&gt;&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Folder for the videos</source>
@@ -2224,6 +2232,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>no sync</source>
         <translation>sin sincronismo</translation>
+    </message>
+    <message>
+        <source>%1: this video mode cannot be shown</source>
+        <translation>%1: este modo de vídeo no se puede mostrar</translation>
     </message>
     <message>
         <source>HDZero: no picture yet</source>

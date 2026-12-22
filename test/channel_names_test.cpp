@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     };
     check(watchable("hdzero", 5657.2, "R1") == 5658, "HDZero en R1: se ve en 5658, no en lo medido");
     check(watchable("hdzero", 5705.4, "E1") == 5705, "HDZero en E1: 5705");
-    check(watchable("hdzero_narrow", 5740.8, "F1") == 0, "HDZero estrecho: no (sin probar)");
+    check(watchable("hdzero_narrow", 5740.8, "F1") == 5740, "HDZero estrecho en F1: 5740");
     check(watchable("hdzero", 5780, "") == 0, "HDZero sin canal: no");
     check(watchable("dji", 5768.5, "") == 0 && watchable("", 5769, "R4") == 0, "DJI y analogico: no");
 
