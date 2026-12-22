@@ -587,6 +587,8 @@ void smallScreen() {
         drive::stop(an);
         QCoreApplication::processEvents();
     }
+    const auto *heat = drive::find<QComboBox>(&w, "heat");
+    check(heat->isVisible() && at(heat).y() < at(headline).y(), "pantalla pequena: la manga, encima de la respuesta");
     // los ajustes (bandas, pilotos, en el aire): un panel plegado sobre la grafica, que se abre con su cabecera
     auto *fold = drive::find<QToolButton>(&w, "settingsToggle");
     check(fold->isVisible() && at(fold).y() < at(headline).y() && !air->isVisible(),
@@ -665,6 +667,8 @@ void smallScreen() {
                          .arg(shown)
                          .arg(spectrum->height())));
     check(!scroll->horizontalScrollBar()->isVisible(), "movil en horizontal: el analizador cabe a lo ancho");
+    check(heat->isVisible() && at(heat).x() + heat->width() < at(spectrum).x() && at(heat).y() > at(headline).y(),
+          "movil en horizontal: la manga, a la izquierda del espectro");
     {  // sin titulo, la etiqueta de carrera va en la linea de los botones: se ve y todo cabe
         auto &an = *w.findChild<ChannelAnalyzer *>();
         drive::start(an);

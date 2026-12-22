@@ -1019,6 +1019,8 @@ QLayout *ChannelAnalyzer::buildHeader() {
     row->addWidget(title_);
     row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en un movil, en otro sitio (placeHeader)
     row->addStretch(1);
+    row->addWidget(buildHeat(), 0, Qt::AlignVCenter);  // en un movil, en otro sitio (placeHeat)
+    row->addSpacing(8);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
@@ -1238,6 +1240,7 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
     placeHeader(shape);
+    placeHeat(shape);
 }
 
 // La recomendacion: encima del espectro o, en un movil en horizontal, en la columna de la izquierda, encima de los
@@ -1391,8 +1394,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
-    v->addLayout(buildRaceRow());  // lo principal de la pagina, arriba; la manga se elige antes y una vez
-    v->addLayout(buildHeatRow());
+    v->addLayout(buildRaceRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
     raceState_->setWordWrap(true);
@@ -1426,28 +1428,6 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
-// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila, bajo la
-// del boton: en ella no cabia en la ventana mas estrecha ni en el movil (main_window_test)
-QHBoxLayout *ChannelAnalyzer::buildHeatRow() {
-    auto *row = new QHBoxLayout;
-    heatLbl_ = new QLabel;
-    row->addWidget(heatLbl_);
-    row->addSpacing(4);
-    heat_ = new QComboBox;
-    heat_->setObjectName(QStringLiteral("heat"));
-    // un nombre largo no la ensancha: se corta
-    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    heat_->setMinimumContentsLength(12);
-    connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
-    row->addWidget(heat_);
-    editHeats_ = new QToolButton;
-    editHeats_->setObjectName(QStringLiteral("editHeats"));
-    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
-    row->addWidget(editHeats_);
-    row->addStretch(1);
-    return row;
-}
-
 QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     auto *row = new QHBoxLayout;
     raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
@@ -1499,6 +1479,53 @@ QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     row->addStretch(1);
     return row;
 }
+
+// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En la cabecera y no en la
+// pestana de la carrera: cambia los fijados, la grafica y la recomendacion, no solo la carrera
+QWidget *ChannelAnalyzer::buildHeat() {
+    heatBox_ = new QWidget;
+    auto *row = new QHBoxLayout(heatBox_);
+    row->setContentsMargins(0, 0, 0, 0);
+    heatState_ = new QLabel;
+    heatState_->setObjectName(QStringLiteral("heatState"));
+    heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
+    heatState_->hide();
+    row->addWidget(heatState_);
+    row->addSpacing(8);
+    heatLbl_ = new QLabel;
+    row->addWidget(heatLbl_);
+    row->addSpacing(4);
+    heat_ = new QComboBox;
+    heat_->setObjectName(QStringLiteral("heat"));
+    // un nombre largo no la ensancha: se corta
+    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    heat_->setMinimumContentsLength(12);
+    connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
+    row->addWidget(heat_);
+    editHeats_ = new QToolButton;
+    editHeats_->setObjectName(QStringLiteral("editHeats"));
+    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
+    row->addWidget(editHeats_);
+    return heatBox_;
+}
+
+// En la linea del titulo; en un movil no cabe: en vertical, en su propia linea; en horizontal, en la columna de la
+// izquierda, debajo de la respuesta (placeAnswer) y sin su etiqueta
+void ChannelAnalyzer::placeHeat(ScreenShape shape) {
+    auto *page = static_cast<QVBoxLayout *>(layout());
+    auto *left = static_cast<QVBoxLayout *>(leftColumn_->layout());
+    for (QBoxLayout *l : {static_cast<QBoxLayout *>(headRow_), static_cast<QBoxLayout *>(page),
+                          static_cast<QBoxLayout *>(left)})
+        l->removeWidget(heatBox_);
+    if (shape == ScreenShape::Desktop) headRow_->insertWidget(headRow_->indexOf(clearBtn_), heatBox_, 0, Qt::AlignVCenter);
+    else if (shape == ScreenShape::Portrait) page->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
+    else left->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
+    heatLbl_->setVisible(shape != ScreenShape::Landscape);
+    showHeatState();
+}
+
+// en un movil no cabe: ahi lo dice el selector ("RotorHazard (no answer)")
+void ChannelAnalyzer::showHeatState() { heatState_->setVisible(heatId_ == kRotorHazardHeat && !compact_); }
 
 // parar lo que este en marcha (la carrera, o la espera); si no, empezar como diga el desplegable
 void ChannelAnalyzer::raceButtonClicked() {
@@ -2902,6 +2929,7 @@ void ChannelAnalyzer::chooseHeat(const QString &id) {
 }
 
 void ChannelAnalyzer::followRotorHazard(bool on) {
+    showHeatState();
 #ifndef Q_OS_WASM
     auto *rh = static_cast<rotorhazard::Link *>(rh_);
     if (!rh) return;
@@ -2910,13 +2938,16 @@ void ChannelAnalyzer::followRotorHazard(bool on) {
     if (base == rh->base()) return;
     rh->setBase(base);
     rhStatus_.reset();  // otra direccion, o ya no se le sigue: lo que dijo ya no cuenta
-    if (!base.isEmpty()) showRotorHazard(QStringLiteral("RotorHazard"), tr("Connecting to %1...").arg(base));
+    if (!base.isEmpty()) showRotorHazard(QStringLiteral("RotorHazard"), tr("Connecting to %1...").arg(base), false);
 #else
     (void)on;
 #endif
 }
 
-void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip) {
+void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip, bool ok) {
+    heatState_->setText(ok ? tr("Following RotorHazard") : tr("Not following RotorHazard"));
+    heatState_->setToolTip(tip);
+    heatState_->setStyleSheet(QStringLiteral("color:%1;").arg((ok ? goodColour() : warnColour()).name()));
     const int i = heat_->findData(kRotorHazardHeat);
     if (i < 0) return;
     heat_->setItemText(i, text);
@@ -2928,7 +2959,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (r.problem != rotorhazard::Problem::None) {
         showRotorHazard(r.problem == rotorhazard::Problem::OtherFormat ? tr("RotorHazard (update the plugin or the app)")
                                                                        : tr("RotorHazard (no plugin)"),
-                        rotorhazard::problemText(r));
+                        rotorhazard::problemText(r), false);
         return;
     }
     const rotorhazard::State &s = r.state;
@@ -2957,7 +2988,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (!line.skipped.isEmpty())
         tip += QLatin1Char(' ') + tr("Not pinned (switched off, outside the bands or on another pilot's channel): %1.")
                                       .arg(line.skipped.join(QStringLiteral(", ")));
-    showRotorHazard(tr("RotorHazard · %1").arg(s.heatId ? rhHeat_ : tr("practice")), tip);
+    showRotorHazard(tr("RotorHazard · %1").arg(s.heatId ? rhHeat_ : tr("practice")), tip, true);
     // su carrera, la de aqui
     const rotorhazard::RaceCmd cmd = rotorhazard::raceCommand(rhStatus_.value_or(rotorhazard::Status::Ready), s.status);
     rhStatus_ = s.status;
@@ -2968,7 +2999,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
 void ChannelAnalyzer::rotorHazardLost(const QString &why) {
     if (heatId_ != kRotorHazardHeat) return;
     // la carrera sigue: se para con la siguiente respuesta (o a mano)
-    showRotorHazard(tr("RotorHazard (no answer)"), rotorhazard::noAnswerText(why));
+    showRotorHazard(tr("RotorHazard (no answer)"), rotorhazard::noAnswerText(why), false);
 }
 
 QString ChannelAnalyzer::pinText(const Pin &p) const {

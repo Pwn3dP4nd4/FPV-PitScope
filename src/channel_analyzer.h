@@ -214,7 +214,9 @@ private:
     void addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name = nullptr);
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
-    QHBoxLayout *buildHeatRow();  // la manga
+    QWidget *buildHeat();  // la manga, en la cabecera
+    void placeHeat(ScreenShape shape);
+    void showHeatState();
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();
@@ -325,13 +327,15 @@ private:
     void followRotorHazard(bool on);  // empezar o dejar de preguntarle
     void rotorHazardReplied(const rotorhazard::Reply &r);
     void rotorHazardLost(const QString &why);
-    void showRotorHazard(const QString &text, const QString &tip);  // su linea en el selector
+    void showRotorHazard(const QString &text, const QString &tip, bool ok);  // su linea en el selector y, al lado, si va bien
     QObject *rh_ = nullptr;  // la conexion (rotorhazard::Link); nullptr en la web
     std::optional<rotorhazard::Status> rhStatus_;  // lo ultimo que dijo, para empezar o parar al cambiar
     QString rhHeat_;  // el nombre de su manga; vacio en practica
     QLabel *heatLbl_ = nullptr;
     QComboBox *heat_ = nullptr;
     QToolButton *editHeats_ = nullptr;
+    QWidget *heatBox_ = nullptr;    // los de arriba, juntos (placeHeat)
+    QLabel *heatState_ = nullptr;  // si se sigue a RotorHazard, al lado de la manga
     // why: por que empieza o para (para el historial); vacio = a mano con la casilla
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();

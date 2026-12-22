@@ -339,6 +339,14 @@
         <translation>Conectando con %1...</translation>
     </message>
     <message>
+        <source>Following RotorHazard</source>
+        <translation>Siguiendo a RotorHazard</translation>
+    </message>
+    <message>
+        <source>Not following RotorHazard</source>
+        <translation>Sin seguir a RotorHazard</translation>
+    </message>
+    <message>
         <source>RotorHazard (update the plugin or the app)</source>
         <translation>RotorHazard (actualiza el plugin o la app)</translation>
     </message>

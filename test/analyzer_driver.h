@@ -215,9 +215,8 @@ inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
     }
 }
 
-// Elegir una manga guardada (src/heats.h) por su nombre, en la pagina de la carrera ("No heat": ninguna)
+// Elegir una manga guardada (src/heats.h) por su nombre, en la cabecera ("No heat": ninguna)
 inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
     auto *c = find<QComboBox>(&w, "heat");
     const int i = c->findText(name);
     if (i < 0) {
@@ -229,7 +228,6 @@ inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
 
 // Abrir la ventana de pilotos y mangas (boton junto a la manga), hacer en ella lo de edit y aceptarla (o cancelarla)
 inline void editHeats(ChannelAnalyzer &w, const std::function<void(QDialog &)> &edit, bool accept = true) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
     find<QAbstractButton>(&w, "editHeats")->click();  // se abre sin bloquear (open, como en la web)
     auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
     if (!d) {

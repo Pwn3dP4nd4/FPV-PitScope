@@ -2235,6 +2235,18 @@ int main(int argc, char **argv) {
         open(b);
         drive::setPinned(w, {});
         auto *heat = drive::find<QComboBox>(&w, "heat");
+        const auto *following = drive::find<QLabel>(&w, "heatState");
+        {
+            // la manga manda en toda la ventana: en la cabecera, se vea la pestana que se vea
+            const auto *tabs = drive::find<QTabWidget>(&w, "tabs");
+            const auto *start = drive::find<QWidget>(&w, "start");
+            w.resize(1000, 900);
+            w.grab();
+            const auto middle = [&w](const QWidget *c) { return c->mapTo(&w, c->rect().center()).y(); };
+            check(!tabs->isAncestorOf(heat) && heat->isVisibleTo(&w) && std::abs(middle(heat) - middle(start)) < 4,
+                  "mangas: el selector, en la linea del titulo, fuera de las pestanas");
+            check(!following->isVisibleTo(&w), "RotorHazard: sin elegirlo, no dice que lo sigue");
+        }
         check(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith) < 0,
               "RotorHazard: sin su direccion, no sale en el selector");
         drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh.address()); });
@@ -2243,6 +2255,8 @@ int main(int argc, char **argv) {
         drive::chooseHeat(w, heat->itemText(heat->findText(QStringLiteral("RotorHazard"), Qt::MatchStartsWith)));
         check(waitFor([&] { return heat->currentText() == QStringLiteral("RotorHazard · Final"); }),
               "RotorHazard: elegido, sigue su manga", heat->currentText());
+        check(following->isVisibleTo(&w) && following->text() == QStringLiteral("Following RotorHazard"),
+              "RotorHazard: al lado de la manga, que lo sigue", following->text());
         const heats::Roster added = heats::load(appSettings());
         check(added.pilots.size() == 2 && added.pilots[0].name == QStringLiteral("Ana") &&
                   added.pilots[1].name == QStringLiteral("Bea"),
@@ -2283,6 +2297,8 @@ int main(int argc, char **argv) {
         rh.close();
         check(waitFor([&] { return heat->currentText().contains(QStringLiteral("no answer")); }),
               "RotorHazard: apagado, se dice", heat->currentText());
+        check(following->text() == QStringLiteral("Not following RotorHazard"),
+              "RotorHazard: apagado, al lado de la manga tambien", following->text());
         FakeRotorHazard rh2;  // otra vez en marcha (en otro puerto: el de antes puede tardar en quedar libre)
         rh2.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
         appSettings().setValue(QStringLiteral("rotorhazard/address"), rh2.address());
@@ -2294,6 +2310,7 @@ int main(int argc, char **argv) {
                   "RotorHazard: al abrir otra vez, lo sigue", heat2->currentText());
         }
         drive::chooseHeat(w, QStringLiteral("No heat"));
+        check(!following->isVisibleTo(&w), "RotorHazard: con otra manga, ya no dice que lo sigue");
         QTest::qWait(200);
         drive::editHeats(w, [&](QDialog &d) { drive::find<QLineEdit>(&d, "rotorHazard")->setText(rh2.address()); });
         const int asked = rh2.requests;
