@@ -1158,8 +1158,10 @@ void ChannelAnalyzer::addAdviceRow(const advisor::Pick &p, const std::vector<adv
         // se da por mio sin preguntar (los fijados se guardan: otro dia puede ser otro piloto): que se vea
         for (const Pilot &pl : last_.pilots)
             if (onAir(pl) && onPinned({p.r.ch}, pl)) {
+                // R6 y B7 estan a 4 MHz: si puede ser el canal fijado, ese nombre y no el elegido otro dia
+                const QString name = QString::fromStdString(p.r.ch.name);
                 note << tr("%1 is on the air here: taken as yours (if it is not, unpin this channel)")
-                            .arg(pilotShown(pl));
+                            .arg(pl.altNames.contains(name) ? name : pilotShown(pl));
                 break;
             }
     if (const QString to = better_.value(pinKey(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero));
