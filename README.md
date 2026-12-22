@@ -9,7 +9,8 @@
 FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video receiver. It
 uses an **RTL8812BU** USB WiFi adapter as an SDR (or, for the 5.8 GHz analyzer and analog video, an **ESP32-C5** board):
 
-- **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them.
+- **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them. Save your
+  pilots and heats, or take them from a [RotorHazard](#rotorhazard) timer.
 - **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** with its OSD
   (720p60, 540p and 1080p30, one antenna: [details](#hdzero)).
@@ -347,6 +348,21 @@ that graph; a click on it, or the button again, closes it:
    folder button next to it opens the reports saved before
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
+**Pilots and heats.** The pencil next to the heat selector opens the pilots, the heats and the channel each pilot
+flies in each one. The race table, the advice, the history and the report then use the pilots' names. The app also
+keeps, from one day to the next, how each named pilot did in each race and which channels went best for them
+(*History...* in the same window).
+
+### RotorHazard
+
+With the [fpvpitscope-rotorhazard](https://github.com/Pwn3dP4nd4/fpvpitscope-rotorhazard) plugin installed in a
+RotorHazard timer, the desktop app takes the pilots and channels of its current heat, and starts and stops the race
+with it. In practice mode it pins the frequencies of the timer's nodes. Type the timer's address in the pilots and
+heats window, press **Test connection** and choose *RotorHazard* as the heat. The plugin only reads: nothing changes
+in RotorHazard. The web version cannot reach the timer (the browser blocks it). Tried with a simulated RotorHazard
+4.5.2 and a real VTX, not yet with a real timer
+([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#with-rotorhazard)).
+
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
 step, that step is measured with 10 dB less and corrected). Each step is measured over its
 own floor, but that floor may rise at most 2 dB over its neighbours' (the chip's changes slowly: ~8 dB from 5950 to
@@ -491,8 +507,9 @@ The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZer
    instead (since kepyur 2c27910, wifi-sdr 7619def; the missing parts as zeros), in any continuous 40 MS/s stream,
    analog and the analyser included. **Measured** with this app's earlier version of the same idea (2026-12-02, one
    PC, adapter on the chipset's USB controller, 20 s per test): 3 % of the samples and 66 restarts without it, 99 %
-   and none with it; upstream's version has not been tested with this app and the adapter yet; one HDZero VTX on R1 at 3 m and 25 mW: 299 pictures
-   in 5 s (59 per second), EVM −24 dB, the damaged ones where the late banks were. Snapshots and MP4 recording work
+   and none with it; one HDZero VTX on R1 at 3 m and 25 mW: 299 pictures in 5 s (59 per second), EVM −24 dB, the damaged
+   ones where the late banks were. With upstream's version, in this app (2026-12-23, R1 at 720p60): about a minute at
+   60 per second, EVM −26 dB, with no restarts. Snapshots and MP4 recording work
    at the mode's size and rate. If no picture comes, the signal may be too strong: 60 cm away at 200 mW it never
    showed a picture.
 3. **Records its signal** for analysis: in developer mode, **Record IQ 5 s** while watching it (or watching its
@@ -500,8 +517,8 @@ The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZer
    `.json` lists the stream gaps (`gaps`, `gap_at`: the file sample after each one) and the `.sigmf-meta` marks them
    as discontinuities, with the signal annotated. At 40 MS/s that is 160 MB per second.
 
-Known limits of the video: tested with **one VTX, on R1, on one PC**, with a test program and recordings; in this
-app with the adapter, still to be tested. The other modes have only been tested with a synthetic transmitter. The
+Known limits of the video: tested with **one VTX, on R1, on one PC**, at 720p60, about a minute at a time. The other
+modes have only been tested with a synthetic transmitter. The
 scattered coloured specks of earlier versions are fewer, not gone: in a recording of R1, about 21 blocks a picture
 jump, against 136 before; in one of R2 more are left. On this PC's other USB controller (the CPU's),
 an earlier test at 40 MS/s had about 2 "no packet" stalls a second, which delivering late banks does not cover; that day
