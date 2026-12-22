@@ -345,7 +345,8 @@ QWidget *ChannelAnalyzer::buildSide() {
     side->addStretch(1);
     auto *sideW = new QWidget;
     sideW->setLayout(side);
-    sideW->setFixedWidth(kSideWidth);
+    for (QComboBox *c : {region_, memory_}) c->setSizeAdjustPolicy(QComboBox::AdjustToContents);  // al cambiar de idioma
+    sideW->installEventFilter(this);  // otros textos u otra letra: otro ancho (fitSide)
     return sideW;
 }
 
@@ -357,8 +358,7 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
     retitleGraphs();
     body_->setDirection(shape == ScreenShape::Portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     settings_->setFoldable(on);
-    side_->setMinimumWidth(on ? 0 : kSideWidth);
-    side_->setMaximumWidth(on ? QWIDGETSIZE_MAX : kSideWidth);
+    fitSide();
     placeAnswer(landscape);
     // en horizontal, tan alto como cabe debajo de la cabecera (~330 px de pagina): si no, crecia hasta ~370 y el
     // final, con las marcas de los canales, quedaba fuera. La cascada y las pestanas, bajando
@@ -373,6 +373,18 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
         if (l.button) l.button->setToolButtonStyle(style);
     placeHeader(shape);
     placeHeat(shape);
+}
+
+// El ancho del panel de ajustes: el de siempre, o lo que pidan sus textos (la letra de la web es mas ancha que la de
+// Windows, y a 220 px salian cortados). En un movil, el que haya
+void ChannelAnalyzer::fitSide() {
+    // un desplegable se deja encoger por debajo de su texto y no contaria; en un movil si, que la columna tiene tope
+    for (QComboBox *c : {region_, memory_})
+        c->setSizePolicy(compact_ ? QSizePolicy::Preferred : QSizePolicy::Minimum, QSizePolicy::Fixed);
+    side_->layout()->activate();  // sin esto, sus filas dan aun las medidas de antes del cambio
+    const int w = std::max(kSideWidth, side_->layout()->minimumSize().width());
+    side_->setMinimumWidth(compact_ ? 0 : w);
+    side_->setMaximumWidth(compact_ ? QWIDGETSIZE_MAX : w);
 }
 
 // La recomendacion: encima del espectro o, en un movil en horizontal, en la columna de la izquierda, encima de los

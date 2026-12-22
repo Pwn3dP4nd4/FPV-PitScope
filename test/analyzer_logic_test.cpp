@@ -1053,6 +1053,40 @@ int main(int argc, char **argv) {
               "sin filas de canales, la grafica llega hasta abajo (sin hueco bajo el eje)");
     }
     {
+        // el panel de los ajustes, tan ancho como sus textos: con la letra de la web, mas ancha, a 220 px fijos salian
+        // cortados ("Pilotos que vuelan a la ve"). Aqui, con una letra grande, puesta con la ventana ya a la vista
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        w.resize(1280, 900);
+        const auto settle = [&w] {
+            for (int i = 0; i < 5; i++) QCoreApplication::processEvents();
+            w.grab();
+        };
+        const auto *side = drive::find<QWidget>(&w, "settings");
+        const auto cut = [side] {  // los textos que no caben
+            QStringList l;
+            for (const QLabel *c : side->findChildren<QLabel *>())
+                if (c->isVisibleTo(side) && !c->wordWrap() && c->width() < c->sizeHint().width()) l << c->text();
+            for (const QCheckBox *c : side->findChildren<QCheckBox *>())
+                if (c->isVisibleTo(side) && c->width() < c->sizeHint().width()) l << c->text();
+            for (const QComboBox *c : side->findChildren<QComboBox *>())
+                if (c->isVisibleTo(side) && c->width() < c->sizeHint().width()) l << c->currentText();
+            return l;
+        };
+        settle();
+        check(side->width() == 220 && cut().isEmpty(), "ajustes: con letra normal, su ancho de siempre",
+              QStringLiteral("%1 px: %2").arg(side->width()).arg(cut().join(QStringLiteral(" / "))));
+        QFont big = w.font();
+        big.setPointSizeF(big.pointSizeF() * 2);
+        w.setFont(big);
+        settle();
+        check(side->width() > 220 && cut().isEmpty(), "ajustes: con letra grande, mas ancho y sin textos cortados",
+              QStringLiteral("%1 px: %2").arg(side->width()).arg(cut().join(QStringLiteral(" / "))));
+        w.setFont(QFont());
+        settle();
+        check(side->width() == 220, "ajustes: y vuelve a su ancho", QString::number(side->width()));
+    }
+    {
         // limpiar las graficas (boton Clear): un barrido limpio sin parar el analisis. La radio vuelve a empezar su
         // media y se olvida lo pintado: espectro, retencion de picos y cascada
         FakeBackend b;

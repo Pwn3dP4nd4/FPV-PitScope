@@ -359,6 +359,7 @@ bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
         if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
             placeLegend(l);
     }
+    if (o == side_ && e->type() == QEvent::LayoutRequest) fitSide();
     if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) {
         tabs_->setCurrentIndex(1);
         liveBtn_->setChecked(true);
