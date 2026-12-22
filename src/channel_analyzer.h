@@ -378,6 +378,7 @@ private:
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     void redrawSwatches();
     void retranslateLegend();
+    void fitSide();                      // el ancho del panel de ajustes
     void placeAnswer(bool left);         // la recomendacion, encima del espectro o a su izquierda (setShape)
     void placeHeader(ScreenShape shape);  // la etiqueta de carrera y el estado, en su linea (setShape)
     void retitleGraphs();  // los titulos del espectro y la cascada (cortos en un movil: setShape)

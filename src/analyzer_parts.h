@@ -34,7 +34,7 @@ inline constexpr int kOnAirS = 60;
 // contaba como interferencia de su canal (30-40 dB) y como corte en 3 de cada 4 barridos
 inline constexpr int kRaceHoldS = 30;
 
-// el panel de ajustes, a la izquierda (en un movil en vertical, a todo el ancho)
+// el panel de ajustes, a la izquierda, como poco (ChannelAnalyzer::fitSide; en un movil en vertical, a todo el ancho)
 inline constexpr int kSideWidth = 220;
 
 inline QString pilotMhz(const Pilot &p) { return QString::number(p.freqMHz, 'f', 0); }
