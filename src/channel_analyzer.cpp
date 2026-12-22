@@ -1528,10 +1528,10 @@ QWidget *ChannelAnalyzer::buildHeat() {
     row->setContentsMargins(0, 0, 0, 0);
     heatState_ = new QLabel;
     heatState_->setObjectName(QStringLiteral("heatState"));
+    heatState_->setContentsMargins(0, 0, 8, 0);
     heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
     heatState_->hide();
     row->addWidget(heatState_);
-    row->addSpacing(8);
     heatLbl_ = new QLabel;
     row->addWidget(heatLbl_);
     row->addSpacing(4);
@@ -2552,9 +2552,11 @@ void ChannelAnalyzer::recompute() {
     const bool haveData = !bins.empty();
     QElapsedTimer t;
     t.start();
-    const advisor::Advice a = haveData ? advisor::advise(bins, seen, analogCands(), hdzCands(), nAnalog_->value(),
+    advisor::Advice a = haveData ? advisor::advise(bins, seen, analogCands(), hdzCands(), nAnalog_->value(),
                                                          nHdz_->value(), &wifi, pinnedCandidates())
                                        : pinnedOnlyAdvice();
+    if (!heatId_.isEmpty())  // vienen por frecuencia: los de la manga, juntos y los primeros
+        std::stable_partition(a.picks.begin(), a.picks.end(), [](const advisor::Pick &p) { return p.pinned; });
     better_ = haveData && !heatId_.isEmpty() && race_.health().empty() ? betterChannels(bins, seen, wifi, a)
                                                                       : QMap<QString, QString>();
     if (t.elapsed() > 100) KP_LOGW("analizador: recomendar ha tardado %lld ms", static_cast<long long>(t.elapsed()));
@@ -2618,8 +2620,10 @@ QMap<QString, QString> ChannelAnalyzer::betterChannels(const std::vector<advisor
                                                        const std::vector<advisor::Wifi> &wifi,
                                                        const advisor::Advice &a) const {
     QMap<QString, QString> out;
-    std::vector<advisor::Candidate> pins = pinnedCandidates();
-    // el mejor libre y limpio de estos, con los demas fijados donde estan
+    // el mejor libre y limpio de estos, con los demas donde estan (tambien los recomendados para mas pilotos: el mismo
+    // canal no puede ser para dos)
+    std::vector<advisor::Candidate> taken;
+    for (const advisor::Pick &p : a.picks) taken.push_back(p.r.ch);
     const auto best = [&](const std::vector<advisor::Candidate> &from, bool hdz,
                           const std::vector<advisor::Candidate> &rest) -> std::optional<advisor::Candidate> {
         const auto same = std::count_if(rest.begin(), rest.end(), [hdz](const auto &c) { return c.hdzero == hdz; });
@@ -2634,12 +2638,12 @@ QMap<QString, QString> ChannelAnalyzer::betterChannels(const std::vector<advisor
     for (const advisor::Pick &p : a.picks) {
         if (!p.pinned || ratingMark(p.r) != Mark::Bad) continue;
         const bool hdz = p.r.ch.hdzero;
-        const auto at = std::find_if(pins.begin(), pins.end(), [&](const advisor::Candidate &c) {
+        const auto at = std::find_if(taken.begin(), taken.end(), [&](const advisor::Candidate &c) {
             return c.name == p.r.ch.name && c.hdzero == hdz;
         });
-        if (at == pins.end()) continue;
-        std::vector<advisor::Candidate> rest = pins;
-        rest.erase(rest.begin() + (at - pins.begin()));
+        if (at == taken.end()) continue;
+        std::vector<advisor::Candidate> rest = taken;
+        rest.erase(rest.begin() + (at - taken.begin()));
         const std::vector<advisor::Candidate> all = hdz ? hdzCands() : analogCands();
         const QString key = pinKey(QString::fromStdString(p.r.ch.name), hdz);
         // el que ya se decia, mientras valga: con varios parecidos, el mejor cambia de un barrido a otro

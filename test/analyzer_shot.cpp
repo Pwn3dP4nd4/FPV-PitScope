@@ -168,6 +168,7 @@ int main(int argc, char **argv) {
     QTimer::singleShot(secs * 1000, &w, [&] {
         if (history) drive::showHistory(w);
         if (tab >= 0) drive::find<QTabWidget>(&w, "tabs")->setCurrentIndex(tab);
+        QCoreApplication::processEvents();  // lo que aparece al cambiar de pestana se coloca en la vuelta siguiente
         if (span.size() == 2) drive::dragFraction(drive::view(w), span[0].toDouble(), span[1].toDouble());
         if (cursor >= 0) drive::moveMouse(drive::view(w), int(cursor * drive::view(w)->width()));
         // el desplegable de canales es otra ventana: su propia captura (SALIDA-menu.png)

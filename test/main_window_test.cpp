@@ -18,6 +18,8 @@
 #include <QStatusBar>
 #include <QStandardItemModel>
 #include <QScroller>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTest>
 #include <QTextBrowser>
 #include <QTimer>
@@ -586,6 +588,21 @@ void smallScreen() {
         drive::setPinned(an, {});
         drive::stop(an);
         QCoreApplication::processEvents();
+    }
+    {  // en la pestana de la carrera, sus botones (en vivo, historial) al lado de las pestanas, sin taparlas
+        auto *tabs = drive::find<QTabWidget>(&w, "tabs");
+        tabs->setCurrentIndex(1);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        const auto *live = drive::find<QToolButton>(&w, "raceLive"), *past = drive::find<QToolButton>(&w, "raceHistory");
+        const QTabBar *bar = tabs->tabBar();
+        const int end = at(bar).x() + bar->tabRect(1).right();
+        check(live->isVisible() && end < at(live).x() && at(past).x() + past->width() <= at(tabs).x() + tabs->width() &&
+                  !scroll->horizontalScrollBar()->isVisible(),
+              qPrintable(QStringLiteral("pantalla pequena: en vivo e historial, al lado de las pestanas (%1 y %2 px)")
+                             .arg(end)
+                             .arg(at(live).x())));
+        tabs->setCurrentIndex(0);
     }
     const auto *heat = drive::find<QComboBox>(&w, "heat");
     check(heat->isVisible() && at(heat).y() < at(headline).y(), "pantalla pequena: la manga, encima de la respuesta");

@@ -2212,6 +2212,10 @@ int main(int argc, char **argv) {
                   more[4].startsWith(QStringLiteral("[ ] ")),
               "canales: con mas pilotos que la manga, los recomendados para ellos, aparte", more.join(" / "));
         check(drive::answer(w).contains(more[4].mid(4)), "canales: y la respuesta los dice", drive::answer(w));
+        drive::setCounts(w, 6, 0);  // varios, por debajo y por encima en frecuencia: los de la manga siguen juntos
+        const QStringList many = drive::adviceRows(w);
+        check(many.size() >= 6 && many.mid(0, 3) == mine && many.filter(QStringLiteral("# ")).size() == 2,
+              "canales: los de la manga, juntos y los primeros", many.join(QStringLiteral(" / ")));
         drive::chooseHeat(w, QStringLiteral("No heat"));
         check(analog->value() == 1 && hdz->value() == 1, "canales: sin manga, otra vez los pilotos puestos a mano");
         drive::setPinned(w, {});
@@ -2245,16 +2249,24 @@ int main(int argc, char **argv) {
         check(t->topLevelItem(2)->text(6).contains(QStringLiteral("better on ") + to) &&
                   !t->topLevelItem(1)->text(6).contains(QStringLiteral("better on")),
               "mejor canal: en su fila, y solo en la suya", t->topLevelItem(2)->text(6));
+        drive::setCounts(w, 3, 0);
+        const QString also = better().captured(2);
+        check(!also.isEmpty() && !drive::adviceRows(w).contains(QStringLiteral("[ ] ") + also),
+              "mejor canal: no es uno de los recomendados para mas pilotos",
+              also + QStringLiteral(": ") + drive::adviceRows(w).join(QStringLiteral(" / ")));
+        drive::setCounts(w, 2, 0);
+        emit b.surveyUpdated(survey(6, {intruder}));
+        const QString now = better().captured(2);
         SurveyData d = survey(7, {intruder});  // el propuesto, algo menos limpio que los demas, pero bueno
         const double at = [&] {
             for (const auto &c : advisor::analog_channels("ABEFR"))
-                if (QString::fromStdString(c.name) == to) return c.mhz;
+                if (QString::fromStdString(c.name) == now) return c.mhz;
             return 0.0;
         }();
         for (SpectrumPoint &p : d.bins)
             if (std::abs(p.mhz - at) < 8) p.meanDb += 1.f;
         emit b.surveyUpdated(d);
-        check(at > 0 && better().captured(2) == to, "mejor canal: se mantiene mientras siga siendo bueno",
+        check(at > 0 && better().captured(2) == now, "mejor canal: se mantiene mientras siga siendo bueno",
               drive::answer(w));
         drive::setRace(w, true);
         for (int k = 8; k < 16; k++) emit b.surveyUpdated(survey(k, {pilot(kR1), intruder}));
