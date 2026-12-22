@@ -1513,8 +1513,36 @@
         <translation>%1 ya es el canal de %2 en esta manga: dos transmisores de vídeo en la misma frecuencia se pisan.</translation>
     </message>
     <message>
-        <source>RotorHazard:</source>
-        <translation>RotorHazard:</translation>
+        <source>No answer</source>
+        <translation>No contesta</translation>
+    </message>
+    <message>
+        <source>Not used</source>
+        <translation>Sin usar</translation>
+    </message>
+    <message>
+        <source>Not tested</source>
+        <translation>Sin probar</translation>
+    </message>
+    <message>
+        <source>Not valid</source>
+        <translation>No válida</translation>
+    </message>
+    <message>
+        <source>Connecting...</source>
+        <translation>Conectando...</translation>
+    </message>
+    <message>
+        <source>No plugin</source>
+        <translation>Sin el plugin</translation>
+    </message>
+    <message>
+        <source>Different version</source>
+        <translation>Otra versión</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
     </message>
     <message>
         <source>Timer address, for example 192.168.1.50</source>
@@ -1523,6 +1551,10 @@
     <message>
         <source>The address of a RotorHazard timer with the FPV-PitScope plugin. Then choose RotorHazard as the heat: its pilots and channels are pinned and the race starts and stops with its race.</source>
         <translation>La dirección de un cronometrador RotorHazard con el plugin de FPV-PitScope. Después elige RotorHazard como manga: se fijan sus pilotos y canales, y la carrera empieza y para con la suya.</translation>
+    </message>
+    <message>
+        <source>Test connection</source>
+        <translation>Probar conexión</translation>
     </message>
     <message>
         <source>%1 is not an address: write the timer&apos;s, for example 192.168.1.50.</source>

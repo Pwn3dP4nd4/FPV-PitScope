@@ -9,13 +9,17 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTest>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 
 #include <algorithm>
 #include <cstdio>
 #include <string>
 
+#include "analyzer_style.h"
+#include "fake_rotorhazard.h"
 #include "heats_dialog.h"
 
 namespace {
@@ -71,6 +75,81 @@ QDialog *openHistory(QPushButton *history) {
     history->click();
     auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
     return d && d != owner ? d : nullptr;
+}
+
+// Probar la conexion con RotorHazard (Test connection) desde la ventana: lo que dice al lado del circulo y su color
+void testConnection() {
+    FakeRotorHazard rh;
+    HeatsDialog d(heats::Roster{});
+    d.show();
+    auto *addr = find<QLineEdit>(d, "rotorHazard");
+    auto *test = find<QPushButton>(d, "rotorHazardTest");
+    auto *status = find<QLabel>(d, "rotorHazardStatus");
+    const auto dot = [&] {
+        const QImage i = find<QLabel>(d, "rotorHazardDot")->grab().toImage();
+        return i.pixelColor(i.width() / 2, i.height() / 2);
+    };
+    const auto green = [&] { return dot().green() > dot().red() + 40; };
+    // el ambar (probando) no es rojo
+    const auto red = [&] { return dot().red() > dot().green() + 80; };
+    // pulsar y esperar a que acabe (mientras prueba, el boton esta apagado)
+    const auto press = [&] {
+        test->click();
+        for (int i = 0; i < 100 && !test->isEnabled(); i++) QTest::qWait(50);
+    };
+    // la palabra junto al circulo; debajo de la direccion, que hacer (solo si falla)
+    const auto says = [&](const char *word, const char *help) {
+        const auto *detail = find<QLabel>(d, "rotorHazardDetail");
+        return status->text() == QLatin1String(word) && detail->isVisible() == (*help != 0) &&
+               detail->text().contains(QLatin1String(help));
+    };
+    const auto seen = [&] { return status->text() + QStringLiteral(" / ") + find<QLabel>(d, "rotorHazardDetail")->text(); };
+    check(!test->isEnabled() && !green() && !red() && says("Not used", ""),
+          "probar: sin direccion, el boton apagado y el circulo gris", seen());
+
+    addr->setText(rh.address());
+    check(test->isEnabled() && !green() && !red() && says("Not tested", ""), "probar: con direccion, sin probar", seen());
+    rh.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658"));
+    test->click();
+    check(!test->isEnabled() && says("Connecting...", "") && !green() && !red(), "probar: mientras contesta, lo dice",
+          seen());
+    press();
+    check(green() && says("Connected", ""), "probar: conecta, circulo verde", seen());
+    const int asked = rh.requests;
+    QTest::qWait(1200);
+    check(asked == 1 && rh.requests == asked, "probar: pregunta una sola vez", QString::number(rh.requests));
+
+    addr->setText(rh.address() + QLatin1Char('/'));
+    check(!green() && !red() && says("Not tested", ""), "probar: otra direccion, lo de antes ya no vale", seen());
+    setColourBlind(true);
+    press();
+    check(dot() == goodColour(), "probar: con los colores para daltonicos, el suyo (azul)", dot().name());
+    setColourBlind(false);
+    rh.body = R"({"format": 2})";
+    press();
+    check(red() && says("Different version", "update"), "probar: otra version del plugin, rojo", seen());
+    rh.status = "404 NOT FOUND";
+    rh.body = "<html>Not Found</html>";
+    press();
+    check(red() && says("No plugin", "install it"), "probar: sin el plugin, rojo y lo que hay que hacer", seen());
+    QTest::qWait(100);  // la ventana le hace sitio
+    const auto *detail = find<QLabel>(d, "rotorHazardDetail");
+    check(detail->height() >= detail->heightForWidth(detail->width()), "probar: lo que hay que hacer, entero a la vista",
+          QStringLiteral("%1 de %2").arg(detail->height()).arg(detail->heightForWidth(detail->width())));
+    rh.close();
+    press();
+    check(red() && says("No answer", "is it on"), "probar: no contesta, rojo", seen());
+    addr->setText(QStringLiteral("http://"));
+    press();
+    check(red() && says("Not valid", "not an address"), "probar: una direccion que no vale, rojo", seen());
+    // la x del campo: borra la direccion, y al aceptar deja de usarse
+    auto *x = addr->findChild<QToolButton *>();
+    check(x && x->isVisible(), "borrar: con direccion, una x dentro del campo");
+    if (x) x->click();
+    check(addr->text().isEmpty() && !test->isEnabled() && !red() && says("Not used", ""),
+          "borrar: sin direccion, sin usar y el circulo gris", seen());
+    find<QDialogButtonBox>(d, "heatsButtons")->button(QDialogButtonBox::Ok)->click();
+    check(d.result() == QDialog::Accepted && d.rotorHazard().isEmpty(), "borrar: se acepta sin direccion");
 }
 
 int main(int argc, char **argv) {
@@ -270,6 +349,7 @@ int main(int argc, char **argv) {
         HeatsDialog none(heats::Roster{});
         check(ok(none) && none.rotorHazard().isEmpty(), "RotorHazard: sin direccion, vale (no se usa)");
     }
+    testConnection();
     std::printf("\n%s\n", failures ? "HAY FALLOS" : "TODO OK");
     return failures ? 1 : 0;
 }

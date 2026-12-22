@@ -1,5 +1,6 @@
 #include "rotorhazard.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,11 @@
 
 namespace rotorhazard {
 namespace {
+
+// el contexto de traduccion de siempre (estos textos estaban en ChannelAnalyzer): lupdate lo toma de la macro
+struct T {
+    Q_DECLARE_TR_FUNCTIONS(ChannelAnalyzer)
+};
 
 // Una frecuencia de RotorHazard es la de su canal, en MHz enteros: R1 5658. 1 MHz de margen por si se redondea
 constexpr double kSameChannelMhz = 1;
@@ -78,6 +84,24 @@ Reply parse(const QByteArray &json) {
     for (const QJsonValue &v : o.value(QLatin1String("seats")).toArray()) r.state.seats.push_back(seatOf(v.toObject()));
     r.problem = Problem::None;
     return r;
+}
+
+QString problemText(const Reply &r) {
+    switch (r.problem) {
+    case Problem::None: break;
+    case Problem::OtherFormat:
+        return T::tr("Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.")
+            .arg(r.format)
+            .arg(kFormat);
+    case Problem::NotState:
+        return T::tr("The timer answers, but without the FPV-PitScope plugin: install it from Settings > Plugins "
+                     "> Community Plugins in RotorHazard.");
+    }
+    return {};
+}
+
+QString noAnswerText(const QString &why) {
+    return T::tr("No answer from the timer (%1): is it on and on this network?").arg(why);
 }
 
 QString baseUrl(const QString &typed) {

@@ -2925,17 +2925,10 @@ void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip) {
 
 void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (heatId_ != kRotorHazardHeat) return;
-    if (r.problem == rotorhazard::Problem::OtherFormat) {
-        showRotorHazard(tr("RotorHazard (update the plugin or the app)"),
-                        tr("Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.")
-                            .arg(r.format)
-                            .arg(rotorhazard::kFormat));
-        return;
-    }
-    if (r.problem == rotorhazard::Problem::NotState) {
-        showRotorHazard(tr("RotorHazard (no plugin)"),
-                        tr("The timer answers, but without the FPV-PitScope plugin: install it from Settings > Plugins "
-                           "> Community Plugins in RotorHazard."));
+    if (r.problem != rotorhazard::Problem::None) {
+        showRotorHazard(r.problem == rotorhazard::Problem::OtherFormat ? tr("RotorHazard (update the plugin or the app)")
+                                                                       : tr("RotorHazard (no plugin)"),
+                        rotorhazard::problemText(r));
         return;
     }
     const rotorhazard::State &s = r.state;
@@ -2975,8 +2968,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
 void ChannelAnalyzer::rotorHazardLost(const QString &why) {
     if (heatId_ != kRotorHazardHeat) return;
     // la carrera sigue: se para con la siguiente respuesta (o a mano)
-    showRotorHazard(tr("RotorHazard (no answer)"),
-                    tr("No answer from the timer (%1): is it on and on this network?").arg(why));
+    showRotorHazard(tr("RotorHazard (no answer)"), rotorhazard::noAnswerText(why));
 }
 
 QString ChannelAnalyzer::pinText(const Pin &p) const {
