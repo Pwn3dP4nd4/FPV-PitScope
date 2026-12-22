@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/osd">
+    <file alias="BTFL_000.bmp">@FPVDROID_DIR@/android/app/src/main/assets/osd/BTFL_000.bmp</file>
+  </qresource>
+</RCC>

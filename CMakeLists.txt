@@ -22,8 +22,7 @@ endif()
 find_package(Qt6 QUIET COMPONENTS LinguistTools)  # traducciones (lupdate/lrelease)
 
 # ---- upstream kepyur (git submodule third_party/kepyur, sin modificar) -----------------------------------------
-# De kepyur se usa native/dsp (el decodificador de video analogico, el mismo que la app Android) y wifi-sdr +
-# devourer (sus submodulos). La radio (src/radio, fpv::Radio) es propia: deriva de native/radio de kepyur.
+# De kepyur se usan wifi-sdr + devourer (sus submodulos) y su receptor simulado; los decodificadores, de fpvDROID. La radio (src/radio, fpv::Radio) es propia: deriva de native/radio de kepyur.
 set(KEPYUR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/kepyur" CACHE PATH "Arbol de kepyur (submodulo)")
 if(NOT EXISTS "${KEPYUR_DIR}/native/CMakeLists.txt")
   message(FATAL_ERROR "Falta ${KEPYUR_DIR}. Ejecuta: scripts/update-deps.sh --init")
@@ -74,7 +73,6 @@ add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
 #   linksys: el Linksys WUSB6300 V2 (13b1:0045) en la lista de adaptadores de wifi-sdr (session.h, kUsbAliases)
 include(cmake/kepyur_patches.cmake)
 set(_kp_out "${CMAKE_BINARY_DIR}/kepyur_patched")
-# (comb, el filtro peine de croma NTSC, ya esta en kepyur: gilankpam/kepyur PR 2; native/dsp se compila tal cual)
 if(KP_WITH_RADIO)
   kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" rxdma gapped linksys)
 endif()
@@ -104,24 +102,57 @@ if(TARGET wsdrcore)
   list(TRANSFORM KP_PATCHED_FILES PREPEND "${KEPYUR_DIR}/" OUTPUT_VARIABLE _ws_patched)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ws_patched})
 endif()
-#   hdzdc: el decodificador HDZero quita la DC tambien con una antena (R2 y R7). Solo cambia un .cpp: hdz_dsp lo
-#   compila desde la copia y sus cabeceras siguen viniendo de kepyur (PUBLIC dsp/hdz)
-kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" hdzdc)
-get_target_property(_hdz_src hdz_dsp SOURCES)
-list(TRANSFORM _hdz_src REPLACE "^(.*/)?dsp/hdz/frontend\\.cpp$" "${_kp_out}/native/dsp/hdz/frontend.cpp")
-set_property(TARGET hdz_dsp PROPERTY SOURCES ${_hdz_src})
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KEPYUR_DIR}/native/dsp/hdz/frontend.cpp")
 
-# ---- radio propia (src/radio): fpv::Radio sobre wsdr::Receiver, con el DSP de kepyur ----------------------------
+# ---- decodificadores de video: fpvDROID (git submodule third_party/fpvdroid, sin modificar) ---------------------
+# github.com/Auburn/fpvDROID (GPL-2.0), derivado de kepyur: native/dsp es su decodificador analogico y HDZero. De
+# fpvDROID solo se compila eso y el dibujo del OSD (native/radio/osd_draw); sus submodulos no hacen falta. Sustituye a
+# native/dsp de kepyur, del que solo queda wifi-sdr: definen los mismos simbolos (kp::, hdz::), no enlazar los dos.
+set(FPVDROID_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fpvdroid" CACHE PATH "Arbol de fpvDROID (submodulo)")
+if(NOT EXISTS "${FPVDROID_DIR}/native/dsp/video.cpp")
+  message(FATAL_ERROR "Falta ${FPVDROID_DIR}. Ejecuta: scripts/update-deps.sh --init")
+endif()
+# Se compila una copia, con el cambio "osdwidth" (cmake/kepyur_patches.cmake): es una cabecera, y las demas la
+# buscan antes en su propia carpeta
+set(_dsp_out "${CMAKE_BINARY_DIR}/fpvdroid")
+kp_patch_files("${FPVDROID_DIR}" "${_dsp_out}" osdwidth)
+set(_dsp_patched ${KP_PATCHED_FILES})
+file(GLOB _dsp_files CONFIGURE_DEPENDS RELATIVE "${FPVDROID_DIR}" "${FPVDROID_DIR}/native/dsp/*.cpp"
+     "${FPVDROID_DIR}/native/dsp/*.h" "${FPVDROID_DIR}/native/dsp/hdz/*.cpp" "${FPVDROID_DIR}/native/dsp/hdz/*.h")
+set(_dsp_src "")
+set(_hdz_src "")
+foreach(_f IN LISTS _dsp_files)
+  if(NOT _f IN_LIST _dsp_patched)
+    configure_file("${FPVDROID_DIR}/${_f}" "${_dsp_out}/${_f}" COPYONLY)
+  endif()
+  if(_f MATCHES "/hdz/.*\\.cpp$")
+    list(APPEND _hdz_src "${_dsp_out}/${_f}")
+  elseif(_f MATCHES "\\.cpp$")
+    list(APPEND _dsp_src "${_dsp_out}/${_f}")
+  endif()
+endforeach()
+add_library(fpv_dsp STATIC EXCLUDE_FROM_ALL ${_dsp_src})
+target_include_directories(fpv_dsp PUBLIC "${_dsp_out}/native/dsp")
+target_compile_options(fpv_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)  # como las compila fpvDROID
+# osd_draw va en una copia: su carpeta (native/radio) tiene otro radio.h y otro hdz_watch.h
+set(_osd_out "${CMAKE_BINARY_DIR}/fpvdroid_osd")
+foreach(_f osd_draw.h osd_draw.cpp)
+  configure_file("${FPVDROID_DIR}/native/radio/${_f}" "${_osd_out}/${_f}" COPYONLY)
+endforeach()
+add_library(fpv_hdz_dsp STATIC EXCLUDE_FROM_ALL ${_hdz_src} "${_osd_out}/osd_draw.cpp")
+target_include_directories(fpv_hdz_dsp PUBLIC "${_dsp_out}/native/dsp/hdz" "${_osd_out}")
+target_link_libraries(fpv_hdz_dsp PUBLIC fpv_dsp)
+target_compile_options(fpv_hdz_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)
+
+# ---- radio propia (src/radio): fpv::Radio sobre wsdr::Receiver, con el DSP de fpvDROID --------------------------
 # Deriva de native/radio de kepyur; lleva como codigo normal lo que antes eran parches: plan de escaneo, peine,
 # senales digitales (src/kp_ext) y huecos en la grabacion de IQ. native/radio de kepyur ya no se compila.
 if(KP_WITH_RADIO)
-  # HDZero: src/radio/hdz_watch (decodificador de kepyur, hdz_dsp) y su ganancia (src/radio/hdz_gain, propia)
+  # HDZero: src/radio/hdz_watch (decodificador de fpvDROID, fpv_hdz_dsp) y su ganancia (src/radio/hdz_gain, propia)
   set(_fpv_radio_src src/radio/radio.cpp src/radio/radio.h src/radio/survey.cpp src/radio/survey.h src/kp_ext/digital_scan.cpp src/kp_ext/digital_scan.h
     src/radio/hdz_watch.cpp src/radio/hdz_watch.h src/radio/hdz_gain.cpp src/radio/hdz_gain.h)
   add_library(fpv_radio STATIC ${_fpv_radio_src})
   target_include_directories(fpv_radio PUBLIC src/radio PRIVATE src/kp_ext)
-  target_link_libraries(fpv_radio PUBLIC kepyur_dsp hdz_dsp wsdrcore)
+  target_link_libraries(fpv_radio PUBLIC fpv_dsp fpv_hdz_dsp wsdrcore)
   target_compile_options(fpv_radio PRIVATE -O2 -Wall -Wextra)
   # radio_sim: fpv::Radio sin adaptador (KP_SIM_FILE=grabacion.cs16), como kp_sim de kepyur: sim_receiver.cpp
   # da todos los simbolos de wsdr::Receiver, asi que el receiver.o de wsdrcore no se enlaza.
@@ -133,7 +164,7 @@ if(KP_WITH_RADIO)
   add_executable(radio_sim EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
     src/elrs_advisor.cpp ${_fpv_radio_src} "${_kp_out}/native/tools/sim_receiver.cpp")
   target_include_directories(radio_sim PRIVATE src src/radio src/kp_ext)
-  target_link_libraries(radio_sim PRIVATE kepyur_dsp hdz_dsp wsdrcore Threads::Threads)
+  target_link_libraries(radio_sim PRIVATE fpv_dsp fpv_hdz_dsp wsdrcore Threads::Threads)
   target_compile_options(radio_sim PRIVATE -O2 -Wall -Wextra)
   if(WIN32)
     target_link_options(radio_sim PRIVATE -static-libgcc -static-libstdc++)
@@ -142,7 +173,7 @@ if(KP_WITH_RADIO)
   # (tampoco se enlaza receiver.o). Lo lanza scripts/radio-sim-test.sh
   add_executable(radio_stream_test EXCLUDE_FROM_ALL test/radio_stream_test.cpp ${_fpv_radio_src})
   target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext)
-  target_link_libraries(radio_stream_test PRIVATE kepyur_dsp hdz_dsp wsdrcore Threads::Threads)
+  target_link_libraries(radio_stream_test PRIVATE fpv_dsp fpv_hdz_dsp wsdrcore Threads::Threads)
   target_compile_options(radio_stream_test PRIVATE -O2 -Wall -Wextra)
   if(WIN32)
     target_link_options(radio_stream_test PRIVATE -static-libgcc -static-libstdc++)
@@ -164,7 +195,7 @@ if(KP_WITH_RADIO)
 endif()
 if(WIN32)
   # GCC/MinGW comprueba printf con las reglas de msvcrt y avisa de %zu, que UCRT si soporta: falso positivo.
-  foreach(t kepyur_dsp fpv_radio radio_sim radio_stream_test radio_live)
+  foreach(t fpv_dsp fpv_radio radio_sim radio_stream_test radio_live)
     if(TARGET ${t})
       target_compile_options(${t} PRIVATE -Wno-format -Wno-format-extra-args)
     endif()
@@ -234,7 +265,7 @@ else()
                  src/self_update.cpp src/self_update.h)
   target_link_libraries(FPV-PitScope PRIVATE Qt6::Network)
 endif()
-target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets kepyur_dsp ${KP_WIFI_LIBS})
+target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 
 # ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador), siempre: sin el, la app no veia un C5 enchufado
 # y no decia por que (paso el 2026-12-15). En la web, solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su
@@ -315,7 +346,9 @@ else()
                   "(MSYS2: pacman -S mingw-w64-ucrt-x86_64-qt6-tools; Debian/Ubuntu: apt install qt6-tools-dev qt6-l10n-tools)")
 endif()
 if(KP_WITH_RADIO)
-  target_sources(FPV-PitScope PRIVATE src/radio_backend.cpp src/radio_backend.h src/radio_status.cpp
+  # la fuente del OSD de HDZero (la de las gafas HDZero, MIT), desde el submodulo de fpvDROID
+  configure_file(assets/osd_font.qrc.in "${CMAKE_BINARY_DIR}/osd_font.qrc" @ONLY)
+  target_sources(FPV-PitScope PRIVATE "${CMAKE_BINARY_DIR}/osd_font.qrc" src/radio_backend.cpp src/radio_backend.h src/radio_status.cpp
                  src/radio_status.h src/usb3_switch.cpp src/usb3_switch.h)
   target_link_libraries(FPV-PitScope PRIVATE fpv_radio)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_RADIO=1)
@@ -344,7 +377,7 @@ endif()
 # Detector de senales digitales con senales sinteticas (sin adaptador): cmake --build <dir> --target digital_scan_test
 add_executable(digital_scan_test EXCLUDE_FROM_ALL test/digital_scan_test.cpp src/kp_ext/digital_scan.cpp)
 target_include_directories(digital_scan_test PRIVATE src/kp_ext)
-target_link_libraries(digital_scan_test PRIVATE kepyur_dsp)
+target_link_libraries(digital_scan_test PRIVATE fpv_dsp)
 if(WIN32)
   target_link_options(digital_scan_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
@@ -361,7 +394,7 @@ add_executable(analyzer_shot test/analyzer_shot.cpp src/channel_analyzer.cpp src
                src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
-target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets Qt6::Network kepyur_dsp)
+target_link_libraries(analyzer_shot PRIVATE Qt6::Widgets Qt6::Network fpv_dsp)
 
 # Ventana del analizador de 2,4 GHz sin adaptador ni pantalla (que no salte a cada barrido): --target elrs_window_test
 add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h
@@ -371,7 +404,7 @@ add_executable(elrs_window_test EXCLUDE_FROM_ALL test/elrs_window_test.cpp src/e
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/elrs_advisor.cpp src/backend.h)
 target_include_directories(elrs_window_test PRIVATE src)
-target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets kepyur_dsp)  # log.h (KP_LOGI)
+target_link_libraries(elrs_window_test PRIVATE Qt6::Widgets fpv_dsp)  # log.h (KP_LOGI)
 
 # Captura del analizador de 2,4 GHz (ELRS) con el backend de demo: QT_QPA_PLATFORM=offscreen elrs_shot salida.png [s]
 add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp
@@ -381,7 +414,7 @@ add_executable(elrs_shot EXCLUDE_FROM_ALL test/elrs_shot.cpp src/elrs_analyzer.c
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/stub_backend.cpp src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(elrs_shot PRIVATE src)
-target_link_libraries(elrs_shot PRIVATE Qt6::Widgets kepyur_dsp)
+target_link_libraries(elrs_shot PRIVATE Qt6::Widgets fpv_dsp)
 
 # Logica de la ventana del analizador (ritmo de barridos, parar/empezar, auto-inicio y fin de la carrera) con un
 # backend falso y sin pantalla: cmake --build <dir> --target analyzer_logic_test
@@ -396,12 +429,12 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                test/fake_rotorhazard.h src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src test)
-target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test kepyur_dsp)
+target_link_libraries(analyzer_logic_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test fpv_dsp)
 
 # Medida del analizador (src/radio/survey.cpp) con IQ sinteticos: cmake --build <dir> --target survey_test
 add_executable(survey_test EXCLUDE_FROM_ALL test/survey_test.cpp src/radio/survey.cpp)
 target_include_directories(survey_test PRIVATE src/radio)
-target_link_libraries(survey_test PRIVATE kepyur_dsp)
+target_link_libraries(survey_test PRIVATE fpv_dsp)
 target_compile_options(survey_test PRIVATE -O2 -Wall -Wextra)
 if(WIN32)
   target_link_options(survey_test PRIVATE -static-libgcc -static-libstdc++)
@@ -410,7 +443,7 @@ endif()
 # Recomendador de canales (analizador) con espectros sinteticos: cmake --build <dir> --target channel_advisor_test
 add_executable(channel_advisor_test EXCLUDE_FROM_ALL test/channel_advisor_test.cpp src/channel_advisor.cpp)
 target_include_directories(channel_advisor_test PRIVATE src)
-target_link_libraries(channel_advisor_test PRIVATE kepyur_dsp)
+target_link_libraries(channel_advisor_test PRIVATE fpv_dsp)
 target_compile_options(channel_advisor_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(channel_advisor_test PRIVATE -static-libgcc -static-libstdc++)
@@ -436,7 +469,7 @@ endif()
 add_executable(c5_sweep_test EXCLUDE_FROM_ALL test/c5_sweep_test.cpp src/c5_sweep.cpp src/c5_sweep.h
                src/radio/survey.cpp src/channel_advisor.cpp src/elrs_advisor.cpp)
 target_include_directories(c5_sweep_test PRIVATE src)
-target_link_libraries(c5_sweep_test PRIVATE kepyur_dsp)
+target_link_libraries(c5_sweep_test PRIVATE fpv_dsp)
 target_compile_definitions(c5_sweep_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
 target_compile_options(c5_sweep_test PRIVATE -Wall -Wextra)
 if(WIN32)
@@ -447,7 +480,7 @@ endif()
 add_executable(c5_video_test EXCLUDE_FROM_ALL test/c5_video_test.cpp src/c5_video.cpp src/c5_video.h src/c5_sweep.cpp
                src/c5_sweep.h src/radio/survey.cpp src/channel_advisor.cpp)
 target_include_directories(c5_video_test PRIVATE src)
-target_link_libraries(c5_video_test PRIVATE kepyur_dsp)
+target_link_libraries(c5_video_test PRIVATE fpv_dsp)
 target_compile_options(c5_video_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(c5_video_test PRIVATE -static-libgcc -static-libstdc++)
@@ -458,7 +491,7 @@ add_executable(c5_backend_test EXCLUDE_FROM_ALL test/c5_backend_test.cpp src/bac
                src/serial_link.h src/c5_sweep.cpp src/c5_video.cpp src/radio/survey.cpp src/channel_advisor.cpp
                src/receivers.cpp)
 target_include_directories(c5_backend_test PRIVATE src)
-target_link_libraries(c5_backend_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(c5_backend_test PRIVATE Qt6::Gui fpv_dsp)
 target_compile_definitions(c5_backend_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
 target_compile_options(c5_backend_test PRIVATE -Wall -Wextra)
 if(WIN32)
@@ -471,7 +504,7 @@ if(TARGET Qt6::SerialPort)
                  src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h src/c5_sweep.cpp src/c5_video.cpp
                  src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp)
   target_include_directories(c5_live PRIVATE src)
-  target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort kepyur_dsp)
+  target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort fpv_dsp)
   target_compile_options(c5_live PRIVATE -Wall -Wextra)
 endif()
 
@@ -485,11 +518,12 @@ if(WIN32)
 endif()
 
 # Parametros del video grabado (tamano, ritmo, forma del pixel): cmake --build <dir> --target video_params_test
-# fpv::HdzWatch (src/radio/hdz_watch.h, decodificador HDZero de kepyur) sin adaptador: no necesita wifi-sdr
+# fpv::HdzWatch (src/radio/hdz_watch.h, decodificador HDZero de fpvDROID) sin adaptador, con su transmisor
+# HDZero sintetico (native/tools/hdz_tx.h): no necesita wifi-sdr
 find_package(Threads REQUIRED)
 add_executable(hdz_watch_test EXCLUDE_FROM_ALL test/hdz_watch_test.cpp src/radio/hdz_watch.cpp src/radio/hdz_watch.h)
-target_include_directories(hdz_watch_test PRIVATE src/radio)
-target_link_libraries(hdz_watch_test PRIVATE hdz_dsp kepyur_dsp Threads::Threads)
+target_include_directories(hdz_watch_test PRIVATE src/radio "${FPVDROID_DIR}/native/tools")
+target_link_libraries(hdz_watch_test PRIVATE fpv_hdz_dsp fpv_dsp Threads::Threads)
 target_compile_options(hdz_watch_test PRIVATE -O2 -Wall -Wextra)
 
 # Ganancia de HDZero (fpv::HdzGain): sigue el nivel sin perseguir bajadas cortas
@@ -506,7 +540,7 @@ target_compile_options(video_params_test PRIVATE -Wall -Wextra)
 add_executable(video_recorder_test EXCLUDE_FROM_ALL test/video_recorder_test.cpp src/video_recorder.cpp
                src/video_recorder.h src/video_params.cpp ${KP_VIDEO_SRC})
 target_include_directories(video_recorder_test PRIVATE src)
-target_link_libraries(video_recorder_test PRIVATE Qt6::Gui kepyur_dsp ${KP_VIDEO_LIBS})
+target_link_libraries(video_recorder_test PRIVATE Qt6::Gui fpv_dsp ${KP_VIDEO_LIBS})
 
 # Nombres de las redes WiFi detectadas (tarjeta del equipo): cmake --build <dir> --target wifi_names_test
 add_executable(wifi_names_test EXCLUDE_FROM_ALL test/wifi_names_test.cpp src/wifi_names.cpp src/wifi_names.h)
@@ -540,7 +574,7 @@ target_compile_definitions(driver_install_test PRIVATE KP_SOURCE_DIR="${CMAKE_CU
 add_executable(status_text_test EXCLUDE_FROM_ALL test/status_text_test.cpp src/status_text.cpp src/status_text.h
                src/channel_names.cpp src/backend.h)
 target_include_directories(status_text_test PRIVATE src)
-target_link_libraries(status_text_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(status_text_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Aviso de sintonia desplazada (cuando sale y cuando se va): --target tuning_hint_test
 add_executable(tuning_hint_test EXCLUDE_FROM_ALL test/tuning_hint_test.cpp src/tuning_hint.cpp src/tuning_hint.h)
@@ -551,12 +585,12 @@ target_link_libraries(tuning_hint_test PRIVATE Qt6::Core)
 add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp src/channel_names.cpp
                src/channel_names.h src/backend.h)
 target_include_directories(channel_names_test PRIVATE src)
-target_link_libraries(channel_names_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(channel_names_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Filas de la cascada del analizador (una por pasada del barrido): --target waterfall_test
 add_executable(waterfall_test EXCLUDE_FROM_ALL test/waterfall_test.cpp src/waterfall.cpp src/waterfall.h src/backend.h)
 target_include_directories(waterfall_test PRIVATE src)
-target_link_libraries(waterfall_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(waterfall_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Ajustes tras el cambio de nombre (se copia el .ini del nombre anterior): --target app_settings_test
 add_executable(app_settings_test EXCLUDE_FROM_ALL test/app_settings_test.cpp src/app_settings.h src/app_name.h
@@ -567,27 +601,27 @@ target_link_libraries(app_settings_test PRIVATE Qt6::Core)
 # Pilotos con nombre y mangas guardadas: --target heats_test
 add_executable(heats_test EXCLUDE_FROM_ALL test/heats_test.cpp src/heats.cpp src/heats.h src/stored_json.h)
 target_include_directories(heats_test PRIVATE src)
-target_link_libraries(heats_test PRIVATE Qt6::Core kepyur_dsp)
+target_link_libraries(heats_test PRIVATE Qt6::Core fpv_dsp)
 
 # RotorHazard: lo que sirve su plugin, la manga, la carrera y la conexion (con uno falso): --target rotorhazard_test
 add_executable(rotorhazard_test EXCLUDE_FROM_ALL test/rotorhazard_test.cpp test/fake_rotorhazard.h src/rotorhazard.cpp
                src/rotorhazard.h src/rotorhazard_link.cpp src/rotorhazard_link.h src/heats.cpp src/heats.h
                src/channel_advisor.cpp src/channel_advisor.h)
 target_include_directories(rotorhazard_test PRIVATE src test)
-target_link_libraries(rotorhazard_test PRIVATE Qt6::Network Qt6::Test kepyur_dsp)
+target_link_libraries(rotorhazard_test PRIVATE Qt6::Network Qt6::Test fpv_dsp)
 
 # Ventana de pilotos y mangas, por sus controles y sin pantalla: --target heats_dialog_test
 add_executable(heats_dialog_test EXCLUDE_FROM_ALL test/heats_dialog_test.cpp src/heats_dialog.cpp src/heats_dialog.h
                src/heats.cpp src/heats.h src/channel_advisor.cpp src/pilot_log.cpp src/pilot_history.cpp
                src/race_record.cpp src/rotorhazard.cpp)
 target_include_directories(heats_dialog_test PRIVATE src)
-target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets kepyur_dsp)
+target_link_libraries(heats_dialog_test PRIVATE Qt6::Widgets fpv_dsp)
 
 # Historial por piloto entre sesiones: --target pilot_log_test
 add_executable(pilot_log_test EXCLUDE_FROM_ALL test/pilot_log_test.cpp src/pilot_log.cpp src/pilot_log.h
                src/race_record.cpp src/race_record.h)
 target_include_directories(pilot_log_test PRIVATE src)
-target_link_libraries(pilot_log_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(pilot_log_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)
@@ -603,13 +637,13 @@ target_link_libraries(web_icon_test PRIVATE Qt6::Gui)
 add_executable(pilot_card_test EXCLUDE_FROM_ALL test/pilot_card_test.cpp src/pilot_card.cpp src/pilot_card.h
                src/status_text.cpp src/status_text.h src/channel_names.cpp src/backend.h)
 target_include_directories(pilot_card_test PRIVATE src)
-target_link_libraries(pilot_card_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(pilot_card_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Captura de la ventana principal con el backend de demo: QT_QPA_PLATFORM=offscreen main_window_shot salida.png [s]
 add_executable(main_window_shot EXCLUDE_FROM_ALL test/main_window_shot.cpp ${KP_GUI_SRC} ${KP_VIDEO_SRC})
 target_include_directories(main_window_shot PRIVATE src)
 target_compile_definitions(main_window_shot PRIVATE KP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(main_window_shot PRIVATE Qt6::Widgets Qt6::Network kepyur_dsp ${KP_VIDEO_LIBS})
+target_link_libraries(main_window_shot PRIVATE Qt6::Widgets Qt6::Network fpv_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_shot PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
@@ -621,7 +655,7 @@ target_include_directories(main_window_test PRIVATE src)
 target_compile_definitions(main_window_test PRIVATE KP_VERSION="${PROJECT_VERSION}")
 # Qt Test (viene con qtbase): solo QTest::touchEvent, para tocar como en un movil (el desplazamiento con el dedo)
 find_package(Qt6 REQUIRED COMPONENTS Test)
-target_link_libraries(main_window_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test kepyur_dsp ${KP_VIDEO_LIBS})
+target_link_libraries(main_window_test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test fpv_dsp ${KP_VIDEO_LIBS})
 if(WIN32)
   target_compile_definitions(main_window_test PRIVATE KP_DRIVER_PS1_SHA256="${KP_DRIVER_PS1_SHA256}"
                              KP_DRIVER_INF_SHA256="${KP_DRIVER_INF_SHA256}")
@@ -637,19 +671,19 @@ target_link_libraries(update_check_test PRIVATE Qt6::Network Qt6::Test)
 add_executable(self_update_test EXCLUDE_FROM_ALL test/self_update_test.cpp src/self_update.cpp src/self_update.h
                src/update_check.cpp src/update_check.h)
 target_include_directories(self_update_test PRIVATE src)
-target_link_libraries(self_update_test PRIVATE Qt6::Network Qt6::Test kepyur_dsp)
+target_link_libraries(self_update_test PRIVATE Qt6::Network Qt6::Test fpv_dsp)
 
 # Informe HTML de la carrera con un historial hecho a mano: cmake --build <dir> --target race_report_test
 add_executable(race_report_test EXCLUDE_FROM_ALL test/race_report_test.cpp src/race_report.cpp src/race_report.h
                src/race_record.cpp src/race_record.h)
 target_include_directories(race_report_test PRIVATE src)
-target_link_libraries(race_report_test PRIVATE Qt6::Gui kepyur_dsp)
+target_link_libraries(race_report_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Seguimiento de carrera (canales fijados) con espectros sinteticos: cmake --build <dir> --target race_monitor_test
 add_executable(race_monitor_test EXCLUDE_FROM_ALL test/race_monitor_test.cpp src/race_monitor.cpp src/race_evidence.cpp
                src/channel_advisor.cpp)
 target_include_directories(race_monitor_test PRIVATE src)
-target_link_libraries(race_monitor_test PRIVATE kepyur_dsp)
+target_link_libraries(race_monitor_test PRIVATE fpv_dsp)
 target_compile_options(race_monitor_test PRIVATE -Wall -Wextra)
 if(WIN32)
   target_link_options(race_monitor_test PRIVATE -static-libgcc -static-libstdc++)
@@ -669,7 +703,7 @@ if(KP_WITH_RADIO)
   endif()
   # Atasco del flujo USB (C2H): cmake --build build/msys2 --target wedge_test  (ver test/wedge_test.cpp)
   add_executable(wedge_test EXCLUDE_FROM_ALL test/wedge_test.cpp)
-  target_link_libraries(wedge_test PRIVATE kepyur_dsp wsdrcore)
+  target_link_libraries(wedge_test PRIVATE fpv_dsp wsdrcore)
   if(WIN32)
     target_sources(wedge_test PRIVATE compat/win32/winusb_raw_io.cpp compat/win32/usb_backend.cpp)
     target_include_directories(wedge_test PRIVATE compat/win32)
@@ -687,7 +721,7 @@ option(KP_FUZZ "Objetivos de fuzzing (clang, libFuzzer)" OFF)
 add_executable(c5_fuzz_seeds EXCLUDE_FROM_ALL test/fuzz/c5_fuzz_seeds.cpp src/c5_sweep.cpp src/radio/survey.cpp
                src/channel_advisor.cpp)
 target_include_directories(c5_fuzz_seeds PRIVATE src)
-target_link_libraries(c5_fuzz_seeds PRIVATE kepyur_dsp)
+target_link_libraries(c5_fuzz_seeds PRIVATE fpv_dsp)
 if(KP_FUZZ)
   if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "KP_FUZZ: hace falta clang (libFuzzer); scripts/fuzz.sh lo configura con CC=clang CXX=clang++")
@@ -702,10 +736,10 @@ if(KP_FUZZ)
   endfunction()
   kp_fuzz(c5_sweep_fuzz test/fuzz/c5_sweep_fuzz.cpp src/c5_sweep.cpp src/radio/survey.cpp src/channel_advisor.cpp
           src/elrs_advisor.cpp)
-  target_link_libraries(c5_sweep_fuzz PRIVATE kepyur_dsp)
+  target_link_libraries(c5_sweep_fuzz PRIVATE fpv_dsp)
   kp_fuzz(c5_video_fuzz test/fuzz/c5_video_fuzz.cpp src/c5_video.cpp src/c5_sweep.cpp src/radio/survey.cpp
           src/channel_advisor.cpp)
-  target_link_libraries(c5_video_fuzz PRIVATE kepyur_dsp)
+  target_link_libraries(c5_video_fuzz PRIVATE fpv_dsp)
   kp_fuzz(radio_status_fuzz test/fuzz/radio_status_fuzz.cpp src/radio_status.cpp src/backend.h)
   target_link_libraries(radio_status_fuzz PRIVATE Qt6::Gui)
 endif()

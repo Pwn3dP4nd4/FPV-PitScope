@@ -9,6 +9,7 @@ Source code / Codigo fuente
   The repository includes, as git submodules, the exact source of the components built into the executable:
   El repositorio incluye, como submodulos git, el codigo exacto de los componentes compilados en el ejecutable:
     kepyur    https://github.com/gilankpam/kepyur          GPL-2.0
+    fpvDROID  https://github.com/Auburn/fpvDROID           GPL-2.0
     wifi-sdr  https://github.com/gilankpam/wifi-sdr        GPL-2.0-only
     devourer  https://github.com/snokvist/devourer         GPL-2.0
 

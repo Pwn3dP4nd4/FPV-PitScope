@@ -12,10 +12,13 @@
 #              de ganancia reinicia el flujo (receiver.h, live_gain)
 #   linksys    wifi-sdr kUsbAliases (session.h): el Linksys WUSB6300 V2 (13b1:0045) es un RTL8812BU con el ID de
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
-#   hdzdc      decodificador HDZero (native/dsp/hdz/frontend.cpp): quitar la DC tambien con una antena; si no, en los
-#              canales de la rejilla de 5 MHz del chip (R2, R7) no engancha
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
 #              van marcados "a huecos", como los del 8812BU con el conjunto gapped
+#
+#   osdwidth   fpvDROID, no kepyur (native/dsp/channel_filter.h): con ruido, su filtro de canal queda en 7 MHz y se
+#              come lo blanco: las cifras del OSD se leen mal (un 29 parece un 25). Algo mas ancho. Medido sobre
+#              una grabacion de R4 con ruido anadido, OSD perdido: a 12 dB, del 15 al 1,6 %; a 8 dB, del 36 al 12 %.
+#              A cambio engancha algo menos con senal muy debil: a 8 dB, del 80 al 74 % del tiempo; a 6, del 54 al 44
 #
 # Ya no esta "soft" (soft_deadline): desde kepyur 2c27910, wifi-sdr 7619def entrega los bancos tarde y los que pierden
 # su ultimo paquete en todo flujo continuo a 40 MS/s del 8822B (StreamCfg::late_ok_us, lapped_ok; RxStatus::late_banks,
@@ -108,20 +111,6 @@ _kp_change(linksys third_party/wifi-sdr/src/session.h
     {0x13b1, 0x0045, kPid8812bu}, // [FPV-PitScope, added at build time] Linksys WUSB6300 V2
 ]=])
 
-# ---- hdzdc -------------------------------------------------------------------------------------------------
-# El 8812BU solo sintoniza en saltos de 5 MHz: en R2 (5695) y R7 (5880) su DC cae en el centro vacio del HDZero.
-# kepyur la quita (Resampler::remove_dc) solo con dos antenas: en su T4U la A tenia ~2,4 de DC. Medido (2026-12-03,
-# antena A del 8812BU): DC 10,4 frente a 229 de rms en R2 (no depende de la ganancia); el decodificador no daba ninguna
-# imagen (EVM -7 dB). Quitandola, 128 imagenes en 3 s de esa misma toma; en R1 nada cambia (EVM -24,5 -> -24,7 dB).
-# Cuesta ~6 % de un remuestreador (README de kepyur hdz, "Two antennas"). test/hdz_watch_test.cpp: "en la rejilla".
-_kp_change(hdzdc native/dsp/hdz/frontend.cpp
-  [=[  if (ants_ == 2) rs_.remove_dc(), rs_b_.remove_dc();  // (push only: push_resampled's caller has its own resamplers)
-]=]
-  [=[  // [FPV-PitScope, added at build time] the DC out of antenna A too: one antenna on a 5 MHz grid channel
-  rs_.remove_dc();  // (push only: push_resampled's caller has its own resamplers)
-  if (ants_ == 2) rs_b_.remove_dc();
-]=])
-
 # ---- simgap ------------------------------------------------------------------------------------------------
 # El analizador toma otra vez sin huecos (misma frecuencia) el paso con una joroba; los bancos de antes del cambio que
 # aun esperan en la cola se reconocen por venir "a huecos" (BankMeta::gapped, fpv::Radio::capture). sim_receiver no los
@@ -159,7 +148,7 @@ function(kp_patch_files src dst)
         string(FIND "${txt}" "${a}" p1)
         string(FIND "${txt}" "${a}" p2 REVERSE)
         if(p1 LESS 0 OR NOT p1 EQUAL p2)
-          message(FATAL_ERROR "kepyur ha cambiado ${f}: el anclaje del cambio '${s}' no aparece una sola vez "
+          message(FATAL_ERROR "Ha cambiado ${f} en ${src}: el anclaje del cambio '${s}' no aparece una sola vez "
                               "(cmake/kepyur_patches.cmake). Anclaje:\n${a}")
         endif()
         string(REPLACE "${a}" "${_KP_NEW_${s}_${f}_${i}}" txt "${txt}")
@@ -179,6 +168,10 @@ function(kp_patch_files src dst)
   endforeach()
   set(KP_PATCHED_FILES "${written}" PARENT_SCOPE)
 endfunction()
+
+_kp_change(osdwidth native/dsp/channel_filter.h
+  "kDepths = 6, kMinMhz = 7, kMaxMhz = 13;"
+  "kDepths = 7, kMinMhz = 7, kMaxMhz = 15;")
 
 if(CMAKE_SCRIPT_MODE_FILE AND KP_SRC AND KP_DST AND KP_SETS)
   string(REPLACE "," ";" _sets "${KP_SETS}")

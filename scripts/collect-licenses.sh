@@ -44,7 +44,7 @@ for p in $pkgs; do
     list+="  $name"$'\n'
   fi
 done
-{ cat "$ROOT/packaging/THIRD-PARTY-NOTICES.txt"; printf '%s' "$list"; } > "$OUT/THIRD-PARTY-NOTICES.txt"
+{ cat "$ROOT/packaging/THIRD-PARTY-NOTICES.txt"; printf '%s' "$list"; cat "$ROOT/packaging/HDZERO-OSD-FONT.txt"; } > "$OUT/THIRD-PARTY-NOTICES.txt"
 cp "$ROOT/LICENSE" "$OUT/LICENSE"
 if [ ${#missing[@]} -gt 0 ]; then
   echo "ERROR: sin texto de licencia para: ${missing[*]} (anadelo antes de distribuir)" >&2

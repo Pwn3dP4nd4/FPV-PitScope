@@ -21,7 +21,7 @@ QT_HOST_PATH=${QT_HOST_PATH:-/usr}
 [ -f "$EMSDK/emsdk_env.sh" ] || { echo "Falta emsdk en $EMSDK (EMSDK=...)" >&2; exit 1; }
 # shellcheck disable=SC1091
 source "$EMSDK/emsdk_env.sh" >/dev/null 2>&1
-[ -f third_party/kepyur/native/CMakeLists.txt ] || scripts/update-deps.sh --init
+[ -f third_party/kepyur/native/CMakeLists.txt ] && [ -f third_party/fpvdroid/native/dsp/video.cpp ] || scripts/update-deps.sh --init
 
 BUILD=build/wasm
 # aqt deja qt-cmake sin permiso de ejecucion: con sh
