@@ -150,9 +150,12 @@ void heat(QPainter &p) {  // termometro: tubo y bulbo, lleno hasta arriba, con t
     for (double y : {5.0, 9.0, 13.0}) p.drawLine(QPointF(16, y), QPointF(19, y));
 }
 
-void clear(QPainter &p) {  // una flecha en circulo: volver a empezar (borrar lo medido y barrer de nuevo)
-    p.drawArc(QRectF(4.5, 4.5, 15, 15), 100 * 16, 290 * 16);
-    p.drawPolyline(QPolygonF{QPointF(9.5, 2.5), QPointF(13, 5.2), QPointF(9.8, 8.4)});
+// una goma de borrar inclinada sobre su linea: borrar lo medido (una flecha en circulo parecia recargar)
+void clear(QPainter &p) {
+    p.drawPolygon(QPolygonF{QPointF(14, 3.5), QPointF(20.5, 10), QPointF(11, 19.5), QPointF(7.5, 19.5),
+                            QPointF(3.5, 15.5), QPointF(3.5, 14)});
+    p.drawLine(QPointF(8.5, 9), QPointF(15, 15.5));  // donde acaba la funda
+    p.drawLine(QPointF(11, 19.5), QPointF(20.5, 19.5));
 }
 
 // cuatro esquinas: hacia fuera (out, poner pantalla completa) o con la punta hacia el centro (salir)
