@@ -38,6 +38,10 @@ public:
     // Reinicia la placa en modo normal (RTS con DTR bajo, como el instalador de ESPsoup; nunca DTR alto al soltar RTS,
     // que la dejaria esperando firmware). El USB sigue enumerado y el puerto abierto
     virtual void resetBoard() = 0;
+    // La placa abierta ya contesto alguna vez como un C5 de los nuestros (rememberBoard). El VID es el de cualquier
+    // ESP32 con USB nativo: una que no se conoce puede ser de otro proyecto y no se reinicia sin que lo pida el usuario
+    virtual bool knownBoard() const = 0;
+    virtual void rememberBoard() = 0;
 
 signals:
     void openFinished(SerialLink::Open result);

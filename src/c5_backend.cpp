@@ -140,6 +140,7 @@ void C5Backend::answered(const QString &reply) {
             return openFailed(tr("The board on %1 does not have a compatible firmware (pitscope-c5, or ESPsoup with SWEEP). How to "
                                  "install it: %2")
                                   .arg(link_->portName(), c5FirmwareUrl()));
+        link_->rememberBoard();
         video_ = conn_.caps.split(' ').contains(QStringLiteral("DEMODFM"));
         color_ = conn_.caps.split(' ').contains(QStringLiteral("VFMCOLOR"));
         compressed_ = conn_.caps.split(' ').contains(QStringLiteral("VFMZ"));
@@ -154,6 +155,11 @@ void C5Backend::answered(const QString &reply) {
 }
 
 void C5Backend::resetBoard() {
+    if (!link_->knownBoard() && !userAsked_) {
+        KP_LOGW("c5: %s no contesta y no se conoce: no se reinicia", qPrintable(link_->portName()));
+        return openFailed(tr("The board on %1 does not answer. If it is your ESP32-C5, press Connect to restart it.")
+                              .arg(link_->portName()));
+    }
     KP_LOGW("c5: %s no contesta: se reinicia por el USB", qPrintable(link_->portName()));
     conn_.reset = true;
     conn_.step = Step::Booting;

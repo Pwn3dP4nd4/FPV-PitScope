@@ -74,6 +74,7 @@ public:
     bool checkUpdates() const;
 
 signals:
+    void openAsked(bool byUser);  // justo antes de requestOpen (Backend::setUserAsked)
     void requestOpen();
     void requestClose();
     void requestScan();

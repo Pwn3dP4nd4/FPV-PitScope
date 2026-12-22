@@ -5,7 +5,15 @@
 #include <QSerialPortInfo>
 #include <QTimer>
 
+#include "app_settings.h"
+
 namespace {
+// Las placas que ya contestaron como un C5 de los nuestros, por su numero de serie
+constexpr char kKnownBoards[] = "c5Boards";
+// Cada enlace va en el hilo de su C5Backend: un QSettings propio sobre el mismo .ini (Qt los pone de acuerdo), no el
+// de appSettings(), que es del hilo de la ventana
+QString boardsIni() { return appSettings().fileName(); }
+
 // Los puertos que tiene abiertos algun QtSerialLink, de todos los hilos (cada C5Backend va en el suyo)
 QMutex takenMutex;
 QStringList taken;
@@ -22,6 +30,7 @@ void QtSerialLink::open() {
     QStringList ports;
     for (const auto &p : QSerialPortInfo::availablePorts())
         if (p.hasVendorIdentifier() && p.vendorIdentifier() == kEspressifVid) ports << p.portName();
+    serial_.clear();
     release();  // la de antes, si se abre otra vez sin cerrar
     {
         QMutexLocker lock(&takenMutex);
@@ -33,6 +42,7 @@ void QtSerialLink::open() {
         return;
     }
     port_->setPortName(claimed_);
+    serial_ = QSerialPortInfo(claimed_).serialNumber();
     const bool ok = port_->open(QIODevice::ReadWrite);
     if (!ok) release();
     emit openFinished(ok ? Open::Ok : Open::Failed);
@@ -64,4 +74,15 @@ void QtSerialLink::resetBoard() {
     port_->setDataTerminalReady(false);
     port_->setRequestToSend(true);
     QTimer::singleShot(100, port_, [p = port_] { p->setRequestToSend(false); });
+}
+
+bool QtSerialLink::knownBoard() const {
+    const QSettings s(boardsIni(), QSettings::IniFormat);
+    return !serial_.isEmpty() && s.value(kKnownBoards).toStringList().contains(serial_);
+}
+
+void QtSerialLink::rememberBoard() {
+    if (serial_.isEmpty() || knownBoard()) return;
+    QSettings s(boardsIni(), QSettings::IniFormat);
+    s.setValue(kKnownBoards, s.value(kKnownBoards).toStringList() << serial_);
 }

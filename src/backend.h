@@ -145,6 +145,8 @@ private:
     std::atomic<bool> tapOn_{false};
 
 public slots:
+    // antes de openDevice: lo ha pedido el usuario (Conectar), no se conecta sola al abrir la app
+    virtual void setUserAsked(bool on) { Q_UNUSED(on); }
     virtual void openDevice() = 0;            // abrir el adaptador (bloqueante)
     virtual void closeDevice() = 0;
     virtual void startScan() = 0;             // barrer 5.8 GHz; al terminar sintoniza el piloto mas fuerte

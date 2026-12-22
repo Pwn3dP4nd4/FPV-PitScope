@@ -17,10 +17,13 @@ public:
     void write(const QByteArray &data) override;
     QByteArray readAll() override;
     void resetBoard() override;
+    bool knownBoard() const override;
+    void rememberBoard() override;
 
 private:
     void release();  // deja libre el puerto apartado
     // se crea al abrir, en el hilo de quien lo usa (C5Backend vive en el suyo), no en el constructor
     QSerialPort *port_ = nullptr;
     QString claimed_;  // el puerto que tiene apartado (ningun otro enlace lo abre) hasta close()
+    QString serial_;   // el numero de serie de su placa (la MAC del ESP32); vacio si el sistema no lo da
 };

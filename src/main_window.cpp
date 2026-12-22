@@ -533,6 +533,7 @@ void MainWindow::setupVideo() {
 
 // lo que llega de cada radio: de la del video, a la pagina Video; de la otra, sus avisos a la barra de estado
 void MainWindow::connectBackend(Backend *b) {
+    connect(this, &MainWindow::openAsked, b, &Backend::setUserAsked);
     connect(this, &MainWindow::requestOpen, b, &Backend::openDevice);  // abrir y cerrar: todas
     connect(this, &MainWindow::requestClose, b, &Backend::closeDevice);
     connect(b, &Backend::frameReady, this, [this, b](const QImage &img, qint64 producedNs) {
@@ -1676,6 +1677,7 @@ void MainWindow::connectAdapter(bool userInitiated) {
     updatePlaceholder();
     resetRadios(true);
     chooseVideoRadio();  // la elegida, aunque abra despues que la otra
+    emit openAsked(userInitiated);
     emit requestOpen();  // todas las radios (connectBackend)
 }
 

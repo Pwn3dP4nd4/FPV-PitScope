@@ -24,6 +24,9 @@ public:
     void write(const QByteArray &data) override;
     QByteArray readAll() override;
     void resetBoard() override;
+    // el navegador solo da los puertos que el usuario ha elegido en su dialogo
+    bool knownBoard() const override { return true; }
+    void rememberBoard() override {}
 
     // Lo que llega del JavaScript (por su id): solo para serial_link_web.cpp
     enum class Event { Opened, Data, Lost };
