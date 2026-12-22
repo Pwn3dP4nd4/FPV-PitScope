@@ -2172,6 +2172,53 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(pilotlog::kSettingsKey));
     }
     {
+        // con una manga, la pestana Canales separa los suyos (con su piloto y sin casilla: los pone ella) de los
+        // recomendados, y se cuentan sus pilotos: no pide canales para los que se pusieron a mano sin manga
+        heats::Roster r;
+        const QString id = heats::addHeat(r, QStringLiteral("Heat <1>"));
+        heats::assign(r, id, heats::addPilot(r, QStringLiteral("Ana")), QStringLiteral("R1"), false);
+        heats::assign(r, id, heats::addPilot(r, QStringLiteral("Bea")), QStringLiteral("R6"), false);
+        heats::save(appSettings(), r);
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {});
+        drive::setCounts(w, 1, 1);
+        drive::start(w);
+        emit b.surveyUpdated(survey(5, {}));
+        const QStringList free = drive::adviceRows(w);
+        check(free.size() == 2 && free[0].startsWith(QStringLiteral("[ ] ")) && free[1].startsWith(QStringLiteral("[ ] ")),
+              "canales: sin manga, los recomendados, con su casilla", free.join(QStringLiteral(" / ")));
+        const auto *analog = drive::find<QSpinBox>(&w, "analogCount"), *hdz = drive::find<QSpinBox>(&w, "hdzeroCount");
+        drive::chooseHeat(w, QStringLiteral("Heat <1>"));
+        const QStringList mine{QStringLiteral("# In the heat (2)"), QStringLiteral("R1 · Ana"), QStringLiteral("R6 · Bea")};
+        check(drive::adviceRows(w) == mine && analog->value() == 2 && hdz->value() == 0,
+              "canales: con manga, los suyos con su piloto y ninguno mas", drive::adviceRows(w).join(QStringLiteral(" / ")));
+        const QString said = drive::answer(w);
+        check(said.startsWith(QStringLiteral("Heat &lt;1&gt;: ")) && said.contains(QStringLiteral("Ana")) &&
+                  said.contains(QStringLiteral("Bea")),
+              "canales: con manga, la respuesta dice quien va en cada canal", said);
+        check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Ana"), QStringLiteral("R6 · Bea")}),
+              "carrera: antes de empezar, los pilotos de la manga, a la espera", drive::raceRows(w).join(" / "));
+        const auto *air = drive::find<QListWidget>(&w, "onTheAir");
+        check(air->count() == 2 && air->item(0)->text() == QStringLiteral("R1 · Ana"),
+              "en el aire: con manga, el nombre de cada piloto", air->item(0)->text());
+        emit b.surveyUpdated(survey(6, {pilot(kR1)}));
+        check(mineShown(w) == QStringList({QStringLiteral("R1 · Ana")}), "en el aire: y al verse, tambien",
+              mineShown(w).join(" / "));
+        drive::setCounts(w, 3, 0);
+        const QStringList more = drive::adviceRows(w);
+        check(more.size() == 5 && more.mid(0, 3) == mine && more[3] == QStringLiteral("# Recommended for more pilots") &&
+                  more[4].startsWith(QStringLiteral("[ ] ")),
+              "canales: con mas pilotos que la manga, los recomendados para ellos, aparte", more.join(" / "));
+        check(drive::answer(w).contains(more[4].mid(4)), "canales: y la respuesta los dice", drive::answer(w));
+        drive::chooseHeat(w, QStringLiteral("No heat"));
+        check(analog->value() == 1 && hdz->value() == 1, "canales: sin manga, otra vez los pilotos puestos a mano");
+        drive::setPinned(w, {});
+        drive::stop(w);
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
+    {
         // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
         // cambiar el nombre de un piloto en carrera se ve en su fila; cancelar no cambia nada
         appSettings().remove(QLatin1String(heats::kSettingsKey));

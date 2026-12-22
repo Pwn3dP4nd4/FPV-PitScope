@@ -217,6 +217,10 @@ private:
     QWidget *buildHeat();  // la manga, en la cabecera
     void placeHeat(ScreenShape shape);
     void showHeatState();
+    QString heatName() const;      // la manga elegida (con RotorHazard, la suya)
+    void applyHeatCounts();        // cuantos pilotos: los de la manga; sin manga, los puestos a mano
+    QStringList pinnedLabels() const;  // los fijados para la respuesta, con su piloto si vienen de una manga (HTML)
+    void updatePinHint();
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();
@@ -263,6 +267,8 @@ private:
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
     QTreeWidgetItem *addPickRow(const advisor::Pick &p);  // fila de la tabla: casilla, sistema, canal, MHz
+    // con manga, el titulo de cada grupo (los suyos, los recomendados) delante de su primera fila
+    void addPickSection(const std::vector<advisor::Pick> &picks, size_t i);
     void showUnmeasured(const advisor::Advice &a);  // tabla y resumen sin barridos
     // fila de un canal recomendado; mineHere: mis pilotos que ya estan en el (race::already_on)
     void addAdviceRow(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi, const QStringList &mineHere);

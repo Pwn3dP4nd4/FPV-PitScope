@@ -327,6 +327,10 @@
         <translation>Aún sin medir</translation>
     </message>
     <message>
+        <source>For more pilots: %1.</source>
+        <translation>Para más pilotos: %1.</translation>
+    </message>
+    <message>
         <source>The noise floor has risen %1 dB since the start: is a radio transmitting at high power close to the adapter (ELRS, Crossfire)? Move it away or lower its power; meanwhile every channel reads noisier.</source>
         <translation>El suelo de ruido ha subido %1 dB desde el principio: ¿hay una emisora a mucha potencia cerca del adaptador (ELRS, Crossfire)? Aléjala o bájale la potencia; mientras tanto, todos los canales se ven más ruidosos.</translation>
     </message>
@@ -437,6 +441,10 @@
     <message>
         <source>Apply</source>
         <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>
@@ -555,6 +563,18 @@
         <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
     </message>
     <message>
+        <source>The heat sets these channels. Raise the number of pilots flying together to get channels for more.</source>
+        <translation>Estos canales los pone la manga. Sube el número de pilotos que vuelan a la vez para ver canales para más.</translation>
+    </message>
+    <message>
+        <source>In the heat (%1)</source>
+        <translation>En la manga (%1)</translation>
+    </message>
+    <message>
+        <source>Recommended for more pilots</source>
+        <translation>Recomendados para más pilotos</translation>
+    </message>
+    <message>
         <source>Pinned: %1.</source>
         <translation>Fijados: %1.</translation>
     </message>
@@ -669,6 +689,10 @@
         <source>Channel problem</source>
         <translation>Problema del canal</translation>
     </message>
+    <message>
+        <source>Pin the channels you have given to the pilots first (Channels tab), or choose a heat.</source>
+        <translation>Fija antes los canales que has dado a los pilotos (pestaña Canales), o elige una manga.</translation>
+    </message>
     <message numerus="yes">
         <source>Press the button before the start: tracking starts by itself when %n pilot(s) are on their pinned channels.</source>
         <translation>
@@ -731,10 +755,6 @@
     <message>
         <source>The worst video so far</source>
         <translation>El peor vídeo hasta ahora</translation>
-    </message>
-    <message>
-        <source>Pin the channels you have given to the pilots first (Recommendation tab).</source>
-        <translation>Primero fija los canales que has dado a los pilotos (pestaña Recomendación).</translation>
     </message>
     <message>
         <source>Waiting for the pilots: %1 of %2 on their pinned channels. Tracking starts by itself.</source>

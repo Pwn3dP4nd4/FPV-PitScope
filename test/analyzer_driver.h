@@ -200,6 +200,22 @@ inline SpectrumView *view(const ChannelAnalyzer &w) { return w.findChild<Spectru
 // La cascada bajo la grafica (nullptr si no hay)
 inline WaterfallView *waterfall(const ChannelAnalyzer &w) { return w.findChild<WaterfallView *>(); }
 
+// Las filas de la pestana Canales: su canal (y su piloto), con [x] o [ ] si tiene casilla para fijarlo; las de titulo, "# titulo"
+inline QStringList adviceRows(const ChannelAnalyzer &w) {
+    QStringList l;
+    const auto *t = find<QTreeWidget>(&w, "advice");
+    for (int i = 0; i < t->topLevelItemCount(); i++) {
+        const QTreeWidgetItem *it = t->topLevelItem(i);
+        const QVariant box = it->data(0, Qt::CheckStateRole);
+        l << (it->isFirstColumnSpanned() ? QStringLiteral("# ") + it->text(0)
+                                         : (!box.isValid()               ? QString()
+                                            : box.toInt() == Qt::Checked ? QStringLiteral("[x] ")
+                                                                         : QStringLiteral("[ ] ")) +
+                                               it->text(2));
+    }
+    return l;
+}
+
 // La tarjeta de la respuesta, entera: los canales y, debajo, los avisos (con su HTML)
 inline QString answer(const ChannelAnalyzer &w) {
     return find<QLabel>(&w, "headline")->text() + QLatin1Char(' ') + find<QLabel>(&w, "summary")->text();
