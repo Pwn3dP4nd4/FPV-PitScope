@@ -426,7 +426,7 @@ inline bool clearHistory(QWidget &w, bool yes) {
 }
 
 // Autoguardado al acabar cada carrera (el desplegable de Generar informe): una de sus opciones, por objectName
-// ("autosaveReport", "autosaveCsv")
+// ("autosaveReport", "autosavePdf", "autosaveCsv")
 inline QAction *autosaveOption(ChannelAnalyzer &w, const char *name) { return find<QAction>(&w, name); }
 // "Report...". Si ya hay un informe de esa carrera, pregunta: answer es la respuesta (QMessageBox::Open, abrirlo;
 // Save, generar otro; Cancel). Al generarlo, en el dialogo de guardar se escribe fn (vacio: se cancela). Devuelve si
@@ -443,6 +443,12 @@ inline bool generateReport(QWidget &w, QMessageBox::StandardButton answer, const
     ask->button(answer)->click();
     QApplication::processEvents();
     return true;
+}
+// "PDF": en el dialogo de guardar se escribe fn (vacio: se cancela)
+inline void savePdf(QWidget &w, const QString &fn) {
+    answerFileDialog(fn);
+    find<QToolButton>(&w, "historyPdf")->click();
+    QApplication::processEvents();
 }
 // El boton de los informes guardados (junto a "Report..."): las entradas de su menu al abrirlo, una por informe
 inline QList<QAction *> savedReports(QWidget &w) {

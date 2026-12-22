@@ -121,6 +121,11 @@ QHBoxLayout *RaceHistory::buildTop() {
     histReport_->setObjectName(QStringLiteral("historyReport"));
     connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
     top->addWidget(histReport_, 0, Qt::AlignTop);
+    histPdf_ = new QToolButton;
+    histPdf_->setObjectName(QStringLiteral("historyPdf"));
+    histPdf_->setAutoRaise(true);
+    connect(histPdf_, &QToolButton::clicked, this, &RaceHistory::savePdf);
+    top->addWidget(histPdf_, 0, Qt::AlignTop);
     histReports_ = new QToolButton;  // al lado: los ya guardados, para abrirlos sin ir a buscarlos a la carpeta
     histReports_->setObjectName(QStringLiteral("historyReports"));
     histReports_->setAutoRaise(true);
@@ -262,12 +267,15 @@ void RaceHistory::retranslate() {
     histReport_->setText(tr("Report..."));
     autoTitle_->setText(tr("When each race ends, save automatically:"));
     autoReport_->setText(tr("Its report"));
+    autoPdf_->setText(tr("Its report as PDF"));
     autoCsv_->setText(tr("Its data (CSV and pictures)"));
     autoDir_->setText(tr("Folder: %1 (change...)").arg(QDir::toNativeSeparators(autosaveDir())));
     autoOpen_->setText(tr("Open the folder"));
     setInWindow(inWindow_);
     histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
+    histPdf_->setText(QStringLiteral("PDF"));
+    histPdf_->setToolTip(tr("The same report as a PDF, to print or send. Of the race chosen above."));
     const QString autoTip = tr("Automatic saving: the report and/or the data of each race, when it ends.");
     histAuto_->setText(autoTip);  // lo que lee un lector de pantalla
     histAuto_->setToolTip(autoTip);
@@ -554,15 +562,22 @@ void RaceHistory::setInWindow(bool on) {
 
 
 bool RaceHistory::writeReport(const QString &fn, int race, const QString &exported) {
-    QFile f(fn);
     // con los datos al lado, sus imagenes ya estan en su carpeta: se enlazan (relativas al informe), no van dentro
     racereport::ImageSrc src;
     if (!exported.isEmpty())
         src = [this, rel = QFileInfo(imagesDir(exported)).fileName()](const RaceEvent &e) {
             return rel + QLatin1Char('/') + shotFile(e);
         };
-    const QByteArray html = racereport::html(races_, events_, episodes_, race, src).toUtf8();
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(html) != html.size() || !f.flush()) {
+    return writeReportFile(fn, racereport::html(races_, events_, episodes_, race, src).toUtf8());
+}
+
+bool RaceHistory::writePdf(const QString &fn, int race) {
+    return writeReportFile(fn, racereport::pdf(races_, events_, episodes_, race));
+}
+
+bool RaceHistory::writeReportFile(const QString &fn, const QByteArray &bytes) {
+    QFile f(fn);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size() || !f.flush()) {
         KP_LOGW("carrera: no se puede guardar el informe en %s", qUtf8Printable(fn));
         histHint_->setText(tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
         return false;
@@ -603,7 +618,20 @@ void RaceHistory::saveReport() {
 void RaceHistory::saveNewReport() {
     const QString def = QDir::home().filePath(savedName("html"));
     const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("Web page (*.html)"));
-    if (fn.isEmpty() || !writeReport(fn, histRace())) return;
+    if (!fn.isEmpty() && writeReport(fn, histRace())) reportSaved(fn);
+}
+
+void RaceHistory::savePdf() {
+#ifdef Q_OS_WASM
+    webSave(racereport::pdf(races_, events_, episodes_, histRace()), savedName("pdf"), "application/pdf");
+    return;
+#endif
+    const QString def = QDir::home().filePath(savedName("pdf"));
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Save race report"), def, tr("PDF (*.pdf)"));
+    if (!fn.isEmpty() && writePdf(fn, histRace())) reportSaved(fn);
+}
+
+void RaceHistory::reportSaved(const QString &fn) {
     histHint_->setText(tr("Report saved to %1.").arg(QDir::toNativeSeparators(fn)));
     rememberReport(fn);
     openReport(fn);
@@ -648,7 +676,7 @@ void RaceHistory::fillReportsMenu() {
     m->addSeparator();
     QAction *other = m->addAction(tr("Other report..."), this, [this] {
         const QString fn = QFileDialog::getOpenFileName(this, tr("Open race report"), autosaveDir(),
-                                                        tr("Web page (*.html)"));
+                                                        tr("Race reports (*.html *.pdf)"));
         if (!fn.isEmpty()) openReport(fn);
     });
     other->setObjectName(QStringLiteral("otherReport"));
@@ -668,6 +696,7 @@ QMenu *RaceHistory::buildAutosaveMenu() {
     };
     // por defecto, el informe: es lo que se lee despues; los datos, para quien los quiera en una hoja de calculo
     autoReport_ = option("autosaveReport", "history/autosaveReport", true);
+    autoPdf_ = option("autosavePdf", "history/autosavePdf", false);
     autoCsv_ = option("autosaveCsv", "history/autosaveCsv", false);
     m->addSeparator();
     autoDir_ = m->addAction(QString(), this, &RaceHistory::chooseAutosaveDir);
@@ -698,7 +727,7 @@ void RaceHistory::raceEnded() {
     races_.back().end = QDateTime::currentDateTime();
     changed();
     rebuild();  // en el desplegable de arriba, de cuando a cuando
-    if (!autoReport_->isChecked() && !autoCsv_->isChecked()) return;
+    if (!autoReport_->isChecked() && !autoPdf_->isChecked() && !autoCsv_->isChecked()) return;
     const RaceRec &r = races_.back();
     if (!r.anySeen()) return;  // sin nadie en el aire no hay nada que guardar
     const QString dir = autosaveDir();
@@ -719,6 +748,10 @@ void RaceHistory::raceEnded() {
     }
     if (autoReport_->isChecked()) {
         if (writeReport(base + QStringLiteral(".html"), r.no, exported)) saved << name + ".html";
+        else ok = false;
+    }
+    if (autoPdf_->isChecked()) {
+        if (writePdf(base + QStringLiteral(".pdf"), r.no)) saved << name + ".pdf";
         else ok = false;
     }
     if (!exported.isEmpty()) saved << name + ".csv";
@@ -765,6 +798,7 @@ void RaceHistory::countChanged() {
     histCopy_->setEnabled(!events_.isEmpty());
     histSave_->setEnabled(!events_.isEmpty());
     histReport_->setEnabled(!events_.isEmpty());
+    histPdf_->setEnabled(!events_.isEmpty());
     histClear_->setEnabled(!events_.isEmpty());
     emit eventsChanged(events_.size());
 }
