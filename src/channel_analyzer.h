@@ -114,7 +114,18 @@ private:
     void addSwatch(QGridLayout *lg, int row, int col, std::function<QPixmap()> draw, const char *name = nullptr);
     QWidget *buildAdvicePage();
     QWidget *buildRacePage();
-    QHBoxLayout *buildHeatRow();  // la manga
+    QWidget *buildHeat();  // la manga, en la cabecera
+    void placeHeat(ScreenShape shape);
+    void showHeatState();
+    QString heatName() const;      // la manga elegida (con RotorHazard, la suya)
+    void applyHeatCounts();        // cuantos pilotos: los de la manga; sin manga, los puestos a mano
+    QStringList pinnedLabels() const;  // los fijados para la respuesta, con su piloto si vienen de una manga (HTML)
+    void updatePinHint();
+    // con manga y antes de la carrera: a que canal estaria mejor cada fijado malo ("R6" o "hdz:R6" -> "E5"),
+    // compatibles entre si. Parada una carrera lo dice ella, con todo lo medido (nextRaceMoves)
+    QMap<QString, QString> better_;
+    QMap<QString, QString> betterChannels(const std::vector<advisor::Bin> &bins, const std::vector<advisor::Signal> &seen,
+                                          const std::vector<advisor::Wifi> &wifi, const advisor::Advice &a) const;
     QHBoxLayout *buildRaceRow();
     void raceTableMenu(const QPoint &pos);
     void retranslate();
@@ -161,6 +172,8 @@ private:
     // ---- recompute(), por partes ----
     advisor::Advice pinnedOnlyAdvice() const;  // sin barridos: solo los fijados, sin medir
     QTreeWidgetItem *addPickRow(const advisor::Pick &p);  // fila de la tabla: casilla, sistema, canal, MHz
+    // con manga, el titulo de cada grupo (los suyos, los recomendados) delante de su primera fila
+    void addPickSection(const std::vector<advisor::Pick> &picks, size_t i);
     void showUnmeasured(const advisor::Advice &a);  // tabla y resumen sin barridos
     // fila de un canal recomendado; mineHere: mis pilotos que ya estan en el (race::already_on)
     void addAdviceRow(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi, const QStringList &mineHere);
@@ -225,13 +238,16 @@ private:
     void followRotorHazard(bool on);  // empezar o dejar de preguntarle
     void rotorHazardReplied(const rotorhazard::Reply &r);
     void rotorHazardLost(const QString &why);
-    void showRotorHazard(const QString &text, const QString &tip);  // su linea en el selector
+    // su manga, en el selector (vacia: solo su nombre), y como va: el circulo, state (una palabra) y tip (mas)
+    void showRotorHazard(const QString &heat, LinkState s, const QString &state, const QString &tip);
     QObject *rh_ = nullptr;  // la conexion (rotorhazard::Link); nullptr en la web
     std::optional<rotorhazard::Status> rhStatus_;  // lo ultimo que dijo, para empezar o parar al cambiar
     QString rhHeat_;  // el nombre de su manga; vacio en practica
     QLabel *heatLbl_ = nullptr;
     QComboBox *heat_ = nullptr;
     QToolButton *editHeats_ = nullptr;
+    QWidget *heatBox_ = nullptr;    // los de arriba, juntos (placeHeat)
+    QLabel *heatDot_ = nullptr, *heatState_ = nullptr;  // como va RotorHazard, al lado de la manga: circulo y palabra
     // why: por que empieza o para (para el historial); vacio = a mano con la casilla
     void setRace(bool on, const QString &why = QString());
     void updateRaceControls();
@@ -291,6 +307,10 @@ private:
     bool historyShown() const;  // a la vista: su pestana elegida o su ventana abierta
     QString historyTitle() const;  // el de su ventana
     QStackedWidget *historyPage_ = nullptr;
+    // la pestana de la carrera: en vivo o su historial, como digan sus botones, en la esquina de las pestanas
+    QStackedWidget *raceViews_ = nullptr;
+    QToolButton *liveBtn_ = nullptr, *historyBtn_ = nullptr;
+    QWidget *buildRaceSwitch();
     QWidget *historyHost_ = nullptr, *historyWin_ = nullptr;
     QLabel *historyElsewhere_ = nullptr;
     QPushButton *historyBack_ = nullptr;

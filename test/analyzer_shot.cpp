@@ -3,7 +3,7 @@
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
 //   [--hold] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
-// --heats-dialog: la ventana de pilotos y mangas (boton Edit...), abierta; su captura, SALIDA-heats.png. Con
+// --heats-dialog: la ventana de pilotos y mangas (boton del lapiz), abierta; su captura, SALIDA-heats.png. Con
 // --rotorhazard, tras probar la conexion.
 // --size ANCHOxALTO: el tamano de la ventana, como la pagina de un movil en la web (412x860: un Pixel en vertical).
 // --pilot-history: el historial del primer piloto (con --heat y --stop, su carrera); su captura, SALIDA-pilot.png.
@@ -15,8 +15,8 @@
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
-// propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
-// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
+// propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 canales, 1 carrera; el
+// historial, con --history). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
 // ancho, arrastrando de una fraccion del ancho de la grafica a la otra. --history-window: el
 // Historial en su ventana aparte; su captura, SALIDA-history.png. --autosave-menu: el menu del engranaje del Historial
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve
@@ -168,6 +168,7 @@ int main(int argc, char **argv) {
     QTimer::singleShot(secs * 1000, &w, [&] {
         if (history) drive::showHistory(w);
         if (tab >= 0) drive::find<QTabWidget>(&w, "tabs")->setCurrentIndex(tab);
+        QCoreApplication::processEvents();  // lo que aparece al cambiar de pestana se coloca en la vuelta siguiente
         if (span.size() == 2) drive::dragFraction(drive::view(w), span[0].toDouble(), span[1].toDouble());
         if (cursor >= 0) drive::moveMouse(drive::view(w), int(cursor * drive::view(w)->width()));
         // el desplegable de canales es otra ventana: su propia captura (SALIDA-menu.png)

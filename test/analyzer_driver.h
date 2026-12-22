@@ -201,6 +201,22 @@ inline SpectrumView *view(const ChannelAnalyzer &w) { return w.findChild<Spectru
 // La cascada bajo la grafica (nullptr si no hay)
 inline WaterfallView *waterfall(const ChannelAnalyzer &w) { return w.findChild<WaterfallView *>(); }
 
+// Las filas de la pestana Canales: su canal (y su piloto), con [x] o [ ] si tiene casilla para fijarlo; las de titulo, "# titulo"
+inline QStringList adviceRows(const ChannelAnalyzer &w) {
+    QStringList l;
+    const auto *t = find<QTreeWidget>(&w, "advice");
+    for (int i = 0; i < t->topLevelItemCount(); i++) {
+        const QTreeWidgetItem *it = t->topLevelItem(i);
+        const QVariant box = it->data(0, Qt::CheckStateRole);
+        l << (it->isFirstColumnSpanned() ? QStringLiteral("# ") + it->text(0)
+                                         : (!box.isValid()               ? QString()
+                                            : box.toInt() == Qt::Checked ? QStringLiteral("[x] ")
+                                                                         : QStringLiteral("[ ] ")) +
+                                               it->text(2));
+    }
+    return l;
+}
+
 // La tarjeta de la respuesta, entera: los canales y, debajo, los avisos (con su HTML)
 inline QString answer(const ChannelAnalyzer &w) {
     return find<QLabel>(&w, "headline")->text() + QLatin1Char(' ') + find<QLabel>(&w, "summary")->text();
@@ -216,9 +232,8 @@ inline void setPinned(ChannelAnalyzer &w, const QStringList &pins) {
     }
 }
 
-// Elegir una manga guardada (src/heats.h) por su nombre, en la pagina de la carrera ("No heat": ninguna)
+// Elegir una manga guardada (src/heats.h) por su nombre, en la cabecera ("Analysis mode": ninguna)
 inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
     auto *c = find<QComboBox>(&w, "heat");
     const int i = c->findText(name);
     if (i < 0) {
@@ -230,7 +245,6 @@ inline void chooseHeat(ChannelAnalyzer &w, const QString &name) {
 
 // Abrir la ventana de pilotos y mangas (boton junto a la manga), hacer en ella lo de edit y aceptarla (o cancelarla)
 inline void editHeats(ChannelAnalyzer &w, const std::function<void(QDialog &)> &edit, bool accept = true) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
     find<QAbstractButton>(&w, "editHeats")->click();  // se abre sin bloquear (open, como en la web)
     auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
     if (!d) {
@@ -344,9 +358,10 @@ inline int raceSweeps(const ChannelAnalyzer &w) {
 // Aplicar las recomendaciones de la carrera (boton Aplicar)
 inline void apply(ChannelAnalyzer &w) { find<QPushButton>(&w, "apply")->click(); }
 
-// Pestana Historial, por piloto o cronologico
+// El Historial, en la pestana de la carrera (su boton, en la esquina), por piloto o cronologico
 inline void showHistory(ChannelAnalyzer &w, bool timeline = false) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(2);
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    find<QToolButton>(&w, "raceHistory")->click();
     find<QComboBox>(&w, "historyView")->setCurrentIndex(timeline ? 1 : 0);
 }
 

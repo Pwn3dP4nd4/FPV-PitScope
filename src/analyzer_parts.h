@@ -12,6 +12,7 @@
 #include <cmath>
 #include <vector>
 
+#include "action_button.h"  // kButtonRadius
 #include "analyzer_style.h"
 #include "backend.h"
 #include "channel_advisor.h"
@@ -122,4 +123,12 @@ inline void drawDriftZone(QPainter &p, const QRectF &r) {
 // los nombres de los AP cuyo canal principal esta en ese grupo, si se ven desde la tarjeta del equipo
 inline QString groupNames(const WifiScanner *s, const advisor::WifiGroup &g) {
     return s ? s->names(g.lo + advisor::kWifiOccupied / 2, g.hi - advisor::kWifiOccupied / 2) : QString();
+}
+
+// un boton encendido, con el fondo de resalte (Max hold; en vivo o el historial)
+inline QString checkedButtonStyle() {
+    return QStringLiteral("QToolButton:checked { background: palette(highlight); "
+                          "color: palette(highlighted-text); border: 1px solid palette(highlight); "
+                          "border-radius: %1px; padding: 3px; }")
+        .arg(kButtonRadius);
 }

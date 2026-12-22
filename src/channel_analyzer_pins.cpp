@@ -11,6 +11,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QLabel>
 #include <QSignalBlocker>
 
 #include <algorithm>
@@ -84,6 +85,7 @@ void ChannelAnalyzer::setPins(const QVector<Pin> &pins, const QString &heat) {
         const QSignalBlocker block(heat_);  // solo lo muestra
         heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
     }
+    applyHeatCounts();
     savePins();
     followRotorHazard(heatId_ == kRotorHazardHeat);  // otra manga, o fijados a mano: deja de seguirle
     moves_.clear();
@@ -131,12 +133,30 @@ void ChannelAnalyzer::reloadHeats() {
     {
         const QSignalBlocker block(heat_);
         heat_->clear();
-        heat_->addItem(tr("No heat"), QString());
+        heat_->addItem(tr("Analysis mode"), QString());
         for (const heats::Heat &h : roster_.heats) heat_->addItem(h.name, h.id);
         if (rh) heat_->addItem(QStringLiteral("RotorHazard"), kRotorHazardHeat);
         heat_->setCurrentIndex(std::max(0, heat_->findData(heatId_)));
     }
+    applyHeatCounts();
     followRotorHazard(heatId_ == kRotorHazardHeat);
+}
+
+QString ChannelAnalyzer::heatName() const {
+    if (heatId_ == kRotorHazardHeat) return rhHeat_.isEmpty() ? QStringLiteral("RotorHazard") : rhHeat_;
+    const heats::Heat *h = heats::heat(roster_, heatId_);
+    return h ? h->name : QString();
+}
+
+void ChannelAnalyzer::applyHeatCounts() {
+    int analog = appSettings().value("analyzer/analog", 4).toInt(), hdz = appSettings().value("analyzer/hdzero", 0).toInt();
+    if (!heatId_.isEmpty() && !pinned_.isEmpty()) {  // vacia (RotorHazard aun no ha contestado): los de a mano
+        hdz = int(std::count_if(pinned_.cbegin(), pinned_.cend(), [](const Pin &p) { return p.hdzero; }));
+        analog = int(pinned_.size()) - hdz;
+    }
+    const QSignalBlocker a(nAnalog_), h(nHdz_);  // quien llama recalcula
+    nAnalog_->setValue(analog);
+    nHdz_->setValue(hdz);
 }
 
 void ChannelAnalyzer::editHeats() {
@@ -182,6 +202,7 @@ void ChannelAnalyzer::chooseHeat(const QString &id) {
 }
 
 void ChannelAnalyzer::followRotorHazard(bool on) {
+    showHeatState();
 #ifndef Q_OS_WASM
     auto *rh = static_cast<rotorhazard::Link *>(rh_);
     if (!rh) return;
@@ -190,24 +211,28 @@ void ChannelAnalyzer::followRotorHazard(bool on) {
     if (base == rh->base()) return;
     rh->setBase(base);
     rhStatus_.reset();  // otra direccion, o ya no se le sigue: lo que dijo ya no cuenta
-    if (!base.isEmpty()) showRotorHazard(QStringLiteral("RotorHazard"), tr("Connecting to %1...").arg(base));
+    if (!base.isEmpty()) 
+        showRotorHazard(QString(), LinkState::Testing, tr("Connecting..."), tr("Connecting to %1...").arg(base));
 #else
     (void)on;
 #endif
 }
 
-void ChannelAnalyzer::showRotorHazard(const QString &text, const QString &tip) {
+void ChannelAnalyzer::showRotorHazard(const QString &heat, LinkState s, const QString &state, const QString &tip) {
+    heatDot_->setStyleSheet(dotStyle(s));
+    heatState_->setText(state);
+    for (QLabel *l : {heatDot_, heatState_}) l->setToolTip(tip);
     const int i = heat_->findData(kRotorHazardHeat);
     if (i < 0) return;
-    heat_->setItemText(i, text);
+    heat_->setItemText(i, heat.isEmpty() ? QStringLiteral("RotorHazard") : tr("RotorHazard · %1").arg(heat));
     heat_->setItemData(i, tip, Qt::ToolTipRole);
 }
 
 void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (heatId_ != kRotorHazardHeat) return;
     if (r.problem != rotorhazard::Problem::None) {
-        showRotorHazard(r.problem == rotorhazard::Problem::OtherFormat ? tr("RotorHazard (update the plugin or the app)")
-                                                                       : tr("RotorHazard (no plugin)"),
+        showRotorHazard(QString(), LinkState::Failed,
+                        r.problem == rotorhazard::Problem::OtherFormat ? tr("Different version") : tr("No plugin"),
                         rotorhazard::problemText(r));
         return;
     }
@@ -237,7 +262,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     if (!line.skipped.isEmpty())
         tip += QLatin1Char(' ') + tr("Not pinned (switched off, outside the bands or on another pilot's channel): %1.")
                                       .arg(line.skipped.join(QStringLiteral(", ")));
-    showRotorHazard(tr("RotorHazard · %1").arg(s.heatId ? rhHeat_ : tr("practice")), tip);
+    showRotorHazard(s.heatId ? rhHeat_ : tr("practice"), LinkState::Connected, tr("Connected"), tip);
     // su carrera, la de aqui
     const rotorhazard::RaceCmd cmd = rotorhazard::raceCommand(rhStatus_.value_or(rotorhazard::Status::Ready), s.status);
     rhStatus_ = s.status;
@@ -248,7 +273,7 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
 void ChannelAnalyzer::rotorHazardLost(const QString &why) {
     if (heatId_ != kRotorHazardHeat) return;
     // la carrera sigue: se para con la siguiente respuesta (o a mano)
-    showRotorHazard(tr("RotorHazard (no answer)"), rotorhazard::noAnswerText(why));
+    showRotorHazard(QString(), LinkState::Failed, tr("No answer"), rotorhazard::noAnswerText(why));
 }
 
 QString ChannelAnalyzer::pinText(const Pin &p) const {

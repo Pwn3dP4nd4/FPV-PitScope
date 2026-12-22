@@ -38,6 +38,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -88,10 +89,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     holdBtn_->setCheckable(true);
     // encendido, con el fondo de resalte (como la seccion elegida en la barra lateral): solo hundido apenas se notaba.
     // Apagado, el del estilo, como los demas botones de la linea
-    holdBtn_->setStyleSheet(QStringLiteral("QToolButton:checked { background: palette(highlight); "
-                                           "color: palette(highlighted-text); border: 1px solid palette(highlight); "
-                                           "border-radius: %1px; padding: 3px; }")
-                                .arg(kButtonRadius));
+    holdBtn_->setStyleSheet(checkedButtonStyle());
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
@@ -107,13 +105,16 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     waterfallBox_ = new Collapsible(waterfall_, QStringLiteral("waterfallBox"), QStringLiteral("analyzer/waterfall"));
     main->addWidget(waterfallBox_, 1);
     waterfallBox_->addToHeader(legendButton(kWaterfallLegend, "waterfallLegendButton"));
-    // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
+    // pestanas bajo la grafica: la recomendacion (con los fijados) y la carrera, en vivo o su historial: lo que ha ido
+    // avisando y recomendando, para verlo al final (src/race_history.h)
     tabs_ = new QTabWidget;
     tabs_->setObjectName(QStringLiteral("tabs"));
     tabs_->addTab(buildAdvicePage(), QString());
-    tabs_->addTab(buildRacePage(), QString());
-    // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
-    tabs_->addTab(buildHistoryPage(), QString());
+    raceViews_ = new QStackedWidget;
+    raceViews_->addWidget(buildRacePage());
+    raceViews_->addWidget(buildHistoryPage());
+    tabs_->addTab(raceViews_, QString());
+    tabs_->setCornerWidget(buildRaceSwitch());
 #ifdef Q_OS_WASM
     // en el navegador, el historial se perdia al recargar la pagina (o al cerrarla Android, o con Update): se guarda
     // en los ajustes (localStorage) y se recupera al abrir. En el escritorio no: las imagenes de los videos flojos
@@ -125,10 +126,14 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // y encima de las pestanas las empujaban fuera de la vista. En este orden: el de sus textos (retranslateLegend)
     legendBox(kSpectrumLegend, "legend", buildSpectrumLegend(), view_);
     legendBox(kWaterfallLegend, "waterfallLegend", buildWaterfallLegend(), waterfall_);
-    // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
-    connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
-        if (i == 2) history_->refreshPilots();
-    });
+    // con el historial oculto el video de cada piloto no se refresca (updateRace): al abrirlo, lo de ahora
+    const auto shown = [this] {
+        tabs_->cornerWidget()->setVisible(tabs_->currentIndex() == 1);
+        if (historyShown()) history_->refreshPilots();
+    };
+    connect(tabs_, &QTabWidget::currentChanged, this, shown);
+    connect(raceViews_, &QStackedWidget::currentChanged, this, shown);
+    shown();
     h->addLayout(main, 1);
 
     pinned_ = parsePins(appSettings().value("analyzer/pinned").toStringList());
@@ -470,6 +475,13 @@ QVector<ChannelAnalyzer::AirRow> ChannelAnalyzer::airRows() const {
             .arg(p.name.isEmpty() ? QString() : pilotShown(p) + QStringLiteral("  "), pilotMhz(p),
                  p.isDigital() ? QStringLiteral("  ") + digitalTag(p, false) : QString());
     };
+    // en el canal de un piloto de la manga: con su nombre
+    const std::vector<advisor::Candidate> pins = pinnedCandidates();
+    const auto named = [&](const auto &here, const QString &text) {
+        for (int i = 0; i < pinned_.size() && i < int(pins.size()); i++)
+            if (!pinned_[i].pilot.isEmpty() && here(pins[size_t(i)])) return pinText(pinned_[i]);
+        return text;
+    };
     const auto notSeen = [this](const QString &key) {
         const auto t = seenT_.constFind(key);
         return t == seenT_.cend() ? tr("Added by hand: not seen yet")
@@ -487,7 +499,8 @@ QVector<ChannelAnalyzer::AirRow> ChannelAnalyzer::airRows() const {
                                                                   QLocale().toString(d.mhz, 'f', 1),
                                                               d.channel)
                                                    : QString();
-        rows << AirRow{p.airId, textOf(p), true, pinnedMine(p), colourOf(p), drift, tr("On the air")};
+        const QString shown = named([&p](const advisor::Candidate &c) { return onPinned({c}, p); }, textOf(p));
+        rows << AirRow{p.airId, shown, true, pinnedMine(p), colourOf(p), drift, tr("On the air")};
     }
     // los mios que ya no se ven (o anadidos a mano): siguen en la lista hasta desmarcarlos
     for (const QString &key : mine_) {
@@ -499,14 +512,14 @@ QVector<ChannelAnalyzer::AirRow> ChannelAnalyzer::airRows() const {
     }
     // los fijados sin piloto a la vista: cuentan como mios, y se ve que no estan. Si el que se vio en el ya no se ve,
     // con su clave (y su "desde hace")
-    const std::vector<advisor::Candidate> pins = pinnedCandidates();
     for (size_t i = 0; i < pins.size(); i++) {
         const advisor::Candidate &c = pins[i];
         if (std::any_of(seen.cbegin(), seen.cend(), [&](const Pilot &p) { return onPinned({c}, p); })) continue;
         const QString name = QString::fromStdString(c.name);
         QString key = QStringLiteral("pin:") + (c.hdzero ? QStringLiteral("hdz:") : QString()) + name;
-        QString shown = QStringLiteral("%1  %2 MHz%3").arg(name).arg(c.mhz, 0, 'f', 0)
+        const QString text = QStringLiteral("%1  %2 MHz%3").arg(name).arg(c.mhz, 0, 'f', 0)
                             .arg(c.hdzero ? QStringLiteral("  HDZero") : QString());
+        const QString shown = named([&c](const advisor::Candidate &x) { return x.name == c.name && x.hdzero == c.hdzero; }, text);
         QString state = tr("Not seen");
         for (auto t = seenT_.cbegin(); t != seenT_.cend(); ++t) {
             const std::optional<Pilot> p = airIds_.last(t.key());
@@ -922,9 +935,13 @@ void ChannelAnalyzer::recompute() {
     const bool haveData = !bins.empty();
     QElapsedTimer t;
     t.start();
-    const advisor::Advice a = haveData ? advisor::advise(bins, seen, analogCands(), hdzCands(), nAnalog_->value(),
+    advisor::Advice a = haveData ? advisor::advise(bins, seen, analogCands(), hdzCands(), nAnalog_->value(),
                                                          nHdz_->value(), &wifi, pinnedCandidates())
                                        : pinnedOnlyAdvice();
+    if (!heatId_.isEmpty())  // vienen por frecuencia: los de la manga, juntos y los primeros
+        std::stable_partition(a.picks.begin(), a.picks.end(), [](const advisor::Pick &p) { return p.pinned; });
+    better_ = haveData && !heatId_.isEmpty() && race_.health().empty() ? betterChannels(bins, seen, wifi, a)
+                                                                      : QMap<QString, QString>();
     if (t.elapsed() > 100) KP_LOGW("analizador: recomendar ha tardado %lld ms", static_cast<long long>(t.elapsed()));
     recomputes_++;
     advice_ = a;
@@ -934,6 +951,7 @@ void ChannelAnalyzer::recompute() {
     view_->setData(last_, a, lo, hi, mineForView());
     waterfall_->setAxis(lo, hi, a);
 
+    updatePinHint();
     const QSignalBlocker block(table_);  // las casillas de fijar: solo los clics del usuario
     table_->clear();
     if (!haveData) {
@@ -968,11 +986,72 @@ void ChannelAnalyzer::recompute() {
     for (size_t i = 0; i < a.picks.size(); i++) {
         QStringList here;
         for (int k : on[i]) here << mineShown[k];
+        addPickSection(a.picks, i);
         addAdviceRow(a.picks[i], a.wifi, here);
     }
     for (int c = 0; c < 6; c++) table_->resizeColumnToContents(c);
     showAnswer(answerFor(a, toMove));
     logAdvice(a, toMove);
+}
+
+namespace {
+QString pinKey(const QString &name, bool hdz) { return (hdz ? QStringLiteral("hdz:") : QString()) + name; }
+}  // namespace
+
+QMap<QString, QString> ChannelAnalyzer::betterChannels(const std::vector<advisor::Bin> &bins,
+                                                       const std::vector<advisor::Signal> &seen,
+                                                       const std::vector<advisor::Wifi> &wifi,
+                                                       const advisor::Advice &a) const {
+    QMap<QString, QString> out;
+    // el mejor libre y limpio de estos, con los demas donde estan (tambien los recomendados para mas pilotos: el mismo
+    // canal no puede ser para dos)
+    std::vector<advisor::Candidate> taken;
+    for (const advisor::Pick &p : a.picks) taken.push_back(p.r.ch);
+    const auto best = [&](const std::vector<advisor::Candidate> &from, bool hdz,
+                          const std::vector<advisor::Candidate> &rest) -> std::optional<advisor::Candidate> {
+        const auto same = std::count_if(rest.begin(), rest.end(), [hdz](const auto &c) { return c.hdzero == hdz; });
+        const int n = int(same) + 1, others = int(rest.size() - size_t(same));
+        const std::vector<advisor::Candidate> none;
+        const advisor::Advice alt = advisor::advise(bins, seen, hdz ? none : from, hdz ? from : none, hdz ? others : n,
+                                                    hdz ? n : others, &wifi, rest);
+        for (const advisor::Pick &q : alt.picks)
+            if (!q.pinned && alt.complete && ratingMark(q.r) == Mark::Good) return q.r.ch;
+        return std::nullopt;
+    };
+    for (const advisor::Pick &p : a.picks) {
+        if (!p.pinned || ratingMark(p.r) != Mark::Bad) continue;
+        const bool hdz = p.r.ch.hdzero;
+        const auto at = std::find_if(taken.begin(), taken.end(), [&](const advisor::Candidate &c) {
+            return c.name == p.r.ch.name && c.hdzero == hdz;
+        });
+        if (at == taken.end()) continue;
+        std::vector<advisor::Candidate> rest = taken;
+        rest.erase(rest.begin() + (at - taken.begin()));
+        const std::vector<advisor::Candidate> all = hdz ? hdzCands() : analogCands();
+        const QString key = pinKey(QString::fromStdString(p.r.ch.name), hdz);
+        // el que ya se decia, mientras valga: con varios parecidos, el mejor cambia de un barrido a otro
+        std::vector<advisor::Candidate> said;
+        std::copy_if(all.begin(), all.end(), std::back_inserter(said), [&](const advisor::Candidate &c) {
+            return QString::fromStdString(c.name) == better_.value(key);
+        });
+        std::optional<advisor::Candidate> to = said.empty() ? std::nullopt : best(said, hdz, rest);
+        if (!to) to = best(all, hdz, rest);
+        if (!to) continue;
+        out[key] = QString::fromStdString(to->name);
+        *at = *to;  // los siguientes cuentan con este ya cambiado
+    }
+    return out;
+}
+
+// la columna de fijar y lo que dice debajo: con manga, los canales los pone ella (sin casillas)
+void ChannelAnalyzer::updatePinHint() {
+    const bool heat = !heatId_.isEmpty();
+    table_->headerItem()->setText(0, heat ? QString() : tr("Pin"));
+    pinHint_->setText(heat ? tr("The heat sets these channels. Raise the number of pilots flying together to get "
+                                "channels for more.")
+                           : tr("Tick a row to pin its channel; right-click a channel mark on the graph to pin any "
+                                "other. Pinned channels are kept between analyses."));
+    unpinBtn_->setVisible(!heat);
 }
 
 advisor::Advice ChannelAnalyzer::pinnedOnlyAdvice() const {
@@ -1000,6 +1079,26 @@ QString pinLabel(const QString &name, bool hdz) {
 }
 }  // namespace
 
+QStringList ChannelAnalyzer::pinnedLabels() const {
+    QStringList l;
+    for (const Pin &p : pinned_) {
+        const heats::Pilot *who = heats::pilot(roster_, p.pilot);
+        l << pinLabel(p.name, p.hdzero) + (who ? QLatin1Char(' ') + who->name.toHtmlEscaped() : QString());
+    }
+    return l;
+}
+
+void ChannelAnalyzer::addPickSection(const std::vector<advisor::Pick> &picks, size_t i) {
+    if (heatId_.isEmpty() || (i > 0 && picks[i].pinned == picks[i - 1].pinned)) return;
+    auto *it = new QTreeWidgetItem(table_, {picks[i].pinned ? tr("In the heat (%1)").arg(pinned_.size())
+                                                            : tr("Recommended for more pilots")});
+    it->setFlags(Qt::ItemIsEnabled);
+    it->setFirstColumnSpanned(true);
+    QFont bold = table_->font();
+    bold.setBold(true);
+    it->setFont(0, bold);
+}
+
 QTreeWidgetItem *ChannelAnalyzer::addPickRow(const advisor::Pick &p) {
     const QString name = QString::fromStdString(p.r.ch.name);
     auto *it = new QTreeWidgetItem(table_);
@@ -1018,6 +1117,14 @@ QTreeWidgetItem *ChannelAnalyzer::addPickRow(const advisor::Pick &p) {
         it->setFont(2, bold);
     }
     it->setText(3, QString::number(p.r.ch.mhz, 'f', 0));
+    if (p.pinned && !heatId_.isEmpty()) {  // lo pone la manga: sin casilla, y con su piloto
+        it->setData(0, Qt::CheckStateRole, QVariant());
+        it->setToolTip(0, QString());
+        for (const Pin &pin : pinned_)
+            if (pin.name == name && pin.hdzero == p.r.ch.hdzero)
+                if (const heats::Pilot *who = heats::pilot(roster_, pin.pilot))
+                    it->setText(2, name + QStringLiteral(" · ") + who->name);
+    }
     return it;
 }
 
@@ -1025,13 +1132,14 @@ void ChannelAnalyzer::showUnmeasured(const advisor::Advice &a) {
     QString s = session_.running() ? tr("Waiting for the first sweep...")
                                    : tr("Choose the bands and how many pilots will fly, then start the analysis.");
     if (!pinned_.isEmpty()) {
-        QStringList pins;
-        for (const Pin &p : pinned_) pins << pinLabel(p.name, p.hdzero);
-        s += QStringLiteral(" ") + tr("Pinned: %1.").arg(pins.join(QStringLiteral(", ")));
+        const QString pins = pinnedLabels().join(QStringLiteral(", "));
+        s += QStringLiteral(" ") + (heatId_.isEmpty() ? tr("Pinned: %1.").arg(pins)
+                                                      : heatName().toHtmlEscaped() + QStringLiteral(": ") + pins);
     }
     showAnswer({session_.running() ? tr("Measuring...") : tr("Not measured yet"), s, Card::Tone::Neutral});
-    for (const auto &p : a.picks) {
-        QTreeWidgetItem *it = addPickRow(p);
+    for (size_t i = 0; i < a.picks.size(); i++) {
+        addPickSection(a.picks, i);
+        QTreeWidgetItem *it = addPickRow(a.picks[i]);
         it->setText(4, QStringLiteral("-"));
         it->setText(5, QStringLiteral("-"));
         it->setText(6, session_.running() ? tr("not measured yet") : tr("not measured yet: start the analysis"));
@@ -1054,15 +1162,19 @@ void ChannelAnalyzer::addAdviceRow(const advisor::Pick &p, const std::vector<adv
                             .arg(pilotShown(pl));
                 break;
             }
+    if (const QString to = better_.value(pinKey(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero));
+        p.pinned && !to.isEmpty())
+        note << tr("better on %1").arg(to);
     for (const QString &m : mineHere) note << tr("your pilot %1 is already here").arg(m);
     it->setText(6, note.join(QStringLiteral("; ")));
     it->setForeground(4, ratingColour(p.r));
 }
 
 ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, const QStringList &toMove) const {
-    QStringList names, pinnedNames;
+    QStringList names;
     for (const auto &p : a.picks)
-        (p.pinned ? pinnedNames : names) << pinLabel(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero);
+        if (!p.pinned) names << pinLabel(QString::fromStdString(p.r.ch.name), p.r.ch.hdzero);
+    const QStringList pinnedNames = pinnedLabels();
     // el aviso de interferencia, por los que elige la recomendacion (lo de los fijados ya se ve en la tabla)
     float worstSuggested = 0;
     for (const auto &p : a.picks)
@@ -1071,7 +1183,10 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
     QString &s = out.headline;
     QStringList details;  // sin color: el de la tarjeta (un aviso amarillo sobre fondo amarillo no se lee)
     if (a.picks.empty()) s = tr("Set how many pilots will fly.");
-    else if (pinnedNames.isEmpty()) s = tr("Recommended: %1.").arg(names.join(QStringLiteral(", ")));
+    else if (!heatId_.isEmpty() && !pinnedNames.isEmpty()) {
+        s = heatName().toHtmlEscaped() + QStringLiteral(": ") + pinnedNames.join(QStringLiteral(", ")) + QLatin1Char('.');
+        if (!names.isEmpty()) s += QLatin1Char(' ') + tr("For more pilots: %1.").arg(names.join(QStringLiteral(", ")));
+    } else if (pinnedNames.isEmpty()) s = tr("Recommended: %1.").arg(names.join(QStringLiteral(", ")));
     else if (names.isEmpty()) s = tr("Pinned: %1.").arg(pinnedNames.join(QStringLiteral(", ")));
     else s = tr("Pinned: %1. Suggested for the rest: %2.").arg(pinnedNames.join(QStringLiteral(", ")),
                                                                   names.join(QStringLiteral(", ")));
@@ -1087,6 +1202,14 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
                              "channels: unpin some, add bands or fly fewer at once."));
     else if (worstSuggested >= 8)
         details << tr("Even the best channels have noticeable interference here.");
+    QStringList better;
+    for (const Pin &p : pinned_)
+        if (const QString to = better_.value(pinKey(p.name, p.hdzero)); !to.isEmpty())
+            better << QStringLiteral("<b>%1 → %2</b>").arg(pinText(p).toHtmlEscaped(), to);
+    if (!better.isEmpty()) {
+        details << tr("Better on another channel: %1.").arg(better.join(QStringLiteral(", ")));
+        if (out.tone == Card::Tone::Accent) out.tone = Card::Tone::Warn;
+    }
     // los nombres de red son de cualquiera: texto, no HTML (details va en un QLabel con texto enriquecido)
     if (!a.wifi.empty())
         details << tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "

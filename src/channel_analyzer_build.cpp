@@ -13,6 +13,7 @@
 #include "wrap_label.h"
 
 #include <QActionGroup>
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
@@ -177,6 +178,8 @@ QLayout *ChannelAnalyzer::buildHeader() {
     row->addWidget(title_);
     row->addWidget(raceNotice_, 0, Qt::AlignVCenter);  // en un movil, en otro sitio (placeHeader)
     row->addStretch(1);
+    row->addWidget(buildHeat(), 0, Qt::AlignVCenter);  // en un movil, en otro sitio (placeHeat)
+    row->addSpacing(8);
     row->addWidget(clearBtn_);
     row->addWidget(startBtn_);
     v->addLayout(row);
@@ -197,6 +200,7 @@ QWidget *ChannelAnalyzer::buildAnswer() {
     headline_ = makeHeading(kResult);
     headline_->setObjectName(QStringLiteral("headline"));
     headline_->setTextFormat(Qt::RichText);
+    headline_->setWordWrap(true);  // con los pilotos de una manga no cabe en una linea
     summary_ = new QLabel;
     summary_->setObjectName(QStringLiteral("summary"));
     summary_->setWordWrap(true);
@@ -251,8 +255,10 @@ void ChannelAnalyzer::addPilotsPanel(QVBoxLayout *side) {
     nHdz_->setValue(appSettings().value("analyzer/hdzero", 0).toInt());
     for (QSpinBox *s : {nAnalog_, nHdz_})
         connect(s, &QSpinBox::valueChanged, this, [this] {
-            appSettings().setValue("analyzer/analog", nAnalog_->value());
-            appSettings().setValue("analyzer/hdzero", nHdz_->value());
+            if (heatId_.isEmpty()) {  // con manga se parte de los suyos (applyHeatCounts): los de a mano no se tocan
+                appSettings().setValue("analyzer/analog", nAnalog_->value());
+                appSettings().setValue("analyzer/hdzero", nHdz_->value());
+            }
             recompute();
         });
     g->addWidget(analogLbl_, 0, 0);
@@ -366,6 +372,7 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
     placeHeader(shape);
+    placeHeat(shape);
 }
 
 // La recomendacion: encima del espectro o, en un movil en horizontal, en la columna de la izquierda, encima de los
@@ -399,6 +406,71 @@ void ChannelAnalyzer::placeHeader(ScreenShape shape) {
     stateRow_->addWidget(state_, 1);
     if (shape == ScreenShape::Portrait) stateRow_->insertWidget(0, raceNotice_, 0, Qt::AlignVCenter);
     else headRow_->insertWidget(1, raceNotice_, 0, Qt::AlignVCenter);
+}
+
+// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En la cabecera y no en la
+// pestana de la carrera: cambia los fijados, la grafica y la recomendacion, no solo la carrera
+QWidget *ChannelAnalyzer::buildHeat() {
+    heatBox_ = new QWidget;
+    auto *row = new QHBoxLayout(heatBox_);
+    row->setContentsMargins(0, 0, 0, 0);
+    heatLbl_ = new QLabel;
+    row->addWidget(heatLbl_);
+    row->addSpacing(4);
+    heat_ = new QComboBox;
+    heat_->setObjectName(QStringLiteral("heat"));
+    // un nombre largo no la ensancha: se corta
+    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    heat_->setMinimumContentsLength(12);
+    connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
+    heatDot_ = new QLabel;
+    heatDot_->setObjectName(QStringLiteral("heatDot"));
+    heatState_ = new QLabel;
+    heatState_->setObjectName(QStringLiteral("heatState"));
+    heatState_->setMinimumWidth(1);  // no impone su ancho a la ventana: en una estrecha se corta
+    for (QLabel *l : {heatDot_, heatState_}) l->hide();  // su sitio, segun la pantalla (placeHeat)
+    editHeats_ = new QToolButton;
+    editHeats_->setObjectName(QStringLiteral("editHeats"));
+    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
+    // pegado al selector: se ve que edita lo que se elige en el
+    auto *choose = new QHBoxLayout;
+    choose->setSpacing(2);
+    choose->addWidget(heat_);
+    choose->addWidget(editHeats_);
+    row->addLayout(choose);
+    // tan altos como Empezar y Limpiar, que van al lado
+    for (QWidget *w : {static_cast<QWidget *>(heat_), static_cast<QWidget *>(editHeats_)}) w->setFixedHeight(kButtonHeight);
+    row->insertWidget(0, heatDot_);
+    row->insertWidget(1, heatState_);
+    return heatBox_;
+}
+
+// En la linea del titulo; en un movil no cabe: en vertical, en su propia linea; en horizontal, en la columna de la
+// izquierda, debajo de la respuesta (placeAnswer) y sin su etiqueta
+void ChannelAnalyzer::placeHeat(ScreenShape shape) {
+    auto *page = static_cast<QVBoxLayout *>(layout());
+    auto *left = static_cast<QVBoxLayout *>(leftColumn_->layout());
+    for (QBoxLayout *l : {static_cast<QBoxLayout *>(headRow_), static_cast<QBoxLayout *>(page),
+                          static_cast<QBoxLayout *>(left)})
+        l->removeWidget(heatBox_);
+    if (shape == ScreenShape::Desktop) headRow_->insertWidget(headRow_->indexOf(clearBtn_), heatBox_, 0, Qt::AlignVCenter);
+    else if (shape == ScreenShape::Portrait) page->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
+    else left->insertWidget(1, heatBox_, 0, Qt::AlignLeft);
+    // el estado de RotorHazard sale y se va: en el extremo donde sobra sitio, para que no mueva los controles
+    auto *row = static_cast<QHBoxLayout *>(heatBox_->layout());
+    for (QLabel *l : {heatDot_, heatState_}) row->removeWidget(l);
+    const int at = shape == ScreenShape::Desktop ? 0 : row->count();
+    row->insertWidget(at, heatDot_);
+    row->insertWidget(at + 1, heatState_);
+    heatLbl_->setVisible(shape != ScreenShape::Landscape);
+    showHeatState();
+}
+
+// en un movil la palabra no cabe: solo el circulo
+void ChannelAnalyzer::showHeatState() {
+    const bool on = heatId_ == kRotorHazardHeat;
+    heatDot_->setVisible(on);
+    heatState_->setVisible(on && !compact_);
 }
 
 // leyenda: muestra dibujada + texto, en dos columnas (espectro | marcas de canal)
@@ -519,8 +591,7 @@ QWidget *ChannelAnalyzer::buildRacePage() {
     auto *page = new QWidget;
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(4, 4, 4, 4);
-    v->addLayout(buildRaceRow());  // lo principal de la pagina, arriba; la manga se elige antes y una vez
-    v->addLayout(buildHeatRow());
+    v->addLayout(buildRaceRow());
     raceState_ = new QLabel;
     raceState_->setObjectName(QStringLiteral("raceState"));
     raceState_->setWordWrap(true);
@@ -554,26 +625,26 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
-// la manga: sus pilotos y sus canales, guardados (src/heats.h); elegirla fija esos canales. En su propia fila, bajo la
-// del boton: en ella no cabia en la ventana mas estrecha ni en el movil (main_window_test)
-QHBoxLayout *ChannelAnalyzer::buildHeatRow() {
-    auto *row = new QHBoxLayout;
-    heatLbl_ = new QLabel;
-    row->addWidget(heatLbl_);
-    row->addSpacing(4);
-    heat_ = new QComboBox;
-    heat_->setObjectName(QStringLiteral("heat"));
-    // un nombre largo no la ensancha: se corta
-    heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    heat_->setMinimumContentsLength(12);
-    connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
-    row->addWidget(heat_);
-    editHeats_ = new QToolButton;
-    editHeats_->setObjectName(QStringLiteral("editHeats"));
-    connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
-    row->addWidget(editHeats_);
-    row->addStretch(1);
-    return row;
+// en vivo o el historial. En la esquina de las pestanas: en una fila de la pagina, le quitaba alto a las tablas
+QWidget *ChannelAnalyzer::buildRaceSwitch() {
+    auto *box = new QWidget;
+    auto *row = new QHBoxLayout(box);
+    row->setContentsMargins(0, 0, 0, 2);
+    row->setSpacing(2);
+    auto *which = new QButtonGroup(box);
+    liveBtn_ = new QToolButton;
+    liveBtn_->setObjectName(QStringLiteral("raceLive"));
+    historyBtn_ = new QToolButton;
+    historyBtn_->setObjectName(QStringLiteral("raceHistory"));
+    for (QToolButton *b : {liveBtn_, historyBtn_}) {
+        b->setCheckable(true);
+        b->setStyleSheet(checkedButtonStyle());
+        which->addButton(b);
+        row->addWidget(b);
+    }
+    liveBtn_->setChecked(true);
+    connect(historyBtn_, &QToolButton::toggled, this, [this](bool on) { raceViews_->setCurrentIndex(on ? 1 : 0); });
+    return box;
 }
 
 QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
@@ -663,16 +734,15 @@ void ChannelAnalyzer::retranslate() {
                           "start over at N."));
     retranslateLegend();
     settings_->setTitle(tr("Bands, pilots and on the air"));
-    table_->setHeaderLabels({tr("Pin"), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),
+    table_->setHeaderLabels({QString(), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),
                              tr("Notes")});
     table_->headerItem()->setToolTip(0, tr("Tick to pin the channel you have given to a pilot: it stays in every "
                                            "analysis and the advice only chooses the rest."));
     table_->headerItem()->setToolTip(4, tr("Average interference level across the channel width, in dB above the noise floor."));
     table_->headerItem()->setToolTip(5, tr("Share of the time the channel is hit by intermittent signals (WiFi and similar): they come and go, much stronger than the average, which hides them. 0% = nothing intermittent."));
-    tabs_->setTabText(0, tr("Recommendation"));
+    tabs_->setTabText(0, tr("Channels"));
     tabs_->setTabText(1, tr("Race"));
-    pinHint_->setText(tr("Tick a row to pin its channel; right-click a channel mark on the graph to pin any other. "
-                         "Pinned channels are kept between analyses."));
+    liveBtn_->setText(tr("Live"));
     unpinBtn_->setText(tr("Unpin all"));
     startNow_->setText(tr("Start race now"));
     startNow_->setToolTip(tr("During the race, keeps sweeping and follows each pinned channel: its pilot's signal, "
@@ -685,11 +755,11 @@ void ChannelAnalyzer::retranslate() {
     raceMenuBtn_->setToolTip(tr("How the race starts, and whether it stops by itself"));
     armLbl_->setText(tr("Pilots:"));
     heatLbl_->setText(tr("Heat:"));
-    if (heat_->count() > 0) heat_->setItemText(0, tr("No heat"));
+    if (heat_->count() > 0) heat_->setItemText(0, tr("Analysis mode"));
     heat_->setToolTip(tr("A saved group of pilots with their channels: choosing one pins its channels, each with "
                          "its pilot's name."));
-    editHeats_->setText(tr("Edit..."));
-    editHeats_->setToolTip(tr("Pilots and heats: names, and which channel each pilot flies in each heat."));
+    editHeats_->setText(tr("Edit heats"));  // no se ve (solo el lapiz): para los lectores de pantalla
+    editHeats_->setToolTip(tr("Edit the pilots and heats: names, and which channel each pilot flies in each heat."));
     static_cast<AllSpinBox *>(armCount_)->setAllText(tr("all"));
     armCount_->setToolTip(tr("How many pilots on their pinned channels start the race (all = every pinned channel)."));
     autoStop_->setText(tr("Stop when all have landed"));
@@ -818,6 +888,7 @@ void ChannelAnalyzer::tintIcons() {
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
+    editHeats_->setIcon(icons::make(icons::Kind::Edit, c));
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;

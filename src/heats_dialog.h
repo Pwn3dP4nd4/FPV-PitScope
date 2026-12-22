@@ -19,6 +19,8 @@ class QListWidgetItem;
 class QPushButton;
 class QTableWidget;
 
+enum class LinkState;  // src/analyzer_style.h
+
 class HeatsDialog : public QDialog {
     Q_OBJECT
    public:
@@ -35,7 +37,7 @@ class HeatsDialog : public QDialog {
     QWidget *buildPilots();
     QWidget *buildHeats();
     // Probar la conexion con RotorHazard: en que esta, y con ello el color del circulo
-    enum class Check { Untested, Testing, Connected, Failed };
+    using Check = LinkState;
     QWidget *buildRotorHazard();
     void testRotorHazard();
     void rotorHazardReplied(const rotorhazard::Reply &r);

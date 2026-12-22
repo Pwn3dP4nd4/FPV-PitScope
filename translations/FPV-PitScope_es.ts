@@ -163,6 +163,10 @@
         <translation>Carrera</translation>
     </message>
     <message>
+        <source>Live</source>
+        <translation>En vivo</translation>
+    </message>
+    <message>
         <source>Tick a row to pin its channel; right-click a channel mark on the graph to pin any other. Pinned channels are kept between analyses.</source>
         <translation>Marca una fila para fijar su canal; con clic derecho en una marca de canal de la gráfica puedes fijar cualquier otro. Los canales fijados se conservan entre análisis.</translation>
     </message>
@@ -199,20 +203,8 @@
         <translation>Manga:</translation>
     </message>
     <message>
-        <source>No heat</source>
-        <translation>Sin manga</translation>
-    </message>
-    <message>
         <source>A saved group of pilots with their channels: choosing one pins its channels, each with its pilot&apos;s name.</source>
         <translation>Un grupo guardado de pilotos con sus canales: al elegirlo se fijan sus canales, cada uno con el nombre de su piloto.</translation>
-    </message>
-    <message>
-        <source>Edit...</source>
-        <translation>Editar...</translation>
-    </message>
-    <message>
-        <source>Pilots and heats: names, and which channel each pilot flies in each heat.</source>
-        <translation>Pilotos y mangas: nombres y el canal de cada piloto en cada manga.</translation>
     </message>
     <message>
         <source>all</source>
@@ -323,6 +315,18 @@
         <translation>Aún sin medir</translation>
     </message>
     <message>
+        <source>better on %1</source>
+        <translation>mejor en %1</translation>
+    </message>
+    <message>
+        <source>For more pilots: %1.</source>
+        <translation>Para más pilotos: %1.</translation>
+    </message>
+    <message>
+        <source>Better on another channel: %1.</source>
+        <translation>Mejor en otro canal: %1.</translation>
+    </message>
+    <message>
         <source>The noise floor has risen %1 dB since the start: is a radio transmitting at high power close to the adapter (ELRS, Crossfire)? Move it away or lower its power; meanwhile every channel reads noisier.</source>
         <translation>El suelo de ruido ha subido %1 dB desde el principio: ¿hay una emisora a mucha potencia cerca del adaptador (ELRS, Crossfire)? Aléjala o bájale la potencia; mientras tanto, todos los canales se ven más ruidosos.</translation>
     </message>
@@ -339,16 +343,8 @@
         <translation>Conectando con %1...</translation>
     </message>
     <message>
-        <source>RotorHazard (update the plugin or the app)</source>
-        <translation>RotorHazard (actualiza el plugin o la app)</translation>
-    </message>
-    <message>
         <source>Its FPV-PitScope plugin speaks version %1 and this app version %2: update the older one.</source>
         <translation>Su plugin de FPV-PitScope habla la versión %1 y esta app la %2: actualiza el más antiguo.</translation>
-    </message>
-    <message>
-        <source>RotorHazard (no plugin)</source>
-        <translation>RotorHazard (sin el plugin)</translation>
     </message>
     <message>
         <source>The timer answers, but without the FPV-PitScope plugin: install it from Settings &gt; Plugins &gt; Community Plugins in RotorHazard.</source>
@@ -377,10 +373,6 @@
     <message>
         <source>Stopped by RotorHazard</source>
         <translation>Parada por RotorHazard</translation>
-    </message>
-    <message>
-        <source>RotorHazard (no answer)</source>
-        <translation>RotorHazard (no contesta)</translation>
     </message>
     <message>
         <source>No answer from the timer (%1): is it on and on this network?</source>
@@ -425,6 +417,22 @@
     <message>
         <source>Apply</source>
         <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
+    </message>
+    <message>
+        <source>Analysis mode</source>
+        <translation>Modo análisis</translation>
+    </message>
+    <message>
+        <source>Edit heats</source>
+        <translation>Editar mangas</translation>
+    </message>
+    <message>
+        <source>Edit the pilots and heats: names, and which channel each pilot flies in each heat.</source>
+        <translation>Editar los pilotos y las mangas: nombres y el canal de cada piloto en cada manga.</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>
@@ -543,6 +551,18 @@
         <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
     </message>
     <message>
+        <source>The heat sets these channels. Raise the number of pilots flying together to get channels for more.</source>
+        <translation>Estos canales los pone la manga. Sube el número de pilotos que vuelan a la vez para ver canales para más.</translation>
+    </message>
+    <message>
+        <source>In the heat (%1)</source>
+        <translation>En la manga (%1)</translation>
+    </message>
+    <message>
+        <source>Recommended for more pilots</source>
+        <translation>Recomendados para más pilotos</translation>
+    </message>
+    <message>
         <source>Pinned: %1.</source>
         <translation>Fijados: %1.</translation>
     </message>
@@ -587,8 +607,28 @@
         <translation>No queda ningún canal fijado</translation>
     </message>
     <message>
+        <source>Connecting...</source>
+        <translation>Conectando...</translation>
+    </message>
+    <message>
+        <source>Different version</source>
+        <translation>Otra versión</translation>
+    </message>
+    <message>
+        <source>No plugin</source>
+        <translation>Sin el plugin</translation>
+    </message>
+    <message>
         <source>RotorHazard is in practice mode: the frequencies of its nodes are pinned.</source>
         <translation>RotorHazard está en práctica: se fijan las frecuencias de sus nodos.</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Conectado</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <translation>No contesta</translation>
     </message>
     <message>
         <source>By hand</source>
@@ -657,6 +697,10 @@
         <source>Channel problem</source>
         <translation>Problema del canal</translation>
     </message>
+    <message>
+        <source>Pin the channels you have given to the pilots first (Channels tab), or choose a heat.</source>
+        <translation>Fija antes los canales que has dado a los pilotos (pestaña Canales), o elige una manga.</translation>
+    </message>
     <message numerus="yes">
         <source>Press the button before the start: tracking starts by itself when %n pilot(s) are on their pinned channels.</source>
         <translation>
@@ -719,10 +763,6 @@
     <message>
         <source>The worst video so far</source>
         <translation>El peor vídeo hasta ahora</translation>
-    </message>
-    <message>
-        <source>Pin the channels you have given to the pilots first (Recommendation tab).</source>
-        <translation>Primero fija los canales que has dado a los pilotos (pestaña Recomendación).</translation>
     </message>
     <message>
         <source>Waiting for the pilots: %1 of %2 on their pinned channels. Tracking starts by itself.</source>

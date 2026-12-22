@@ -347,7 +347,7 @@ QString ChannelAnalyzer::historyTitle() const {
 }
 
 bool ChannelAnalyzer::historyShown() const {
-    return tabs_->currentIndex() == 2 || (historyWin_ && historyWin_->isVisible());
+    return (tabs_->currentIndex() == 1 && raceViews_->currentIndex() == 1) || (historyWin_ && historyWin_->isVisible());
 }
 
 bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
@@ -359,14 +359,17 @@ bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
         if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
             placeLegend(l);
     }
-    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) tabs_->setCurrentIndex(1);
+    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) {
+        tabs_->setCurrentIndex(1);
+        liveBtn_->setChecked(true);
+    }
     if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
         setHistoryInWindow(false);
     return QWidget::eventFilter(o, e);
 }
 
 void ChannelAnalyzer::updateHistoryTab(int events) {
-    tabs_->setTabText(2, events == 0 ? tr("History") : tr("History (%1)").arg(events));
+    historyBtn_->setText(events == 0 ? tr("History") : tr("History (%1)").arg(events));
 }
 
 void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, bool &noBetter) const {
@@ -443,7 +446,7 @@ void ChannelAnalyzer::logRaceRow(int i, const QString &rec, const QString &tip, 
 
 QString ChannelAnalyzer::raceStateText() const {
     const int n = static_cast<int>(race_.health().size()), sw = race_.sweeps();
-    if (pinned_.isEmpty()) return tr("Pin the channels you have given to the pilots first (Recommendation tab).");
+    if (pinned_.isEmpty()) return tr("Pin the channels you have given to the pilots first (Channels tab), or choose a heat.");
     if (auto_.armed())
         return tr("Waiting for the pilots: %1 of %2 on their pinned channels. Tracking starts by itself.")
             .arg(auto_.present()).arg(armWant());
@@ -544,6 +547,12 @@ void ChannelAnalyzer::updateRace() {
     const int n = static_cast<int>(race_.health().size()), worst = race_.worst();
     bool allOk = true;
     for (int i = 0; i < n; i++) allOk = addRaceRow(i, i == worst && n > 1, bold) && allOk;
+    if (n == 0)  // antes de la carrera: los que se van a seguir, a la espera
+        for (const Pin &p : pinned_) {
+            auto *it = new QTreeWidgetItem(raceTable_, {pinText(p)});
+            it->setIcon(0, pinIcon(p.hdzero ? kHdzColour : kAnalogColour));
+            for (int c = 1; c < 7; c++) it->setText(c, QStringLiteral("-"));
+        }
     for (int c = 0; c < 7; c++) raceTable_->resizeColumnToContents(c);
     raceState_->setText(raceStateText());
     // lo que pasa, en el color del texto; lo que hay que hacer, como ayuda (secundario)
