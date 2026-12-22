@@ -2166,6 +2166,22 @@ int main(int argc, char **argv) {
             check(drive::raceChoices(reload).size() == 2, "historial guardado: con cambios seguidos, se guarda igual",
                   drive::raceChoices(reload).join(QStringLiteral(" / ")));
         }
+        {
+            // ventana estrecha: el resumen, a lo ancho, bajo los botones. En su fila se partia en 7 lineas y le quitaba
+            // el alto a la tabla (visto el 2026-12-22 con 650 px)
+            RaceHistory narrow;
+            narrow.beginRace(pilots, {QStringLiteral("R1 · Ana"), QStringLiteral("R3 · Bea")});
+            narrow.addSweep(1, pilots);
+            narrow.addEvent(RaceHistory::Ev::Problem, 1, QStringLiteral("R3"), QStringLiteral("Weak video"), QString(), 1);
+            narrow.resize(650, 400);
+            narrow.show();
+            QApplication::processEvents();
+            const auto *said = drive::find<QLabel>(&narrow, "historyVerdict");
+            const auto *report = drive::find<QPushButton>(&narrow, "historyReport");
+            check(!said->text().isEmpty() && said->width() > 600 && said->y() >= report->geometry().bottom(),
+                  "historial: en una ventana estrecha, el resumen a lo ancho y bajo los botones",
+                  QStringLiteral("%1 px, y %2: %3").arg(said->width()).arg(said->y()).arg(said->text()));
+        }
         appSettings().setValue(key, QStringLiteral("no es un historial"));
         RaceHistory h4;
         h4.keepIn(key);
@@ -2366,12 +2382,36 @@ int main(int argc, char **argv) {
         drive::setRace(w, false);
         emit b.surveyUpdated(survey(16, {intruder}));
         check(!better().hasMatch(), "mejor canal: tras la carrera, solo el que diga ella", drive::answer(w));
+        drive::arm(w, 0);
+        check(drive::armed(w) && better().captured(1) == QStringLiteral("R6 · Bea"),
+              "mejor canal: esperando para otra carrera, se vuelve a proponer", drive::answer(w));
+        drive::raceButton(w)->click();
+        check(!drive::armed(w) && !better().hasMatch(), "mejor canal: sin esperar, otra vez lo de la carrera anterior",
+              drive::answer(w));
         drive::chooseHeat(w, QStringLiteral("Analysis mode"));
         emit b.surveyUpdated(survey(17, {intruder}));
         check(!better().hasMatch(), "mejor canal: sin manga, no", drive::answer(w));
         drive::setPinned(w, {});
         drive::stop(w);
         appSettings().remove(QLatin1String(heats::kSettingsKey));
+    }
+    {
+        // R6 y B7 estan a 4 MHz: con B7 elegido otro dia, la nota del canal fijado como R6 dice R6
+        chnames::choose(QStringLiteral("B7"));
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("R6")});
+        drive::start(w);
+        emit b.surveyUpdated(survey(5, {pilot(5843.3)}));
+        const auto *t = drive::find<QTreeWidget>(&w, "advice");
+        QString note;
+        for (int i = 0; i < t->topLevelItemCount(); i++)
+            if (t->topLevelItem(i)->text(6).contains(QStringLiteral("taken as yours"))) note = t->topLevelItem(i)->text(6);
+        check(note.startsWith(QStringLiteral("R6 is on the air here")), "canal fijado: en el aire, con su nombre", note);
+        drive::setPinned(w, {});
+        drive::stop(w);
+        appSettings().remove(QStringLiteral("channelChoices"));
     }
     {
         // la ventana de pilotos y mangas, desde la pagina de la carrera: lo aceptado se guarda y se ve en el selector;
