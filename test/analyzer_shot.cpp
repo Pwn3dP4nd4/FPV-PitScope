@@ -15,8 +15,8 @@
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
 // (su nombre o sus MHz, a los 2 s); --theme: tema propio (src/theme.h); --qm: textos traducidos (build/x/*_es.qm). Usa su
-// propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 recomendacion, 1 carrera, 2
-// historial). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
+// propio .ini (en la carpeta temporal), no el del usuario. --tab: la pestana que se ve (0 canales, 1 carrera; el
+// historial, con --history). --cursor: el raton sobre la grafica, a esa fraccion de su ancho (0.5: en medio). --span: el medidor de
 // ancho, arrastrando de una fraccion del ancho de la grafica a la otra. --history-window: el
 // Historial en su ventana aparte; su captura, SALIDA-history.png. --autosave-menu: el menu del engranaje del Historial
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve

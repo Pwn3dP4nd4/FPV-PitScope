@@ -23,6 +23,7 @@
 #endif
 
 #include <QApplication>
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -866,6 +867,16 @@ void SpectrumView::contextMenuEvent(QContextMenuEvent *e) {
     menu.exec(e->globalPos());
 }
 
+namespace {
+// un boton encendido, con el fondo de resalte (Max hold; en vivo o el historial)
+QString checkedButtonStyle() {
+    return QStringLiteral("QToolButton:checked { background: palette(highlight); "
+                          "color: palette(highlighted-text); border: 1px solid palette(highlight); "
+                          "border-radius: %1px; padding: 3px; }")
+        .arg(kButtonRadius);
+}
+}  // namespace
+
 // ---- ventana ------------------------------------------------------------------------------------------------
 
 ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) {
@@ -901,10 +912,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     holdBtn_->setCheckable(true);
     // encendido, con el fondo de resalte (como la seccion elegida en la barra lateral): solo hundido apenas se notaba.
     // Apagado, el del estilo, como los demas botones de la linea
-    holdBtn_->setStyleSheet(QStringLiteral("QToolButton:checked { background: palette(highlight); "
-                                           "color: palette(highlighted-text); border: 1px solid palette(highlight); "
-                                           "border-radius: %1px; padding: 3px; }")
-                                .arg(kButtonRadius));
+    holdBtn_->setStyleSheet(checkedButtonStyle());
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
@@ -920,13 +928,16 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     waterfallBox_ = new Collapsible(waterfall_, QStringLiteral("waterfallBox"), QStringLiteral("analyzer/waterfall"));
     main->addWidget(waterfallBox_, 1);
     waterfallBox_->addToHeader(legendButton(kWaterfallLegend, "waterfallLegendButton"));
-    // pestanas bajo la grafica: la recomendacion (con los fijados) y el seguimiento de carrera
+    // pestanas bajo la grafica: la recomendacion (con los fijados) y la carrera, en vivo o su historial: lo que ha ido
+    // avisando y recomendando, para verlo al final (src/race_history.h)
     tabs_ = new QTabWidget;
     tabs_->setObjectName(QStringLiteral("tabs"));
     tabs_->addTab(buildAdvicePage(), QString());
-    tabs_->addTab(buildRacePage(), QString());
-    // historial: lo que ha ido avisando y recomendando la carrera, para verlo al final (src/race_history.h)
-    tabs_->addTab(buildHistoryPage(), QString());
+    raceViews_ = new QStackedWidget;
+    raceViews_->addWidget(buildRacePage());
+    raceViews_->addWidget(buildHistoryPage());
+    tabs_->addTab(raceViews_, QString());
+    tabs_->setCornerWidget(buildRaceSwitch());
 #ifdef Q_OS_WASM
     // en el navegador, el historial se perdia al recargar la pagina (o al cerrarla Android, o con Update): se guarda
     // en los ajustes (localStorage) y se recupera al abrir. En el escritorio no: las imagenes de los videos flojos
@@ -938,10 +949,14 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // y encima de las pestanas las empujaban fuera de la vista. En este orden: el de sus textos (retranslateLegend)
     legendBox(kSpectrumLegend, "legend", buildSpectrumLegend(), view_);
     legendBox(kWaterfallLegend, "waterfallLegend", buildWaterfallLegend(), waterfall_);
-    // con la pestana oculta el video de cada piloto no se refresca (updateRace): al abrirla, lo de ahora
-    connect(tabs_, &QTabWidget::currentChanged, this, [this](int i) {
-        if (i == 2) history_->refreshPilots();
-    });
+    // con el historial oculto el video de cada piloto no se refresca (updateRace): al abrirlo, lo de ahora
+    const auto shown = [this] {
+        tabs_->cornerWidget()->setVisible(tabs_->currentIndex() == 1);
+        if (historyShown()) history_->refreshPilots();
+    };
+    connect(tabs_, &QTabWidget::currentChanged, this, shown);
+    connect(raceViews_, &QStackedWidget::currentChanged, this, shown);
+    shown();
     h->addLayout(main, 1);
 
     pinned_ = parsePins(appSettings().value("analyzer/pinned").toStringList());
@@ -1428,6 +1443,28 @@ QWidget *ChannelAnalyzer::buildRacePage() {
 // un solo boton para empezar y parar la carrera; su desplegable elige como empieza (ya, o sola cuando estan en el
 // aire los pilotos elegidos: 0 = todos los fijados) y si para sola cuando todos han aterrizado. Al lado, cuantos
 // pilotos, solo si se espera a ellos
+// en vivo o el historial. En la esquina de las pestanas: en una fila de la pagina, le quitaba alto a las tablas
+QWidget *ChannelAnalyzer::buildRaceSwitch() {
+    auto *box = new QWidget;
+    auto *row = new QHBoxLayout(box);
+    row->setContentsMargins(0, 0, 0, 2);
+    row->setSpacing(2);
+    auto *which = new QButtonGroup(box);
+    liveBtn_ = new QToolButton;
+    liveBtn_->setObjectName(QStringLiteral("raceLive"));
+    historyBtn_ = new QToolButton;
+    historyBtn_->setObjectName(QStringLiteral("raceHistory"));
+    for (QToolButton *b : {liveBtn_, historyBtn_}) {
+        b->setCheckable(true);
+        b->setStyleSheet(checkedButtonStyle());
+        which->addButton(b);
+        row->addWidget(b);
+    }
+    liveBtn_->setChecked(true);
+    connect(historyBtn_, &QToolButton::toggled, this, [this](bool on) { raceViews_->setCurrentIndex(on ? 1 : 0); });
+    return box;
+}
+
 QHBoxLayout *ChannelAnalyzer::buildRaceRow() {
     auto *row = new QHBoxLayout;
     raceBtn_ = new ActionButton(ActionButton::Action::Start, ActionButton::Size::Slim);
@@ -1610,6 +1647,7 @@ void ChannelAnalyzer::retranslate() {
     table_->headerItem()->setToolTip(5, tr("Share of the time the channel is hit by intermittent signals (WiFi and similar): they come and go, much stronger than the average, which hides them. 0% = nothing intermittent."));
     tabs_->setTabText(0, tr("Recommendation"));
     tabs_->setTabText(1, tr("Race"));
+    liveBtn_->setText(tr("Live"));
     pinHint_->setText(tr("Tick a row to pin its channel; right-click a channel mark on the graph to pin any other. "
                          "Pinned channels are kept between analyses."));
     unpinBtn_->setText(tr("Unpin all"));
@@ -3320,7 +3358,7 @@ QString ChannelAnalyzer::historyTitle() const {
 }
 
 bool ChannelAnalyzer::historyShown() const {
-    return tabs_->currentIndex() == 2 || (historyWin_ && historyWin_->isVisible());
+    return (tabs_->currentIndex() == 1 && raceViews_->currentIndex() == 1) || (historyWin_ && historyWin_->isVisible());
 }
 
 bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
@@ -3332,14 +3370,17 @@ bool ChannelAnalyzer::eventFilter(QObject *o, QEvent *e) {
         if (o == l.graph && (e->type() == QEvent::Resize || e->type() == QEvent::Move) && l.box->isVisible())
             placeLegend(l);
     }
-    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) tabs_->setCurrentIndex(1);
+    if (o == raceNotice_ && e->type() == QEvent::MouseButtonRelease) {
+        tabs_->setCurrentIndex(1);
+        liveBtn_->setChecked(true);
+    }
     if (o == historyWin_ && e->type() == QEvent::Close && history_->window() == historyWin_)
         setHistoryInWindow(false);
     return QWidget::eventFilter(o, e);
 }
 
 void ChannelAnalyzer::updateHistoryTab(int events) {
-    tabs_->setTabText(2, events == 0 ? tr("History") : tr("History (%1)").arg(events));
+    historyBtn_->setText(events == 0 ? tr("History") : tr("History (%1)").arg(events));
 }
 
 void ChannelAnalyzer::rowAdvice(int i, QString &rec, QString &tip, QColor &col, bool &noBetter) const {

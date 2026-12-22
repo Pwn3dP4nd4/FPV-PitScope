@@ -163,6 +163,10 @@
         <translation>Carrera</translation>
     </message>
     <message>
+        <source>Live</source>
+        <translation>En vivo</translation>
+    </message>
+    <message>
         <source>Tick a row to pin its channel; right-click a channel mark on the graph to pin any other. Pinned channels are kept between analyses.</source>
         <translation>Marca una fila para fijar su canal; con clic derecho en una marca de canal de la gráfica puedes fijar cualquier otro. Los canales fijados se conservan entre análisis.</translation>
     </message>

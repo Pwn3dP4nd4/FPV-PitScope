@@ -313,9 +313,10 @@ int main(int argc, char **argv) {
             int tab;
             const char *table;
             int want;
-        } tables[] = {{0, "advice", 8}, {1, "raceTable", 8}, {2, "historyPilots", 6}, {2, "historyEvents", 6}};
+        } tables[] = {{0, "advice", 8}, {1, "raceTable", 8}, {1, "historyPilots", 6}, {1, "historyEvents", 6}};
         for (const auto &t : tables) {
             tabs->setCurrentIndex(t.tab);
+            if (QByteArray(t.table).startsWith("history")) drive::showHistory(w);
             w.grab();
             const auto *tree = drive::find<QTreeWidget>(&w, t.table);
             check(rows(tree) >= t.want, qPrintable(QStringLiteral("con la ventana baja, %1 deja ver %2 filas o mas (%3)")
@@ -929,12 +930,21 @@ int main(int argc, char **argv) {
         check(!notice->isVisibleTo(&w), "aviso de carrera: sin carrera, no se ve");
         drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R3")});
         drive::setRace(w, true);
+        // la carrera y su historial, en la misma pestana: en vivo o el historial
+        auto *live = drive::find<QToolButton>(&w, "raceLive");
+        const auto *table = drive::find<QTreeWidget>(&w, "raceTable");
+        check(tabs->count() == 2 && live->isChecked() && table->isVisibleTo(&w) && drive::historyWhere(w) == -1,
+              "carrera: en su pestana, en vivo");
+        drive::showHistory(w);
+        check(!live->isChecked() && !table->isVisibleTo(&w) && drive::historyWhere(w) == 0,
+              "carrera: el historial, en la misma pestana");
         tabs->setCurrentIndex(0);
+        check(!live->isVisibleTo(&w), "carrera: en vivo o historial, solo en su pestana");
         check(drive::raceOn(w) && notice->isVisibleTo(&w) && notice->text().contains(QStringLiteral("Race in progress")),
               "aviso de carrera: en carrera, se ve desde otra pestana");
         check(notice->toolTip().contains(QStringLiteral("R1, R3")), "aviso de carrera: el tooltip dice que canales sigue");
         drive::click(notice, notice->width() / 2);
-        check(tabs->currentIndex() == 1, "aviso de carrera: un clic lleva a la pestana de la carrera");
+        check(tabs->currentIndex() == 1 && table->isVisibleTo(&w), "aviso de carrera: un clic lleva a la carrera, en vivo");
         drive::setRace(w, false);
         check(!notice->isVisibleTo(&w), "aviso de carrera: parada, ya no se ve");
         drive::setPinned(w, {});

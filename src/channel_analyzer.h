@@ -395,6 +395,10 @@ private:
     bool historyShown() const;  // a la vista: su pestana elegida o su ventana abierta
     QString historyTitle() const;  // el de su ventana
     QStackedWidget *historyPage_ = nullptr;
+    // la pestana de la carrera: en vivo o su historial, como digan sus botones, en la esquina de las pestanas
+    QStackedWidget *raceViews_ = nullptr;
+    QToolButton *liveBtn_ = nullptr, *historyBtn_ = nullptr;
+    QWidget *buildRaceSwitch();
     QWidget *historyHost_ = nullptr, *historyWin_ = nullptr;
     QLabel *historyElsewhere_ = nullptr;
     QPushButton *historyBack_ = nullptr;

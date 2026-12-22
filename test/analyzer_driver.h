@@ -341,9 +341,10 @@ inline int raceSweeps(const ChannelAnalyzer &w) {
 // Aplicar las recomendaciones de la carrera (boton Aplicar)
 inline void apply(ChannelAnalyzer &w) { find<QPushButton>(&w, "apply")->click(); }
 
-// Pestana Historial, por piloto o cronologico
+// El Historial, en la pestana de la carrera (su boton, en la esquina), por piloto o cronologico
 inline void showHistory(ChannelAnalyzer &w, bool timeline = false) {
-    find<QTabWidget>(&w, "tabs")->setCurrentIndex(2);
+    find<QTabWidget>(&w, "tabs")->setCurrentIndex(1);
+    find<QToolButton>(&w, "raceHistory")->click();
     find<QComboBox>(&w, "historyView")->setCurrentIndex(timeline ? 1 : 0);
 }
 
