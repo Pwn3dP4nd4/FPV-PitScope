@@ -629,7 +629,7 @@ endif()
 # Aviso de version nueva (escritorio): leer la respuesta de GitHub y preguntar a un fichero: --target update_check_test
 add_executable(update_check_test EXCLUDE_FROM_ALL test/update_check_test.cpp src/update_check.cpp
                src/update_check.h)
-target_include_directories(update_check_test PRIVATE src)
+target_include_directories(update_check_test PRIVATE src test)
 target_link_libraries(update_check_test PRIVATE Qt6::Network Qt6::Test)
 
 # Actualizarse sola: carpetas, instalar con vuelta atras y un paquete de verdad (tar): --target self_update_test

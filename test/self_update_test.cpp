@@ -94,6 +94,40 @@ void installing() {
           "instalar: si algo falla, todo como estaba");
 }
 
+// La instalacion se corta a mitad (la app cerrada, un apagon): al abrir, la version de antes entera
+void interrupted() {
+    QTemporaryDir app, next;
+    makeRelease(app.path(), "1");
+    makeRelease(next.path(), "2");
+    write(next.filePath(QStringLiteral("plugins/new.dll")), "nueva");
+    const QStringList before = files(app.path());
+    check(updates::install(app.path(), next.path()), "cortada: (se instala, para dejarla como a medias)");
+    // como si se hubiera cortado antes de llegar al ejecutable: sin la marca de acabada
+    QFile::remove(app.filePath(kExe));
+    QFile::rename(app.filePath(kExe + QStringLiteral(".old")), app.filePath(kExe));
+    write(app.filePath(QString::fromLatin1(updates::kJournal)),
+          "[{\"file\":\"auto-update.txt\",\"old\":true},{\"file\":\"plugins/lib.dll\",\"old\":true},"
+          "{\"file\":\"plugins/new.dll\",\"old\":false},{\"file\":\"" + kExe.toUtf8() + "\",\"old\":true},"
+          "{\"file\":\"../fuera.txt\",\"old\":false}]");
+    write(QDir(app.path()).absoluteFilePath(QStringLiteral("../fuera.txt")), "de otro");
+    updates::removeLeftovers(app.path());
+    check(files(app.path()) == before && read(app.filePath(kExe)) == "exe 1" &&
+              read(app.filePath(QStringLiteral("plugins/lib.dll"))) == "lib 1",
+          "cortada: al abrir, la version de antes entera");
+    const QString outside = QDir(app.path()).absoluteFilePath(QStringLiteral("../fuera.txt"));
+    check(read(outside) == "de otro", "cortada: nada fuera de su carpeta");
+    QFile::remove(outside);
+
+    // un .old de una actualizacion anterior no se toma por el de esta
+    write(app.filePath(kExe + QStringLiteral(".old")), "exe 0");
+    QTemporaryDir bad;
+    makeRelease(bad.path(), "2");
+    write(app.filePath(QStringLiteral("zz")), "fichero");
+    write(bad.filePath(QStringLiteral("zz/dentro.txt")), "x");
+    check(!updates::install(app.path(), bad.path()) && read(app.filePath(kExe)) == "exe 1",
+          "un .old de antes: no vuelve al deshacer");
+}
+
 // el paquete como lo publica la CI: zip con los ficheros en la raiz (Windows), tar.gz con la carpeta (Linux)
 QString makePackage(const QString &dir) {
     const QString root = dir + QStringLiteral("/FPV-PitScope");
@@ -158,6 +192,7 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     where();
     installing();
+    interrupted();
     fetching();
     sameNameFolder();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");

@@ -21,10 +21,18 @@ bool canInstallIn(const QString &appDir);
 QString tarProgram();
 // Pone los ficheros de from en appDir: cada uno que ya estaba, al lado con .old (en Windows, el .exe y las DLL en uso
 // no se pueden borrar pero si cambiar de nombre). Si alguno no se puede poner, deshace lo hecho y devuelve false.
-// Lo que no viene en el paquete se queda.
-bool install(const QString &appDir, const QString &from);
-// al abrir: los .old de la version anterior y una descarga a medias
+// Lo que no viene en el paquete se queda. last (el ejecutable): el ultimo, para que mientras tanto siga el de antes.
+// Antes de tocar nada apunta en kJournal lo que va a cambiar: si se corta a mitad (la app cerrada, un apagon), recover
+// lo deshace al abrir.
+bool install(const QString &appDir, const QString &from, const QString &last = {});
+inline constexpr char kJournal[] = ".update-install.json";
+// Deshace una instalacion que no acabo (kJournal): la version de antes, entera. true: no habia, o ya esta deshecha;
+// false: algo no se pudo (se deja apuntado y los .old sin borrar, para la proxima vez)
+bool recover(const QString &appDir);
+// al abrir: deshace una instalacion a medias y borra los .old de la version anterior y una descarga a medias
 void removeLeftovers(const QString &appDir);
+// lo mas que se descarga de un paquete (el de la 0.20.0, descomprimido, ocupa 87 MB)
+inline constexpr qint64 kMaxPackageBytes = 512LL * 1024 * 1024;
 
 // Descarga el paquete, comprueba su SHA-256 y lo descomprime en appDir/.update (en el mismo disco: instalar es solo
 // cambiar nombres). exeName: el ejecutable, para encontrar la carpeta de la app dentro del paquete.

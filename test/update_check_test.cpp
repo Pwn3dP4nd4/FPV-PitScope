@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <string>
 
+#include "fake_rotorhazard.h"  // un servidor HTTP que contesta lo que se le diga
 #include "update_check.h"
 
 namespace {
@@ -109,8 +110,25 @@ QStringList ask(const QByteArray &answer, const QString &current) {
 void checker() {
     check(ask(R"({"tag_name":"v0.20.0"})", QStringLiteral("0.19.0")) == QStringList{QStringLiteral("0.20.0")},
           "comprobador: hay una mas nueva, la dice");
+
     check(ask(R"({"tag_name":"v0.19.0"})", QStringLiteral("0.19.0")).isEmpty(), "comprobador: la misma, nada");
     check(ask("no json", QStringLiteral("0.19.0")).isEmpty(), "comprobador: respuesta rota, nada");
+
+    // por HTTP, como la de verdad (un fichero llega de una vez, cuando ya no hay nada que cortar)
+    FakeRotorHazard server;
+    const auto over = [&server](qsizetype padding) {
+        server.body = R"({"tag_name":"v0.20.0"})" + QByteArray(padding, ' ');
+        updates::Checker c(QStringLiteral("0.19.0"), QUrl(QStringLiteral("http://") + server.address()));
+        QSignalSpy spy(&c, &updates::Checker::available);
+        c.start();
+        spy.wait(3000);
+        return spy.size();
+    };
+    check(over(1024) == 1 && server.requests == 1, "comprobador por HTTP: la dice");
+    check(over(5 * 1024 * 1024) == 0 && server.requests == 2, "comprobador por HTTP: una respuesta enorme se corta");
+    server.sayLength = false;
+    check(over(1024) == 1, "comprobador por HTTP, sin decir su tamano: la dice");
+    check(over(5 * 1024 * 1024) == 0, "comprobador por HTTP, sin decir su tamano: una enorme se corta");
 }
 }  // namespace
 

@@ -11,6 +11,7 @@
 #include <QVersionNumber>
 
 #include "app_name.h"
+#include "net_limit.h"
 
 namespace updates {
 
@@ -82,6 +83,7 @@ void Checker::ask() {
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setTransferTimeout(30 * 1000);
     QNetworkReply *reply = net_->get(req);
+    limitReply(reply, kMaxJsonReply);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) return;  // sin red: ya preguntara otra vez

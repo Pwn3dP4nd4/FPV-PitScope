@@ -6,6 +6,8 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "net_limit.h"
+
 namespace rotorhazard {
 
 Link::Link(QObject *parent) : QObject(parent), net_(new QNetworkAccessManager(this)), timer_(new QTimer(this)) {
@@ -34,6 +36,7 @@ void Link::ask() {
     QNetworkRequest req(QUrl(stateUrl(base_)));
     req.setTransferTimeout(kTimeoutMs);
     pending_ = net_->get(req);
+    limitReply(pending_, kMaxJsonReply);
     connect(pending_, &QNetworkReply::finished, this, [this, r = pending_] {
         r->deleteLater();
         pending_ = nullptr;
