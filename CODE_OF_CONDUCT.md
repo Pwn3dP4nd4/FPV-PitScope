@@ -59,9 +59,8 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement by opening an
-[issue](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new) that only asks for a
-private contact: issues are public, so leave out names and details. Content on GitHub can also be
+reported to the community leaders responsible for enforcement at
+[fpvpitscope@pwn3dp4nd4.com](mailto:fpvpitscope@pwn3dp4nd4.com). Content on GitHub can also be
 [reported to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam),
 in private.
 All complaints will be reviewed and investigated promptly and fairly.

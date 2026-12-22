@@ -13,8 +13,7 @@ Only the [latest release](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/la
 
 1. Use [**Report a vulnerability**](https://github.com/Pwn3dP4nd4/FPV-PitScope/security/advisories/new), in the
    *Security* tab: only the maintainer sees it.
-2. If that page is not available, open an [issue](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new) that only says
-   you want to report a security problem, and you will get a private way to send it.
+2. If you can't use that page, write to [fpvpitscope@pwn3dp4nd4.com](mailto:fpvpitscope@pwn3dp4nd4.com).
 
 Include the version, the operating system, how to reproduce it and what an attacker could do. English or Spanish. This
 is a spare-time project: there is no fixed response time and no bug bounty.
@@ -44,8 +43,7 @@ Solo reciben arreglos de seguridad la [última versión](https://github.com/Pwn3
 
 1. Usa [**Report a vulnerability**](https://github.com/Pwn3dP4nd4/FPV-PitScope/security/advisories/new), en la pestaña
    *Security*: solo lo ve quien mantiene el proyecto.
-2. Si esa página no está disponible, abre una [issue](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new) que solo
-   diga que quieres avisar de un problema de seguridad, y se te dará una forma privada de enviarlo.
+2. Si no puedes usar esa página, escribe a [fpvpitscope@pwn3dp4nd4.com](mailto:fpvpitscope@pwn3dp4nd4.com).
 
 Incluye la versión, el sistema operativo, cómo reproducirlo y qué podría hacer un atacante. En español o en inglés. Es
 un proyecto hecho en ratos libres: no hay plazo fijo de respuesta ni recompensas.
