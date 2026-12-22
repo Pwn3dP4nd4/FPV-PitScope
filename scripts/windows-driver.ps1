@@ -105,6 +105,8 @@ try {
     }
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $CertSubject -CertStoreLocation Cert:\CurrentUser\My `
         -KeyExportPolicy NonExportable -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(20)
+    $keyName = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert).Key.KeyName
+    $keyGone = $false
     try {
         $sig = Set-AuthenticodeSignature -FilePath $cat -Certificate $cert -HashAlgorithm SHA256
         if ($sig.Status -ne 'Valid' -and $sig.Status -ne 'UnknownError') { Write-Error "Firma del catalogo: $($sig.Status) $($sig.StatusMessage)" }
@@ -116,8 +118,18 @@ try {
     } finally {
         # La clave privada no se conserva: este certificado no podra firmar nada mas
         Remove-Item $cert.PSPath -DeleteKey -ErrorAction SilentlyContinue
-        if (Test-Path $cert.PSPath) { Remove-Item $cert.PSPath }
+        if (Test-Path $cert.PSPath) { Remove-Item $cert.PSPath -ErrorAction SilentlyContinue }
+        $keyGone = $keyName -and -not [System.Security.Cryptography.CngKey]::Exists($keyName)
+        # Si no se ha podido borrar (o no se sabe), el certificado no puede quedar como de confianza: quien usara esa
+        # clave podria firmar cualquier cosa para este PC
+        if (-not $keyGone) {
+            foreach ($store in 'Root', 'TrustedPublisher') {
+                Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Thumbprint -eq $cert.Thumbprint } |
+                    Remove-Item
+            }
+        }
     }
+    if (-not $keyGone) { Write-Error 'No se ha podido borrar la clave con la que se firmo el driver: no se instala.' }
     $check = Get-AuthenticodeSignature $cat
     Write-Host "Catalogo firmado: $($check.Status)"
 
