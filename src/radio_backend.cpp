@@ -352,7 +352,10 @@ bool RadioBackend::handleFailure(const RadioStatus &s) {
         adapterLost(s.mode, s.mode == RadioMode::Watch ? s.watchMHz : lastWatchMHz_);
         return true;
     }
-    if (s.mode == RadioMode::Watch && s.watchMHz > 0) lastWatchMHz_ = s.watchMHz;
+    if (s.mode == RadioMode::Watch && s.watchMHz > 0) {
+        lastWatchMHz_ = s.watchMHz;
+        watchHdz_ = s.hdzero;  // lo que ve de verdad: tras un escaneo sin nada, la radio vuelve al HDZero de antes
+    }
     // Atascado. Antes de llegar aqui, en cada fallo por tiempo se reinicia el RX DMA (parche rxdma) y wifi-sdr reabre
     // el adaptador tras el 2.o y el 4.o fallo seguido. Si no puede reabrirlo, o se rinde al 5.o, esto queda de ultimo
     // recurso: cerrarlo y reabrirlo desde aqui (~10 s). Como mucho una vez cada 15 s.

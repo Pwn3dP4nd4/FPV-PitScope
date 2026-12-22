@@ -203,8 +203,7 @@ void Radio::open(int fd) {
     _superspeed = caps.superspeed;
     _chip = caps.chip;
     _open = true;
-    _mode = Mode::Idle;
-    _mode_epoch++;
+    set_mode(Mode::Idle);
     _req_hz = s.freq;
     _req_rate = s.rate_sel;
     _fallback = false;
@@ -307,12 +306,21 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
   _req_rate = rate_sel;
 }
 
+void Radio::set_mode(Mode m) {
+  _mode = m;
+  _mode_epoch++;
+  // of the watch before: until the first ones of the new one came, the status said it was locked (with its fps)
+  _vstats = DecoderStats{};
+  _fps = 0;
+}
+
 void Radio::scan(double prefer_hz) {
   std::lock_guard<std::mutex> l(_m);
   _survey = false;
   _resume_hz = prefer_hz > 0 ? prefer_hz : _mode == Mode::Watch ? _watch_hz : 0;
-  _mode = Mode::Scan;
-  _mode_epoch++;
+  // what it goes back to when it finds nothing keeps its kind; another channel has none yet
+  if (_mode != Mode::Watch || _resume_hz != _watch_hz) _watch_kind = VideoKind::Analog;
+  set_mode(Mode::Scan);
 }
 
 void Radio::survey(double lo_hz, double hi_hz, bool spectrum_only) {
@@ -339,8 +347,7 @@ void Radio::survey(double lo_hz, double hi_hz, bool spectrum_only) {
   _survey_known.clear();
   _pilots.clear();
   _shots.clear();
-  _mode = Mode::Scan;
-  _mode_epoch++;
+  set_mode(Mode::Scan);
 }
 
 double Radio::survey_gain(double hz) const {
@@ -373,15 +380,13 @@ void Radio::watch(double hz, VideoKind kind) {
   _survey = false;
   _watch_hz = hz;
   _watch_kind = kind;
-  _mode = Mode::Watch;
-  _mode_epoch++;
+  set_mode(Mode::Watch);
 }
 
 void Radio::stream_test(int rate_sel, double seconds) {
   std::lock_guard<std::mutex> l(_m);
-  _mode = Mode::Test;
   _survey = false;
-  _mode_epoch++;
+  set_mode(Mode::Test);
   _req_rate = rate_sel;
   _test_end_ms = static_cast<int64_t>(seconds * 1000);
 }
@@ -389,8 +394,7 @@ void Radio::stream_test(int rate_sel, double seconds) {
 void Radio::idle() {
   std::lock_guard<std::mutex> l(_m);
   _survey = false;
-  _mode = Mode::Idle;
-  _mode_epoch++;
+  set_mode(Mode::Idle);
 }
 
 void Radio::set_watch_rate(int rate_sel) {
@@ -752,7 +756,7 @@ void Radio::handle_watch(Bank &b) {
       _dq.pop_front();
       _ddropped++;
     }
-    _dq.push_back(DBlock{_fe, std::move(d)});
+    _dq.push_back(DBlock{_fe, std::move(d), _epoch_seen});
   }
   _dqcv.notify_one();
 }
@@ -860,9 +864,11 @@ void Radio::decode_loop() {
     if (t - _fps_t0_ms >= 1000) {
       const auto s = cur->stats();
       std::lock_guard<std::mutex> l(_m);
-      _vstats = s;
-      _vstats_ms = t;
-      _fps = static_cast<float>((s.frames - _frames_at_last) * 1000.0 / (t - _fps_t0_ms));
+      if (blk.epoch == _mode_epoch) {
+        _vstats = s;
+        _vstats_ms = t;
+        _fps = static_cast<float>((s.frames - _frames_at_last) * 1000.0 / (t - _fps_t0_ms));
+      }
       _frames_at_last = s.frames;
       _fps_t0_ms = t;
     }
@@ -1240,24 +1246,30 @@ void Radio::end_scan() {
   // seen in this scan: _pilots keeps older ones, and a VTX moved to another channel left one behind that the
   // scan went back to (measured: F4 seen at 00:36, the VTX moved to R3, the 00:40 scan found R3 and watched F4)
   double next_watch = 0;
+  // the kind goes with the pilot: one with video sync is analog, whatever was watched before the scan (measured with
+  // a simulated receiver: from HDZero, the scan found an analog VTX and decoded it as HDZero, without a picture)
+  VideoKind kind = _watch_kind;
   for (const auto &p : _pilots)
-    if (_resume_hz > 0 && p.seen_ms >= _scan_start_ms && std::fabs(p.mhz * 1e6 - _resume_hz) < 4e6)
+    if (_resume_hz > 0 && p.seen_ms >= _scan_start_ms && std::fabs(p.mhz * 1e6 - _resume_hz) < 4e6) {
       next_watch = p.mhz * 1e6;
+      kind = p.digital.empty() ? VideoKind::Analog : _watch_kind;
+    }
   if (next_watch == 0)
     for (const auto &p : _pilots)
       if (p.seen_ms >= _scan_start_ms && p.digital.empty()) {  // a digital one shows no picture
         next_watch = p.mhz * 1e6;
+        kind = VideoKind::Analog;
         break;
       }
   if (next_watch == 0 && _resume_hz > 0) next_watch = _resume_hz;
   KP_LOGI("scan: done, %zu pilot(s)%s", _pilots.size(), next_watch > 0 ? ", watching" : "");
   if (next_watch > 0) {
     _watch_hz = next_watch;
-    _mode = Mode::Watch;
+    _watch_kind = kind;
+    set_mode(Mode::Watch);
   } else {
-    _mode = Mode::Idle;
+    set_mode(Mode::Idle);
   }
-  _mode_epoch++;
 }
 
 void Radio::skip_step(double req) {
@@ -1352,8 +1364,7 @@ void Radio::handle_test(Bank &b) {
   _test_result = o.str();
   if (el * 1000 >= _test_end_ms) {
     KP_LOGI("test: result %s", _test_result.c_str());
-    _mode = Mode::Idle;
-    _mode_epoch++;
+    set_mode(Mode::Idle);
   }
 }
 

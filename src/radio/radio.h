@@ -140,6 +140,7 @@ private:
     double fs, centre_hz, shift_hz;
     bool gapped = false;  // wsdr::BankMeta::gapped: not contiguous with the bank before (survey)
   };
+  void set_mode(Mode m);  // (under _m) another order: the DSP thread starts it, and the video stats begin anew
   void dsp_loop();
   // ---- dsp_loop(), in parts ----
   enum class Got { Bank, Nothing, Stopped };  // Nothing: no bank in 200 ms; Stopped: the receiver stopped
@@ -205,7 +206,7 @@ private:
   Mode _mode = Mode::Idle;
   uint64_t _mode_epoch = 0;  // bumped on every mode change; the DSP thread restarts its state
   double _watch_hz = 0, _req_hz = 0;
-  VideoKind _watch_kind = VideoKind::Analog;
+  VideoKind _watch_kind = VideoKind::Analog;  // of _watch_hz: what is there (end_scan)
   int _req_rate = 1;
   int _watch_rate = 1;
   bool _fallback = false;  // 40 MS/s kept faulting during a watch: watch at 20 MS/s until open() / set_watch_rate()
@@ -242,6 +243,7 @@ private:
   struct DBlock {
     std::shared_ptr<FrontEnd> fe;
     std::vector<float> d;
+    uint64_t epoch;  // the _mode_epoch it was watched in: its stats are not a later watch's
   };
   std::thread _decoder;
   std::mutex _dqm;
