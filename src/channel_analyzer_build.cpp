@@ -423,7 +423,6 @@ QWidget *ChannelAnalyzer::buildHeat() {
     heat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     heat_->setMinimumContentsLength(12);
     connect(heat_, &QComboBox::currentIndexChanged, this, [this](int i) { chooseHeat(heat_->itemData(i).toString()); });
-    row->addWidget(heat_);
     heatDot_ = new QLabel;
     heatDot_->setObjectName(QStringLiteral("heatDot"));
     heatState_ = new QLabel;
@@ -433,7 +432,12 @@ QWidget *ChannelAnalyzer::buildHeat() {
     editHeats_ = new QToolButton;
     editHeats_->setObjectName(QStringLiteral("editHeats"));
     connect(editHeats_, &QToolButton::clicked, this, &ChannelAnalyzer::editHeats);
-    row->addWidget(editHeats_);
+    // pegado al selector: se ve que edita lo que se elige en el
+    auto *choose = new QHBoxLayout;
+    choose->setSpacing(2);
+    choose->addWidget(heat_);
+    choose->addWidget(editHeats_);
+    row->addLayout(choose);
     // tan altos como Empezar y Limpiar, que van al lado
     for (QWidget *w : {static_cast<QWidget *>(heat_), static_cast<QWidget *>(editHeats_)}) w->setFixedHeight(kButtonHeight);
     row->insertWidget(0, heatDot_);
@@ -754,8 +758,8 @@ void ChannelAnalyzer::retranslate() {
     if (heat_->count() > 0) heat_->setItemText(0, tr("Analysis mode"));
     heat_->setToolTip(tr("A saved group of pilots with their channels: choosing one pins its channels, each with "
                          "its pilot's name."));
-    editHeats_->setText(tr("Edit..."));
-    editHeats_->setToolTip(tr("Pilots and heats: names, and which channel each pilot flies in each heat."));
+    editHeats_->setText(tr("Edit heats"));  // no se ve (solo el lapiz): para los lectores de pantalla
+    editHeats_->setToolTip(tr("Edit the pilots and heats: names, and which channel each pilot flies in each heat."));
     static_cast<AllSpinBox *>(armCount_)->setAllText(tr("all"));
     armCount_->setToolTip(tr("How many pilots on their pinned channels start the race (all = every pinned channel)."));
     autoStop_->setText(tr("Stop when all have landed"));
@@ -884,6 +888,7 @@ void ChannelAnalyzer::tintIcons() {
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
+    editHeats_->setIcon(icons::make(icons::Kind::Edit, c));
     for (const Legend &l : legends_) {
         if (l.button) l.button->setIcon(icons::make(icons::Kind::Legend, c));
         if (!l.box) continue;

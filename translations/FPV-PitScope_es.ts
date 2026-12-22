@@ -207,14 +207,6 @@
         <translation>Un grupo guardado de pilotos con sus canales: al elegirlo se fijan sus canales, cada uno con el nombre de su piloto.</translation>
     </message>
     <message>
-        <source>Edit...</source>
-        <translation>Editar...</translation>
-    </message>
-    <message>
-        <source>Pilots and heats: names, and which channel each pilot flies in each heat.</source>
-        <translation>Pilotos y mangas: nombres y el canal de cada piloto en cada manga.</translation>
-    </message>
-    <message>
         <source>all</source>
         <translation>todos</translation>
     </message>
@@ -433,6 +425,14 @@
     <message>
         <source>Analysis mode</source>
         <translation>Modo análisis</translation>
+    </message>
+    <message>
+        <source>Edit heats</source>
+        <translation>Editar mangas</translation>
+    </message>
+    <message>
+        <source>Edit the pilots and heats: names, and which channel each pilot flies in each heat.</source>
+        <translation>Editar los pilotos y las mangas: nombres y el canal de cada piloto en cada manga.</translation>
     </message>
     <message>
         <source>Pins the new channel instead of the old one (tell the pilot to change it). The other channels keep their history.</source>

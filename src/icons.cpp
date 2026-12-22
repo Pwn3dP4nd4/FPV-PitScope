@@ -173,6 +173,11 @@ void folder(QPainter &p) {  // una carpeta abierta: abrir lo ya guardado
     p.drawPolygon(QPolygonF{QPointF(4, 18.5), QPointF(7, 11), QPointF(21, 11), QPointF(18, 18.5)});
 }
 
+void edit(QPainter &p) {  // un lapiz con la punta abajo a la izquierda: editar
+    p.drawPolygon(QPolygonF{QPointF(4, 20), QPointF(5.2, 15), QPointF(16, 4.2), QPointF(19.8, 8), QPointF(9, 18.8)});
+    p.drawLine(QPointF(13.2, 7), QPointF(17, 10.8));  // donde empieza la goma
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -205,6 +210,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Heat: heat(p); break;
     case Kind::Clear: clear(p); break;
     case Kind::Folder: folder(p); break;
+    case Kind::Edit: edit(p); break;
     }
     return px;
 }

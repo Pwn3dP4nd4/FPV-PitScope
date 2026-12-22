@@ -1084,6 +1084,15 @@ int main(int argc, char **argv) {
             check(cm.height() == sm.height() && cm.center().y() == sm.center().y(),
                   "limpiar: en el movil, a la altura del boton de empezar, no a la de la fila");
             w.setStyleSheet(QString());
+            // "Edit..." a secas, al lado de Clear, no decia que
+            const auto *edit = drive::find<QToolButton>(&w, "editHeats");
+            const auto *heatBox = drive::find<QComboBox>(&w, "heat");
+            const auto gap = [&] { return edit->mapTo(&w, QPoint()).x() - heatBox->mapTo(&w, QPoint(heatBox->width(), 0)).x(); };
+            const auto pencil = [&] {  // solo el lapiz, pegado al selector, y que hace, en su ayuda
+                return edit->toolButtonStyle() == Qt::ToolButtonIconOnly && !edit->icon().isNull() && gap() >= 0 &&
+                       gap() <= 3 && edit->toolTip().startsWith(QStringLiteral("Edit the pilots and heats"));
+            };
+            check(pencil(), "editar mangas: en el movil, un lapiz pegado al selector", QString::number(gap()));
             // los titulos de las graficas: en el movil salian cortados ("Espectro: nivel sobre el ruido, y lo"). Ahi,
             // el nombre corto entero, y la frase en su tooltip
             auto *specTitle = drive::find<QLabel>(&w, "spectrumTitle");
@@ -1097,6 +1106,9 @@ int main(int argc, char **argv) {
             check(specTitle->text().contains(QStringLiteral("noise floor")) &&
                       wfTitle->text().contains(QStringLiteral("newest on top")),
                   "titulos de las graficas: en escritorio, la frase entera");
+            w.resize(1000, 900);
+            w.grab();
+            check(pencil(), "editar mangas: en escritorio, igual", QString::number(gap()));
         }
         const auto upper = [v] {
             v->grab();
