@@ -1,0 +1,10 @@
+# Avisa (con una PR) de versiones nuevas de las acciones de .github/workflows, que van fijadas por commit
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acciones:
+        patterns: ["*"]
