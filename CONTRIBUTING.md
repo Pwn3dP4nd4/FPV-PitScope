@@ -51,7 +51,7 @@ scripts/radio-sim-test.sh    # the radio, with synthetic recordings
 # Contribuir a FPV-PitScope
 
 ¡Gracias por ayudar! En español o en inglés, como prefieras. Al participar aceptas el
-[código de conducta](CODE_OF_CONDUCT.es.md).
+[código de conducta](docs/codigo-de-conducta.md).
 
 ## Sin escribir código
 
