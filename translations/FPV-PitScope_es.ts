@@ -1972,6 +1972,10 @@ Toca para controlarla</translation>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
         <source>F / double-click: full screen   O: OSD   Esc: leave full screen
 S: snapshot   R: record video</source>
         <translation>F / doble clic: pantalla completa   O: OSD   Esc: salir de pantalla completa

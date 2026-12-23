@@ -11,6 +11,7 @@
 #include "icons.h"
 #include "pilot_delegate.h"
 #include "receiver_picker.h"
+#include "screen_shape.h"
 #include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "theme.h"
 #include "update_banner.h"
@@ -21,8 +22,10 @@
 #include <QAbstractSpinBox>
 #include <QActionGroup>
 #include <QApplication>
+#include <QBoxLayout>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFile>
 #include <QFormLayout>
@@ -32,6 +35,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -434,6 +438,7 @@ void MainWindow::buildMenus() {
     c5FirmwareAct_->setObjectName(QStringLiteral("c5Firmware"));
     c5FirmwareAct_->setVisible(!c5s_.isEmpty());  // sin el C5 (solo el RTL) no hace falta
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
+    aboutAct_->setObjectName(QStringLiteral("aboutAction"));
 }
 
 // Archivo: captura y video, sus carpetas, la de las grabaciones de IQ, el registro, acceso directo y driver
@@ -830,12 +835,20 @@ QIcon MainWindow::dvrIcon() const {
 }
 
 void MainWindow::showAbout() {
-    auto *box = new QMessageBox(this);  // sin exec(), como el aviso de onOpened
-    box->setAttribute(Qt::WA_DeleteOnClose);
-    box->setWindowTitle(tr("About %1").arg(kAppName));
-    box->setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
-    box->setTextFormat(Qt::RichText);
-    box->setText(tr("<h3>%1 %2</h3>"
+    const ScreenShape shape = screenShape(pageOf(this));
+    auto *d = new QDialog(this);  // open() y no exec(), como el aviso de onOpened
+    d->setObjectName(QStringLiteral("about"));
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(tr("About %1").arg(kAppName));
+    auto *icon = new QLabel;
+    const QPixmap logo(QStringLiteral(":/icons/app-128.png"));
+    icon->setPixmap(shape == ScreenShape::Desktop ? logo : logo.scaledToWidth(64, Qt::SmoothTransformation));
+    auto *text = new QLabel;
+    text->setObjectName(QStringLiteral("aboutText"));
+    text->setWordWrap(true);
+    text->setOpenExternalLinks(true);
+    text->setTextFormat(Qt::RichText);
+    text->setText(tr("<h3>%1 %2</h3>"
                     "<p>FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU "
                     "USB WiFi adapter or an ESP32-C5 board.</p>"
                     "<p>It owes a lot to other free projects: "
@@ -849,7 +862,29 @@ void MainWindow::showAbout() {
                     "firmware; and Qt and FFmpeg.</p>"
                     "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
                      .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
-    box->open();
+    // en vertical, el logo encima: al lado dejaba el texto en una columna estrecha
+    auto *content = new QWidget;
+    auto *row = new QBoxLayout(shape == ScreenShape::Portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight,
+                               content);
+    row->addWidget(icon, 0, Qt::AlignTop);
+    row->addWidget(text, 1, Qt::AlignTop);
+    if (shape == ScreenShape::Portrait) row->addStretch(1);
+    // el texto se desplaza y el boton queda siempre a la vista: a pantalla completa no hay marco con que cerrarla
+    auto *scroll = new QScrollArea;
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidget(content);
+    QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
+    auto *close = new QPushButton(tr("Close"));
+    close->setObjectName(QStringLiteral("aboutClose"));
+    close->setDefault(true);
+    connect(close, &QPushButton::clicked, d, &QDialog::accept);
+    auto *v = new QVBoxLayout(d);
+    v->addWidget(scroll, 1);
+    v->addWidget(close, 0, shape == ScreenShape::Desktop ? Qt::AlignRight : Qt::Alignment());
+    placeDialog(d, this, QSize(600, 380));
+    d->open();
 }
 
 void MainWindow::applyDeveloperMode(bool on) {
