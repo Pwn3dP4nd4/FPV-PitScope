@@ -5,6 +5,7 @@
 // auto-inicio y fin automatico de la carrera con su aviso. Usa su propio .ini (carpeta temporal).
 #include <QApplication>
 #include <QDesktopServices>
+#include <QScrollArea>
 #include <QFileInfo>
 #include <QUrl>
 #include <QUrlQuery>
@@ -1379,29 +1380,53 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(heats::kSettingsKey));
         QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
 
-        // en un movil en vertical, con la letra de la web (16 px), los botones del aviso van uno por linea, con el texto
-        // entero: al lado salia cortado (visto en Android con la v0.22.0). El ancho del aviso no se mira: QMessageBox
-        // parte la pregunta en lineas segun la pantalla, y la de offscreen mide 800 px, no los 412 del movil
+        // el aviso: en un ordenador, una ventana; en un movil, a pantalla completa como las demas, con la letra de la web
+        // (16 px) y sus botones enteros y a la vista. En vertical, uno por linea: al lado el texto salia cortado (visto
+        // en Android con la v0.22.0)
+        const auto openNotice = [&w] {
+            drive::find<QAction>(&w, "shareMeasurement")->trigger();
+            QApplication::processEvents();
+            return drive::find<QDialog>(&w, "shareNotice");
+        };
+        const auto closeNotice = [](QDialog *notice) {
+            drive::find<QPushButton>(notice, "cancelMeasurement")->click();
+            QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
         const QSize before = w.size();
+        w.resize(1100, 760);
+        QDialog *notice = openNotice();
+        check(!notice->isFullScreen(), "compartir: en un ordenador, el aviso es una ventana");
+        closeNotice(notice);
         const QFont font = QApplication::font();
         QFont big = font;
         big.setPixelSize(16);
         QApplication::setFont(big);
-        w.resize(412, 860);
-        drive::find<QAction>(&w, "shareMeasurement")->trigger();
-        auto *notice = drive::find<QMessageBox>(&w, "shareNotice");
-        QApplication::processEvents();
-        const auto *save = drive::find<QPushButton>(notice, "saveMeasurement");
-        const auto *publish = drive::find<QPushButton>(notice, "publishMeasurement");
-        const auto *cancel = drive::find<QPushButton>(notice, "cancelMeasurement");
-        const auto row = [notice](const QWidget *b) { return b->mapTo(notice, QPoint()).y(); };
-        const auto whole = [](const QWidget *b) { return b->width() >= b->sizeHint().width() && b->width() <= 412; };
-        check(whole(save) && whole(publish) && whole(cancel) && row(save) != row(publish) &&
-                  row(publish) != row(cancel) && row(save) != row(cancel),
-              "compartir: en un movil en vertical, los botones del aviso van enteros y uno por linea",
-              QStringLiteral("%1, %2, %3").arg(row(save)).arg(row(publish)).arg(row(cancel)));
-        notice->reject();
-        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        for (const QSize phone : {QSize(412, 760), QSize(760, 360)}) {
+            w.resize(phone);
+            notice = openNotice();
+            const bool full = notice->isFullScreen();
+            notice->resize(phone);  // la pantalla de offscreen es otra
+            QApplication::processEvents();
+            const auto *scroll = drive::find<QScrollArea>(notice, "noticeScroll");
+            const bool uncut = scroll->widget()->width() <= scroll->viewport()->width();  // nada a la derecha, fuera
+            QList<int> rows;
+            bool whole = notice->size() == phone;  // si no cabe, no encoge tanto
+            for (const char *name : {"saveMeasurement", "publishMeasurement", "cancelMeasurement"}) {
+                const auto *b = drive::find<QPushButton>(notice, name);
+                const QRect r(b->mapTo(notice, QPoint()), b->size());
+                whole = whole && r.width() >= b->sizeHint().width() && notice->rect().contains(r);
+                rows << r.y();
+            }
+            const bool portrait = phone.width() < phone.height();
+            const bool stacked = rows[0] != rows[1] && rows[1] != rows[2] && rows[0] != rows[2];
+            const QString seen = QStringLiteral("completa %1, %2 x %3, filas %4 %5 %6").arg(full)
+                                     .arg(notice->width()).arg(notice->height()).arg(rows[0]).arg(rows[1]).arg(rows[2]);
+            check(full && whole && uncut && stacked == portrait,
+                  portrait ? "compartir: en un movil en vertical, a pantalla completa y un boton por linea"
+                           : "compartir: en un movil en horizontal, a pantalla completa y los botones en una fila",
+                  seen);
+            closeNotice(notice);
+        }
         QApplication::setFont(font);
         w.resize(before);
 

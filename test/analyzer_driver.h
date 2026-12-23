@@ -7,6 +7,7 @@
 #include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QFileDialog>
 #include <QLineEdit>
@@ -84,7 +85,7 @@ inline void exportAs(QWidget &w, const char *option, const QString &fn) {
 // "cancelMeasurement")
 inline void shareMeasurement(QWidget &w, const char *answer) {
     find<QAction>(&w, "shareMeasurement")->trigger();
-    find<QPushButton>(find<QMessageBox>(&w, "shareNotice"), answer)->click();
+    find<QPushButton>(find<QDialog>(&w, "shareNotice"), answer)->click();
     QApplication::processEvents();
     QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);  // el aviso se borra al cerrarse
 }

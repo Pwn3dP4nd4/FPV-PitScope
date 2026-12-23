@@ -9,6 +9,7 @@
 #include "elrs_analyzer.h"
 #include "i18n.h"
 #include "icons.h"
+#include "notice_dialog.h"
 #include "pilot_delegate.h"
 #include "receiver_picker.h"
 #include "screen_shape.h"
@@ -835,17 +836,14 @@ QIcon MainWindow::dvrIcon() const {
 }
 
 void MainWindow::showAbout() {
-    const ScreenShape shape = screenShape(pageOf(this));
     auto *d = new QDialog(this);  // open() y no exec(), como el aviso de onOpened
     d->setObjectName(QStringLiteral("about"));
     d->setAttribute(Qt::WA_DeleteOnClose);
     d->setWindowTitle(tr("About %1").arg(kAppName));
-    auto *icon = new QLabel;
     const QPixmap logo(QStringLiteral(":/icons/app-128.png"));
-    icon->setPixmap(shape == ScreenShape::Desktop ? logo : logo.scaledToWidth(64, Qt::SmoothTransformation));
+    const bool desktop = screenShape(pageOf(this)) == ScreenShape::Desktop;
     auto *text = new QLabel;
     text->setObjectName(QStringLiteral("aboutText"));
-    text->setWordWrap(true);
     text->setOpenExternalLinks(true);
     text->setTextFormat(Qt::RichText);
     text->setText(tr("<h3>%1 %2</h3>"
@@ -862,28 +860,12 @@ void MainWindow::showAbout() {
                     "firmware; and Qt and FFmpeg.</p>"
                     "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
                      .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
-    // en vertical, el logo encima: al lado dejaba el texto en una columna estrecha
-    auto *content = new QWidget;
-    auto *row = new QBoxLayout(shape == ScreenShape::Portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight,
-                               content);
-    row->addWidget(icon, 0, Qt::AlignTop);
-    row->addWidget(text, 1, Qt::AlignTop);
-    if (shape == ScreenShape::Portrait) row->addStretch(1);
-    // el texto se desplaza y el boton queda siempre a la vista: a pantalla completa no hay marco con que cerrarla
-    auto *scroll = new QScrollArea;
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidgetResizable(true);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setWidget(content);
-    QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
     auto *close = new QPushButton(tr("Close"));
     close->setObjectName(QStringLiteral("aboutClose"));
     close->setDefault(true);
     connect(close, &QPushButton::clicked, d, &QDialog::accept);
-    auto *v = new QVBoxLayout(d);
-    v->addWidget(scroll, 1);
-    v->addWidget(close, 0, shape == ScreenShape::Desktop ? Qt::AlignRight : Qt::Alignment());
-    placeDialog(d, this, QSize(600, 380));
+    layOutNotice(d, this, desktop ? logo : logo.scaledToWidth(64, Qt::SmoothTransformation), text, QSize(600, 380))
+        ->addWidget(close);
     d->open();
 }
 

@@ -214,7 +214,10 @@ int main(int argc, char **argv) {
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-export-menu.png")));
             m->hide();
             drive::find<QAction>(&w, "shareMeasurement")->trigger();
-            auto *notice = drive::find<QMessageBox>(&w, "shareNotice");
+            auto *notice = drive::find<QDialog>(&w, "shareNotice");
+            QApplication::processEvents();
+            if (notice->isFullScreen()) notice->resize(size);  // la pantalla de offscreen es otra
+            QApplication::processEvents();  // que se recoloque
             a = out;
             notice->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-share.png")));
             drive::find<QPushButton>(notice, "cancelMeasurement")->click();

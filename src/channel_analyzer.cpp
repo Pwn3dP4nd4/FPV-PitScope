@@ -10,6 +10,7 @@
 #include "collapsible.h"
 #include "icons.h"
 #include "log.h"
+#include "notice_dialog.h"
 #include "receiver_picker.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "waterfall_view.h"
@@ -27,7 +28,6 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
-#include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
@@ -45,6 +45,7 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QSysInfo>
 #include <QTabWidget>
 #include <QToolButton>
@@ -769,34 +770,36 @@ static QString measurementName(const measurement::Measurement &m) {
 }
 
 void ChannelAnalyzer::askShareMeasurement() {
-    auto *box = new QMessageBox(this);  // sin exec(): en la web no se puede esperar, y el analisis sigue
-    box->setObjectName(QStringLiteral("shareNotice"));
-    box->setAttribute(Qt::WA_DeleteOnClose);
-    box->setIcon(QMessageBox::Information);
-    box->setWindowTitle(tr("Share measurement"));
-    box->setText(tr("Send this measurement to help improve the analyzer?"));
-    box->setInformativeText(
+    auto *d = new QDialog(this);  // sin exec(): en la web no se puede esperar, y el analisis sigue
+    d->setObjectName(QStringLiteral("shareNotice"));
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(tr("Share measurement"));
+    auto *text = new QLabel(
+        tr("Send this measurement to help improve the analyzer?") + QStringLiteral("\n\n") +
         tr("It is one file with the spectrum, the receiver used and what the app detected, without pilot or WiFi "
            "names. It is most useful after a few sweeps and with the channels in use pinned.\n\n"
            "Publishing opens a form on GitHub, partly filled in: drag the file there and complete it. You need a "
            "GitHub account, what you send is public, and nothing is published until you submit the form."));
-    QPushButton *publish = box->addButton(tr("Publish on GitHub..."), QMessageBox::ActionRole);
-    publish->setObjectName(QStringLiteral("publishMeasurement"));
-    QPushButton *save = box->addButton(tr("Save report..."), QMessageBox::AcceptRole);
+    auto *save = new QPushButton(tr("Save report..."));
     save->setObjectName(QStringLiteral("saveMeasurement"));
-    QPushButton *cancel = box->addButton(QMessageBox::Cancel);
-    cancel->setText(tr("Cancel"));  // la web no lleva las traducciones de Qt
+    save->setDefault(true);
+    auto *publish = new QPushButton(tr("Publish on GitHub..."));
+    publish->setObjectName(QStringLiteral("publishMeasurement"));
+    auto *cancel = new QPushButton(tr("Cancel"));
     cancel->setObjectName(QStringLiteral("cancelMeasurement"));
-    box->setDefaultButton(save);
-    // en un movil en vertical, un boton por linea: los tres al lado salian con el texto cortado (visto en Android)
-    if (screenShape(pageOf(this)) == ScreenShape::Portrait)
-        box->findChild<QDialogButtonBox *>()->setOrientation(Qt::Vertical);
+    const int side = style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, this);
+    const QPixmap icon = style()->standardIcon(QStyle::SP_MessageBoxInformation, nullptr, this).pixmap(side, side);
+    QBoxLayout *buttons = layOutNotice(d, this, icon, text, QSize(560, 340));
+    for (QPushButton *b : {save, publish, cancel}) {
+        buttons->addWidget(b);
+        connect(b, &QPushButton::clicked, d, &QDialog::close);
+    }
     // la medida de ahora, al pedirla: con el aviso abierto llegan mas barridos, o se limpia
     const measurement::Measurement m = currentMeasurement();
     // en cola: el dialogo de guardar espera dentro del clic, y el aviso se borra al cerrarse
     connect(save, &QPushButton::clicked, this, [this, m] { saveMeasurement(m); }, Qt::QueuedConnection);
     connect(publish, &QPushButton::clicked, this, [this, m] { publishMeasurement(m); });
-    box->open();
+    d->open();
 }
 
 #ifdef Q_OS_WASM
