@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFont>
 #include <QKeyEvent>
@@ -884,14 +885,44 @@ void c5Only() {
     QCoreApplication::processEvents();
     // lo que lee el usuario: una app propia que da credito a quien debe (como el README), no "basada en kepyur"; y
     // con solo la placa (como en la web) tiene que nombrarla, no solo el adaptador
-    QMessageBox *aboutBox = nullptr;
-    for (QMessageBox *b : w.findChildren<QMessageBox *>())
-        if (b->windowTitle().startsWith(QLatin1String("About"))) aboutBox = b;
-    const QString aboutText = aboutBox ? aboutBox->text() : QString();
+    const auto aboutDialog = [&w] { return w.findChild<QDialog *>(QStringLiteral("about")); };
+    const auto *aboutLabel = aboutDialog() ? aboutDialog()->findChild<QLabel *>(QStringLiteral("aboutText")) : nullptr;
+    const QString aboutText = aboutLabel ? aboutLabel->text() : QString();
     check(!aboutText.contains(QLatin1String("based on")) && aboutText.contains(QLatin1String("ESP32-C5")) &&
               aboutText.contains(QLatin1String("kepyur")) && aboutText.contains(QLatin1String("ESPsoup")),
           "Acerca de: app propia, con la placa ESP32-C5 y los creditos (kepyur, ESPsoup)");
-    if (aboutBox) aboutBox->close();
+    check(aboutDialog() && !aboutDialog()->isFullScreen(), "Acerca de: en un ordenador, una ventana");
+    const auto closeAbout = [&aboutDialog] {  // con su boton; devuelve si se ha cerrado
+        if (!aboutDialog()) return false;
+        drive::find<QPushButton>(aboutDialog(), "aboutClose")->click();
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return aboutDialog() == nullptr;
+    };
+    check(closeAbout(), "Acerca de: el boton lo cierra");
+    // en un movil, a pantalla completa como las demas ventanas (sin marco: hace falta el boton), con la letra de la
+    // web, sin nada mas ancho que la pantalla y con el boton siempre a la vista
+    const QSize before = w.size();
+    const QFont font = QApplication::font();
+    QFont big = font;
+    big.setPixelSize(16);
+    QApplication::setFont(big);
+    for (const QSize phone : {QSize(412, 800), QSize(760, 360)}) {
+        w.resize(phone);
+        QCoreApplication::processEvents();
+        about->trigger();
+        QCoreApplication::processEvents();
+        QDialog *d = aboutDialog();
+        const QString seen = d ? QStringLiteral("%1 x %2").arg(d->minimumSizeHint().width())
+                                     .arg(d->minimumSizeHint().height()) : QString();
+        check(d && d->isFullScreen() && d->minimumSizeHint().width() <= phone.width() &&
+                  d->minimumSizeHint().height() <= phone.height(),
+              (phone.width() < phone.height() ? "Acerca de: en un movil en vertical, a pantalla completa y cabe: "
+                                              : "Acerca de: en un movil en horizontal, a pantalla completa y cabe: ") +
+                  seen.toStdString());
+        check(closeAbout(), "Acerca de: en un movil, el boton lo cierra");
+    }
+    QApplication::setFont(font);
+    w.resize(before);
     w.startup(true, 0, true);  // como --auto: a Video, como con el RTL
     QCoreApplication::processEvents();
     check(w.findChild<VideoWidget *>()->isVisible(), "solo C5: arrancar con --auto lleva a Video");
