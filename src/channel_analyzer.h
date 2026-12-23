@@ -359,6 +359,7 @@ private:
     void updateOpen();             // si se puede medir (o seguir midiendo): de link_
     QString connectFirst() const;  // el aviso de que falta la radio
     double surveyT_ = 0;           // s de session_.now() en el ultimo barrido recibido
+    QDateTime surveyAt_;           // y a que hora
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)
     QToolButton *addPilotBtn_ = nullptr;  // + : anadir uno mio sin verlo (solo analizando: al empezar se olvidan)

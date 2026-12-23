@@ -1295,6 +1295,8 @@ int main(int argc, char **argv) {
         d.floorDb = 21.5;
         d.clippedMHz = {5740};
         emit b.surveyUpdated(d);
+        const QDateTime measured = QDateTime::currentDateTime();
+        QTest::qWait(1100);  // se guarda mas tarde que se mide: el informe lleva la hora con segundos
         const QDir out(dir.filePath(QStringLiteral("nueva")));
         drive::shareMeasurement(w, "cancelMeasurement");
         check(!out.exists() && urls.opened.isEmpty(), "compartir: cancelar no guarda ni abre nada");
@@ -1310,12 +1312,17 @@ int main(int argc, char **argv) {
         check(!text.isEmpty() && !text.contains("Ana") && !text.contains("Heat 1"),
               "compartir: sin el nombre del piloto ni el de la manga");
         check(o[QStringLiteral("format")].toString() == QStringLiteral("fpv-pitscope-measurement") &&
-                  o[QStringLiteral("format_version")].toInt() == 1 &&
+                  o[QStringLiteral("format_version")].toInt() == 2 &&
                   o[QStringLiteral("receiver")].toString() == QStringLiteral("RTL8812BU") &&
-                  o[QStringLiteral("radio")].toString() == QStringLiteral("fake") &&
                   o[QStringLiteral("sweeps")].toInt() == 4 && o[QStringLiteral("floor_db")].toDouble() == 21.5 &&
                   o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},
               "compartir: con que se midio y como estaba el receptor");
+        const QString when = o[QStringLiteral("when")].toString();
+        check(QDateTime::fromString(when, Qt::ISODate) <= measured &&
+                  files.value(0) == measured.toString(QStringLiteral("'medicion-'yyyyMMdd-HHmmss'.json'")),
+              "compartir: la hora es la de medir, no la de guardar", when + QLatin1Char(' ') + files.value(0));
+        check(!o.contains(QStringLiteral("radio")) && !o.contains(QStringLiteral("demo")),
+              "compartir: una medida real no dice que es de demostracion");
 #ifdef Q_OS_WIN
         const QString platform = QStringLiteral("windows");
 #else
@@ -1349,6 +1356,8 @@ int main(int argc, char **argv) {
         check(urls.opened.size() == 2 && urls.opened.value(0).isLocalFile() &&
                   urls.opened.value(1).toString().startsWith(QLatin1String(kRepoUrl) + QStringLiteral("/issues/new?")),
               "compartir: publicar abre la carpeta y el formulario de GitHub");
+        check(out.entryList(QDir::Files) == files, "compartir: guardar otra vez la misma medida no la repite",
+              out.entryList(QDir::Files).join(QLatin1Char(' ')));
         const QUrlQuery q(urls.opened.value(1));
         const QString vtx = q.queryItemValue(QStringLiteral("vtx"), QUrl::FullyDecoded);
         check(q.queryItemValue(QStringLiteral("template")) == QStringLiteral("measurement.yml") &&
@@ -1357,8 +1366,25 @@ int main(int argc, char **argv) {
               "compartir: el formulario, con el receptor y los fijados, sin lo detectado ni nombres", vtx);
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
-        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
         QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+
+        // en modo demostracion el receptor tambien sale como RTL8812BU: el informe tiene que decir que no es real
+        struct DemoBackend : FakeBackend {
+            QString name() const override { return QStringLiteral("demo"); }
+        } sim;
+        appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("demo")));
+        ChannelAnalyzer wd(&sim);
+        open(sim);
+        drive::start(wd);
+        emit sim.surveyUpdated(survey(1, {}));
+        drive::shareMeasurement(wd, "saveMeasurement");
+        drive::stop(wd);
+        const QDir demoDir(dir.filePath(QStringLiteral("demo")));
+        QFile fd(demoDir.filePath(demoDir.entryList(QDir::Files).value(0)));
+        const QByteArray demo = fd.open(QIODevice::ReadOnly) ? fd.readAll() : QByteArray();
+        check(QJsonDocument::fromJson(demo).object()[QStringLiteral("demo")].toBool(),
+              "compartir: una medida de demostracion lo dice");
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
     {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso

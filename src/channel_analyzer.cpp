@@ -746,12 +746,12 @@ void ChannelAnalyzer::exportSpectrum(bool png) {
 
 measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
     measurement::Measurement m;
-    m.when = QDateTime::currentDateTime();
+    m.when = surveyAt_;
     m.version = QApplication::applicationVersion();
     m.platform = measurement::platformName();
     m.os = QSysInfo::prettyProductName();
     m.receiver = link_->receiver();
-    m.radio = link_->radio()->name();
+    m.demo = link_->radio()->name() == QLatin1String("demo");
     m.region = region();
     m.memorySweeps = memory_->currentData().toInt();
     m.data = last_;
@@ -829,6 +829,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     for (Pilot &p : last_.pilots) chnames::apply(p);
     airIds_.assign(last_.pilots);
     surveyT_ = session_.now();
+    surveyAt_ = QDateTime::currentDateTime();
     rememberOwn();
     for (const Pilot &p : last_.pilots)
         if (onAir(p)) seenT_[p.airId] = surveyT_ - p.ageS;

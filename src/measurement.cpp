@@ -81,7 +81,6 @@ QByteArray toJson(const Measurement &m) {
                   {"os", m.os},
                   {"when", m.when.toUTC().toString(Qt::ISODate)},
                   {"receiver", receiverName(m.receiver)},
-                  {"radio", m.radio},
                   {"wifi_region", m.region == advisor::Region::Us ? "US" : "EU"},
                   {"memory_sweeps", m.memorySweeps},
                   {"sweeps", m.data.sweeps},
@@ -95,6 +94,7 @@ QByteArray toJson(const Measurement &m) {
                        return QJsonArray{rounded(b.mhz, 3), rounded(b.meanDb, 1), rounded(b.peakDb, 1),
                                          rounded(b.duty, 3)};
                    })}};
+    if (m.demo) o["demo"] = true;
     if (m.data.floorDb != 0) o["floor_db"] = rounded(m.data.floorDb, 1);  // 0: no se sabe (el ESP32-C5 no lo da)
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
