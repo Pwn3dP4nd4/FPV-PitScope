@@ -1379,8 +1379,9 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(heats::kSettingsKey));
         QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
 
-        // en un movil en vertical, el aviso cabe a lo ancho con la letra de la web (16 px) y sus botones, uno por linea:
-        // al lado, el texto salia cortado (visto en Android con la v0.22.0)
+        // en un movil en vertical, con la letra de la web (16 px), los botones del aviso van uno por linea, con el texto
+        // entero: al lado salia cortado (visto en Android con la v0.22.0). El ancho del aviso no se mira: QMessageBox
+        // parte la pregunta en lineas segun la pantalla, y la de offscreen mide 800 px, no los 412 del movil
         const QSize before = w.size();
         const QFont font = QApplication::font();
         QFont big = font;
@@ -1394,10 +1395,11 @@ int main(int argc, char **argv) {
         const auto *publish = drive::find<QPushButton>(notice, "publishMeasurement");
         const auto *cancel = drive::find<QPushButton>(notice, "cancelMeasurement");
         const auto row = [notice](const QWidget *b) { return b->mapTo(notice, QPoint()).y(); };
-        check(notice->minimumSizeHint().width() <= 412 && row(save) != row(publish) && row(publish) != row(cancel) &&
-                  row(save) != row(cancel),
-              "compartir: en un movil en vertical, el aviso cabe y sus botones van uno por linea",
-              QString::number(notice->minimumSizeHint().width()));
+        const auto whole = [](const QWidget *b) { return b->width() >= b->sizeHint().width() && b->width() <= 412; };
+        check(whole(save) && whole(publish) && whole(cancel) && row(save) != row(publish) &&
+                  row(publish) != row(cancel) && row(save) != row(cancel),
+              "compartir: en un movil en vertical, los botones del aviso van enteros y uno por linea",
+              QStringLiteral("%1, %2, %3").arg(row(save)).arg(row(publish)).arg(row(cancel)));
         notice->reject();
         QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QApplication::setFont(font);
