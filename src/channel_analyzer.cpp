@@ -30,6 +30,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -746,12 +747,12 @@ void ChannelAnalyzer::exportSpectrum(bool png) {
 
 measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
     measurement::Measurement m;
-    m.when = QDateTime::currentDateTime();
+    m.when = surveyAt_;
     m.version = QApplication::applicationVersion();
     m.platform = measurement::platformName();
     m.os = QSysInfo::prettyProductName();
     m.receiver = link_->receiver();
-    m.radio = link_->radio()->name();
+    m.demo = link_->radio()->name() == QLatin1String("demo");
     m.region = region();
     m.memorySweeps = memory_->currentData().toInt();
     m.data = last_;
@@ -760,6 +761,10 @@ measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
     m.wifi = wifiMem_.known(surveyT_);
     m.picks = advice_.picks;
     return m;
+}
+
+static QString measurementName(const measurement::Measurement &m) {
+    return m.when.toString(QStringLiteral("'medicion-'yyyyMMdd-HHmmss'.json'"));
 }
 
 void ChannelAnalyzer::askShareMeasurement() {
@@ -776,45 +781,66 @@ void ChannelAnalyzer::askShareMeasurement() {
            "GitHub account, what you send is public, and nothing is published until you submit the form."));
     QPushButton *publish = box->addButton(tr("Publish on GitHub..."), QMessageBox::ActionRole);
     publish->setObjectName(QStringLiteral("publishMeasurement"));
-    QPushButton *save = box->addButton(tr("Save report"), QMessageBox::AcceptRole);
+    QPushButton *save = box->addButton(tr("Save report..."), QMessageBox::AcceptRole);
     save->setObjectName(QStringLiteral("saveMeasurement"));
     QPushButton *cancel = box->addButton(QMessageBox::Cancel);
     cancel->setObjectName(QStringLiteral("cancelMeasurement"));
     box->setDefaultButton(save);
     // la medida de ahora, al pedirla: con el aviso abierto llegan mas barridos, o se limpia
     const measurement::Measurement m = currentMeasurement();
-    connect(save, &QPushButton::clicked, this, [this, m] { saveMeasurement(m); });
-    connect(publish, &QPushButton::clicked, this, [this, m] {
-        if (saveMeasurement(m)) QDesktopServices::openUrl(measurement::formUrl(m));
-    });
+    // en cola: el dialogo de guardar espera dentro del clic, y el aviso se borra al cerrarse
+    connect(save, &QPushButton::clicked, this, [this, m] { saveMeasurement(m); }, Qt::QueuedConnection);
+    connect(publish, &QPushButton::clicked, this, [this, m] { publishMeasurement(m); });
     box->open();
 }
 
-bool ChannelAnalyzer::saveMeasurement(const measurement::Measurement &m) {
-    const QString name = QStringLiteral("medicion-%1.json")
-                             .arg(m.when.toString(QStringLiteral("yyyyMMdd-HHmmss")));
-    const QByteArray bytes = measurement::toJson(m);
 #ifdef Q_OS_WASM
-    webSave(bytes, name, "application/json");
+void ChannelAnalyzer::saveMeasurement(const measurement::Measurement &m) {
+    webSave(measurement::toJson(m), measurementName(m), "application/json");
+}
+
+void ChannelAnalyzer::publishMeasurement(const measurement::Measurement &m) {
+    saveMeasurement(m);
+    QDesktopServices::openUrl(measurement::formUrl(m));
+}
 #else
-    // junto a las grabaciones y los informes de carrera (Documentos/FPV-PitScope), en su carpeta
+// La ultima carpeta elegida al guardar; si no, junto a las grabaciones y los informes de carrera
+// (Documentos/FPV-PitScope), en la suya
+QString ChannelAnalyzer::measurementDir() {
     const QString def = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') +
                         QLatin1String(kAppName) + QStringLiteral("/mediciones");
     const QString dir = appSettings().value("analyzer/shareDir", def).toString();
     QDir().mkpath(dir);
-    QFile f(QDir(dir).filePath(name));
+    return dir;
+}
+
+bool ChannelAnalyzer::writeMeasurement(const measurement::Measurement &m, const QString &fn) {
+    const QByteArray bytes = measurement::toJson(m);
+    QFile f(fn);
     if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.flush()) {
-        KP_LOGW("analizador: no se puede guardar la medicion en %s", qUtf8Printable(f.fileName()));
+        KP_LOGW("analizador: no se puede guardar la medicion en %s", qUtf8Printable(fn));
         // un dialogo: en marcha, el texto de estado dura lo que tarda la siguiente actualizacion (1 s)
-        QMessageBox::warning(this, kAppName, tr("Could not save %1.").arg(QDir::toNativeSeparators(f.fileName())));
+        QMessageBox::warning(this, kAppName, tr("Could not save %1.").arg(QDir::toNativeSeparators(fn)));
         return false;
     }
-    f.close();
-    KP_LOGI("analizador: medicion guardada en %s", qUtf8Printable(f.fileName()));
-    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));  // ahi esta, para adjuntarla
-#endif
+    KP_LOGI("analizador: medicion guardada en %s", qUtf8Printable(fn));
     return true;
 }
+
+void ChannelAnalyzer::saveMeasurement(const measurement::Measurement &m) {
+    const QString fn = QFileDialog::getSaveFileName(
+        this, tr("Share measurement"), QDir(measurementDir()).filePath(measurementName(m)), tr("JSON (*.json)"));
+    if (fn.isEmpty() || !writeMeasurement(m, fn)) return;
+    appSettings().setValue("analyzer/shareDir", QFileInfo(fn).absolutePath());
+}
+
+void ChannelAnalyzer::publishMeasurement(const measurement::Measurement &m) {
+    const QString dir = measurementDir();
+    if (!writeMeasurement(m, QDir(dir).filePath(measurementName(m)))) return;
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));  // ahi esta, para arrastrarlo al formulario
+    QDesktopServices::openUrl(measurement::formUrl(m));
+}
+#endif
 
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!session_.running()) return;
@@ -829,6 +855,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     for (Pilot &p : last_.pilots) chnames::apply(p);
     airIds_.assign(last_.pilots);
     surveyT_ = session_.now();
+    surveyAt_ = QDateTime::currentDateTime();
     rememberOwn();
     for (const Pilot &p : last_.pilots)
         if (onAir(p)) seenT_[p.airId] = surveyT_ - p.ageS;

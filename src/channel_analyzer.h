@@ -159,10 +159,15 @@ private:
     QByteArray spectrumFile(bool png) const;  // lo que se guarda: el CSV de lo medido o la grafica en PNG
     static QString spectrumName();            // sin extension: "espectro-20261216-1830"
     QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr, *shareAct_ = nullptr;
-    // compartir la medida (src/measurement.h): un aviso con lo que es y sus botones, publicar en GitHub (guardarla y
-    // abrir el formulario medio relleno) o solo guardarla
+    // compartir la medida (src/measurement.h): un aviso con lo que es y sus botones, publicar en GitHub (guardarla en
+    // la ultima carpeta, abrirla y abrir el formulario medio relleno) o solo guardarla, donde se elija
     void askShareMeasurement();
-    bool saveMeasurement(const measurement::Measurement &m);  // en su carpeta, y la abre; false: no se ha podido
+    void saveMeasurement(const measurement::Measurement &m);
+    void publishMeasurement(const measurement::Measurement &m);
+#ifndef Q_OS_WASM
+    static QString measurementDir();  // la crea si no existe
+    bool writeMeasurement(const measurement::Measurement &m, const QString &fn);  // false: no se ha podido, y avisa
+#endif
     measurement::Measurement currentMeasurement() const;
     // encendido con algo medido (last_); apagado, el tooltip dice por que
     void updateExportButton();
@@ -359,6 +364,7 @@ private:
     void updateOpen();             // si se puede medir (o seguir midiendo): de link_
     QString connectFirst() const;  // el aviso de que falta la radio
     double surveyT_ = 0;           // s de session_.now() en el ultimo barrido recibido
+    QDateTime surveyAt_;           // y a que hora
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)
     QToolButton *addPilotBtn_ = nullptr;  // + : anadir uno mio sin verlo (solo analizando: al empezar se olvidan)

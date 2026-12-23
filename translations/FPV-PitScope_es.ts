@@ -579,6 +579,14 @@
         <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
     </message>
     <message>
+        <source>Save report...</source>
+        <translation>Guardar informe...</translation>
+    </message>
+    <message>
+        <source>JSON (*.json)</source>
+        <translation>JSON (*.json)</translation>
+    </message>
+    <message>
         <source>The heat sets these channels. Raise the number of pilots flying together to get channels for more.</source>
         <translation>Estos canales los pone la manga. Sube el número de pilotos que vuelan a la vez para ver canales para más.</translation>
     </message>
@@ -1023,10 +1031,6 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Publish on GitHub...</source>
         <translation>Publicar en GitHub...</translation>
-    </message>
-    <message>
-        <source>Save report</source>
-        <translation>Guardar informe</translation>
     </message>
     <message>
         <source>in the block of WiFi %1 (up to %2 MHz): hit if that network uses its whole width</source>
