@@ -328,10 +328,10 @@ def saving(ws, url):
     added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SAVING})['result']['identifier']
     ws.send('Page.navigate', {'url': url})
     until(ws, STATE, lambda s: s['app'] == 'block')
-    save = lambda fail, android: evaluate(ws, f"""(async () => {{
+    save = lambda fail, android, name='carrera-1.html', type='text/html': evaluate(ws, f"""(async () => {{
       window.saving.fail = {json.dumps(fail)}; window.saving.android = {json.dumps(android)};
       window.saving.shared = []; window.saving.downloaded = [];
-      window.pitscopeSave(new TextEncoder().encode('<p>1</p>'), 'carrera-1.html', 'text/html');
+      window.pitscopeSave(new TextEncoder().encode('<p>1</p>'), {json.dumps(name)}, {json.dumps(type)});
       await new Promise((r) => setTimeout(r, 300));
       return JSON.stringify({{shared: window.saving.shared, downloaded: window.saving.downloaded}}); }})()""")
     s = save(None, True)
@@ -341,6 +341,9 @@ def saving(ws, url):
     check(s.get('shared') == [] and s.get('downloaded') == [], 'guardar en Android: cancelado, nada', s)
     s = save('NotAllowedError', True)
     check(s.get('downloaded') == ['carrera-1.html'], 'guardar en Android: si compartir falla, se descarga', s)
+    s = save(None, True, 'medicion-1.json', 'application/json')
+    check(s.get('shared') == [] and s.get('downloaded') == ['medicion-1.json'],
+          'guardar en Android: un .json se descarga, sin intentar compartirlo', s)
     s = save(None, False)
     check(s.get('shared') == [] and s.get('downloaded') == ['carrera-1.html'],
           'guardar en un ordenador: se descarga', s)
