@@ -45,9 +45,9 @@ Windows 10/11 x64: download the `.zip` of the latest version from
 SerialPort, libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
 
 From then on the app tells you when a new version is out: a notice at the top of the window offers **Update** (it
-downloads the new version, checks it and restarts the app) and **What's new**. It waits while a race is on, and
-**Options → Check for new versions** turns it off. Only one copy of the app opens at a time: opening it again brings
-the window that is already open to the front.
+downloads the new version, checks it and restarts the app, with a small window that shows how it is going) and
+**What's new**. It waits while a race is on, and **Options → Check for new versions** turns it off. Only one copy of
+the app opens at a time: opening it again brings the window that is already open to the front.
 
 Coming from FPVDesktopWiFiReceiver, the app's former name? Your settings are carried over the first time; earlier
 snapshots, recordings and logs stay in the folders with the old name.
@@ -330,8 +330,9 @@ that graph; a click on it, or the button again, closes it:
    or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
    from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV
    (one row per frequency, in dB over the noise floor) or the graph as a PNG picture. Its **Share
-   measurement...** option saves the measurement and what the app detected in one file, without pilot or WiFi names,
-   and can open the [GitHub form](#feedback) to send it to us. The answer warns when the
+   measurement...** option saves the measurement and what the app detected in one file, without pilot or WiFi names:
+   **Save report...** asks where, and **Publish on GitHub...** opens the [form](#feedback) to send it to us, with the
+   receiver and the pinned channels already filled in. The answer warns when the
    receiver is overloaded: the noise floor of the whole band rising since the start (a radio transmitting at high
    power next to the adapter, even outside 5.8 GHz) or a signal so strong near the adapter that it had to lower its
    gain there.

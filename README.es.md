@@ -47,9 +47,9 @@ adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario
 Qt 6 SerialPort, libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
 
 Desde entonces la app avisa cuando sale una versión nueva: un aviso arriba de la ventana ofrece **Actualizar** (descarga
-la versión nueva, la comprueba y reinicia la app) y **Novedades**. Espera mientras hay una carrera en marcha, y
-**Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la app a la vez: si la abres otra vez,
-trae al frente la ventana que ya está abierta.
+la versión nueva, la comprueba y reinicia la app, con una ventana pequeña que te dice cómo va) y **Novedades**. Espera
+mientras hay una carrera en marcha, y **Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la
+app a la vez: si la abres otra vez, trae al frente la ventana que ya está abierta.
 
 ¿Vienes de FPVDesktopWiFiReceiver, el nombre anterior de la app? Los ajustes se conservan la primera vez; las
 capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre viejo.
@@ -341,7 +341,8 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    borra las gráficas y la media y vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo
    medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG.
    Su opción **Compartir medición...** guarda en un solo archivo la medición y lo que ha detectado la app, sin nombres
-   de pilotos ni de redes WiFi, y puede abrir el [formulario de GitHub](#opiniones-y-fallos) para mandárnoslo. La
+   de pilotos ni de redes WiFi: **Guardar informe...** te pregunta dónde, y **Publicar en GitHub...** te abre el
+   [formulario](#opiniones-y-fallos) para mandárnoslo, con el receptor y los canales fijados ya puestos. La
    respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
    a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
    ha tenido que bajar ahí su ganancia.
