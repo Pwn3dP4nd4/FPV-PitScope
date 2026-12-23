@@ -233,6 +233,7 @@ set(KP_GUI_SRC
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/tuning_hint.cpp src/tuning_hint.h src/update_banner.cpp src/update_banner.h
+  src/update_progress.cpp src/update_progress.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h
