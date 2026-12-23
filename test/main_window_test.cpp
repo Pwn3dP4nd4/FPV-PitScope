@@ -11,6 +11,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -40,6 +41,7 @@
 #include "main_window.h"
 #include "pilot_delegate.h"
 #include "stub_backend.h"
+#include "update_progress.h"
 #include "video_widget.h"
 
 namespace {
@@ -1279,6 +1281,24 @@ void updateBanner() {
     QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
 }
 
+// Al actualizarse, con la ventana ya cerrada: que version, en que paso va y la barra (main.cpp la ensena en la version
+// vieja y, hasta que abre su ventana, en la nueva)
+void updateProgress() {
+    UpdateProgress p(QStringLiteral("0.22.0"));
+    p.show();
+    auto *step = drive::find<QLabel>(&p, "updateStep");
+    auto *bar = drive::find<QProgressBar>(&p, "updateBar");
+    check(p.isVisible() && drive::find<QLabel>(&p, "updateTitle")->text().contains(QStringLiteral("0.22.0")),
+          "actualizando: dice a que version");
+    check(bar->value() == bar->minimum(), "actualizando: la barra empieza vacia");
+    const QString installing = step->text();
+    p.setInstalled(20, 80);
+    check(bar->value() * 4 == bar->maximum() && step->text() == installing, "actualizando: la barra avanza");
+    p.setOpening();
+    check(bar->value() == bar->maximum() && !step->text().isEmpty() && step->text() != installing,
+          "actualizando: instalada, dice que se esta abriendo");
+}
+
 // Opciones > Buscar versiones nuevas: marcada por defecto, se guarda y lo avisa (main.cpp para o sigue)
 void checkUpdatesOption() {
     FakeBackend b;
@@ -1703,6 +1723,7 @@ int main(int argc, char **argv) {
     boardPlugged();
     racing();
     updateBanner();
+    updateProgress();
     checkUpdatesOption();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;

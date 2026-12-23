@@ -2,6 +2,7 @@
 #include "instance_lock.h"
 #ifndef Q_OS_WASM
 #include "instance_link.h"  // en la web no hay otra copia que avisar (cada pestana es la suya)
+#include "update_progress.h"
 #include "self_update.h"  // la web avisa de las versiones nuevas y se actualiza por su cuenta (web/index.html)
 #endif
 #include "main_window.h"
@@ -22,6 +23,7 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QEventLoop>
 #include <QIcon>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -36,6 +38,7 @@
 #endif
 
 #include <cstdio>
+#include <memory>
 #ifdef _WIN32
 #include <windows.h>
 #include <timeapi.h>
@@ -272,6 +275,23 @@ void stopThread(Backend *b, QThread *t) {
     t->wait();
     delete t;
 }
+
+#ifndef Q_OS_WASM
+// Tras pulsar Actualizar, con la ventana ya cerrada: pone la version nueva y la abre (si no se pudo, la de antes otra
+// vez), con una ventana que dice como va. No la quita hasta que la nueva, ya arrancada, avisa de que ensena la suya:
+// en Windows el antivirus puede tardar unos segundos en dejar abrir un .exe recien puesto
+void installAndReopen(updates::Updater &updater, InstanceLink &link, const QString &exe, const QString &version) {
+    constexpr int kOpenMs = 20000;  // si no avisa (no arranca, o no se puede hablar con ella), se cierra igual
+    UpdateProgress progress(version);
+    progress.showNow();
+    updater.installReady([&progress](int done, int total) { progress.setInstalled(done, total); });
+    progress.setOpening();
+    QEventLoop wait;
+    QObject::connect(&link, &InstanceLink::showRequested, &wait, &QEventLoop::quit);
+    QTimer::singleShot(kOpenMs, &wait, &QEventLoop::quit);
+    if (QProcess::startDetached(exe, {QStringLiteral("--after-update")})) wait.exec();
+}
+#endif
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -290,7 +310,17 @@ int main(int argc, char **argv) {
     // Una sola copia: otra no puede abrir el adaptador ni el ESP32-C5 (los tiene la primera) y solo dejaba avisos en
     // el log. Le pide a la primera que traiga su ventana al frente y se cierra antes de tocar nada; si la primera no
     // contesta (colgada), lo dice aqui
-    // recien actualizada, la version anterior aun se esta cerrando: se espera a que suelte el cerrojo
+    // recien actualizada, la version anterior aun esta abierta con su ventana de progreso: se ensena otra igual, se le
+    // dice que ya puede quitar la suya y se espera a que suelte el cerrojo
+#ifndef Q_OS_WASM
+    std::unique_ptr<UpdateProgress> progress;
+    if (opt.afterUpdate) {
+        progress = std::make_unique<UpdateProgress>(QStringLiteral(KP_VERSION));
+        progress->setOpening();
+        progress->showNow();
+        InstanceLink::askToShow(appLinkName(), {});
+    }
+#endif
     InstanceLock instance(appLockPath(), opt.afterUpdate ? 15000 : 0);
     if (!instance.acquired()) {
         KP_LOGW("ya hay otra copia abierta (pid %lld): esta se cierra", static_cast<long long>(instance.ownerPid()));
@@ -304,6 +334,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         KP_LOGW("la otra copia no contesta");
+        progress.reset();
 #endif
         QMessageBox::information(nullptr, QString::fromLatin1(kAppName),
                                  QCoreApplication::translate("main", "%1 is already open. Use the window that is "
@@ -374,6 +405,9 @@ int main(int argc, char **argv) {
 #endif
     if (!opt.rate.isEmpty()) w.setRate(opt.rate == QLatin1String("40") ? 1 : 2);
     w.show();
+#ifndef Q_OS_WASM
+    progress.reset();
+#endif
     if (opt.fullscreen) w.toggleFullScreen();
     // Doble clic en el .exe: conecta solo (ajuste "Conectar el adaptador al abrir", activo por defecto) y
     // se abre en Canales; el ultimo canal visto o el escaneo, al entrar en Video. La linea de comandos solo hace
@@ -386,15 +420,15 @@ int main(int argc, char **argv) {
 
     const int rc = app.exec();
 
-    for (int i = 0; i < c5s.size(); ++i) stopThread(c5s[i], c5Threads[i]);
-    stopThread(backend, thread);
 #ifndef Q_OS_WASM
-    // Actualizar: ventana cerrada y radios paradas; se pone la nueva y se abre (si no se pudo, la de antes otra vez)
     if (restart) {
-        updater.installReady();
-        QProcess::startDetached(exe, {QStringLiteral("--after-update")});
+        // antes de parar las radios: mientras espera, la ventana principal (cerrada) aun las usa
+        QObject::disconnect(&link, nullptr, &w, nullptr);  // el aviso de la nueva no es para volver a ensenarla
+        installAndReopen(updater, link, exe, offered.version);
     }
 #endif
+    for (int i = 0; i < c5s.size(); ++i) stopThread(c5s[i], c5Threads[i]);
+    stopThread(backend, thread);
     closeLog();
     return rc;
 }

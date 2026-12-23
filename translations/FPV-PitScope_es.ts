@@ -3347,6 +3347,21 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
 </context>
 <context>
+    <name>UpdateProgress</name>
+    <message>
+        <source>Updating %1 to version %2</source>
+        <translation>Actualizando %1 a la versión %2</translation>
+    </message>
+    <message>
+        <source>Installing the new version...</source>
+        <translation>Instalando la versión nueva...</translation>
+    </message>
+    <message>
+        <source>Opening the new version...</source>
+        <translation>Abriendo la versión nueva...</translation>
+    </message>
+</context>
+<context>
     <name>VideoWidget</name>
     <message>
         <source>NO SIGNAL</source>
