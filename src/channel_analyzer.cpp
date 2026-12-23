@@ -10,6 +10,7 @@
 #include "collapsible.h"
 #include "icons.h"
 #include "log.h"
+#include "measurement.h"
 #include "receiver_picker.h"
 #include "spectrum.h"  // kp::fpv_channels()
 #include "waterfall_view.h"
@@ -20,10 +21,12 @@
 #include "rotorhazard_link.h"
 #endif
 
+#include <QApplication>
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -35,13 +38,17 @@
 #include <QListWidget>
 #include <QLocale>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStackedWidget>
+#include <QStandardPaths>
+#include <QSysInfo>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -93,11 +100,15 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
+    shareBtn_ = new QToolButton;
+    shareBtn_->setObjectName(QStringLiteral("shareMeasurement"));
+    specHead->addWidget(shareBtn_);
     specHead->addWidget(exportBtn_);
     specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
     // con icono, como el de la leyenda (del color del tema: tintIcons)
-    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    for (QToolButton *b : {holdBtn_, exportBtn_, shareBtn_})
+        b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
@@ -158,6 +169,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
 #else
     connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
 #endif
+    connect(shareBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::shareMeasurement);
     connect(clearBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::clearGraphs);
     connect(this, &ChannelAnalyzer::runningChanged, this, &ChannelAnalyzer::updateClearButton);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
@@ -414,7 +426,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
-    updateExportButton();
+    updateExportButtons();
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
     ownSeen_.clear();
@@ -665,13 +677,19 @@ QString spectrumCsv(const QVector<SpectrumPoint> &bins) {
 }
 }  // namespace
 
-void ChannelAnalyzer::updateExportButton() {
+void ChannelAnalyzer::updateExportButtons() {
     const bool any = !last_.bins.isEmpty();
     exportBtn_->setEnabled(any);
     exportBtn_->setToolTip(any ? tr("Save what has been measured: the data as CSV (one row per frequency) or the graph "
                                     "as a PNG picture, to compare it later or send it to the race organiser.")
                                : tr("Nothing measured yet: start the analysis, and after the first sweep you can "
                                     "save the data as CSV or the graph as a PNG picture."));
+    shareBtn_->setEnabled(any);
+    shareBtn_->setToolTip(any ? tr("Save this measurement in one file, with the receiver used and what the app "
+                                   "detected, to send it and help improve the analyzer. It has no pilot or WiFi "
+                                   "names. Best after a few sweeps and with the channels in use pinned.")
+                              : tr("Nothing measured yet: start the analysis, and after the first sweep you can save "
+                                   "a report of the measurement to share."));
 }
 
 // en carrera, apagado: la radio olvidaria sus pilotos y el seguimiento los daria por caidos
@@ -694,7 +712,7 @@ void ChannelAnalyzer::clearGraphs() {
     link_->survey(lo, hi);
     last_ = SurveyData{};
     lastSweep_ = -1;
-    updateExportButton();
+    updateExportButtons();
     view_->clear();
     waterfall_->clear();
     state_->setText(tr("Analysing %1-%2 MHz: first sweep...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
@@ -739,13 +757,55 @@ void ChannelAnalyzer::exportSpectrum() {
     KP_LOGI("analizador: espectro guardado en %s", qUtf8Printable(fn));
 }
 
+QByteArray ChannelAnalyzer::measurementFile() const {
+    measurement::Measurement m;
+    m.when = QDateTime::currentDateTime();
+    m.version = QApplication::applicationVersion();
+    m.os = QSysInfo::prettyProductName();
+    m.receiver = link_->receiver();
+    m.radio = link_->radio()->name();
+    m.region = region();
+    m.memorySweeps = memory_->currentData().toInt();
+    m.data = last_;
+    m.mine = mineForView();
+    m.pinned = pinnedCandidates();
+    m.wifi = wifiMem_.known(surveyT_);
+    m.picks = advice_.picks;
+    return measurement::toJson(m);
+}
+
+void ChannelAnalyzer::shareMeasurement() {
+    const QString name = QStringLiteral("medicion-%1.json")
+                             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")));
+    const QByteArray bytes = measurementFile();
+#ifdef Q_OS_WASM
+    webSave(bytes, name, "application/json");
+#else
+    // junto a las grabaciones y los informes de carrera (Documentos/FPV-PitScope), en su carpeta
+    const QString def = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') +
+                        QLatin1String(kAppName) + QStringLiteral("/mediciones");
+    const QString dir = appSettings().value("analyzer/shareDir", def).toString();
+    QDir().mkpath(dir);
+    QFile f(QDir(dir).filePath(name));
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.flush()) {
+        KP_LOGW("analizador: no se puede guardar la medicion en %s", qUtf8Printable(f.fileName()));
+        // un dialogo: en marcha, el texto de estado dura lo que tarda la siguiente actualizacion (1 s)
+        QMessageBox::warning(this, kAppName, tr("Could not save %1.").arg(QDir::toNativeSeparators(f.fileName())));
+        return;
+    }
+    f.close();
+    KP_LOGI("analizador: medicion guardada en %s", qUtf8Printable(f.fileName()));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));  // ahi esta, para adjuntarla
+#endif
+}
+
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!session_.running()) return;
     // el barrido de 2,4 GHz (src/elrs_analyzer.h), de antes de empezar este: no es de aqui
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
-    updateExportButton();
+    updateExportButtons();
     floor_.add(d.sweeps, d.floorDb);
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)

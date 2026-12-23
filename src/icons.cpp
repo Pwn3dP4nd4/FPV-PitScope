@@ -178,6 +178,14 @@ void edit(QPainter &p) {  // un lapiz con la punta abajo a la izquierda: editar
     p.drawLine(QPointF(13.2, 7), QPointF(17, 10.8));  // donde empieza la goma
 }
 
+void share(QPainter &p) {  // un punto unido a otros dos: compartir
+    const QPointF from(6.5, 12), up(17.5, 5.5), down(17.5, 18.5);
+    p.drawLine(from, up);
+    p.drawLine(from, down);
+    p.setBrush(p.pen().color());
+    for (const QPointF &c : {from, up, down}) p.drawEllipse(c, 2.2, 2.2);
+}
+
 QPixmap draw(Kind k, const QColor &colour, int size) {
     QPixmap px(size, size);
     px.fill(Qt::transparent);
@@ -211,6 +219,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Clear: clear(p); break;
     case Kind::Folder: folder(p); break;
     case Kind::Edit: edit(p); break;
+    case Kind::Share: share(p); break;
     }
     return px;
 }

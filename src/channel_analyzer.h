@@ -162,8 +162,12 @@ private:
     void downloadSpectrum(bool png);
     QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr;
 #endif
-    // encendido con algo medido (last_); apagado, el tooltip dice por que
-    void updateExportButton();
+    // el boton Share report: lo medido en un fichero para mandarlo (src/measurement.h), de un clic: en su carpeta, y se
+    // abre; en la web, como lo demas (webSave)
+    void shareMeasurement();
+    QByteArray measurementFile() const;
+    // encendidos con algo medido (last_); apagados, el tooltip dice por que
+    void updateExportButtons();
     // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
     // que)
     void clearGraphs();
@@ -405,6 +409,7 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
+    QToolButton *shareBtn_ = nullptr;   // compartir la medida (shareMeasurement)
     bool compact_ = false;              // setShape: en un movil
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)

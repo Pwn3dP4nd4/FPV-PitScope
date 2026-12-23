@@ -208,7 +208,8 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
                   src/receivers.cpp src/receivers.h)
 # La ventana del analizador de 5,8 GHz: ChannelAnalyzer va repartida en varios .cpp, y su grafica aparte
 set(KP_ANALYZER_SRC src/channel_analyzer.cpp src/channel_analyzer.h src/channel_analyzer_build.cpp
-  src/channel_analyzer_pins.cpp src/channel_analyzer_race.cpp src/analyzer_parts.h src/spectrum_view.cpp src/spectrum_view.h)
+  src/channel_analyzer_pins.cpp src/channel_analyzer_race.cpp src/analyzer_parts.h src/spectrum_view.cpp src/spectrum_view.h
+  src/measurement.cpp src/measurement.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
   src/main_window.cpp src/main_window.h src/main_window_build.cpp src/main_window_media.cpp src/main_window_radios.cpp

@@ -8,6 +8,9 @@
 #include <QFileInfo>
 #include <QUrl>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextDocument>
@@ -1269,6 +1272,71 @@ int main(int argc, char **argv) {
         drive::start(w);  // un analisis nuevo borra lo medido
         check(!exp->isEnabled(), "exportar: al empezar otro analisis, otra vez sin nada medido, apagado");
         drive::stop(w);
+    }
+    {
+        // compartir la medida (boton Share report): un clic, un fichero con lo medido y con que se midio, sin nombres
+        // de pilotos ni de redes, y se abre su carpeta
+        QTemporaryDir dir;
+        appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("nueva")));
+        heats::Roster roster;  // una manga: el canal fijado lleva el nombre de su piloto
+        const QString h1 = heats::addHeat(roster, QStringLiteral("Heat 1"));
+        heats::assign(roster, h1, heats::addPilot(roster, QStringLiteral("Ana")), QStringLiteral("R3"), false);
+        heats::save(appSettings(), roster);
+        UrlCatcher urls;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &urls, "open");
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        auto *share = drive::find<QToolButton>(&w, "shareMeasurement");
+        check(!share->isEnabled() && share->toolTip().contains(QStringLiteral("Nothing measured yet")),
+              "compartir: sin nada medido, apagado, y el tooltip dice por que");
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        SurveyData d = survey(4, {pilot(kR3), digital(kR8, "hdzero")});
+        d.floorDb = 21.5;
+        d.clippedMHz = {5740};
+        emit b.surveyUpdated(d);
+        check(share->isEnabled(), "compartir: con algo medido, se puede");
+        share->click();
+        const QDir out(dir.filePath(QStringLiteral("nueva")));
+        const QStringList files = out.entryList(QDir::Files);
+        check(files.size() == 1 && files.value(0).endsWith(QStringLiteral(".json")),
+              "compartir: un clic deja un fichero, y crea la carpeta", files.join(QLatin1Char(' ')));
+        check(urls.opened.size() == 1 && QDir(urls.opened.value(0).toLocalFile()) == out, "compartir: y abre su carpeta");
+        QFile f(out.filePath(files.value(0)));
+        const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        const QJsonObject o = QJsonDocument::fromJson(text).object();
+        check(!text.isEmpty() && !text.contains("Ana") && !text.contains("Heat 1"),
+              "compartir: sin el nombre del piloto ni el de la manga");
+        check(o[QStringLiteral("format")].toString() == QStringLiteral("fpv-pitscope-measurement") &&
+                  o[QStringLiteral("format_version")].toInt() == 1 &&
+                  o[QStringLiteral("receiver")].toString() == QStringLiteral("RTL8812BU") &&
+                  o[QStringLiteral("radio")].toString() == QStringLiteral("fake") &&
+                  o[QStringLiteral("sweeps")].toInt() == 4 && o[QStringLiteral("floor_db")].toDouble() == 21.5 &&
+                  o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},
+              "compartir: con que se midio y como estaba el receptor");
+        const QJsonArray pilots = o[QStringLiteral("pilots")].toArray();
+        const QJsonObject r3 = pilots.at(0).toObject(), r8 = pilots.at(1).toObject();
+        check(pilots.size() == 2 && r3[QStringLiteral("mhz")].toDouble() == kR3 && r3[QStringLiteral("mine")].toBool() &&
+                  r3[QStringLiteral("system")].toString() == QStringLiteral("analog") &&
+                  !r8[QStringLiteral("mine")].toBool() &&
+                  r8[QStringLiteral("system")].toString() == QStringLiteral("hdzero"),
+              "compartir: los pilotos detectados y cuales son mios (un canal fijado)");
+        check(o[QStringLiteral("pinned")].toArray().at(0).toObject()[QStringLiteral("channel")].toString() ==
+                  QStringLiteral("R3"),
+              "compartir: los canales fijados, lo que de verdad hay encendido");
+        const QJsonArray bins = o[QStringLiteral("spectrum")].toArray();
+        const auto atR3 = std::find_if(bins.begin(), bins.end(), [](const QJsonValue &v) {
+            return std::abs(v.toArray().at(0).toDouble() - kR3) < 0.1;
+        });
+        check(bins.size() == d.bins.size() && atR3 != bins.end() && atR3->toArray().at(1).toDouble() == 25 &&
+                  atR3->toArray().at(3).toDouble() == 1,
+              "compartir: el espectro entero, sin quitar los mios");
+        drive::stop(w);
+        check(share->isEnabled(), "compartir: parado, lo medido sigue ahi");
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
     {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso

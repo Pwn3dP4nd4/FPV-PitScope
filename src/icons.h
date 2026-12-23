@@ -14,7 +14,8 @@ namespace icons {
 // Folder: una carpeta abierta, abrir lo ya guardado
 enum class Kind {
     Plug, Scan, Play, Stop, Camera, Record, Wave, Collapse, Expand, Video, Bars, Antenna, PopOut, PopIn, Gear, Down,
-    Legend, Hold, Save, Heat, Clear, FullScreen, ExitFullScreen, Folder, Edit
+    Legend, Hold, Save, Heat, Clear, FullScreen, ExitFullScreen, Folder, Edit,
+    Share
 };
 
 QIcon make(Kind k, const QColor &colour);

@@ -368,7 +368,7 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {holdBtn_, exportBtn_, shareBtn_, clearBtn_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
     placeHeader(shape);
@@ -824,7 +824,8 @@ void ChannelAnalyzer::retranslateLegend() {
     exportCsvAct_->setText(tr("Data (CSV)"));
     exportPngAct_->setText(tr("Picture of the graph (PNG)"));
 #endif
-    updateExportButton();
+    shareBtn_->setText(tr("Share report"));
+    updateExportButtons();
     clearBtn_->setText(tr("Clear"));
     updateClearButton();
     for (const Legend &l : legends_) {
@@ -895,6 +896,7 @@ void ChannelAnalyzer::tintIcons() {
     const QColor c = palette().color(QPalette::ButtonText);
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
+    shareBtn_->setIcon(icons::make(icons::Kind::Share, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
     editHeats_->setIcon(icons::make(icons::Kind::Edit, c));
     for (const Legend &l : legends_) {
