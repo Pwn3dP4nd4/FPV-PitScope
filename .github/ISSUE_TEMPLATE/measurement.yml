@@ -11,8 +11,9 @@ body:
 
         1. Turn on the VTX and pin its channel in the 5.8 GHz analyzer.
         2. Start the analysis and let it run for at least 5 sweeps.
-        3. Choose **Export... → Share measurement...**: it saves a `medicion-....json` file and opens its folder (in
-           the web version, it is downloaded or shared).
+        3. Choose **Export... → Share measurement...**. **Save report...** asks where to save the `medicion-....json`
+           file; **Publish on GitHub...** saves it and opens its folder (in the web version, it is downloaded or
+           shared).
 
         The file has no pilot or WiFi names. Everything you post here is public.
   - type: textarea

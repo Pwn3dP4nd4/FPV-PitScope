@@ -1275,8 +1275,8 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
-        // compartir la medida (Export... > Share measurement...): un aviso y, segun su boton, nada, el fichero en su
-        // carpeta o ademas el formulario de GitHub medio relleno. Sin nombres de pilotos ni de redes
+        // compartir la medida (Export... > Share measurement...): un aviso y, segun su boton, nada, el fichero donde
+        // se elija o el formulario de GitHub medio relleno. Sin nombres de pilotos ni de redes
         QTemporaryDir dir;
         appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("nueva")));
         heats::Roster roster;  // una manga: el canal fijado lleva el nombre de su piloto
@@ -1300,13 +1300,16 @@ int main(int argc, char **argv) {
         const QDir out(dir.filePath(QStringLiteral("nueva")));
         drive::shareMeasurement(w, "cancelMeasurement");
         check(!out.exists() && urls.opened.isEmpty(), "compartir: cancelar no guarda ni abre nada");
-        drive::shareMeasurement(w, "saveMeasurement");
-        const QStringList files = out.entryList(QDir::Files);
-        check(files.size() == 1 && files.value(0).endsWith(QStringLiteral(".json")),
-              "compartir: guardar deja un fichero, y crea la carpeta", files.join(QLatin1Char(' ')));
-        check(urls.opened.size() == 1 && QDir(urls.opened.value(0).toLocalFile()) == out,
-              "compartir: guardar abre su carpeta, y no el navegador");
-        QFile f(out.filePath(files.value(0)));
+        drive::saveMeasurementAs(w, QString());
+        check(out.entryList(QDir::Files).isEmpty(), "compartir: cancelar el dialogo de guardar no guarda nada");
+        const QDir chosen(dir.filePath(QStringLiteral("elegida")));
+        QDir().mkpath(chosen.path());
+        drive::saveMeasurementAs(w, chosen.filePath(QStringLiteral("mi vtx.json")));
+        check(chosen.entryList(QDir::Files) == QStringList{QStringLiteral("mi vtx.json")} &&
+                  out.entryList(QDir::Files).isEmpty() && urls.opened.isEmpty(),
+              "compartir: guardar, donde y con el nombre que se elija, sin abrir nada",
+              chosen.entryList(QDir::Files).join(QLatin1Char(' ')));
+        QFile f(chosen.filePath(QStringLiteral("mi vtx.json")));
         const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
         const QJsonObject o = QJsonDocument::fromJson(text).object();
         check(!text.isEmpty() && !text.contains("Ana") && !text.contains("Heat 1"),
@@ -1318,9 +1321,8 @@ int main(int argc, char **argv) {
                   o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},
               "compartir: con que se midio y como estaba el receptor");
         const QString when = o[QStringLiteral("when")].toString();
-        check(QDateTime::fromString(when, Qt::ISODate) <= measured &&
-                  files.value(0) == measured.toString(QStringLiteral("'medicion-'yyyyMMdd-HHmmss'.json'")),
-              "compartir: la hora es la de medir, no la de guardar", when + QLatin1Char(' ') + files.value(0));
+        const QDateTime whenAt = QDateTime::fromString(when, Qt::ISODate);
+        check(whenAt.isValid() && whenAt <= measured, "compartir: la hora es la de medir, no la de guardar", when);
         check(!o.contains(QStringLiteral("radio")) && !o.contains(QStringLiteral("demo")),
               "compartir: una medida real no dice que es de demostracion");
 #ifdef Q_OS_WIN
@@ -1356,8 +1358,17 @@ int main(int argc, char **argv) {
         check(urls.opened.size() == 2 && urls.opened.value(0).isLocalFile() &&
                   urls.opened.value(1).toString().startsWith(QLatin1String(kRepoUrl) + QStringLiteral("/issues/new?")),
               "compartir: publicar abre la carpeta y el formulario de GitHub");
-        check(out.entryList(QDir::Files) == files, "compartir: guardar otra vez la misma medida no la repite",
-              out.entryList(QDir::Files).join(QLatin1Char(' ')));
+        QTest::qWait(1100);
+        drive::shareMeasurement(w, "publishMeasurement");
+        const QStringList files = chosen.entryList({QStringLiteral("medicion-*.json")}, QDir::Files);
+        check(QDir(urls.opened.value(0).toLocalFile()) == chosen &&
+                  files == QStringList{whenAt.toLocalTime().toString(
+                               QStringLiteral("'medicion-'yyyyMMdd-HHmmss'.json'"))},
+              "compartir: publicar guarda en la ultima carpeta elegida, y dos veces la misma medida no la repite",
+              files.join(QLatin1Char(' ')));
+        appSettings().setValue("analyzer/shareDir", out.path());
+        drive::shareMeasurement(w, "publishMeasurement");
+        check(out.entryList(QDir::Files) == files, "compartir: publicar crea la carpeta si no existe");
         const QUrlQuery q(urls.opened.value(1));
         const QString vtx = q.queryItemValue(QStringLiteral("vtx"), QUrl::FullyDecoded);
         check(q.queryItemValue(QStringLiteral("template")) == QStringLiteral("measurement.yml") &&
@@ -1372,15 +1383,13 @@ int main(int argc, char **argv) {
         struct DemoBackend : FakeBackend {
             QString name() const override { return QStringLiteral("demo"); }
         } sim;
-        appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("demo")));
         ChannelAnalyzer wd(&sim);
         open(sim);
         drive::start(wd);
         emit sim.surveyUpdated(survey(1, {}));
-        drive::shareMeasurement(wd, "saveMeasurement");
+        drive::saveMeasurementAs(wd, dir.filePath(QStringLiteral("demo.json")));
         drive::stop(wd);
-        const QDir demoDir(dir.filePath(QStringLiteral("demo")));
-        QFile fd(demoDir.filePath(demoDir.entryList(QDir::Files).value(0)));
+        QFile fd(dir.filePath(QStringLiteral("demo.json")));
         const QByteArray demo = fd.open(QIODevice::ReadOnly) ? fd.readAll() : QByteArray();
         check(QJsonDocument::fromJson(demo).object()[QStringLiteral("demo")].toBool(),
               "compartir: una medida de demostracion lo dice");
