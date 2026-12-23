@@ -1,0 +1,65 @@
+name: Measurement
+description: Send what the 5.8 GHz analyzer measured with your VTX, so we can improve it.
+title: "[Measurement] "
+labels: ["measurement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Measurements with other VTXs and receivers help us tune the analyzer. Correct detections are as useful as
+        mistakes. English or Spanish, both welcome.
+
+        1. Turn on the VTX and pin its channel in the 5.8 GHz analyzer.
+        2. Start the analysis and let it run for at least 5 sweeps.
+        3. Press **Share report**: it saves a `medicion-....json` file and opens its folder (in the web version, it is
+           downloaded or shared).
+
+        The file has no pilot or WiFi names. Everything you post here is public.
+  - type: textarea
+    id: file
+    attributes:
+      label: Measurement file
+      description: Drag the `.json` file here. You can attach several of the same setup.
+    validations:
+      required: true
+  - type: textarea
+    id: vtx
+    attributes:
+      label: What was really on the air
+      description: One line per VTX, with its brand and model, analog or HDZero, channel, and power.
+      placeholder: |
+        Rush Tank Mini, analog, R3, 25 mW
+        HDZero Whoop Lite, HDZero, R6, 25 mW
+    validations:
+      required: true
+  - type: input
+    id: distance
+    attributes:
+      label: Distance from the VTX to the receiver
+      description: Roughly, and whether there was anything in between.
+      placeholder: "3 m, same room"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did the app get it right?
+      options:
+        - "Yes, every VTX on its channel"
+        - "It found them, but on the wrong channel"
+        - "It missed a VTX"
+        - "It showed a VTX that was not there"
+        - "Something else (tell us below)"
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter or board
+      description: Brand and model of the RTL8812BU adapter or ESP32-C5 board, and its antenna if you changed it.
+      placeholder: "BrosTrend AC1200 AC3L"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: WiFi routers, ELRS or Crossfire transmitters nearby, indoor or outdoor, what the app said wrong.
