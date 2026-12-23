@@ -70,6 +70,21 @@ inline void saveAs(QAbstractButton *b, const QString &fn) {
     b->click();
 }
 
+// Una opcion del menu Export... del espectro que abre el dialogo de guardar ("exportCsv", "exportPng"): guardar en fn
+inline void exportAs(QWidget &w, const char *option, const QString &fn) {
+    answerFileDialog(fn);
+    find<QAction>(&w, option)->trigger();
+}
+
+// Export... > compartir la medida, y a su aviso, este boton ("publishMeasurement", "saveMeasurement",
+// "cancelMeasurement")
+inline void shareMeasurement(QWidget &w, const char *answer) {
+    find<QAction>(&w, "shareMeasurement")->trigger();
+    find<QPushButton>(find<QMessageBox>(&w, "shareNotice"), answer)->click();
+    QApplication::processEvents();
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);  // el aviso se borra al cerrarse
+}
+
 inline void setChecked(QAbstractButton *b, bool on) {
     if (b->isChecked() != on) b->setChecked(on);
 }

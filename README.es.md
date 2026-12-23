@@ -62,6 +62,8 @@ capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre vie
   tu adaptador, sistema y puerto USB, y si funcionó.
 - [**Race day feedback**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml):
   cómo fueron los canales, el seguimiento de carrera y el informe con pilotos de verdad.
+- [**Measurement**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=measurement.yml):
+  lo que vio el analizador de 5,8 GHz con tu VTX (*Exportar... → Compartir medición...*), para mejorarlo.
 - [**Bug report**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml), con el log
   (*Archivo → Abrir carpeta del log*).
 - Ideas y preguntas: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
@@ -337,7 +339,9 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
    van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,
    borra las gráficas y la media y vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo
-   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG. La
+   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG.
+   Su opción **Compartir medición...** guarda en un solo archivo la medición y lo que ha detectado la app, sin nombres
+   de pilotos ni de redes WiFi, y puede abrir el [formulario de GitHub](#opiniones-y-fallos) para mandárnoslo. La
    respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
    a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
    ha tenido que bajar ahí su ganancia.

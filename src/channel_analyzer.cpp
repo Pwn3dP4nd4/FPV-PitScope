@@ -20,10 +20,12 @@
 #include "rotorhazard_link.h"
 #endif
 
+#include <QApplication>
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -35,13 +37,17 @@
 #include <QListWidget>
 #include <QLocale>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStackedWidget>
+#include <QStandardPaths>
+#include <QSysInfo>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -149,15 +155,17 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
-#ifdef Q_OS_WASM
     auto *exportMenu = new QMenu(exportBtn_);
-    exportCsvAct_ = exportMenu->addAction(QString(), this, [this] { downloadSpectrum(false); });
-    exportPngAct_ = exportMenu->addAction(QString(), this, [this] { downloadSpectrum(true); });
+    exportCsvAct_ = exportMenu->addAction(QString(), this, [this] { exportSpectrum(false); });
+    exportCsvAct_->setObjectName(QStringLiteral("exportCsv"));
+    exportPngAct_ = exportMenu->addAction(QString(), this, [this] { exportSpectrum(true); });
+    exportPngAct_->setObjectName(QStringLiteral("exportPng"));
+    exportMenu->addSeparator();
+    // aqui y no en un boton suyo: a casi nadie le hace falta en cada analisis
+    shareAct_ = exportMenu->addAction(QString(), this, &ChannelAnalyzer::askShareMeasurement);
+    shareAct_->setObjectName(QStringLiteral("shareMeasurement"));
     exportBtn_->setMenu(exportMenu);
     exportBtn_->setPopupMode(QToolButton::InstantPopup);
-#else
-    connect(exportBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::exportSpectrum);
-#endif
     connect(clearBtn_, &QToolButton::clicked, this, &ChannelAnalyzer::clearGraphs);
     connect(this, &ChannelAnalyzer::runningChanged, this, &ChannelAnalyzer::updateClearButton);
     connect(this, &ChannelAnalyzer::runningChanged, waterfall_, [this](bool on) {
@@ -715,20 +723,16 @@ QByteArray ChannelAnalyzer::spectrumFile(bool png) const {
     return bytes;
 }
 
+void ChannelAnalyzer::exportSpectrum(bool png) {
+    const QString name = spectrumName() + (png ? QStringLiteral(".png") : QStringLiteral(".csv"));
 #ifdef Q_OS_WASM
-void ChannelAnalyzer::downloadSpectrum(bool png) {
-    webSave(spectrumFile(png), spectrumName() + (png ? QStringLiteral(".png") : QStringLiteral(".csv")),
-            png ? "image/png" : "text/csv");
-}
-#endif
-
-void ChannelAnalyzer::exportSpectrum() {
-    const QString fn = QFileDialog::getSaveFileName(this, tr("Export spectrum"),
-                                                    QDir::home().filePath(spectrumName() + QStringLiteral(".csv")),
-                                                    tr("CSV (*.csv);;PNG picture (*.png)"));
+    webSave(spectrumFile(png), name, png ? "image/png" : "text/csv");
+#else
+    const QString fn = QFileDialog::getSaveFileName(this, tr("Export spectrum"), QDir::home().filePath(name),
+                                                    png ? tr("PNG picture (*.png)") : tr("CSV (*.csv)"));
     if (fn.isEmpty()) return;
     QFile f(fn);
-    const QByteArray bytes = spectrumFile(fn.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive));
+    const QByteArray bytes = spectrumFile(png);
     const bool ok = !bytes.isEmpty() && f.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
                     f.write(bytes) == bytes.size() && f.flush();
     if (!ok) {
@@ -737,6 +741,79 @@ void ChannelAnalyzer::exportSpectrum() {
         return;
     }
     KP_LOGI("analizador: espectro guardado en %s", qUtf8Printable(fn));
+#endif
+}
+
+measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
+    measurement::Measurement m;
+    m.when = QDateTime::currentDateTime();
+    m.version = QApplication::applicationVersion();
+    m.platform = measurement::platformName();
+    m.os = QSysInfo::prettyProductName();
+    m.receiver = link_->receiver();
+    m.radio = link_->radio()->name();
+    m.region = region();
+    m.memorySweeps = memory_->currentData().toInt();
+    m.data = last_;
+    m.mine = mineForView();
+    m.pinned = pinnedCandidates();
+    m.wifi = wifiMem_.known(surveyT_);
+    m.picks = advice_.picks;
+    return m;
+}
+
+void ChannelAnalyzer::askShareMeasurement() {
+    auto *box = new QMessageBox(this);  // sin exec(): en la web no se puede esperar, y el analisis sigue
+    box->setObjectName(QStringLiteral("shareNotice"));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setIcon(QMessageBox::Information);
+    box->setWindowTitle(tr("Share measurement"));
+    box->setText(tr("Send this measurement to help improve the analyzer?"));
+    box->setInformativeText(
+        tr("It is one file with the spectrum, the receiver used and what the app detected, without pilot or WiFi "
+           "names. It is most useful after a few sweeps and with the channels in use pinned.\n\n"
+           "Publishing opens a form on GitHub, partly filled in: drag the file there and complete it. You need a "
+           "GitHub account, what you send is public, and nothing is published until you submit the form."));
+    QPushButton *publish = box->addButton(tr("Publish on GitHub..."), QMessageBox::ActionRole);
+    publish->setObjectName(QStringLiteral("publishMeasurement"));
+    QPushButton *save = box->addButton(tr("Save report"), QMessageBox::AcceptRole);
+    save->setObjectName(QStringLiteral("saveMeasurement"));
+    QPushButton *cancel = box->addButton(QMessageBox::Cancel);
+    cancel->setObjectName(QStringLiteral("cancelMeasurement"));
+    box->setDefaultButton(save);
+    // la medida de ahora, al pedirla: con el aviso abierto llegan mas barridos, o se limpia
+    const measurement::Measurement m = currentMeasurement();
+    connect(save, &QPushButton::clicked, this, [this, m] { saveMeasurement(m); });
+    connect(publish, &QPushButton::clicked, this, [this, m] {
+        if (saveMeasurement(m)) QDesktopServices::openUrl(measurement::formUrl(m));
+    });
+    box->open();
+}
+
+bool ChannelAnalyzer::saveMeasurement(const measurement::Measurement &m) {
+    const QString name = QStringLiteral("medicion-%1.json")
+                             .arg(m.when.toString(QStringLiteral("yyyyMMdd-HHmmss")));
+    const QByteArray bytes = measurement::toJson(m);
+#ifdef Q_OS_WASM
+    webSave(bytes, name, "application/json");
+#else
+    // junto a las grabaciones y los informes de carrera (Documentos/FPV-PitScope), en su carpeta
+    const QString def = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') +
+                        QLatin1String(kAppName) + QStringLiteral("/mediciones");
+    const QString dir = appSettings().value("analyzer/shareDir", def).toString();
+    QDir().mkpath(dir);
+    QFile f(QDir(dir).filePath(name));
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.flush()) {
+        KP_LOGW("analizador: no se puede guardar la medicion en %s", qUtf8Printable(f.fileName()));
+        // un dialogo: en marcha, el texto de estado dura lo que tarda la siguiente actualizacion (1 s)
+        QMessageBox::warning(this, kAppName, tr("Could not save %1.").arg(QDir::toNativeSeparators(f.fileName())));
+        return false;
+    }
+    f.close();
+    KP_LOGI("analizador: medicion guardada en %s", qUtf8Printable(f.fileName()));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));  // ahi esta, para adjuntarla
+#endif
+    return true;
 }
 
 void ChannelAnalyzer::onSurvey(const SurveyData &d) {
