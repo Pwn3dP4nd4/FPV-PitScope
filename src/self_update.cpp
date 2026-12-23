@@ -107,7 +107,7 @@ QString tarProgram() {
 #endif
 }
 
-bool install(const QString &appDir, const QString &from, const QString &last) {
+bool install(const QString &appDir, const QString &from, const QString &last, const Progress &progress) {
     if (!recover(appDir)) return false;
     QStringList rels = filesIn(from);
     if (rels.removeOne(last)) rels << last;
@@ -123,8 +123,12 @@ bool install(const QString &appDir, const QString &from, const QString &last) {
         steps.push_back({rel, at.exists()});
     }
     if (!writeJournal(appDir, steps)) return false;
+    int done = 0;
     for (const Step &s : steps) {
-        if (moveOne(from + QLatin1Char('/') + s.rel, appDir + QLatin1Char('/') + s.rel, s.hadOld)) continue;
+        if (moveOne(from + QLatin1Char('/') + s.rel, appDir + QLatin1Char('/') + s.rel, s.hadOld)) {
+            if (progress) progress(++done, static_cast<int>(steps.size()));
+            continue;
+        }
         KP_LOGW("actualizar: no se puede poner %s; se deja como estaba", qPrintable(s.rel));
         recover(appDir);
         return false;
@@ -229,9 +233,9 @@ void Updater::fail(const QString &version, const char *why) {
     emit failed(version);
 }
 
-bool Updater::installReady() {
+bool Updater::installReady(const Progress &progress) {
     if (readyRoot_.isEmpty()) return false;
-    const bool ok = install(appDir_, readyRoot_, exeName_);
+    const bool ok = install(appDir_, readyRoot_, exeName_, progress);
     readyRoot_.clear();
     QDir(staging()).removeRecursively();
     if (ok) KP_LOGI("actualizar: instalada");
