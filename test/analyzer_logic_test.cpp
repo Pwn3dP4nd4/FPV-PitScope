@@ -2396,6 +2396,30 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(heats::kSettingsKey));
     }
     {
+        // R1 y R5 fijados y otro emitiendo en R3: 2*R3 - R1 cae en R5, y su fila dice de quien viene
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::setCounts(w, 2, 0);
+        drive::setPinned(w, {QStringLiteral("R1"), QStringLiteral("R5")});
+        drive::start(w);
+        const auto note = [&](const QString &ch) {
+            const auto *t = drive::find<QTreeWidget>(&w, "advice");
+            for (int i = 0; i < t->topLevelItemCount(); i++)
+                if (t->topLevelItem(i)->text(2) == ch) return t->topLevelItem(i)->text(6);
+            return QStringLiteral("no hay fila");
+        };
+        emit b.surveyUpdated(survey(1, {}));
+        check(!note(QStringLiteral("R5")).contains(QStringLiteral("intermodulation")) &&
+                  !note(QStringLiteral("R5")).contains(QStringLiteral("not measured")),
+              "intermodulacion: R1 y R5 solos, ninguna", note(QStringLiteral("R5")));
+        emit b.surveyUpdated(survey(2, {pilot(5732)}));
+        check(note(QStringLiteral("R5")).contains(QStringLiteral("intermodulation from R3 and R1 lands here")),
+              "intermodulacion: con un ajeno en R3, en la fila de R5", note(QStringLiteral("R5")));
+        drive::setPinned(w, {});
+        drive::stop(w);
+    }
+    {
         // R6 y B7 estan a 4 MHz: con B7 elegido otro dia, la nota del canal fijado como R6 dice R6
         chnames::choose(QStringLiteral("B7"));
         FakeBackend b;

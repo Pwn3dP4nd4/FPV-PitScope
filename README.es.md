@@ -390,7 +390,8 @@ visto tráfico (no se sabe su ancho), la mitad en el resto de su bloque; con tr�
 Los bloques siguen las **Reglas WiFi** elegidas (Europa: sin los canales 144 ni 169–177). En la gráfica salen como
 *WiFi 149* o *WiFi 100–112*. En qué se basa: [Analizador de 5,8 GHz](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Analizador-de-canales), en la wiki. Entre los elegidos exige una separación mínima (25 MHz entre analógicos; con HDZero, que no se toquen
 los bordes), penaliza quedar por debajo de la ideal (37, 40 y 37 MHz), evita la intermodulación de 3.er orden
-(2·f1 − f2 de dos analógicos sobre otro canal elegido, también HDZero) y,
+(2·f1 − f2 de dos analógicos sobre un canal elegido, también HDZero; cuentan también los VTX ajenos que ya están en el
+aire, y la tabla dice de qué dos viene), desempata con las mezclas de tres (f1 + f2 − f3) y,
 con la banda limpia, los separa todo lo posible (4 pilotos en Raceband: R1, R3, R6, R8). Si no caben con
 separación segura, lo dice. El cálculo está en `src/channel_advisor.cpp` (banco: `channel_advisor_test`).
 

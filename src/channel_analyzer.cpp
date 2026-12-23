@@ -825,11 +825,13 @@ QString ChannelAnalyzer::noteText(const advisor::Pick &p, const std::vector<advi
     for (auto k : p.notes) {
         switch (k) {
         case advisor::Note::TooClose: n << tr("closer than ideal to another pilot"); break;
-        case advisor::Note::Imd: n << tr("intermodulation from two other pilots lands here"); break;
         case advisor::Note::Partial: n << tr("partly outside the analysed range"); break;
         case advisor::Note::Busy: break;  // ya dicho arriba
         }
     }
+    if (p.imd)
+        n << tr("intermodulation from %1 and %2 lands here")
+                 .arg(QString::fromStdString(p.imd->twice), QString::fromStdString(p.imd->minus));
     if (p.r.burst > 0.1f) n << tr("WiFi-like bursts nearby");
     if (p.r.wifi >= 0 && p.r.wifi < static_cast<int>(wifi.size())) {
         const advisor::Wifi &w = wifi[p.r.wifi];
@@ -1279,6 +1281,7 @@ void ChannelAnalyzer::logAdvice(const advisor::Advice &a, const QStringList &mov
         // ("ahora callada" / "vista hace poco" / "en uso") sin que cambie nada de lo recomendado
         QString k = name + (p.pinned ? QStringLiteral("*") : QString());
         for (auto n : p.notes) k += QLatin1Char('n') + QString::number(static_cast<int>(n));
+        if (p.imd) k += QStringLiteral("i");
         if (p.r.busy >= 0) k += QStringLiteral("b");
         if (p.r.burst > 0.1f) k += QStringLiteral("r");
         if (p.r.wifi >= 0 && p.r.wifi < static_cast<int>(a.wifi.size()))

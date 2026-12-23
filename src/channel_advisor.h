@@ -6,11 +6,13 @@
 // lo pisan senales intermitentes (las que van y vienen: WiFi), que la media sola diluye, y las redes WiFi vistas
 // (find_wifi) aunque ahora callen, tambien en el resto de su bloque de 80 MHz. Un canal donde ya hay un
 // piloto (analogico o digital) queda ocupado. Entre los canales elegidos: separacion minima (por debajo,
-// imposible) e ideal (por debajo, se penaliza), y los productos de intermodulacion de 3er orden (2*f1 - f2) de
-// cada par de analogicos que caen sobre otro canal elegido.
+// imposible) e ideal (por debajo, se penaliza), y los productos de intermodulacion de 3er orden que caen sobre un
+// canal elegido: de dos analogicos (2*f1 - f2) y, solo para desempatar, de tres (f1 + f2 - f3). Cuentan tambien los
+// analogicos ajenos que ya estan en el aire.
 // La busqueda es voraz (el mejor siguiente canal) desde varios puntos de partida y luego intercambios de un canal
 // hasta que ninguno mejora el total.
 #pragma once
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -129,14 +131,20 @@ struct Rating {
 
 enum class Note {
     TooClose,   // dos canales elegidos por debajo de la separacion ideal
-    Imd,        // un producto de intermodulacion cae sobre otro canal elegido
     Busy,       // no habia canales libres suficientes: se uso uno ocupado
     Partial,    // parte del canal no se ha analizado (banda no seleccionada)
+};
+
+// De quien es la mezcla de dos analogicos (2*twice - minus) que cae en un canal: su canal, o "5733 MHz" si es un
+// ajeno que no esta en ninguno
+struct Imd {
+    std::string twice, minus;
 };
 
 struct Pick {
     Rating r;
     std::vector<Note> notes;
+    std::optional<Imd> imd;  // la mezcla de otros dos que cae aqui (la que mas cerca)
     bool pinned = false;  // canal fijado por el usuario (advise, pinned): no lo ha elegido la busqueda
 };
 
