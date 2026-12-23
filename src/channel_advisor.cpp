@@ -153,12 +153,15 @@ struct Search {
     const std::vector<int> &fixed;   // indices en all de los fijados: van siempre al principio de cada eleccion
     const std::vector<Signal> &seen;  // los ajenos en el aire
 
-    float total(const std::vector<int> &pick) const {
+    // limit: el coste a batir. Lo que ya no baja de el sin la intermodulacion (que solo suma) se devuelve sin ella: es
+    // lo mas lento de la busqueda y casi todas las elecciones se descartan antes
+    float total(const std::vector<int> &pick, float limit = std::numeric_limits<float>::max()) const {
         float t = 0;
         for (size_t i = 0; i < pick.size(); i++) {
             t += all[pick[i]].cost;
             for (size_t j = i + 1; j < pick.size(); j++) t += pair_cost(all[pick[i]].ch, all[pick[j]].ch, nullptr);
         }
+        if (t >= limit) return t;
         std::vector<const Candidate *> set;
         for (int i : pick) set.push_back(&all[i].ch);
         const std::vector<Emitter> on = emitters(set, seen);
@@ -186,7 +189,7 @@ struct Search {
                 if (!fits(pick, i)) continue;
                 auto p = pick;
                 p.push_back(i);
-                const float t = total(p);
+                const float t = total(p, bt);
                 if (t < bt) {
                     bt = t;
                     best = i;
@@ -208,7 +211,7 @@ struct Search {
                     if (std::find(pick.begin(), pick.end(), i) != pick.end()) continue;
                     auto p = pick;
                     p[k] = i;
-                    const float t = total(p);
+                    const float t = total(p, cur);
                     if (t < cur - 1e-3f) {
                         cur = t;
                         pick = p;
@@ -509,7 +512,7 @@ std::vector<int> best_choice(const std::vector<Rating> &all, int n_analog, int n
         if (!s.fits(fixed, st)) continue;
         auto p = s.greedy(st);
         if (static_cast<int>(p.size()) < n_analog + n_hdzero) continue;
-        const float t = s.total(p);
+        const float t = s.total(p, bt);
         if (t < bt) {
             bt = t;
             best = p;
