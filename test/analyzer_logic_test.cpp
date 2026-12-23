@@ -7,6 +7,7 @@
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1253,7 +1254,7 @@ int main(int argc, char **argv) {
               "exportar: con algo medido, se puede");
         QTemporaryDir dir;
         const QString csv = dir.filePath(QStringLiteral("espectro.csv"));
-        drive::saveAs(exp, csv);
+        drive::exportAs(w, "exportCsv", csv);
         QFile f(csv);
         const QStringList lines =
             f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)
@@ -1266,7 +1267,7 @@ int main(int argc, char **argv) {
         check(at5800 != lines.end() && at5800->section(QLatin1Char(','), 1) == QStringLiteral("25.0,25.0,1.00"),
               "exportar CSV: los dB y la fraccion de rafagas de cada frecuencia");
         const QString png = dir.filePath(QStringLiteral("espectro.png"));
-        drive::saveAs(exp, png);
+        drive::exportAs(w, "exportPng", png);
         check(QImage(png).size() == v->grab().size(), "exportar PNG: la grafica, como se ve");
         drive::stop(w);
         drive::start(w);  // un analisis nuevo borra lo medido
@@ -1274,8 +1275,8 @@ int main(int argc, char **argv) {
         drive::stop(w);
     }
     {
-        // compartir la medida (boton Share report): un clic, un fichero con lo medido y con que se midio, sin nombres
-        // de pilotos ni de redes, y se abre su carpeta
+        // compartir la medida (Export... > Share measurement...): un aviso y, segun su boton, nada, el fichero en su
+        // carpeta o ademas el formulario de GitHub medio relleno. Sin nombres de pilotos ni de redes
         QTemporaryDir dir;
         appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("nueva")));
         heats::Roster roster;  // una manga: el canal fijado lleva el nombre de su piloto
@@ -1284,25 +1285,25 @@ int main(int argc, char **argv) {
         heats::save(appSettings(), roster);
         UrlCatcher urls;
         QDesktopServices::setUrlHandler(QStringLiteral("file"), &urls, "open");
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
         FakeBackend b;
         ChannelAnalyzer w(&b);
         open(b);
-        auto *share = drive::find<QToolButton>(&w, "shareMeasurement");
-        check(!share->isEnabled() && share->toolTip().contains(QStringLiteral("Nothing measured yet")),
-              "compartir: sin nada medido, apagado, y el tooltip dice por que");
         drive::chooseHeat(w, QStringLiteral("Heat 1"));
         drive::start(w);
         SurveyData d = survey(4, {pilot(kR3), digital(kR8, "hdzero")});
         d.floorDb = 21.5;
         d.clippedMHz = {5740};
         emit b.surveyUpdated(d);
-        check(share->isEnabled(), "compartir: con algo medido, se puede");
-        share->click();
         const QDir out(dir.filePath(QStringLiteral("nueva")));
+        drive::shareMeasurement(w, "cancelMeasurement");
+        check(!out.exists() && urls.opened.isEmpty(), "compartir: cancelar no guarda ni abre nada");
+        drive::shareMeasurement(w, "saveMeasurement");
         const QStringList files = out.entryList(QDir::Files);
         check(files.size() == 1 && files.value(0).endsWith(QStringLiteral(".json")),
-              "compartir: un clic deja un fichero, y crea la carpeta", files.join(QLatin1Char(' ')));
-        check(urls.opened.size() == 1 && QDir(urls.opened.value(0).toLocalFile()) == out, "compartir: y abre su carpeta");
+              "compartir: guardar deja un fichero, y crea la carpeta", files.join(QLatin1Char(' ')));
+        check(urls.opened.size() == 1 && QDir(urls.opened.value(0).toLocalFile()) == out,
+              "compartir: guardar abre su carpeta, y no el navegador");
         QFile f(out.filePath(files.value(0)));
         const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
         const QJsonObject o = QJsonDocument::fromJson(text).object();
@@ -1333,10 +1334,23 @@ int main(int argc, char **argv) {
                   atR3->toArray().at(3).toDouble() == 1,
               "compartir: el espectro entero, sin quitar los mios");
         drive::stop(w);
-        check(share->isEnabled(), "compartir: parado, lo medido sigue ahi");
+        // parado, lo medido sigue ahi. Publicar: la carpeta (para arrastrar el fichero) y el formulario, con lo que se
+        // sabe seguro: el receptor y los fijados. Lo detectado (R8), no: hay que saber si la app acerto
+        urls.opened.clear();
+        drive::shareMeasurement(w, "publishMeasurement");
+        check(urls.opened.size() == 2 && urls.opened.value(0).isLocalFile() &&
+                  urls.opened.value(1).toString().startsWith(QLatin1String(kRepoUrl) + QStringLiteral("/issues/new?")),
+              "compartir: publicar abre la carpeta y el formulario de GitHub");
+        const QUrlQuery q(urls.opened.value(1));
+        const QString vtx = q.queryItemValue(QStringLiteral("vtx"), QUrl::FullyDecoded);
+        check(q.queryItemValue(QStringLiteral("template")) == QStringLiteral("measurement.yml") &&
+                  q.queryItemValue(QStringLiteral("adapter")) == QStringLiteral("RTL8812BU") &&
+                  vtx == QStringLiteral("(brand and model), analog, R3, (power) mW"),
+              "compartir: el formulario, con el receptor y los fijados, sin lo detectado ni nombres", vtx);
         drive::setPinned(w, {});
         appSettings().remove(QLatin1String(heats::kSettingsKey));
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
     }
     {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso

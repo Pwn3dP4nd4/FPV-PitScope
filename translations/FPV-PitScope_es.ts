@@ -111,6 +111,10 @@
         <translation>Barrido: recién medido (brillante), se apaga hasta la siguiente pasada</translation>
     </message>
     <message>
+        <source>Share measurement...</source>
+        <translation>Compartir medición...</translation>
+    </message>
+    <message>
         <source>Legend</source>
         <translation>Leyenda</translation>
     </message>
@@ -251,10 +255,6 @@
         <translation>Imagen de la gráfica (PNG)</translation>
     </message>
     <message>
-        <source>Share report</source>
-        <translation>Compartir informe</translation>
-    </message>
-    <message>
         <source>Spectrum: level over the noise floor, and the channels</source>
         <translation>Espectro: nivel sobre el ruido, y los canales</translation>
     </message>
@@ -301,10 +301,6 @@
     <message>
         <source>Export spectrum</source>
         <translation>Exportar el espectro</translation>
-    </message>
-    <message>
-        <source>CSV (*.csv);;PNG picture (*.png)</source>
-        <translation>CSV (*.csv);;Imagen PNG (*.png)</translation>
     </message>
     <message>
         <source>Could not save %1.</source>
@@ -569,14 +565,6 @@
     <message>
         <source>Nothing measured yet: start the analysis, and after the first sweep you can save the data as CSV or the graph as a PNG picture.</source>
         <translation>Aún no hay nada medido: empieza el análisis y, tras el primer barrido, podrás guardar los datos en CSV o la gráfica como imagen PNG.</translation>
-    </message>
-    <message>
-        <source>Save this measurement in one file, with the receiver used and what the app detected, to send it and help improve the analyzer. It has no pilot or WiFi names. Best after a few sweeps and with the channels in use pinned.</source>
-        <translation>Guarda esta medición en un solo archivo, con el receptor usado y lo que ha detectado la app, para mandarla y ayudar a mejorar el analizador. No lleva nombres de pilotos ni de redes WiFi. Mejor tras unos cuantos barridos y con los canales en uso fijados.</translation>
-    </message>
-    <message>
-        <source>Nothing measured yet: start the analysis, and after the first sweep you can save a report of the measurement to share.</source>
-        <translation>Aún no hay nada medido: empieza el análisis y, tras el primer barrido, podrás guardar un informe de la medición para compartirlo.</translation>
     </message>
     <message>
         <source>Clear the graphs and the average and sweep again from scratch, without stopping the analysis: to see the band as it is now.</source>
@@ -1007,6 +995,38 @@
     <message>
         <source>its edge overlaps WiFi network %1</source>
         <translation>su borde roza la red WiFi %1</translation>
+    </message>
+    <message>
+        <source>PNG picture (*.png)</source>
+        <translation>Imagen PNG (*.png)</translation>
+    </message>
+    <message>
+        <source>CSV (*.csv)</source>
+        <translation>CSV (*.csv)</translation>
+    </message>
+    <message>
+        <source>Share measurement</source>
+        <translation>Compartir medición</translation>
+    </message>
+    <message>
+        <source>Send this measurement to help improve the analyzer?</source>
+        <translation>¿Mandar esta medición para ayudar a mejorar el analizador?</translation>
+    </message>
+    <message>
+        <source>It is one file with the spectrum, the receiver used and what the app detected, without pilot or WiFi names. It is most useful after a few sweeps and with the channels in use pinned.
+
+Publishing opens a form on GitHub, partly filled in: drag the file there and complete it. You need a GitHub account, what you send is public, and nothing is published until you submit the form.</source>
+        <translation>Es un archivo con el espectro, el receptor usado y lo que ha detectado la app, sin nombres de pilotos ni de redes WiFi. Es más útil tras unos cuantos barridos y con los canales en uso fijados.
+
+Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y complétalo. Hace falta una cuenta de GitHub, lo que mandes es público y no se publica nada hasta que envíes el formulario.</translation>
+    </message>
+    <message>
+        <source>Publish on GitHub...</source>
+        <translation>Publicar en GitHub...</translation>
+    </message>
+    <message>
+        <source>Save report</source>
+        <translation>Guardar informe</translation>
     </message>
     <message>
         <source>in the block of WiFi %1 (up to %2 MHz): hit if that network uses its whole width</source>

@@ -3,8 +3,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QUrlQuery>
 
 #include <cmath>
+
+#include "app_name.h"
 
 namespace measurement {
 namespace {
@@ -92,6 +95,20 @@ QByteArray toJson(const Measurement &m) {
                    })}};
     if (m.data.floorDb != 0) o["floor_db"] = rounded(m.data.floorDb, 1);  // 0: no se sabe (el ESP32-C5 no lo da)
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
+}
+
+QUrl formUrl(const Measurement &m) {
+    QStringList vtx;  // en ingles, como el formulario
+    for (const advisor::Candidate &c : m.pinned)
+        vtx << QStringLiteral("(brand and model), %1, %2, (power) mW")
+                   .arg(c.hdzero ? QStringLiteral("HDZero") : QStringLiteral("analog"), QString::fromStdString(c.name));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("template"), QStringLiteral("measurement.yml"));
+    q.addQueryItem(QStringLiteral("adapter"), receiverName(m.receiver));
+    if (!vtx.isEmpty()) q.addQueryItem(QStringLiteral("vtx"), vtx.join(QLatin1Char('\n')));
+    QUrl url(QLatin1String(kRepoUrl) + QStringLiteral("/issues/new"));
+    url.setQuery(q);
+    return url;
 }
 
 }  // namespace measurement

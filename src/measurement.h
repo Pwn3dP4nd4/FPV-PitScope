@@ -2,6 +2,7 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QString>
+#include <QUrl>
 
 #include <vector>
 
@@ -9,7 +10,7 @@
 #include "channel_advisor.h"
 #include "receivers.h"
 
-// Una medida del analizador de 5,8 GHz para compartirla (boton Share report): lo medido, con que y lo que dijo la app,
+// Una medida del analizador de 5,8 GHz para compartirla (Export... > Share measurement...): lo medido, con que y lo que dijo la app,
 // en un solo JSON. Con medidas de otros VTX y receptores se ajustan los umbrales y salen casos de prueba.
 // Se publica: aqui no caben nombres de pilotos ni de redes WiFi (los canales fijados, sin piloto; las redes, por su
 // canal).
@@ -32,5 +33,10 @@ struct Measurement {
 // Al cambiar o quitar un campo, subir kFormatVersion (anadir uno no hace falta)
 constexpr int kFormatVersion = 1;
 QByteArray toJson(const Measurement &m);
+
+// El formulario Measurement de GitHub (.github/ISSUE_TEMPLATE/measurement.yml: los campos, por su id) con lo que se
+// sabe seguro: el receptor y los canales fijados. Lo detectado no se pone: el formulario pregunta que habia de verdad,
+// y con la respuesta ya escrita no se sabria si la app acerto. El fichero no puede ir en el enlace
+QUrl formUrl(const Measurement &m);
 
 }  // namespace measurement

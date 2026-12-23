@@ -61,7 +61,7 @@ Tried it? Please tell us, even if everything went fine. English or Spanish:
 - [**Race day feedback**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml):
   how the channels, race tracking and race report went with real pilots.
 - [**Measurement**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=measurement.yml):
-  what the 5.8 GHz analyzer saw with your VTX (*Share report* button), to improve it.
+  what the 5.8 GHz analyzer saw with your VTX (*Export... → Share measurement...*), to improve it.
 - [**Bug report**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml), with the log
   (*File → Open log folder*).
 - Ideas and questions: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
@@ -329,9 +329,9 @@ that graph; a click on it, or the button again, closes it:
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
    or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
    from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV
-   (one row per frequency, in dB over the noise floor) or the graph as a PNG picture. **Share report** saves
-   the measurement and what the app detected in one file, without pilot or WiFi names, to send it to us
-   ([Feedback](#feedback)). The answer warns when the
+   (one row per frequency, in dB over the noise floor) or the graph as a PNG picture. Its **Share
+   measurement...** option saves the measurement and what the app detected in one file, without pilot or WiFi names,
+   and can open the [GitHub form](#feedback) to send it to us. The answer warns when the
    receiver is overloaded: the noise floor of the whole band rising since the start (a radio transmitting at high
    power next to the adapter, even outside 5.8 GHz) or a signal so strong near the adapter that it had to lower its
    gain there.

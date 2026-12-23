@@ -21,6 +21,7 @@
 #include "card.h"
 #include "channel_advisor.h"
 #include "heats.h"
+#include "measurement.h"
 #include "rotorhazard.h"
 #include "race_evidence.h"
 #include "race_history.h"
@@ -151,23 +152,20 @@ private:
     void fillAddMenu(QMenu *menu);     // el menu de +: los canales, por bandas, y HDZero
     void addPilot(const QString &ch);  // "R3" o "hdz:R3": mio aunque no se vea
     void onSurvey(const SurveyData &d);
-    // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
-    // (el escritorio: su dialogo de guardar elige el tipo)
-    void exportSpectrum();
+    // el boton Export...: un menu con lo medido (last_) en CSV, una fila por frecuencia, la grafica en PNG o la medida
+    // para compartirla. En el escritorio, con el dialogo de guardar; en la web, webSave (en Android se comparte, si no
+    // se descarga)
+    void exportSpectrum(bool png);
     QByteArray spectrumFile(bool png) const;  // lo que se guarda: el CSV de lo medido o la grafica en PNG
     static QString spectrumName();            // sin extension: "espectro-20261216-1830"
-#ifdef Q_OS_WASM
-    // el navegador no tiene dialogo de guardar con tipos: el boton despliega los dos y el elegido se guarda (webSave:
-    // en Android se comparte, si no se descarga)
-    void downloadSpectrum(bool png);
-    QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr;
-#endif
-    // el boton Share report: lo medido en un fichero para mandarlo (src/measurement.h), de un clic: en su carpeta, y se
-    // abre; en la web, como lo demas (webSave)
-    void shareMeasurement();
-    QByteArray measurementFile() const;
-    // encendidos con algo medido (last_); apagados, el tooltip dice por que
-    void updateExportButtons();
+    QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr, *shareAct_ = nullptr;
+    // compartir la medida (src/measurement.h): un aviso con lo que es y sus botones, publicar en GitHub (guardarla y
+    // abrir el formulario medio relleno) o solo guardarla
+    void askShareMeasurement();
+    bool saveMeasurement(const measurement::Measurement &m);  // en su carpeta, y la abre; false: no se ha podido
+    measurement::Measurement currentMeasurement() const;
+    // encendido con algo medido (last_); apagado, el tooltip dice por que
+    void updateExportButton();
     // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
     // que)
     void clearGraphs();
@@ -409,7 +407,6 @@ private:
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
-    QToolButton *shareBtn_ = nullptr;   // compartir la medida (shareMeasurement)
     bool compact_ = false;              // setShape: en un movil
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)
     QLabel *raceNotice_ = nullptr;      // "carrera en curso", junto al titulo (updateRaceControls)
