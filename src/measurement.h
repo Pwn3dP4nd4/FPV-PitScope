@@ -10,15 +10,17 @@
 #include "channel_advisor.h"
 #include "receivers.h"
 
-// Una medida del analizador de 5,8 GHz para compartirla (Export... > Share measurement...): lo medido, con que y lo que dijo la app,
-// en un solo JSON. Con medidas de otros VTX y receptores se ajustan los umbrales y salen casos de prueba.
+// Una medida del analizador de 5,8 GHz para compartirla (Export... > Share measurement...): lo medido,
+// con que y lo que dijo la app, en un solo JSON. Con medidas de otros VTX y receptores se ajustan los umbrales y salen casos de prueba.
 // Se publica: aqui no caben nombres de pilotos ni de redes WiFi (los canales fijados, sin piloto; las redes, por su
 // canal).
 namespace measurement {
 
 struct Measurement {
     QDateTime when;
-    QString version, os;
+    QString version;
+    QString platform;  // platformName()
+    QString os;        // el sistema, con su version; en la web, lo que deje ver el navegador
     receivers::Receiver receiver = receivers::Receiver::None;
     QString radio;  // Backend::name(): "demo", una medida que no es real
     advisor::Region region = advisor::Region::Eu;
@@ -33,6 +35,8 @@ struct Measurement {
 // Al cambiar o quitar un campo, subir kFormatVersion (anadir uno no hace falta)
 constexpr int kFormatVersion = 1;
 QByteArray toJson(const Measurement &m);
+// Que version de la app es esta: "windows", "linux" o "web" (un fallo puede ser solo de una)
+QString platformName();
 
 // El formulario Measurement de GitHub (.github/ISSUE_TEMPLATE/measurement.yml: los campos, por su id) con lo que se
 // sabe seguro: el receptor y los canales fijados. Lo detectado no se pone: el formulario pregunta que habia de verdad,

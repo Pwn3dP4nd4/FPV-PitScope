@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSysInfo>
 #include <QUrlQuery>
 
 #include <cmath>
@@ -76,6 +77,7 @@ QByteArray toJson(const Measurement &m) {
     QJsonObject o{{"format", "fpv-pitscope-measurement"},
                   {"format_version", kFormatVersion},
                   {"app_version", m.version},
+                  {"platform", m.platform},
                   {"os", m.os},
                   {"when", m.when.toUTC().toString(Qt::ISODate)},
                   {"receiver", receiverName(m.receiver)},
@@ -95,6 +97,18 @@ QByteArray toJson(const Measurement &m) {
                    })}};
     if (m.data.floorDb != 0) o["floor_db"] = rounded(m.data.floorDb, 1);  // 0: no se sabe (el ESP32-C5 no lo da)
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
+}
+
+QString platformName() {
+#if defined(Q_OS_WASM)
+    return QStringLiteral("web");
+#elif defined(Q_OS_WIN)
+    return QStringLiteral("windows");
+#elif defined(Q_OS_LINUX)
+    return QStringLiteral("linux");
+#else
+    return QSysInfo::kernelType();
+#endif
 }
 
 QUrl formUrl(const Measurement &m) {

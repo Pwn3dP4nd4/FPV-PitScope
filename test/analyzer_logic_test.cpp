@@ -1316,6 +1316,14 @@ int main(int argc, char **argv) {
                   o[QStringLiteral("sweeps")].toInt() == 4 && o[QStringLiteral("floor_db")].toDouble() == 21.5 &&
                   o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},
               "compartir: con que se midio y como estaba el receptor");
+#ifdef Q_OS_WIN
+        const QString platform = QStringLiteral("windows");
+#else
+        const QString platform = QStringLiteral("linux");
+#endif
+        check(o[QStringLiteral("platform")].toString() == platform,
+              "compartir: con que version de la app (Windows, Linux o web)",
+              o[QStringLiteral("platform")].toString());
         const QJsonArray pilots = o[QStringLiteral("pilots")].toArray();
         const QJsonObject r3 = pilots.at(0).toObject(), r8 = pilots.at(1).toObject();
         check(pilots.size() == 2 && r3[QStringLiteral("mhz")].toDouble() == kR3 && r3[QStringLiteral("mine")].toBool() &&

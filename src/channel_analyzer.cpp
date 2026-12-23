@@ -748,6 +748,7 @@ measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
     measurement::Measurement m;
     m.when = QDateTime::currentDateTime();
     m.version = QApplication::applicationVersion();
+    m.platform = measurement::platformName();
     m.os = QSysInfo::prettyProductName();
     m.receiver = link_->receiver();
     m.radio = link_->radio()->name();
