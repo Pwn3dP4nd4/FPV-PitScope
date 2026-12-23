@@ -1379,6 +1379,32 @@ int main(int argc, char **argv) {
         appSettings().remove(QLatin1String(heats::kSettingsKey));
         QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
 
+        // en un movil en vertical, con la letra de la web (16 px), los botones del aviso van uno por linea, con el texto
+        // entero: al lado salia cortado (visto en Android con la v0.22.0). El ancho del aviso no se mira: QMessageBox
+        // parte la pregunta en lineas segun la pantalla, y la de offscreen mide 800 px, no los 412 del movil
+        const QSize before = w.size();
+        const QFont font = QApplication::font();
+        QFont big = font;
+        big.setPixelSize(16);
+        QApplication::setFont(big);
+        w.resize(412, 860);
+        drive::find<QAction>(&w, "shareMeasurement")->trigger();
+        auto *notice = drive::find<QMessageBox>(&w, "shareNotice");
+        QApplication::processEvents();
+        const auto *save = drive::find<QPushButton>(notice, "saveMeasurement");
+        const auto *publish = drive::find<QPushButton>(notice, "publishMeasurement");
+        const auto *cancel = drive::find<QPushButton>(notice, "cancelMeasurement");
+        const auto row = [notice](const QWidget *b) { return b->mapTo(notice, QPoint()).y(); };
+        const auto whole = [](const QWidget *b) { return b->width() >= b->sizeHint().width() && b->width() <= 412; };
+        check(whole(save) && whole(publish) && whole(cancel) && row(save) != row(publish) &&
+                  row(publish) != row(cancel) && row(save) != row(cancel),
+              "compartir: en un movil en vertical, los botones del aviso van enteros y uno por linea",
+              QStringLiteral("%1, %2, %3").arg(row(save)).arg(row(publish)).arg(row(cancel)));
+        notice->reject();
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QApplication::setFont(font);
+        w.resize(before);
+
         // en modo demostracion el receptor tambien sale como RTL8812BU: el informe tiene que decir que no es real
         struct DemoBackend : FakeBackend {
             QString name() const override { return QStringLiteral("demo"); }

@@ -27,6 +27,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
@@ -784,8 +785,12 @@ void ChannelAnalyzer::askShareMeasurement() {
     QPushButton *save = box->addButton(tr("Save report..."), QMessageBox::AcceptRole);
     save->setObjectName(QStringLiteral("saveMeasurement"));
     QPushButton *cancel = box->addButton(QMessageBox::Cancel);
+    cancel->setText(tr("Cancel"));  // la web no lleva las traducciones de Qt
     cancel->setObjectName(QStringLiteral("cancelMeasurement"));
     box->setDefaultButton(save);
+    // en un movil en vertical, un boton por linea: los tres al lado salian con el texto cortado (visto en Android)
+    if (screenShape(pageOf(this)) == ScreenShape::Portrait)
+        box->findChild<QDialogButtonBox *>()->setOrientation(Qt::Vertical);
     // la medida de ahora, al pedirla: con el aviso abierto llegan mas barridos, o se limpia
     const measurement::Measurement m = currentMeasurement();
     // en cola: el dialogo de guardar espera dentro del clic, y el aviso se borra al cerrarse
