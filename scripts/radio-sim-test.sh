@@ -43,6 +43,9 @@ run() {
 }
 # FM en R4: el escaneo lo lista (sincronismo de video) y se queda viendolo, enganchado
 run "escaneo: FM en R4" fm.cs16 20 '"mode":"watch".*"locked":true.*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' --scan
+# como la web (WebUSB no llega a 40 MS/s seguidos): el espectro de cada paso, a huecos, y cada candidato, a 20 MS/s
+run "escaneo a 20 MS/s: FM en R4" fm.cs16 20 \
+  '"mode":"watch".*"locked":true.*"pilots":\[\{"mhz":576[89][^}]*"name":"R4","std":"NTSC"' --scan --max-rate 2
 # HDZero en R4, con video: llegan sus imagenes y dice su modo
 run "HDZero en R4" hdz-video.cs16 8 '"locked":true.*"std":"HDZero 720p60","rate":(60|59[.]9)' --watch 5769 --hdzero
 # el VTX, en 5769 (R4): su desplazamiento, sintonizado ahi, 4,5 MHz por debajo y 3,5 por encima (src/tuning_hint.h).
@@ -129,6 +132,8 @@ else echo "FALLO: pasos repetidos (o ninguno)"; failed+=("pasos anadidos"); fi
 echo "==== ordenes y reinicios del flujo (radio_stream_test)"
 if $RUN "$BUILD/radio_stream_test$EXT" "$SIM/fm.cs16" 2>/dev/null; then echo "ok"
 else echo "FALLO: radio_stream_test"; failed+=("radio_stream_test"); fi
+run "escaneo a 20 MS/s: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' \
+  --scan --digital --max-rate 2
 run "escaneo: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' --scan --digital
 
 echo

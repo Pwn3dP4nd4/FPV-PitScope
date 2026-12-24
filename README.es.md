@@ -447,9 +447,9 @@ comparten en lugar de descargarse. Ahí la placa también necesita el mismo firm
 
 La versión web también admite el **adaptador RTL8812BU**, por WebUSB: *Adaptador* en la barra de arriba, y elígelo en la
 lista del navegador (la primera vez la página se recarga una vez). En Windows necesita el mismo driver que la app de
-escritorio, y solo un programa puede usar el adaptador a la vez. Probado en Chrome en Windows con el analizador de
-5,8 GHz; Android, HDZero y el analizador de 2,4 GHz, aún sin probar. Va a 20 MS/s, así que cada barrido tarda más que en
-la app de escritorio, y no graba vídeo.
+escritorio, y solo un programa puede usar el adaptador a la vez. Probado en Chrome en Windows con el escaneo y el
+analizador de 5,8 GHz; Android, HDZero y el analizador de 2,4 GHz, aún sin probar. Va a 20 MS/s, así que cada barrido
+tarda más que en la app de escritorio, las señales DJI no salen en la lista y no graba vídeo.
 
 Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre el instalador de la versión web,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (en la app, **Ayuda >

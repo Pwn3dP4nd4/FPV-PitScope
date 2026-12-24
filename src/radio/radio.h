@@ -125,8 +125,8 @@ public:
   void set_watch_rate(int rate_sel);
   // The fastest rate the link carries without gaps (1 = 40 MS/s, the default; 2 = 20 MS/s); call it before open().
   // Measured in Chrome on Windows (WebUSB, 2026-12-24): 40 MS/s loses ~40 % of the banks, 20 runs clean. At 20 the
-  // survey checks each candidate in a capture of its own, centred on it; the digital scan has no timing, so it lists no
-  // DJI. scan() and HDZero still stream at 40.
+  // survey and scan() take the spectrum one bank at a time and check each candidate in a capture of its own, centred on
+  // it; the digital scan has no timing, so it lists no DJI. HDZero still streams at 40.
   void set_max_rate(int rate_sel);
   // Debug: gain for the next tune: < 0 = the chip's AGC, else fixed gain in dB (CCA off, IGI pinned).
   void set_gain(double db);
@@ -150,6 +150,7 @@ private:
     double fs, centre_hz, shift_hz;
     bool gapped = false;  // wsdr::BankMeta::gapped: not contiguous with the bank before (survey)
   };
+  bool gapped_pass() const;  // (under _m) the current step is taken one bank at a time (SurveyPass::Gapped)
   void set_mode(Mode m);  // (under _m) another order: the DSP thread starts it, and the video stats begin anew
   void dsp_loop();
   // ---- dsp_loop(), in parts ----
@@ -178,6 +179,7 @@ private:
   // What the spectrum step reads of the survey, in one lock
   struct SurveyView {
     bool survey = false, spectrum_only = false;
+    bool gapped = false;  // gapped_pass()
     std::vector<std::pair<double, double>> shots;  // set_survey_shots (survey only)
     double floor_hint = 0, gain = 0, grid_lo = 0, lo = 0, hi = 0;
     int max_rate = 1;  // set_max_rate
@@ -186,7 +188,8 @@ private:
   // The step's spectrum (the first kPsdSpan): its candidates (humps), the survey's measure and the digital scan.
   // true: the step is done now; false: it goes on (a sync check of its candidates, or the same step again streaming)
   bool spectrum_step(double req);
-  void survey_step(const std::vector<cf> &x, double req, const SurveyView &sv);  // measure and merge into _grid
+  // measure and merge into _grid. true: it clips, not counted; its gain is lowered for the next time
+  bool survey_step(const std::vector<cf> &x, double req, const SurveyView &sv);
   void skip_known_humps();  // survey: humps checked in the last few sweeps, not again
   // where the step's humps (_humps) are, MHz; found_only: not the ones add_pinned_humps put where nothing was seen
   std::vector<double> hump_mhz(bool found_only = false) const;
@@ -305,6 +308,9 @@ private:
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
   int _step_restarts = 0;  // stream restarts while taking the current step
+  // the step was just retuned only to lower its gain: banks from before (same frequency, gapped too) may still come, so
+  // the restart after them is its own, not a fault. wifi-sdr may also change the gain without one (Receiver::live_gain)
+  bool _gain_retune = false;
   uint64_t _cap_last_seq = 0;
   uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
   std::vector<std::complex<int16_t>> _cap;
@@ -324,13 +330,14 @@ private:
   bool _survey_spectrum_only = false;   // survey(): only the spectrum (under _m)
   double _survey_lo = 0, _survey_hi = 0;  // survey(): the band (Hz; 0 = the default grid) (under _m)
   SurveyGrid _grid;
-  // survey: how this step is taken (DSP thread; tune() reads it). Gapped: one bank at a time, for the spectrum;
+  // how this step is taken (DSP thread; tune() reads it): in a survey, and in a scan when the link does not carry
+  // 40 MS/s; any other scan stays in Gapped but streams. Gapped: one bank at a time, for the spectrum;
   // Recheck: again streaming, to check its candidates; DigitalRecheck: again streaming only for the digital scan's
   // timing (no new humps); NarrowRecheck: the link does not carry 40 MS/s (set_max_rate): each candidate streaming at
   // that rate, centred on it (_to_check), as a slower rate does not cover the step
   enum class SurveyPass { Gapped, Recheck, DigitalRecheck, NarrowRecheck };
   SurveyPass _pass = SurveyPass::Gapped;
-  std::map<long, double> _survey_gain;  // survey: gain per step (kHz -> dB), lowered where it clips (under _m)
+  std::map<long, double> _survey_gain;  // gapped steps: gain per step (kHz -> dB), lowered where it clips (under _m)
   struct SurveyKnown {  // survey: a hump already checked (video or not), not checked again for a few sweeps
     double mhz;
     bool video;

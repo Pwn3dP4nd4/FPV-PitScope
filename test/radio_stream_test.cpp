@@ -7,6 +7,7 @@
 //   radio_stream_test fm.cs16     (digital_scan_test --write fm.cs16 fm 5769 20); sale con 1 si algo falla
 // Para dar la orden justo en el ultimo paso se usa el log: "scan: ... VIDEO" sale en el hilo DSP, sin bloqueos, despues
 // de comprobar la senal y antes de acabar el paso.
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -35,6 +36,9 @@ std::atomic<int> g_break_every{kBreakEvery};
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
+std::atomic<int> g_wide{0};                // flujos pedidos a 40 MS/s seguidos (no a huecos)
+std::atomic<bool> g_close{false};          // un VTX muy cerca: con ganancia fija satura, menos cuanto mas baja
+std::atomic<float> g_gapped_gain{0};       // la ganancia del ultimo flujo a huecos
 std::atomic<float> g_noise{3};             // ruido anadido (desviacion); la grabacion trae el suyo, a 20 dB
 }  // namespace
 
@@ -90,6 +94,7 @@ void Receiver::worker() {
   size_t pos = 0;
   int run_banks = 0;
   bool broken = false;  // este flujo ya se ha reiniciado
+  float gain = 1;       // g_close
   bool half = false;    // a 20 MS/s: una muestra por cada dos de la grabacion
   BankMeta m;           // seq no vuelve a cero: cuenta desde start(), como en wsdr
   auto next = std::chrono::steady_clock::now();
@@ -104,6 +109,9 @@ void Receiver::worker() {
         m.centre_hz = half ? kMHz * 1e6 : _set.freq;
         m.shift_hz = _set.freq - m.centre_hz;
         m.gapped = _set.allow_gapped;
+        gain = g_close && !_set.agc ? std::pow(10.f, static_cast<float>(_set.gain_db) / 20) : 1;
+        if (m.gapped) g_gapped_gain = static_cast<float>(_set.gain_db);
+        else if (!half) g_wide++;
         run_banks = 0;
         broken = false;
       }
@@ -116,15 +124,15 @@ void Receiver::worker() {
     const bool noise = g_break_run && !broken && run_banks >= kGoodBanks;
     run_banks++;
     for (size_t i = 0; i < N; i++) {
-      const float k = noise ? 0 : 1 / 16.f, sd = g_noise;
+      const float k = noise ? 0 : gain / 16.f, sd = g_noise;
       float re = 0, im = 0;
       for (int j = half ? 2 : 1; j > 0; j--) {
         re += (half ? k / 2 : k) * g_rec[pos];
         im += (half ? k / 2 : k) * g_rec[pos + 1];
         pos = (pos + 2) % g_rec.size();
       }
-      re += sd * nd(rng);
-      im += sd * nd(rng);
+      re = std::clamp(re + sd * nd(rng), -2047.f, 2047.f);
+      im = std::clamp(im + sd * nd(rng), -2047.f, 2047.f);
       const uint64_t w = static_cast<uint64_t>(static_cast<int>(re) & 0xFFF) |
                          (static_cast<uint64_t>(static_cast<int>(im) & 0xFFF) << 12);
       std::memcpy(bank.data() + 8 * i, &w, 8);
@@ -350,6 +358,28 @@ int main(int argc, char **argv) {
     const bool locked = wait_for([&] { return has(radio.status_json(), "\"locked\":true"); }, 10);
     check(locked && has(radio.status_json(), "\"watch_msps\":20") && g_restarts == 0,
           "enlace de 20 MS/s: y se ve a 20 desde el principio");
+  }
+  g_break_every = kBreakEvery;  // a 40 MS/s seguidos no acaba ningun paso
+  for (const bool close : {false, true}) {
+    // el escaneo, igual: en Chrome pedia 40 MS/s seguidos y saltaba los pasos con algo que comprobar
+    const std::string what = close ? "enlace de 20 MS/s, escaneo, VTX muy cerca: " : "enlace de 20 MS/s, escaneo: ";
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.set_max_rate(2);
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    g_close = close;
+    g_skips = g_wide = 0;
+    radio.scan();
+    const bool locked = wait_for([&] {
+      const std::string st = radio.status_json();
+      return has(st, "\"mode\":\"watch\"") && has(st, "\"locked\":true");
+    }, 20);
+    const auto p = radio.pilots();
+    check(p.size() == 1 && std::fabs(p[0].mhz - 5769) < 1.5, what + "lista el VTX");
+    check(locked && has(radio.status_json(), "\"watch_msps\":20"), what + "y acaba viendolo, a 20");
+    check(g_skips == 0 && g_wide == 0, what + "sin saltar pasos ni pedir 40 MS/s seguidos");
+    if (close) check(g_gapped_gain < 30, what + "el paso que satura, otra vez con menos ganancia");
+    g_close = false;
   }
   g_break_always = false;
   {
