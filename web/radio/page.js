@@ -12,16 +12,34 @@ let last = {};  // el ultimo estado de la radio
 const lines = [];
 const FAULTS = /^stream: stray|^stream fault|stream restarted/;  // un flujo que no llega repite cientos de estas
 const kFaultsKept = 5;  // de cada orden
+const kDiagKept = 10;  // lineas "diag:" (cmake/kepyur_patches.cmake), de cada orden
 let faults = 0;
+let diags = 0;
 function log(text) {
   if (/^devourer \[I\]/.test(text)) return;  // el arranque del chip: cientos de lineas que tapan lo demas
-  if (text.startsWith('> ')) faults = 0;
+  if (text.startsWith('> ')) faults = diags = 0;
+  if (text.startsWith('diag:') && ++diags > kDiagKept) return;
   if (FAULTS.test(text) && ++faults > kFaultsKept) return;
   lines.push(text);
   $('log').textContent = lines.slice(-200).join('\n');
 }
 
 let worker;
+let running = false;  // el wifi-sdr del worker en marcha: false el de la app, true el otro (?alt)
+let onReady;
+function startWorker(alt) {
+  worker?.terminate();
+  waiting.splice(0);
+  last = {};
+  running = alt;
+  log(`== wifi-sdr ${alt ? 'alt' : 'app'}`);
+  const query = new URLSearchParams(location.search);
+  if (alt) query.set('alt', '1');
+  worker = new Worker(`worker.js?${query}`, {type: 'module'});
+  worker.onmessage = onMessage;
+  worker.onerror = (e) => say(`The radio could not start: ${e.message}`);
+  return new Promise((resolve) => { onReady = resolve; });
+}
 function command(cmd) {
   log(`> ${cmd}`);
   worker.postMessage({cmd});
@@ -55,8 +73,14 @@ function showStatus(st) {
 
 function onMessage({data}) {
   if (data.log) log(data.log);
-  if (data.fatal) say(`The radio could not start: ${data.fatal}`);
-  if (data.ready) say(sim ? 'Simulated receiver: press Connect' : 'Press Connect and choose the adapter');
+  if (data.fatal) {
+    say(`The radio could not start: ${data.fatal}`);
+    log(`fatal: ${data.fatal}`);
+  }
+  if (data.ready) {
+    say(sim ? 'Simulated receiver: press Connect' : 'Press Connect and choose the adapter');
+    onReady();
+  }
   if (data.event?.ev === 'status') showStatus(data.event.st);
   if (data.event?.ev === 'reply') {
     log(`< ${data.event.cmd}: ${data.event.text}`);
@@ -104,41 +128,48 @@ async function until(done, seconds) {
   return done();
 }
 
-async function usbTest(name, rate, seconds) {
-  say(`USB test at ${name}: ${seconds} s…`);
-  const before = JSON.stringify(last.test);
-  await command(`test ${rate} ${seconds}`);
-  const ended = await until(() => last.test?.done && JSON.stringify(last.test) !== before, seconds + 15);
-  if (!ended) return report(`USB ${name}: no result (${last.last_fault || 'no data came'})`);
-  const t = last.test;
-  const share = (100 * t.banks / t.expected).toFixed(1);
-  // t.restarts cuenta desde que se abrio el adaptador; los de la prueba, uno menos que sus tramos
-  report(`USB ${name}: ${share} % of the data, ${t.stream_runs - 1} restarts, ${t.seq_gaps} gaps`);
-}
-
-// Si el USB lleva el flujo a 20 MS/s, si el analizador da vueltas y si el video de un VTX se engancha a 20. A 40 no se
-// prueba: medido en Chrome en Windows (2026-12-24), cada banco tarda ~245 us en salir y hay uno cada 205
-async function fullTest() {
-  results.splice(1);  // queda la linea del adaptador
-  const mhz = Number($('vtx').value);
-  report(navigator.userAgent);
-  await usbTest('20 MS/s', 2, 20);
-  let r0 = last.restarts;
-  await command('survey 5470 5950');
-  await sleep(20000);
-  const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
-  report(`analyzer, 20 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
-  report(`spectrum, dB over the noise: ${await command(`peaks ${mhz}`)}`);
+async function video(mhz, when) {
+  say(`Video on ${mhz} MHz, ${when}: 8 s…`);
   await command('watchrate 2');
-  r0 = last.restarts;
+  const r0 = last.restarts ?? 0;
   await command(`watch ${mhz} 0`);
-  await sleep(12000);
+  await sleep(8000);
   const v = last.video ?? {};
-  report(`video on ${mhz} at 20 MS/s: ${v.locked ? 'locked' : 'not locked'}, ${v.std || '?'}, ` +
+  report(`video on ${mhz} at 20 MS/s, ${when}: ${v.locked ? 'locked' : 'not locked'}, ${v.std || '?'}, ` +
     `${v.fps?.toFixed(0) ?? 0} fps, SNR ${last.snr_db?.toFixed(0) ?? '?'} dB, ${last.restarts - r0} restarts`);
   await command('idle');
-  await command('watchrate 1');
-  report('done: press Copy report');
+}
+
+async function analyzer(mhz) {
+  say('Analyzer: 10 s…');
+  const r0 = last.restarts ?? 0;
+  await command('survey 5470 5950');
+  await sleep(10000);
+  const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
+  report(`analyzer, 10 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
+  report(`spectrum, dB over the noise: ${await command(`peaks ${mhz}`)}`);
+  await command('idle');
+}
+
+// El video antes y despues del analizador (con el adaptador, 2026-12-24, despues no se enganchaba: por si es lo que el
+// analizador deja puesto), y todo con cada wifi-sdr: con el de la web de kepyur ese VTX si se ve
+async function fullTest() {
+  results.splice(0);
+  const mhz = Number($('vtx').value);
+  report(navigator.userAgent);
+  for (const alt of [false, true]) {
+    say('Starting the chip (~5 s)…');
+    if (alt !== running) {
+      await command('close');
+      await startWorker(alt);
+    }
+    if (!last.open) await command('open');
+    report(`\n== wifi-sdr ${alt ? 'of the kepyur page' : 'of this app'}`);
+    await video(mhz, 'first');
+    await analyzer(mhz);
+    await video(mhz, 'after the analyzer');
+  }
+  report('\ndone: press Copy report');
 }
 
 $('all').onclick = async () => {
@@ -166,8 +197,4 @@ $('scan').onclick = () => command('scan').catch((e) => say(`scan: ${e.message}`)
 
 if (!sim && !navigator.usb) say('This browser has no WebUSB: use Chrome or Edge');
 else if (!crossOriginIsolated) say('The page is not cross-origin isolated (COOP/COEP): serve it with the script');
-else {
-  worker = new Worker(`worker.js${location.search}`, {type: 'module'});
-  worker.onmessage = onMessage;
-  worker.onerror = (e) => say(`The radio could not start: ${e.message}`);
-}
+else startWorker(false);

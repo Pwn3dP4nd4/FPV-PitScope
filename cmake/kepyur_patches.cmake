@@ -14,6 +14,8 @@
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
 #              van marcados "a huecos", como los del 8812BU con el conjunto gapped
+#   diag       solo la radio del navegador (web/radio): por stderr, al empezar cada tramo del flujo, los registros de los
+#              que depende que el ADC escriba, y al acabar, cuantos bancos llegaron sin reescribir y unas muestras
 #
 #   osdwidth   fpvDROID, no kepyur (native/dsp/channel_filter.h): con ruido, su filtro de canal queda en 7 MHz y se
 #              come lo blanco: las cifras del OSD se leen mal (un 29 parece un 25). Algo mas ancho. Medido sobre
@@ -121,6 +123,36 @@ _kp_change(simgap native/tools/sim_receiver.cpp
 ]=]
   [=[      m.shift_hz = s.freq - m.centre_hz;
       m.gapped = s.allow_gapped;  // [FPV-PitScope, added at build time] as the 8812BU with "gapped"
+]=])
+
+# ---- diag --------------------------------------------------------------------------------------------------
+# Visto con el adaptador en Chrome (2026-12-24): los bancos llegan bien formados, pero todos los pasos del analizador
+# dan el mismo espectro. O el ADC no escribe (wifi-sdr lo sabe, StreamStats::stale, y no lo cuenta fuera), o escribe sin
+# radio delante. Las lecturas van antes de arrancar el programa del chip: despues estorbarian al flujo.
+_kp_change(diag third_party/wifi-sdr/src/stream88xx.cpp
+  [=[    rd.start();
+    st.depth =]=]
+  [=[    // [FPV-PitScope, added at build time] what the ADC writer and the front end depend on
+    std::fprintf(stderr, "diag: start cr %04x rcr %08x 808 %08x 838 %08x 95c %08x c50 %02x e50 %02x cbc %08x gapped %d\n",
+                 r.r16(0x0100), r.r32(0x0608), r.r32(0x0808), r.r32(0x0838), r.r32(0x095C), r.r8(0x0C50),
+                 r.r8(0x0E50), r.r32(0x0CBC), _c.gapped ? 1 : 0);
+    rd.start();
+    st.depth =]=])
+_kp_change(diag third_party/wifi-sdr/src/stream88xx.cpp
+  [=[  st.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+]=]
+  [=[  st.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+  { // [FPV-PitScope, added at build time] stale: banks the ADC had not rewritten; then samples of the last one
+    std::string s;
+    char w[20];
+    for (size_t i = 0; i < 4; i++) {
+      std::snprintf(w, sizeof w, " %016llx", *reinterpret_cast<const unsigned long long *>(bank.data() + 8192 + 8 * i));
+      s += w;
+    }
+    std::fprintf(stderr, "diag: end banks %llu stale %llu strays %llu, samples%s\n",
+                 static_cast<unsigned long long>(st.banks), static_cast<unsigned long long>(st.stale),
+                 static_cast<unsigned long long>(st.strays), s.c_str());
+  }
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)

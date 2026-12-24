@@ -16,6 +16,7 @@ set(LIBUSB_PREFIX "" CACHE PATH "Donde dejo web/libusb de kepyur su libusb-1.0.a
 add_link_options(-fwasm-exceptions -pthread -sJSPI -lembind "-L${LIBUSB_PREFIX}/lib")  # embind: libusb habla con WebUSB
 
 set(KP_WITH_RADIO ON CACHE BOOL "" FORCE)
+set(KP_EXTRA_PATCHES diag)  # lo que mide la pagina de pruebas (cmake/kepyur_patches.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/radio.cmake)
 # las lecturas del flujo, encoladas desde JavaScript (wifi-sdr bulkin_js.h; wsdrBulkStart/Stop en worker.js). Medido
 # por kepyur a 20 MS/s: por libusb llegaba el 90,8 % de los bancos; asi, el 100 %

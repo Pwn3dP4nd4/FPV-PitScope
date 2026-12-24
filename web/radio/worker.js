@@ -2,11 +2,14 @@
 // llamadas USB de libusb y las lecturas del flujo: nunca se bloquea.
 //   pagina -> worker: {cmd: 'scan'}
 //   worker -> pagina: {ready: true}, {fatal: texto}, {event: {ev: 'reply' | 'status', ...}}, {log: texto}
-// Con ?sim=URL (una grabacion .cs16), el receptor simulado en lugar del adaptador.
+// Con ?sim=URL (una grabacion .cs16), el receptor simulado en lugar del adaptador. Con ?alt, la radio compilada con el
+// otro wifi-sdr (scripts/build-web-radio.sh, ALT_KEPYUR), que trae su propio lector.
 import {isAdapter} from './adapters.js';
 import {bulkReader} from './bulkin.js';
 
-const sim = new URL(self.location.href).searchParams.get('sim');
+const params = new URL(self.location.href).searchParams;
+const sim = params.get('sim');
+const alt = params.has('alt') && !sim;
 const log = (text) => self.postMessage({log: text});
 let mod = null;
 const queue = [];
@@ -19,12 +22,19 @@ function run(text) {
 self.onmessage = ({data}) => (mod ? run(data.cmd) : queue.push(data.cmd));
 
 const opened = async () => (await navigator.usb.getDevices()).find((d) => d.opened && isAdapter(d));
-const bulk = bulkReader(() => mod, opened, log);
 
 try {
-  const {default: createRadio} = await import(sim ? './fpv-radio-sim.js' : './fpv-radio.js');
+  const {default: createRadio} =
+    await import(sim ? './fpv-radio-sim.js' : alt ? './alt/fpv-radio.js' : './fpv-radio.js');
+  let bulk;
+  if (alt) {
+    bulk = (await import('./alt/wsdr_bulkin.js')).wsdrBulkIn(() => mod, log);
+  } else {
+    const {start, stop} = bulkReader(() => mod, opened, log);
+    bulk = {wsdrBulkStart: start, wsdrBulkStop: stop};
+  }
   const m = await createRadio({
-    wsdrBulkStart: bulk.start, wsdrBulkStop: bulk.stop, print: log, printErr: log,
+    ...bulk, print: log, printErr: log,
     onEvent: (json) => self.postMessage({event: JSON.parse(json)}),
     preRun: [(M) => { if (sim) M.ENV.KP_SIM_FILE = '/sim.cs16'; }],
   });

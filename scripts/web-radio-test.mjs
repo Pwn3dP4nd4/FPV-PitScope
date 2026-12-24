@@ -73,12 +73,14 @@ try {
   await until(page, 'el escaneo encuentra R4 en 5769',
     `/^R4\\t576[89]\\.\\d\\t.*NTSC$/m.test(document.getElementById('pilots').innerText)`, 40);
   await until(page, 'y se queda viendolo, enganchado', `/^Watching 576[89].*video locked/.test(${state})`, 20);
-  await page(`document.getElementById('all').click()`);
+  await page(`document.getElementById('vtx').value = 5769; document.getElementById('all').click()`);
   const report = `document.getElementById('report').textContent`;
   await until(page, 'la prueba completa acaba', `/^(done|stopped)/m.test(${report})`, 120);
   await until(page, 'el analizador da vueltas y ve R4', `/analyzer.* [1-9]\\d* sweeps.*R4 576[89]/.test(${report})`, 1);
   await until(page, 'el espectro tiene su pico en R4', `/^spectrum.*strongest 57(6[4-9]|7[0-4])/m.test(${report})`, 1);
-  await until(page, 'el video se engancha a 20 MS/s', `/^video on 5769.*: locked, NTSC/m.test(${report})`, 1);
+  // antes y despues del analizador, con los dos wifi-sdr (aqui, el mismo simulado: se prueba el cambio)
+  await until(page, 'el video se engancha a 20 MS/s las cuatro veces',
+    `(${report}.match(/^video on 5769.*: locked, NTSC/gm) ?? []).length === 4`, 1);
   console.log(await page(report));
 } catch (e) {
   failed = true;
