@@ -111,6 +111,7 @@ STATE = '''(async () => { const sw = navigator.serviceWorker;
   const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
   return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
     controlled: !!navigator.serviceWorker.controller, mark: window.mark || 0,
+    isolated: self.crossOriginIsolated,
     banner: !(document.querySelector('#update') || {hidden: true}).hidden,
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
@@ -556,6 +557,7 @@ try:
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['app'] == 'block')
     check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
+    check(s['isolated'], 'servida por el service worker: aislada (la radio usa hilos con memoria compartida)', s)
     c5_installer(ws, url)
 
     server = serve(newer)
