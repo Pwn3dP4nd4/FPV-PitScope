@@ -1648,8 +1648,9 @@ int main(int argc, char **argv) {
         check(rep.count(span) == 2, "informe: la carrera y el empeoramiento que se recupero, de hora a hora");
         check(rep.contains(QRegularExpression(QStringLiteral("[0-9]{2}:[0-9]{2}:[0-9]{2} – until the end"))),
               "informe: el que no se recupero antes de parar, hasta el final");
-        check(rep.count(QStringLiteral("<svg")) == 2 && rep.count(QStringLiteral("class=\"weak\"")) == 2,
-              "informe: la grafica de SNR de cada piloto, con sus empeoramientos");
+        check(rep.count(QStringLiteral("<svg class=\"chart\"")) == 3 &&
+                  rep.count(QRegularExpression(QStringLiteral("class=\"weak\"[^>]* y=\"20.0\""))) == 2,
+              "informe: la grafica de SNR de todos y la de cada piloto, con sus empeoramientos");
     }
     {
         // el Historial en una ventana aparte (mas sitio para las imagenes), y de vuelta a su pestana
@@ -1938,6 +1939,28 @@ int main(int argc, char **argv) {
         urls.opened.clear();
         drive::openOtherReport(w, mineFn);
         check(urls.opened == QList<QUrl>{QUrl::fromLocalFile(mineFn)}, "informes guardados: abrir otro cualquiera");
+        // el mismo informe, en PDF: a mano (y se abre) o solo al acabar cada carrera, si se marca
+        urls.opened.clear();
+        const QString pdfFn = QDir(mine.path()).filePath(QStringLiteral("mi-informe.pdf"));
+        const auto isPdf = [](const QString &fn) {
+            QFile f(fn);
+            return f.open(QIODevice::ReadOnly) && f.readAll().startsWith("%PDF-");
+        };
+        drive::savePdf(w, QString());
+        check(urls.opened.isEmpty(), "PDF: cancelar no guarda ni abre nada");
+        drive::savePdf(w, pdfFn);
+        check(isPdf(pdfFn) && urls.opened == QList<QUrl>{QUrl::fromLocalFile(pdfFn)}, "PDF: lo guarda y lo abre");
+        check(drive::savedReports(w).value(0)->text().contains(QStringLiteral("mi-informe.pdf")),
+              "informes guardados: el PDF tambien");
+        check(!drive::autosaveOption(w, "autosavePdf")->isChecked() &&
+                  drive::filesIn(out.path(), QStringLiteral("pdf")).isEmpty(),
+              "autoguardado: por defecto, sin PDF");
+        drive::autosaveOption(w, "autosavePdf")->trigger();  // solo el PDF: el informe web se quito arriba
+        race();
+        const QStringList pdfs = drive::filesIn(out.path(), QStringLiteral("pdf"));
+        check(pdfs.size() == 1 && isPdf(QDir(out.path()).filePath(pdfs.value(0))) &&
+                  drive::filesIn(out.path(), QStringLiteral("html")).size() == 1,
+              "autoguardado: marcado, su PDF (y nada mas)", pdfs.join(QStringLiteral(", ")));
         QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
         appSettings().remove("history");
         appSettings().setValue("history/autosaveDir", reports.path());

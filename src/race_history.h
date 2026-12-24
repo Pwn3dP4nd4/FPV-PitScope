@@ -152,6 +152,8 @@ private:
     // el boton Informe: escribirlo y abrirlo en el navegador; si la carrera ya tiene el suyo, pregunta si abrirlo
     void saveReport();
     void saveNewReport();  // preguntar donde, escribirlo, recordarlo (los guardados) y abrirlo
+    void savePdf();  // el boton PDF: el mismo informe, en PDF; preguntar donde, escribirlo y abrirlo
+    void reportSaved(const QString &fn);  // un informe guardado a mano (pagina o PDF): decirlo, recordarlo y abrirlo
     int reportRace() const;  // la carrera del informe: la elegida arriba o, con todas, si solo hay una, esa; 0 si no
     QString existingReport() const;  // el informe que se guardo solo al acabar reportRace(); vacio si no lo hay
     void openReport(const QString &fn);  // en el navegador
@@ -173,10 +175,11 @@ private:
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
     QPushButton *histReport_ = nullptr;
+    QToolButton *histPdf_ = nullptr;  // sin marco: con el de un boton normal, la ventana mas estrecha no cabia
     QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
     QToolButton *histReports_ = nullptr;  // carpeta, antes del engranaje: abrir los informes ya guardados
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----
-    QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
+    QAction *autoTitle_ = nullptr, *autoReport_ = nullptr, *autoPdf_ = nullptr, *autoCsv_ = nullptr, *autoDir_ = nullptr,
             *autoOpen_ = nullptr;
     QMenu *buildAutosaveMenu();
     static QString autosaveDir();
@@ -185,6 +188,8 @@ private:
     // todas) en fn; false si no se pudo
     // exported: los datos que se acaban de guardar al lado (writeExport), cuyas imagenes enlaza; vacio, dentro
     bool writeReport(const QString &fn, int race, const QString &exported = QString());
+    bool writePdf(const QString &fn, int race);
+    bool writeReportFile(const QString &fn, const QByteArray &bytes);  // si no se puede, lo dice
     bool writeExport(const QString &fn, int race);
     static QString imagesDir(const QString &exported);  // la carpeta de las imagenes de unos datos exportados
     // ---- lo apuntado, guardado en los ajustes (keepIn) ----
