@@ -41,6 +41,7 @@
 #include "elrs_analyzer.h"
 #include "main_window.h"
 #include "pilot_delegate.h"
+#include "scan_channels_dialog.h"
 #include "stub_backend.h"
 #include "update_progress.h"
 #include "video_widget.h"
@@ -428,6 +429,34 @@ void videoWithoutBlocking() {
             break;
         }
     check(list->item(0)->text().startsWith(QStringLiteral("A4 ")), "que canal es: la lista, con el elegido");
+}
+
+// En un movil, los canales a escanear a pantalla completa y sin salirse: la fila de 8 canales media ~930 px y Aceptar
+// quedaba fuera (visto en Chrome, a 375 px)
+void scanChannelsOnPhone() {
+    const QFont before = QApplication::font();
+    QFont phone = before;  // la letra de Qt for WebAssembly, como en smallScreen
+    phone.setPointSize(12);
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
+    QApplication::setFont(phone);
+    for (const QSize page : {QSize(375, 700), QSize(780, 360)}) {
+        QWidget parent;
+        parent.resize(page);
+        ScanChannelsDialog d({}, &parent);
+        const bool full = d.windowState() & Qt::WindowFullScreen;
+        d.setWindowState(Qt::WindowNoState);  // la pantalla de offscreen es otra
+        d.resize(page);
+        d.show();
+        QCoreApplication::processEvents();
+        bool fits = d.size() == page;
+        for (const QCheckBox *c : d.findChildren<QCheckBox *>())
+            fits = fits && c->mapTo(&d, QPoint(c->width(), 0)).x() <= page.width();
+        for (const QPushButton *b : d.findChildren<QPushButton *>())
+            fits = fits && d.rect().contains(QRect(b->mapTo(&d, QPoint(0, 0)), b->size()));
+        check(full && fits, qPrintable(QStringLiteral("canales a escanear, movil de %1x%2: a pantalla completa y cabe")
+                                           .arg(page.width()).arg(page.height())));
+    }
+    QApplication::setFont(before);
 }
 
 // Varias placas C5: cada cosa con una distinta. Viendo video con una, el analizador de 5,8 GHz mide con otra y el
@@ -1835,6 +1864,7 @@ int main(int argc, char **argv) {
     rtlAndC5();
     connectOneByOne();
     videoWithoutBlocking();
+    scanChannelsOnPhone();
     fullScreenKeepsState();
     c5Only();
     c5Video();
