@@ -573,28 +573,29 @@ void SpectrumView::contextMenuEvent(QContextMenuEvent *e) {
                 best = &r.ch;
         return best;
     };
-    QMenu menu(this);
+    auto *menu = new QMenu(this);  // popup() y no exec(): en la web (un hilo) pararia la app
+    menu->setAttribute(Qt::WA_DeleteOnClose);
     const auto offer = [&](const advisor::Candidate *c) {
         if (!c) return;
         const QString name = QString::fromStdString(c->name);
         const QString sys = c->hdzero ? QStringLiteral("HDZero") : tr("analog");
         const QString mhzText = QString::number(c->mhz, 'f', 0);
         const bool hdz = c->hdzero;
-        QAction *a = menu.addAction(isPinned(*c) ? tr("Unpin %1 (%2, %3 MHz)").arg(name, sys, mhzText)
+        QAction *a = menu->addAction(isPinned(*c) ? tr("Unpin %1 (%2, %3 MHz)").arg(name, sys, mhzText)
                                                  : tr("Pin %1 (%2, %3 MHz)").arg(name, sys, mhzText));
         connect(a, &QAction::triggered, this, [this, name, hdz] { emit pinToggled(name, hdz); });
     };
     if (!inHdz) offer(nearest(advice_.analog));
     if (!inAnalog) offer(nearest(advice_.hdzero));
-    if (menu.isEmpty()) {
-        QAction *a = menu.addAction(tr("Right-click a channel mark to pin it"));
+    if (menu->isEmpty()) {
+        QAction *a = menu->addAction(tr("Right-click a channel mark to pin it"));
         a->setEnabled(false);
     }
     bool any = false;
     for (const auto &pk : advice_.picks) any = any || pk.pinned;
-    menu.addSeparator();
-    QAction *all = menu.addAction(tr("Unpin all"));
+    menu->addSeparator();
+    QAction *all = menu->addAction(tr("Unpin all"));
     all->setEnabled(any);
     connect(all, &QAction::triggered, this, &SpectrumView::unpinAllRequested);
-    menu.exec(e->globalPos());
+    menu->popup(e->globalPos());
 }

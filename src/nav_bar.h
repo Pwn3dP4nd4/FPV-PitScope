@@ -54,6 +54,7 @@ private:
     QHBoxLayout *adapterRow_;  // "Conectado"
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
+    std::array<QString, kSections> shortNames_;  // en fila, en un movil: los tres enteros en 375 px
     std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)
     std::array<QString, kSections> keys_;  // la tecla de cada seccion (Ctrl+1...), escrita para su ayuda
     QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;

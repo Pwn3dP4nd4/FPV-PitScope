@@ -4,3 +4,7 @@
 [submodule "third_party/fpvdroid"]
 	path = third_party/fpvdroid
 	url = https://github.com/Auburn/fpvDROID.git
+[submodule "web/wifi-sdr"]
+	path = web/radio/third_party/wifi-sdr
+	url = https://github.com/gilankpam/wifi-sdr.git
+	branch = kepyur-base

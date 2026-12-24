@@ -7,7 +7,7 @@
   <!-- escala 1: un pixel CSS es un pixel de Qt -->
   <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
   <title>FPV-PitScope</title>
-  <meta name="description" content="5.8 GHz FPV channel analyzer with an ESP32-C5 board, in the browser.">
+  <meta name="description" content="FPV channel analyzer with an RTL8812BU adapter or an ESP32-C5 board, in the browser.">
   <meta name="theme-color" content="#1e2128">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/app-64.png">
@@ -52,16 +52,16 @@
       loadingMB: (got, total) => total ? `Cargando… ${got} de ${total} MB` : `Cargando… ${got} MB`,
       failed: (e) => 'No se ha podido iniciar la app: ' + e,
       stopped: (why) => `La app se ha detenido${why}. Recarga la página para iniciarla de nuevo.`,
-      unsupported: 'Este navegador no puede hablar con la placa ESP32-C5 (no tiene Web Serial ni WebUSB). Abre esta ' +
-        'página en Chrome o Edge en un ordenador, o en Chrome en Android.',
+      unsupported: 'Este navegador no puede hablar con el adaptador ni con la placa ESP32-C5 (no tiene Web Serial ' +
+        'ni WebUSB). Abre esta página en Chrome o Edge en un ordenador, o en Chrome en Android.',
       update: ['Hay una versión nueva de FPV-PitScope.', 'Actualizar', 'Más tarde'],
     } : {
       loading: 'Loading…',
       loadingMB: (got, total) => total ? `Loading… ${got} of ${total} MB` : `Loading… ${got} MB`,
       failed: (e) => 'Could not start the app: ' + e,
       stopped: (why) => `The app stopped${why}. Reload the page to start it again.`,
-      unsupported: 'This browser cannot talk to the ESP32-C5 board (it has no Web Serial or WebUSB). Open this page ' +
-        'in Chrome or Edge on a computer, or in Chrome on Android.',
+      unsupported: 'This browser cannot talk to the adapter or the ESP32-C5 board (it has no Web Serial or ' +
+        'WebUSB). Open this page in Chrome or Edge on a computer, or in Chrome on Android.',
       update: ['A new version of FPV-PitScope is available.', 'Update', 'Later'],
     };
     const status = document.getElementById('status');

@@ -45,8 +45,8 @@ EMSCRIPTEN_KEEPALIVE void kp_serial_event(int id, int kind, int n, int result, i
 
 // Lo de JavaScript esta en serial_link_web.js (kpSerial, enlazado con --pre-js): aqui solo se le llama. Los avisos
 // vuelven por kp_serial_buffer / kp_serial_event
-EM_JS(void, kp_serial_open_js, (int id, int vid), {
-    kpSerial.open(id, vid, (kind, bytes, result, usbId) => {
+EM_JS(void, kp_serial_open_js, (int id, int vid, bool mayAsk), {
+    kpSerial.open(id, vid, !!mayAsk, (kind, bytes, result, usbId) => {
         const n = bytes ? bytes.length : 0;
         const p = _kp_serial_buffer(id, n);
         if (n && p) HEAPU8.set(bytes, p);
@@ -78,7 +78,7 @@ void WebSerialLink::open() {
     if (state_ != State::Closed) return;
     state_ = State::Opening;
     error_.clear();
-    kp_serial_open_js(id_, kEspressifVid);
+    kp_serial_open_js(id_, kEspressifVid, mayAsk_);
 }
 
 void WebSerialLink::close() {

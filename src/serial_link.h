@@ -29,6 +29,8 @@ public:
 
     // Busca la placa y abre su puerto; al acabar, openFinished (puede ser antes de volver: en el navegador, despues)
     virtual void open() = 0;
+    // en el navegador, open() puede preguntar al usuario que placa: solo si ha pulsado el boton de conectarla
+    virtual void setMayAsk(bool on) { Q_UNUSED(on); }
     virtual void close() = 0;  // lo escrito sale antes (como mucho ~200 ms)
     virtual bool isOpen() const = 0;
     virtual QString portName() const = 0;  // el de la placa encontrada, aunque no se abriera

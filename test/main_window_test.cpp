@@ -41,6 +41,7 @@
 #include "elrs_analyzer.h"
 #include "main_window.h"
 #include "pilot_delegate.h"
+#include "scan_channels_dialog.h"
 #include "stub_backend.h"
 #include "update_progress.h"
 #include "video_widget.h"
@@ -60,7 +61,7 @@ public:
     void openDevice() override { opens++; }
     void closeDevice() override {}
     void startScan() override { scans++; }
-    void setScanChannels(const QVector<double> &) override {}
+    void setScanChannels(const QVector<double> &mhz) override { toScan = mhz; }
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
@@ -82,11 +83,13 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    QVector<double> watched, watchedHdz;
+    QVector<double> watched, watchedHdz, toScan;
     int scans = 0;
     int videoStops = 0;
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
     int color = -1;  // lo ultimo de setColorVideo (-1: nada)
+    bool asked = false;  // setUserAsked
+    void setUserAsked(bool on) override { asked = on; }
     int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
     qint64 atMs = 0;
     // viendo un canal durante s segundos, con el VTX off MHz por encima (sin valor: sin imagen enganchada)
@@ -346,6 +349,116 @@ void rtlAndC5() {
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
 }
 
+// En el navegador cada radio pide su permiso, uno por clic: un boton para cada una
+void connectOneByOne() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.setAskPerRadio();
+    w.show();
+    auto *alert = drive::find<QWidget>(&w, "noAdapter");
+    auto *rtlBtn = drive::find<QPushButton>(&w, "alertConnect");
+    auto *c5Btn = drive::find<QPushButton>(&w, "alertConnectC5");
+    check(rtlBtn->isVisible() && c5Btn->isVisible() && rtlBtn->text() != c5Btn->text(),
+          "una por una: un boton para el adaptador y otro para el C5");
+    check(drive::find<QLabel>(w.findChild<ChannelAnalyzer *>(), "state")->text().contains(QLatin1String("ESP32-C5")),
+          "una por una: el analizador nombra las dos");
+    w.startup(false, 0, false);
+    check(rtl.opens == 1 && c5.opens == 1 && !rtl.asked && !c5.asked, "al abrir: se buscan las dos, sin preguntar");
+    emit rtl.opened(false, QString());
+    emit c5.opened(false, QString());
+    check(alert->isVisible(), "sin ninguna: el aviso vuelve");
+    c5Btn->click();
+    check(c5.opens == 2 && c5.asked && rtl.opens == 1, "el boton del C5: solo el C5, que puede preguntar");
+    emit c5.opened(false, QStringLiteral("No board chosen"));
+    QCoreApplication::processEvents();
+    const auto *box = w.findChild<QMessageBox *>();
+    check(alert->isVisible() && box && box->isVisible() && box->text().contains(QLatin1String("No board chosen")),
+          "si no se abre: se dice por que, y se puede volver a pulsar");
+    for (QMessageBox *m : w.findChildren<QMessageBox *>()) m->close();
+    rtlBtn->click();
+    check(rtl.opens == 2 && rtl.asked && c5.opens == 2, "el boton del adaptador: solo el adaptador");
+    rtl.connectAdapter();
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    check(!alert->isVisible(), "conectado: sin aviso");
+    go(w, "nav:channels");
+    drive::start(*channels);
+    check(channels->isRunning() && rtl.surveys == 1 && c5.surveys == 0, "el de 5,8 GHz mide con el adaptador");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+}
+
+// Video con el adaptador en la web (Qt wasm de un hilo): nada puede esperar con exec(), o la pagina se para. El
+// engranaje de los canales a escanear (visto por el usuario en Chrome) y el menu de que canal es un piloto
+void videoWithoutBlocking() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    auto *gear = drive::find<QToolButton>(&w, "scanChannels");
+    check(!blocks([&] { gear->click(); }), "canales a escanear: la ventana no bloquea (sin exec)");
+    QCoreApplication::processEvents();  // el temporizador de blocks() la cierra
+    const auto choose = [&](bool accept) {  // solo R4
+        gear->click();
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!d) return;
+        for (QCheckBox *c : d->findChildren<QCheckBox *>())
+            if (const QVariant ch = c->property("channel"); ch.isValid()) c->setChecked(ch == QStringLiteral("R4"));
+        accept ? d->accept() : d->reject();
+    };
+    const auto *scan = drive::find<QPushButton>(&w, "scan");
+    choose(false);
+    check(b.toScan.isEmpty() && scan->text() == QStringLiteral("Scan 5.8 GHz"), "canales a escanear: cancelar, nada");
+    choose(true);
+    check(b.toScan == QVector<double>{5769} && scan->text() == QStringLiteral("Scan 1 channel"),
+          "canales a escanear: aceptar, solo el elegido");
+    appSettings().remove("scanChannels");
+
+    Pilot p;
+    p.freqMHz = 5805.6;  // R5 (5806) o A4 (5805)
+    p.snrDb = 25;
+    emit b.pilotsChanged({p});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    QMenu *menu = drive::contextMenu(list->viewport(), list->visualItemRect(list->item(0)).center());
+    check(menu, "que canal es: el menu no bloquea (sin exec)");
+    if (!menu) return;
+    emit b.pilotsChanged({p});  // con el menu abierto, la lista se rehace
+    for (QAction *a : menu->actions())
+        if (a->text().startsWith(QStringLiteral("A4"))) {
+            drive::pick(menu, a);
+            break;
+        }
+    check(list->item(0)->text().startsWith(QStringLiteral("A4 ")), "que canal es: la lista, con el elegido");
+}
+
+// En un movil, los canales a escanear a pantalla completa y sin salirse: la fila de 8 canales media ~930 px y Aceptar
+// quedaba fuera (visto en Chrome, a 375 px)
+void scanChannelsOnPhone() {
+    const QFont before = QApplication::font();
+    QFont phone = before;  // la letra de Qt for WebAssembly, como en smallScreen
+    phone.setPointSize(12);
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
+    QApplication::setFont(phone);
+    for (const QSize page : {QSize(375, 700), QSize(780, 360)}) {
+        QWidget parent;
+        parent.resize(page);
+        ScanChannelsDialog d({}, &parent);
+        const bool full = d.windowState() & Qt::WindowFullScreen;
+        d.setWindowState(Qt::WindowNoState);  // la pantalla de offscreen es otra
+        d.resize(page);
+        d.show();
+        QCoreApplication::processEvents();
+        bool fits = d.size() == page;
+        for (const QCheckBox *c : d.findChildren<QCheckBox *>())
+            fits = fits && c->mapTo(&d, QPoint(c->width(), 0)).x() <= page.width();
+        for (const QPushButton *b : d.findChildren<QPushButton *>())
+            fits = fits && d.rect().contains(QRect(b->mapTo(&d, QPoint(0, 0)), b->size()));
+        check(full && fits, qPrintable(QStringLiteral("canales a escanear, movil de %1x%2: a pantalla completa y cabe")
+                                           .arg(page.width()).arg(page.height())));
+    }
+    QApplication::setFont(before);
+}
+
 // Varias placas C5: cada cosa con una distinta. Viendo video con una, el analizador de 5,8 GHz mide con otra y el
 // video sigue; si se desenchufa la del analisis, se para y el video sigue en la suya
 void severalC5() {
@@ -552,8 +665,9 @@ void smallScreen() {
     // aqui y no en la CI (la barra de secciones en horizontal, 124 px aqui y 182 alli)
     phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
     QApplication::setFont(phone);
-    FakeBackend c5;
-    MainWindow w(nullptr, {&c5});
+    FakeBackend rtl, c5;  // como la web: las dos radios, cada una con su boton
+    MainWindow w(&rtl, {&c5});
+    w.setAskPerRadio();
     w.show();
     w.setWindowState(Qt::WindowNoState);  // offscreen (800 px) la abre maximizada: no obedeceria a resize
     w.resize(375, 800);  // como el navegador de un movil: la ventana, del ancho de la pagina
@@ -576,6 +690,7 @@ void smallScreen() {
           "pantalla pequena: el analizador cabe a lo ancho (sin barra horizontal)");
     {
         // con una carrera en marcha, la etiqueta "Race in progress" junto al titulo tambien cabe
+        drive::find<QPushButton>(&w, "alertConnectC5")->click();
         c5.connectAdapter();
         auto &an = *w.findChild<ChannelAnalyzer *>();
         drive::start(an);
@@ -630,6 +745,7 @@ void smallScreen() {
     check(atBottom(), "pantalla pequena: las secciones, en una barra abajo, a todo el ancho");
     {  // sus botones, del mismo ancho y repartiendose la barra: cada uno media lo de su texto, con huecos al lado
         const QRect a(drive::find<QToolButton>(&w, "nav:channels")->geometry());
+        const QRect m(drive::find<QToolButton>(&w, "nav:elrs")->geometry());
         const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
         // y de borde a borde, con el mismo margen a cada lado: quedaban huecos vacios de la columna del ordenador
         // (debajo del boton de plegar y la fila de "Conectado") y el de la derecha no llegaba al borde
@@ -638,12 +754,21 @@ void smallScreen() {
               qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, de borde a borde (%1 y %2 px)")
                              .arg(left)
                              .arg(right)));
-        check(std::abs(a.width() - b.width()) <= 1 && a.width() + b.width() > nav->width() * 4 / 5,
+        check(std::abs(a.width() - b.width()) <= 1 && std::abs(a.width() - m.width()) <= 1 &&
+                  a.width() + m.width() + b.width() > nav->width() * 4 / 5,
               qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, iguales y a todo el ancho (%1 y %2"
                                         " de %3 px)")
                              .arg(a.width())
                              .arg(b.width())
                              .arg(nav->width())));
+    }
+    for (const char *section : {"nav:channels", "nav:elrs", "nav:video"}) {  // con tres, "Can...GHz"
+        const auto *b = drive::find<QToolButton>(&w, section);
+        check(b->sizeHint().width() <= b->width(),
+              qPrintable(QStringLiteral("pantalla pequena: el nombre de %1, entero (%2 de %3 px)")
+                             .arg(QString::fromLatin1(section))
+                             .arg(b->sizeHint().width())
+                             .arg(b->width())));
     }
     // debajo, la barra de estado vacia dejaba una franja, con el agarre de cambiar el tamano (en un movil no sirve):
     // solo con un mensaje
@@ -1737,6 +1862,9 @@ int main(int argc, char **argv) {
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     rtlAndC5();
+    connectOneByOne();
+    videoWithoutBlocking();
+    scanChannelsOnPhone();
     fullScreenKeepsState();
     c5Only();
     c5Video();

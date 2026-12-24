@@ -10,7 +10,9 @@
 #ifdef KP_WITH_C5
 #include "c5_backend.h"
 #ifdef Q_OS_WASM
+#include "radio_port_web.h"
 #include "serial_link_web.h"
+#include "web_radio_backend.h"
 #else
 #include "serial_link_qt.h"
 #endif
@@ -206,11 +208,11 @@ void tuneWindows() {
 }
 #endif
 
-// El RTL8812BU (o la demo); en el navegador, ninguno: solo el C5 (MainWindow sin backend)
+// El RTL8812BU (o la demo); en el navegador, por WebUSB
 Backend *createBackend(const Options &opt) {
 #ifdef Q_OS_WASM
     Q_UNUSED(opt);
-    return nullptr;
+    return new WebRadioBackend(new WebRadioPort);
 #endif
 #ifdef KP_WITH_RADIO
     if (!opt.demo) return new RadioBackend;
@@ -225,17 +227,19 @@ Backend *createBackend(const Options &opt) {
 constexpr int kMaxEsp32c5 = 4;
 
 // Los ESP32-C5, junto al RTL8812BU: se buscan al conectar (cada C5Backend abre una placa distinta, src/serial_link.h)
-// y, si hay alguna enchufada, cada analizador elige radio (src/receivers.h); si no, no se dice nada (setOptional). En
-// la demo, ninguno. En el navegador, uno siempre (es la unica radio), por Web Serial o WebUSB
+// y, si hay alguna enchufada, cada analizador elige radio (src/receivers.h); si no, no se dice nada (setMissing). En
+// la demo, ninguno. En el navegador, uno, por Web Serial o WebUSB
 QList<Backend *> createEsp32c5(const Options &opt) {
 #ifdef Q_OS_WASM
     Q_UNUSED(opt);
-    return {new C5Backend(new WebSerialLink)};
+    auto *c5 = new C5Backend(new WebSerialLink);
+    c5->setMissing(C5Backend::Missing::SayIfAsked);
+    return {c5};
 #elif defined(KP_WITH_C5)
     QList<Backend *> boards;
     for (int i = 0; i < kMaxEsp32c5 && !opt.demo; ++i) {
         auto *c5 = new C5Backend(new QtSerialLink);
-        c5->setOptional(true);
+        c5->setMissing(C5Backend::Missing::Silent);
         boards << c5;
     }
     return boards;
@@ -246,7 +250,7 @@ QList<Backend *> createEsp32c5(const Options &opt) {
 }
 
 // Cada radio, en su propio hilo: los slots bloqueantes de una (abrir el RTL tarda ~5 s) no frenan a la otra. En el
-// navegador no hay hilos (Qt wasm de un hilo): el C5, que no bloquea, va en el de la ventana (nullptr)
+// navegador no hay hilos (Qt wasm de un hilo): van en el de la ventana (nullptr), y no bloquean
 QThread *startThread(Backend *b, const char *name) {
     if (!b) return nullptr;
 #ifdef Q_OS_WASM
@@ -393,9 +397,12 @@ int main(int argc, char **argv) {
     if (w.checkUpdates()) updateChecker.start();
 #endif
 #ifdef Q_OS_WASM
-    // la placa que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
+    w.setAskPerRadio();
+    // la radio que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
     // llega del JavaScript, fuera del bucle de eventos
-    webSerialOnPlug([&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); });
+    const auto plugged = [&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); };
+    webSerialOnPlug(plugged);
+    QObject::connect(backend, &Backend::plugged, &w, plugged);
     QObject::connect(&w, &MainWindow::racingChanged, [](bool on) { kp_page_racing_js(on); });
     QObject::connect(&w, &MainWindow::videoFullScreenChanged, [](bool on) { kp_page_fullscreen_js(on); });
     fullscreenLeft() = [&w] {

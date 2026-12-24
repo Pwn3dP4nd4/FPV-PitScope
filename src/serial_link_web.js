@@ -161,13 +161,14 @@ var kpSerial = (() => {
 
   // Abrir y leer hasta que se cierre o se pierda. send(tipo, bytes, resultado, usbId): tipos en el orden de
   // WebSerialLink::Event (0 abierto, 1 datos, 2 perdido)
-  async function open(id, vid, send) {
+  async function open(id, vid, mayAsk, send) {
     if (!('serial' in navigator) && !('usb' in navigator)) return send(0, null, UNSUPPORTED, 0);
     let t;
     try {
       t = await granted(vid);
       if (!t) {
-        // sin gesto (al abrir la pagina), sin preguntar: lo hara el clic de Conectar
+        // sin pedirlo o sin gesto (al abrir la pagina), sin preguntar: lo hara el clic de Conectar
+        if (!mayAsk) return send(0, null, NOT_FOUND, 0);
         if (navigator.userActivation && !navigator.userActivation.isActive) return send(0, null, NOT_FOUND, 0);
         t = await choose(vid);
       }
@@ -238,5 +239,12 @@ var kpSerial = (() => {
     awake();
   }
 
-  return {open, write, close, reset, watch, cdcInterfaces};
+  // El adaptador (radio_port_web.js), abierto o no: tambien mantiene la pantalla encendida
+  function keepAwake(what, on) {
+    if (on) live[what] = {};
+    else delete live[what];
+    awake();
+  }
+
+  return {open, write, close, reset, watch, keepAwake, cdcInterfaces};
 })();

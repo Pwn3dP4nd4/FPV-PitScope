@@ -151,7 +151,7 @@ jobs:
           name: fuzz-crashes
           path: build/fuzz/crashes
 
-  # La version web: Qt for WebAssembly de un hilo, solo el ESP32-C5 (scripts/build-wasm.sh)
+  # La version web: Qt for WebAssembly de un hilo (scripts/build-wasm.sh) y la radio del adaptador, aparte
   wasm:
     runs-on: ubuntu-24.04
     env:
@@ -171,7 +171,7 @@ jobs:
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f  # ver el job linux
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build python3 libgl1-mesa-dev
+          sudo apt-get install -y cmake ninja-build python3 libgl1-mesa-dev pkg-config xxd binutils-mipsel-linux-gnu
           python3 -m venv "$HOME/aqt" && "$HOME/aqt/bin/pip" install aqtinstall==3.3.0  # Ubuntu 24.04: sin pip --user
           # Qt wasm y, para sus herramientas (moc, rcc, lrelease), el de escritorio de la misma version (en gcc_64)
           "$HOME/aqt/bin/aqt" install-qt all_os wasm "$QT_VERSION" wasm_singlethread -O "$HOME/Qt"
@@ -190,12 +190,25 @@ jobs:
           test -f build/wasm/FPV-PitScope_es.qm
           ls -l build/wasm/FPV-PitScope.wasm
           echo "wasm con gzip: $(gzip -9 -c build/wasm/FPV-PitScope.wasm | wc -c) bytes"
+      # El Node de emsdk 5.0.5 es el 22, sin la JSPI de ahora (WebAssembly.promising), que pide la radio
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24.19.0
+      # La radio para el navegador (web/radio), con el receptor simulado, en Chrome
+      - name: Radio por WebUSB (compilar y escanear una senal sintetica)
+        env:
+          CHROME_ARGS: --no-sandbox  # como abajo
+        run: |
+          EMSDK="$HOME/emsdk" scripts/build-web-radio.sh --tests
+          node --experimental-wasm-jspi build/web-radio/wasm/web_halt_test.js
+          node --experimental-wasm-jspi build/web-radio/wasm/digital_scan_test.js --write "$RUNNER_TEMP/fm.cs16" fm 5769 20
+          timeout 240 node scripts/web-radio-test.mjs "$RUNNER_TEMP/fm.cs16"
       - name: Empaquetar (pagina, manifiesto, iconos, service worker)
         run: scripts/package-web.sh
       - name: Sin red y al actualizarse (Chrome headless)
         env:
           CHROME_ARGS: --no-sandbox  # Ubuntu 24.04 (AppArmor) no deja arrancar el sandbox de Chrome; es una pagina local
-        run: timeout 300 python3 scripts/web-offline-test.py
+        run: SIM="$RUNNER_TEMP/fm.cs16" timeout 300 python3 scripts/web-offline-test.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: FPV-PitScope-web

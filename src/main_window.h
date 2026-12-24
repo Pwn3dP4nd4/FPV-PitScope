@@ -60,6 +60,8 @@ public:
     // Arranque: conecta si el ajuste "Conectar el adaptador al abrir" esta activo (por defecto) o si se pidio
     // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el
     // ultimo canal visto o el escaneo esperan a la primera vez que se entra en Video (la radio no trabaja sin verse).
+    // Cada radio con su boton de conectar: en el navegador, cada una pide su permiso y un clic solo vale para uno
+    void setAskPerRadio();
     void startup(bool autoConnect, double watchMHz, bool forceScan);
     // Se ha enchufado una placa ya autorizada (la version web: el navegador lo avisa, webSerialOnPlug): como al
     // abrir, si no esta ya conectada o conectandose
@@ -130,6 +132,8 @@ private:
     void updateConnectButton();
     QString connectText() const;
     void connectAdapter(bool userInitiated);
+    void showConnecting();
+    void connectOnly(Backend *b);  // esa radio, porque el usuario la ha pedido
     void onOpened(bool ok, const QString &err);
     void onLost(const QString &msg);
     void onPilots(const QVector<Pilot> &p);
@@ -148,8 +152,10 @@ private:
     void watchChannelFromCombo();
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
     void choosePilotChannel(double mhz, const QPoint &globalPos);
+    void pilotChannelChosen(const QString &was, const QString &now);
     QString channelTag(double mhz) const;  // para nombres de fichero: "R4", o "R5-A4-F4" si no se sabe cual
     void chooseScanChannels();
+    void scanChannelsChosen(const QStringList &names);
     void updateScanButton();
     void showAbout();
 #ifdef _WIN32
@@ -229,7 +235,7 @@ private:
     QWidget *alert_;  // sin adaptador: aviso rojo de lado a lado, en todas las secciones
     UpdateBanner *update_;  // version nueva, debajo
     QLabel *alertText_;
-    QPushButton *alertBtn_;
+    QPushButton *alertBtn_, *alertC5Btn_;  // el del C5, solo con askPerRadio_
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;
@@ -275,6 +281,7 @@ private:
     // lo que esta en marcha aparte de ese analizador (el otro, con su radio; el video), para que elija radio
     SurveyLink::Others runningBesides(const QObject *who) const;
     void hideRtlOnly();  // sin RTL8812BU: las secciones y las opciones que solo sirven con el
+    void ignorePageSizes();  // que las paginas anchas no impidan estrechar la ventana (un movil)
     void hidePlatformOnly();  // las opciones que no sirven en esta plataforma (el navegador)
     void setShape(ScreenShape s);
     void updateStatusBar();  // en un movil, solo con un mensaje
@@ -289,6 +296,7 @@ private:
     QAction *c5FirmwareAct_ = nullptr;  // Ayuda: como instalar el firmware del C5 (solo si hay C5)
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
+    bool askPerRadio_ = false;            // setAskPerRadio
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
     bool videoFullScreen_ = false;
     Qt::WindowStates beforeFullScreen_;  // la ventana antes de la pantalla completa del video, para volver a ella

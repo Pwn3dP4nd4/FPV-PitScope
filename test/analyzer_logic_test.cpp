@@ -2031,6 +2031,19 @@ int main(int argc, char **argv) {
         check(next.startsWith(QStringLiteral("→ ")) && !to.isEmpty() && !apply->isHidden() &&
                   advice.startsWith(QStringLiteral("For the next race: ")),
               "al parar: a donde cambiarlo para la carrera siguiente, con Aplicar");
+        {
+            // los menus del clic derecho, sin exec(): en la web (Qt wasm de un hilo) paraban la app
+            auto *rows = drive::find<QTreeWidget>(&w, "raceTable");
+            QMenu *menu = r3 ? drive::contextMenu(rows->viewport(), rows->visualItemRect(r3).center()) : nullptr;
+            check(menu && !menu->actions().isEmpty() && menu->actions().first()->text().contains(to),
+                  "tabla de carrera, clic derecho: aplicar ese cambio, sin bloquear");
+            if (menu) menu->close();
+            auto *view = w.findChild<SpectrumView *>();
+            view->grab();  // coloca la grafica
+            menu = drive::contextMenu(view, view->rect().center());
+            check(menu && menu->actions().last()->isEnabled(), "espectro, clic derecho: soltar todos, sin bloquear");
+            if (menu) menu->close();
+        }
         const QString ev = drive::history(w).filter(QStringLiteral("For the next race")).value(0);
         check(ev.contains(QStringLiteral("→ ") + to) &&
                   drive::pilotSummary(w).filter(QStringLiteral("R3:")).value(0).contains(QStringLiteral("1 changes")),

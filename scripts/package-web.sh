@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Empaqueta la version web (lo que compila scripts/build-wasm.sh en build/wasm) en dist/web, lista para servir como
-# estatica (GitHub Pages): la pagina de web/, el manifiesto, los iconos y el service worker con su lista de ficheros.
+# Empaqueta la version web (lo que compilan scripts/build-wasm.sh en build/wasm y scripts/build-web-radio.sh en
+# build/web-radio) en dist/web, lista para servir como estatica (GitHub Pages): la pagina de web/, el manifiesto, los
+# iconos y el service worker con su lista de ficheros.
 #   scripts/package-web.sh [carpeta de build/wasm] [salida]
 # Para probarla: python3 -m http.server -d dist/web 8000 y abrir http://localhost:8000 en Chrome o Edge (Web Serial
 # y el service worker piden https o localhost).
@@ -11,6 +12,8 @@ OUT=${2:-$ROOT/dist/web}
 for f in FPV-PitScope.js FPV-PitScope.wasm qtloader.js; do
     [ -f "$BUILD/$f" ] || { echo "Falta $BUILD/$f: compila antes con scripts/build-wasm.sh" >&2; exit 1; }
 done
+RADIO=$ROOT/build/web-radio/site
+[ -f "$RADIO/fpv-radio.wasm" ] || { echo "Falta $RADIO: compila antes con scripts/build-web-radio.sh" >&2; exit 1; }
 
 rm -rf "$OUT"
 mkdir -p "$OUT/icons"
@@ -19,6 +22,9 @@ cp "$ROOT"/web/index.html "$ROOT"/web/manifest.webmanifest "$OUT/"
 # lo que ocupa el .wasm, para la barra de carga: GitHub Pages lo sirve comprimido y su Content-Length no lo dice
 sed -i "s/__WASM_BYTES__/$(wc -c < "$OUT/FPV-PitScope.wasm" | tr -d ' ')/" "$OUT/index.html"
 cp "$ROOT"/assets/icons/app-{64,256,512,maskable-512}.png "$OUT/icons/"
+# la radio del adaptador (src/radio_port_web.js la busca ahi): sin la pagina de pruebas ni el receptor simulado
+mkdir -p "$OUT/radio"
+cp "$RADIO"/{link,worker,adapters,wsdr_bulkin,fpv-radio}.js "$RADIO/fpv-radio.wasm" "$OUT/radio/"
 # las capturas que muestra Android al instalarla (las saca scripts/web-offline-test.py con SHOTS=web/screenshots)
 mkdir -p "$OUT/screenshots"
 cp "$ROOT"/web/screenshots/{narrow,wide}.png "$OUT/screenshots/"

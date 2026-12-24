@@ -13,7 +13,7 @@
 class QFile;
 class QTimer;
 
-// Un ESP32-C5 con el firmware ESPsoup, junto al RTL8812BU si esta enchufado (setOptional), o solo (la web).
+// Un ESP32-C5 con el firmware ESPsoup, junto al RTL8812BU si esta enchufado (setMissing).
 // El analizador de 5,8 GHz
 // (el de 2,4 GHz aun no, receivers::canDo): el C5 barre la banda (SWEEP, src/c5_sweep.h) unas 10 veces por segundo y
 // c5::Survey lo acumula con el ritmo y la memoria del RTL8812BU (un barrido del analizador cada ~3 s). Los pilotos
@@ -30,11 +30,16 @@ class C5Backend : public Backend {
 public:
     explicit C5Backend(SerialLink *link, QObject *parent = nullptr);  // se queda con link
     QString name() const override { return QStringLiteral("c5"); }
-    // Junto al RTL8812BU: el C5 es opcional y sin placa enchufada no hay nada que avisar (opened sin texto)
-    void setOptional(bool on) { optional_ = on; }
+    // Sin placa enchufada, si se avisa (si no, opened sin texto). Silent: junto al RTL8812BU, con un Conectar para los
+    // dos. SayIfAsked: la web, con un Conectar para cada uno (setUserAsked)
+    enum class Missing { Say, SayIfAsked, Silent };
+    void setMissing(Missing m) { missing_ = m; }
 
 public slots:
-    void setUserAsked(bool on) override { userAsked_ = on; }  // solo entonces se reinicia una placa desconocida
+    void setUserAsked(bool on) override {  // solo entonces se reinicia una placa desconocida o se pregunta cual
+        userAsked_ = on;
+        link_->setMayAsk(on);
+    }
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
@@ -58,7 +63,7 @@ private:
         QString info, caps;
         bool reset = false;  // ya se reinicio una vez en esta apertura
     };
-    bool optional_ = false;
+    Missing missing_ = Missing::Say;
     bool userAsked_ = false;
     bool ready() const { return conn_.step == Step::Ready; }
     // Lo que hace la placa, una cosa cada vez: el analizador, un escaneo o el video

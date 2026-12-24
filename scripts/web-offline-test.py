@@ -14,7 +14,10 @@
 #   8. lo que guarda la app: en Android se comparte; en un ordenador, o si compartir falla, se descarga.
 #   9. con una placa ESP32-C5 simulada, la app la abre, mide (Start) y ve el piloto.
 #  10. el manifiesto: capturas para instalarla y el acceso directo al instalador del firmware.
-#   scripts/web-offline-test.py [dist/web]     (antes: scripts/build-wasm.sh && scripts/package-web.sh)
+#  11. el adaptador, en la primera visita (sin aislar): al elegirlo, la pagina se recarga una vez, aislada, y lo abre.
+#  12. con SIM=grabacion.cs16 (FM en R4), la app con el receptor simulado: lo abre, mide y evita el piloto.
+#   scripts/web-offline-test.py [dist/web]
+# Antes: scripts/build-wasm.sh, scripts/build-web-radio.sh y scripts/package-web.sh.
 # Con SHOTS=carpeta, guarda alli las capturas del manifiesto (narrow.png y wide.png; van en web/screenshots).
 # El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
@@ -25,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist', 'web')
 CHROME = os.environ.get('CHROME') or shutil.which('chromium') or shutil.which('google-chrome')
 PORT, DBG = 8767, 9333
+SIM = os.environ.get('SIM')
 SHOTS = os.environ.get('SHOTS')  # una carpeta: guarda ahi las capturas del manifiesto (sim_board)
 failed = False
 
@@ -76,8 +80,9 @@ class WS:
                 return msg
 
 
-def evaluate(ws, expr):
-    r = ws.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True})
+def evaluate(ws, expr):  # con gesto: lo que se pulsa cuenta como un clic del usuario
+    r = ws.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True,
+                                     'userGesture': True})
     if 'exceptionDetails' in r['result']:  # p. ej. la pagina de error del navegador, sin la app
         return {'sw': None, 'waiting': False, 'keys': [], 'controlled': False, 'cached': 0, 'app': 'sin pagina'}
     return json.loads(r['result']['result']['value'])
@@ -111,6 +116,7 @@ STATE = '''(async () => { const sw = navigator.serviceWorker;
   const keys = await caches.keys(); const c = keys.length ? await (await caches.open(keys[0])).keys() : [];
   return JSON.stringify({sw: reg && reg.active ? reg.active.state : null, waiting: !!(reg && reg.waiting), keys,
     controlled: !!navigator.serviceWorker.controller, mark: window.mark || 0,
+    isolated: self.crossOriginIsolated,
     banner: !(document.querySelector('#update') || {hidden: true}).hidden,
     cached: c.length, app: getComputedStyle(document.querySelector('#screen')).display}); })()'''
 
@@ -435,6 +441,130 @@ def press(ws, label):  # el primer boton de la app con ese nombre (expresion reg
       if (b.length) b[0].click(); return JSON.stringify(b.length); }})()""")
 
 
+# Un adaptador que el usuario aun no ha elegido; elegido, el navegador lo recuerda (tambien tras recargar). El Worker
+# no lo ve (su navigator.usb es el de verdad): se mira hasta que se le pide a la radio, no que se abra
+ENGLISH = """Object.defineProperty(Navigator.prototype, 'languages', {configurable: true, get: () => ['en-US']});
+  Object.defineProperty(Navigator.prototype, 'language', {configurable: true, get: () => 'en-US'});"""
+ADAPTER = ENGLISH + """window.adapter = {asked: 0, workers: []};
+  const device = {vendorId: 0x0bda, productId: 0xb812};
+  const usb = new EventTarget();
+  usb.getDevices = async () => localStorage.getItem('test-granted') ? [device] : [];
+  usb.requestDevice = async () => { window.adapter.asked++; localStorage.setItem('test-granted', '1'); return device; };
+  Object.defineProperty(navigator, 'usb', {configurable: true, value: usb});
+  window.Worker = class extends Worker {
+    constructor(url, o) { super(url, o); window.adapter.workers.push(String(url).split('/').pop()); }
+  };"""
+
+
+def first_visit(ws):
+    seen = 'JSON.stringify(Object.assign({isolated: self.crossOriginIsolated, mark: window.mark || 0}, window.adapter))'
+    a = evaluate(ws, seen)
+    check(not a['isolated'] and a['asked'] == 0 and a['workers'] == [],
+          'adaptador, primera visita: sin aislar, y no se pregunta sin pulsar', a)
+    press(ws, 'Screen Reader')
+    evaluate(ws, "window.mark = 1; '{}'")
+    n = until(ws, 'JSON.stringify(%s.filter((e) => e.tagName === "BUTTON").length)' % APP_ELEMENTS, lambda n: n > 1, 10)
+    pressed = press(ws, '^Adapter$')
+    a = until(ws, seen, lambda a: a.get('isolated') and a.get('workers'), 60)
+    # al menos uno: ~1 s despues de activarla, la capa de accesibilidad de Qt pone otra copia del boton, sin colocar en
+    # la ventana (medido: en la CI, mas lenta, ya estaba al pulsar)
+    check(pressed >= 1 and a.get('isolated') and a.get('mark') == 0 and a.get('workers') == ['worker.js'],
+          'adaptador, elegido: la pagina se recarga aislada y abre la radio sola', dict(a, pressed=pressed, buttons=n))
+
+
+# La app con el receptor simulado de radio_sim (una grabacion) en lugar del adaptador: fpv-radio-sim.* y la grabacion,
+# al lado del Worker de esta copia (no se publican)
+CONSOLE = ENGLISH + """window.logged = [];
+  for (const k of ['log', 'debug', 'info', 'warn', 'error']) {
+    const first = console[k];
+    console[k] = (...a) => { window.logged.push(a.map(String).join(' ')); first(...a); };
+  }"""
+
+
+# El engranaje de los canales a escanear: con exec() la app se paraba (Qt wasm, un hilo). Abierto, contesta: se quitan
+# todos, se marca uno y el boton de escanear lo dice
+def scan_channels(ws):
+    buttons = f"""JSON.stringify({APP_ELEMENTS}.filter((e) => e.tagName === 'BUTTON')
+      .map((e) => e.getAttribute('aria-label') || e.textContent))"""
+    gear = press(ws, '\u2699')
+    opened = until(ws, buttons, lambda b: 'None' in b, 10)
+    press(ws, '^None$')
+    evaluate(ws, f"""(() => {{ const c = {APP_ELEMENTS}.find((e) => e.type === 'checkbox' &&
+      e.getAttribute('aria-label') === 'R4 5769'); if (c) c.click(); return '0'; }})()""")
+    time.sleep(1)
+    press(ws, '^OK$')
+    after = until(ws, buttons, lambda b: 'Scan 1 channel' in b, 10)
+    check(gear and 'None' in opened and 'Scan 1 channel' in after,
+          'canales a escanear: la ventana se abre, se elige uno y la app sigue', after)
+
+
+# Viendo al piloto simulado, Captura baja un PNG: antes se guardaba en el disco del navegador, que no se ve. La lista de
+# pilotos y las secciones se pulsan en su sitio, con una ventana de ordenador
+def snapshot(ws):
+    def click(x, y):
+        for kind in ('mousePressed', 'mouseReleased'):
+            ws.send('Input.dispatchMouseEvent', {'type': kind, 'x': x, 'y': y, 'button': 'left', 'clickCount': 1})
+        time.sleep(1)
+    ws.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 760, 'deviceScaleFactor': 1,
+                                                   'mobile': False})
+    time.sleep(1)
+    press(ws, '^Stop$')
+    time.sleep(2)
+    click(60, 247)   # Video
+    click(300, 150)  # el piloto
+    evaluate(ws, """(() => { window.saves = []; window.pitscopeSave = async (bytes, name, type) => {
+      const b = await createImageBitmap(new Blob([bytes], {type}));
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0);
+      const px = c.getImageData(0, 0, b.width, b.height).data, tones = new Set();
+      for (let i = 0; i < px.length; i += 4) tones.add(px[i]);
+      window.saves.push({name, type, width: b.width, height: b.height, tones: tones.size}); };
+      return '0'; })()""")
+    saves = []
+    for _ in range(10):  # sin imagen aun no hay nada que capturar
+        time.sleep(1)
+        press(ws, '^Snapshot$')
+        time.sleep(0.5)
+        saves = evaluate(ws, 'JSON.stringify(window.saves)')
+        if saves: break
+    s = saves[0] if saves else {}
+    check(re.fullmatch(r'fpv-\d{8}-\d{6}-\S+\.png', s.get('name', '')) and s['type'] == 'image/png' and
+          s['width'] >= 640 and s['tones'] > 20, 'captura: baja un PNG con la imagen del piloto', saves)
+    if SHOTS:
+        png = ws.send('Page.captureScreenshot', {'format': 'png'})['result']['data']
+        with open(os.path.join(SHOTS, 'video.png'), 'wb') as f:
+            f.write(base64.b64decode(png))
+    ws.send('Emulation.clearDeviceMetricsOverride')
+
+
+def sim_adapter(ws, url, served):
+    site = os.path.join(ROOT, 'build', 'web-radio', 'site')
+    for f in ('fpv-radio-sim.js', 'fpv-radio-sim.wasm'):
+        shutil.copy(os.path.join(site, f), os.path.join(served, 'radio'))
+    shutil.copy(SIM, os.path.join(served, 'sim.cs16'))
+    added = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': CONSOLE})['result']['identifier']
+    ws.send('Page.navigate', {'url': url + '?sim=sim.cs16'})
+    log = """JSON.stringify((window.logged || [])
+      .filter((l) => /^> |analizador|radio/.test(l)).slice(-25))"""
+    s = until(ws, log, lambda s: '> open' in s, 60)
+    check('> open' in s, 'adaptador simulado: la app lo abre al cargar', s)
+    press(ws, 'Screen Reader')
+    time.sleep(3)
+    scan_channels(ws)  # antes de medir: midiendo, el boton esta apagado
+    started = press(ws, '^Start analysis$')
+    # lo que ha medido se ve en lo que recomienda: ningun canal a menos de 20 MHz del piloto
+    advice = lambda s: next((l for l in s if 'recomendacion (barrido' in l), '')
+    s = until(ws, log, advice, 60)
+    mhz = [int(m) for m in re.findall(r'(\d{4}) MHz', advice(s))]
+    check(started and len(mhz) == 4 and all(abs(m - 5769) >= 20 for m in mhz),
+          'adaptador simulado: con Start, mide y recomienda lejos del piloto de 5769 MHz', dict(log=s, started=started))
+    if SHOTS:
+        png = ws.send('Page.captureScreenshot', {'format': 'png'})['result']['data']
+        with open(os.path.join(SHOTS, 'adapter.png'), 'wb') as f:
+            f.write(base64.b64decode(png))
+    snapshot(ws)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
+
+
 def png_size(path):  # ancho y alto de un PNG (su cabecera IHDR)
     with open(path, 'rb') as f:
         head = f.read(24)
@@ -538,6 +668,7 @@ try:
 
     ws.send('Page.enable')
     ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': SPY})
+    adapter = ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': ADAPTER})['result']['identifier']
     ws.send('Page.navigate', {'url': url})
     # espera a todo lo que se comprueba: los ficheros pueden estar ya en la cache antes de que el worker se active
     installed = lambda s: s['sw'] == 'activated' and s['keys'] == [old] and s['cached'] == files + 1
@@ -552,10 +683,14 @@ try:
     asked = evaluate(ws, 'JSON.stringify(window.spy.persist)')
     check(isinstance(asked, int) and asked >= 1, 'con red: pide almacenamiento persistente (que no se borre)', asked)
 
+    first_visit(ws)
+    ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': adapter})
+
     server.terminate(); server.wait()
     ws.send('Page.reload', {})
     s = until(ws, STATE, lambda s: s['app'] == 'block')
     check(s['app'] == 'block', 'sin red: al recargar, la app sale de la cache', s)
+    check(s['isolated'], 'servida por el service worker: aislada (la radio usa hilos con memoria compartida)', s)
     c5_installer(ws, url)
 
     server = serve(newer)
@@ -617,6 +752,7 @@ try:
     page_texts(ws, url)
     saving(ws, url)
     sim_board(ws, url)
+    if SIM: sim_adapter(ws, url, newest)
     manifest()
 finally:
     chrome.terminate(); chrome.wait()

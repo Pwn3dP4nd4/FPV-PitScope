@@ -15,8 +15,8 @@ uses an **RTL8812BU** USB WiFi adapter as an SDR (or, for the 5.8 GHz analyzer a
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** with its OSD
   (720p60, 540p and 1080p30, one antenna: [details](#hdzero)).
 
-**Web version** of the 5.8 GHz analyzer and of analog video (low resolution, approximate colour, experimental), with an
-ESP32-C5 board instead of the adapter: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome or
+**Web version** of the 5.8 GHz analyzer and of analog video, with the adapter (in Chrome on a computer; new) or with an
+ESP32-C5 board (video in low resolution and approximate colour, experimental): [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), in Chrome or
 Edge on a computer or in Chrome on Android. It fits a phone screen, installs as an app and works offline
 ([details](#esp32-c5-board-pitscope-c5-firmware)).
 
@@ -78,6 +78,8 @@ FPV-PitScope/
 │       └── external/devourer
 ├── third_party/fpvdroid/    submodule -> github.com/Auburn/fpvDROID  (UNMODIFIED)
 │   └── native/dsp           its analog and HDZero video decoders
+├── web/radio/               fpv::Radio in the browser (WebUSB), for the web app, and its test page
+│   └── third_party/wifi-sdr submodule, newer than kepyur's: it drops a late bank instead of restarting the stream
 ├── test/                    test benches; radio_sim.cpp: fpv::Radio without an adapter (recording)
 ├── compat/win32/            WinUSB on Windows (RAW_IO on the streaming endpoint)
 ├── scripts/                 build, dependency updates, MIPS binutils, Windows deployment
@@ -221,13 +223,13 @@ install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Medi
 - Tested with a BrosTrend AC1200 (`0bda:b812`) on USB 3, Windows 11: full 29-step scan at 40 MS/s with no
   faults; 2 minutes watching at 20 MS/s with 0 banks dropped and 0 restarts.
 
-### Web version (ESP32-C5 only)
+### Web version
 
 Qt for WebAssembly (single-threaded) and Emscripten, at the versions listed at the top of `scripts/build-wasm.sh`;
 then the page, manifest, icons and service worker in `dist/web`, and its offline test (Chromium or Chrome):
 
 ```bash
-scripts/build-wasm.sh && scripts/package-web.sh
+scripts/build-wasm.sh && scripts/build-web-radio.sh && scripts/package-web.sh
 scripts/web-offline-test.py
 python3 -m http.server -d dist/web 8000   # http://localhost:8000 in Chrome or Edge
 ```
@@ -435,6 +437,12 @@ plugged back in. On a phone held sideways the analyzer keeps the spectrum in vie
 its controls; the button at the bottom right of the picture puts it in full screen (on Android, also turned
 sideways). On Android the race report and the exported files are shared instead of downloaded. The board needs the
 same firmware there too.
+
+The web version also takes the **RTL8812BU adapter**, over WebUSB: *Adapter* in the bar at the top, and choose it in the
+browser's list (the first time the page reloads once). On Windows it needs the same driver as the desktop app, and
+only one program can use the adapter at a time. Tried in Chrome on Windows with the 5.8 GHz analyzer; Android, HDZero
+and the 2.4 GHz analyzer are not tried yet. It works at 20 MS/s, so a sweep takes longer than in the desktop app, and it
+does not record video.
 
 To install it, once, the easy way: in Chrome or Edge on a computer, open the installer of the web version,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (in the app, **Help >

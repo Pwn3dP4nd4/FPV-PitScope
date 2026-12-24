@@ -7,7 +7,7 @@
 // (alli el selector de Web Serial no ve el USB del C5). El USB nativo del C5 es CDC. Todo es asincrono y nada espera
 // (en el navegador no se puede bloquear): el JavaScript (serial_link_web.js) avisa al acabar de abrir, con cada trozo
 // que llega y si se pierde la placa.
-//   - abrir: la placa ya autorizada antes (sin preguntar) o, con un gesto del usuario (el clic de Conectar), el
+//   - abrir: la placa ya autorizada antes (sin preguntar) o, si lo ha pedido el usuario (setMayAsk, con su clic), el
 //     selector del navegador filtrado por kEspressifVid. Sin gesto ni placa autorizada (al abrir la pagina),
 //     NotFound sin preguntar: lo hara el clic.
 //   - lo escrito sale en orden; cerrar espera a que salga.
@@ -17,6 +17,7 @@ public:
     explicit WebSerialLink(QObject *parent = nullptr);
     ~WebSerialLink() override;
     void open() override;
+    void setMayAsk(bool on) override { mayAsk_ = on; }
     void close() override;
     bool isOpen() const override { return state_ == State::Open; }
     QString portName() const override { return name_; }
@@ -36,6 +37,7 @@ public:
 private:
     enum class State { Closed, Opening, Open };
     int id_;
+    bool mayAsk_ = false;
     State state_ = State::Closed;
     QString name_, error_;
     QByteArray rx_, scratch_;

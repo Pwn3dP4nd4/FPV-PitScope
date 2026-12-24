@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compila la version web de FPV-PitScope (Qt for WebAssembly, solo el ESP32-C5 por Web Serial) en build/wasm.
+# Compila la version web de FPV-PitScope (Qt for WebAssembly) en build/wasm. La radio del adaptador
+# va aparte: scripts/build-web-radio.sh.
 #   scripts/build-wasm.sh
 # Necesita (fuera del repo; la CI los instala igual):
 #   - Qt for WebAssembly de un hilo, la misma version que el Qt de escritorio:

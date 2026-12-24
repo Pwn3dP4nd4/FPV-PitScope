@@ -1,7 +1,8 @@
 # Cambios a kepyur que se aplican al compilar, sobre copias en la carpeta de compilacion: el submodulo
 # third_party/kepyur no se modifica nunca y scripts/update-deps.sh lo sigue actualizando sin conflictos.
 # Cada cambio es "texto de anclaje -> texto nuevo" (sin \r). Si upstream cambia un anclaje, la configuracion
-# falla diciendo cual: revisar aqui. Cuando upstream incorpore un conjunto, se borra de esta lista.
+# falla diciendo cual: revisar aqui. Los de wifi-sdr valen para las dos versiones (la de kepyur, en el escritorio, y la
+# de web/radio, en el navegador). Cuando upstream incorpore un conjunto, se borra de esta lista.
 #
 # Conjuntos:
 #   rxdma      wifi-sdr Receiver: tras un "no packet within timeout" del 8822B, apagar y encender el RX DMA
@@ -14,6 +15,11 @@
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
 #              van marcados "a huecos", como los del 8812BU con el conjunto gapped
+#   simstate   el mismo receptor simulado con el wifi-sdr de web/radio, mas nuevo: set_state lleva un argumento mas
+#   halt       wifi-sdr Cpu8822b::halt: parar de verdad el programa del chip antes de tocar sus registros (por ahora, solo
+#              la radio del navegador; test/web_halt_test.cpp)
+#   diag       solo la radio del navegador (web/radio): por stderr, al empezar cada tramo del flujo, los registros de los
+#              que depende que el ADC escriba, y al acabar, cuantos bancos llegaron sin reescribir y unas muestras
 #
 #   osdwidth   fpvDROID, no kepyur (native/dsp/channel_filter.h): con ruido, su filtro de canal queda en 7 MHz y se
 #              come lo blanco: las cifras del OSD se leen mal (un 29 parece un 25). Algo mas ancho. Medido sobre
@@ -57,8 +63,7 @@ set(_kp_n 0)
 # arrancar, no llega el primer paquete: eso cubre el mismo atasco despues del reinicio. Esto se queda (sin probar
 # quitarlo): lo hace antes de reiniciar y es lo medido aqui. Hacerlo dos veces no molesta (el ciclo es el mismo).
 _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
-  [=[    RxState next = RxState::Starting;
-    std::string why = "stream fault (restarting): " + ss.error;
+  [=[    std::string why = "stream fault (restarting): " + ss.error;
 ]=]
   [=[    // [FPV-PitScope, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
     // bulk-IN path locks up (C2H request stuck, r294 BIT16) and every restart then misses its first packet.
@@ -74,7 +79,6 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
       } catch (const std::exception &) {
       }
     }
-    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
 ]=])
 
@@ -84,11 +88,9 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 # huecos no hay plazo que cumplir (wifi-sdr no comprueba el deadline). RxSettings::allow_gapped ya existia
 # (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad.
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
-  [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
-]=]
-  [=[    // [FPV-PitScope, added at build time] allow_gapped: gapped at any rate (channel survey)
-    c.gapped = cur.rate_sel < _caps.min_rate_sel || cur.allow_gapped;
-]=])
+  [=[c.gapped = cur.rate_sel < ]=]
+  [=[c.gapped = /* [FPV-PitScope, added at build time] at any rate (channel survey) */ cur.allow_gapped ||
+             cur.rate_sel < ]=])
 # Con ganancia fija, set() no reinicia el flujo si solo cambia la ganancia: la aplica el flujo en marcha, pero solo
 # el continuo (stream88xx.cpp). wifi-sdr sabe si lo es por la velocidad, y aqui hay huecos a cualquiera: sin esto,
 # con ganancia manual el paso que el analizador repite sin huecos (misma frecuencia) se quedaba a huecos. Como la
@@ -121,6 +123,71 @@ _kp_change(simgap native/tools/sim_receiver.cpp
 ]=]
   [=[      m.shift_hz = s.freq - m.centre_hz;
       m.gapped = s.allow_gapped;  // [FPV-PitScope, added at build time] as the 8812BU with "gapped"
+]=])
+
+# ---- simstate -----------------------------------------------------------------------------------------------
+_kp_change(simstate native/tools/sim_receiver.cpp
+  [=[void Receiver::set_state(RxState s, const std::string &err) {
+]=]
+  [=[void Receiver::set_state(RxState s, const std::string &err, RxGaveUp) { // [FPV-PitScope, added at build time]
+]=])
+
+# ---- halt --------------------------------------------------------------------------------------------------
+# Con su programa en marcha, el chip ejecuta casi todas las escrituras con el dato de la ultima lectura (medido por
+# wifi-sdr, FINDINGS "Gain changes while streaming": 4 de cada 5). halt() lee el registro 3 y lo escribe con un bit
+# menos: se queda como estaba, el programa sigue y los registros que se devuelven despues reciben basura. Visto con el
+# adaptador en Chrome en Windows (2026-12-24), tras el analizador: REG_CR 06ff -> 0101 y 0x808 2e028233 -> 0000ff33 (OFDM
+# apagado: el ADC deja de escribir y todos los bancos repiten lo mismo). Lo que falla es esto y no las lecturas que
+# Chrome no corta, pero sin cortarlas el programa sigue enviando mientras se devuelven los registros.
+# Como con la ganancia en marcha (stream88xx.cpp, kIgiTabReg): leer antes un byte que ya valga lo que se va a escribir.
+_kp_change(halt third_party/wifi-sdr/src/cpu88xx.cpp
+  [=[  _r.m8(0x0003, 0x04, 0x00); // SYS_FUNC_EN+1 [2]: CPU enable
+]=]
+  [=[  // [FPV-PitScope, added at build time] SYS_FUNC_EN+1 [2]: CPU enable. While its program runs the chip executes most
+  // writes with the data of the last control-IN transfer: the byte is read first from the live-gain table (byte i = i
+  // at 0x8800, stream88xx.cpp), so it lands either way, and the register is read back.
+  constexpr int kHaltTries = 20;
+  for (int i = 0;; i++) {
+    const uint8_t on = _r.r8(0x0003);
+    const uint8_t off = static_cast<uint8_t>(on & ~0x04);
+    if (on == off)
+      break;
+    if (i == kHaltTries)
+      throw std::runtime_error("the chip's CPU does not halt");
+    // the plain write first (a program that is not the streamer has no table); then only with the byte in place
+    if (i == 0 || _r.r8(static_cast<uint16_t>(0x8800 + off)) == off)
+      _r.w8(0x0003, off);
+  }
+]=])
+
+# ---- diag --------------------------------------------------------------------------------------------------
+# Visto con el adaptador en Chrome (2026-12-24): los bancos llegan bien formados, pero todos los pasos del analizador
+# dan el mismo espectro. O el ADC no escribe (wifi-sdr lo sabe, StreamStats::stale, y no lo cuenta fuera), o escribe sin
+# radio delante. Las lecturas van antes de arrancar el programa del chip: despues estorbarian al flujo.
+_kp_change(diag third_party/wifi-sdr/src/stream88xx.cpp
+  [=[    rd.start();
+    st.depth =]=]
+  [=[    // [FPV-PitScope, added at build time] what the ADC writer and the front end depend on
+    std::fprintf(stderr, "diag: start cr %04x rcr %08x 808 %08x 838 %08x 95c %08x c50 %02x e50 %02x cbc %08x gapped %d\n",
+                 r.r16(0x0100), r.r32(0x0608), r.r32(0x0808), r.r32(0x0838), r.r32(0x095C), r.r8(0x0C50),
+                 r.r8(0x0E50), r.r32(0x0CBC), _c.gapped ? 1 : 0);
+    rd.start();
+    st.depth =]=])
+_kp_change(diag third_party/wifi-sdr/src/stream88xx.cpp
+  [=[  st.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+]=]
+  [=[  st.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
+  { // [FPV-PitScope, added at build time] stale: banks the ADC had not rewritten; then samples of the last one
+    std::string s;
+    char w[20];
+    for (size_t i = 0; i < 4; i++) {
+      std::snprintf(w, sizeof w, " %016llx", *reinterpret_cast<const unsigned long long *>(bank.data() + 8192 + 8 * i));
+      s += w;
+    }
+    std::fprintf(stderr, "diag: end banks %llu stale %llu strays %llu, samples%s\n",
+                 static_cast<unsigned long long>(st.banks), static_cast<unsigned long long>(st.stale),
+                 static_cast<unsigned long long>(st.strays), s.c_str());
+  }
 ]=])
 
 list(REMOVE_DUPLICATES _KP_PATCH_FILES)

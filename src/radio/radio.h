@@ -123,6 +123,11 @@ public:
   // Debug: the rate watch uses (1 = 40 MS/s, the default; 2 = 20 MS/s); takes effect on the next watch().
   // Also clears a 20 MS/s fallback.
   void set_watch_rate(int rate_sel);
+  // The fastest rate the link carries without gaps (1 = 40 MS/s, the default; 2 = 20 MS/s); call it before open().
+  // Measured in Chrome on Windows (WebUSB, 2026-12-24): 40 MS/s loses ~40 % of the banks, 20 runs clean. At 20 the
+  // survey checks each candidate in a capture of its own, centred on it; the digital scan has no timing, so it lists no
+  // DJI. scan() and HDZero still stream at 40.
+  void set_max_rate(int rate_sel);
   // Debug: gain for the next tune: < 0 = the chip's AGC, else fixed gain in dB (CCA off, IGI pinned).
   void set_gain(double db);
   // How analog video is drawn (PictureOpts: comb, noise filter...), taken at the next watch(). All off by default.
@@ -175,6 +180,7 @@ private:
     bool survey = false, spectrum_only = false;
     std::vector<std::pair<double, double>> shots;  // set_survey_shots (survey only)
     double floor_hint = 0, gain = 0, grid_lo = 0, lo = 0, hi = 0;
+    int max_rate = 1;  // set_max_rate
   };
   SurveyView survey_view(double req) const;
   // The step's spectrum (the first kPsdSpan): its candidates (humps), the survey's measure and the digital scan.
@@ -188,14 +194,14 @@ private:
   void add_pinned_humps(const std::vector<float> &psd_db, double req);  // a pinned pilot's channel, hump or not
   void handle_test(Bank &b);
   void scan_step_done(bool measured = true);  // measured: the step's spectrum was taken (skip_step)
+  void start_narrow_check();  // SurveyPass::NarrowRecheck: the next of _to_check
   void skip_step(double req);  // the stream keeps restarting in this step (kStepRestarts): on without it
   // ---- scan_step_done(), in parts ----
   struct SurveyKnown;
-  // the pilots of this step: its humps with video (sync check) and the digital scan's; recheck: what each check
-  // found goes to checked (survey)
-  // shots: also a picture of each one with video inside _step_bands (set_survey_shots)
-  std::vector<Pilot> step_pilots(double centre, bool recheck, std::vector<SurveyKnown> &checked,
-                                 std::vector<SurveyShot> *shots);
+  // The capture's humps (measured from centre) with video, into _step_found; recheck: also what each check found
+  // (survey); with _step_shots, also a picture of each one with video inside _step_bands (set_survey_shots)
+  void check_humps(double centre, double fs, bool recheck);
+  void add_digital_pilots();  // the digital scan's, for the step whose spectrum was taken last (_spectrum_centre)
   bool wants_shot(double mhz) const;  // inside _step_bands
   // (under _m) into _survey_known and _pilots; survey: an analog pilot's sideband copy is dropped
   void merge_pilots(std::vector<SurveyKnown> &checked, const std::vector<Pilot> &found);
@@ -214,6 +220,7 @@ private:
   VideoKind _watch_kind = VideoKind::Analog;  // of _watch_hz: what is there (end_scan)
   int _req_rate = 1;
   int _watch_rate = 1;
+  int _max_rate = 1;  // set_max_rate()
   bool _fallback = false;  // 40 MS/s kept faulting during a watch: watch at 20 MS/s until open() / set_watch_rate()
   double _gain_db = -1;
   PictureOpts _picture;
@@ -301,7 +308,8 @@ private:
   uint64_t _cap_last_seq = 0;
   uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
   std::vector<std::complex<int16_t>> _cap;
-  double _cap_centre = 0;
+  double _cap_centre = 0, _cap_fs = 0;
+  double _spectrum_centre = 0;  // _cap_centre of the last spectrum (NarrowRecheck then captures elsewhere)
   std::vector<Hump> _humps;  // this step's candidates (from the first kPsdSpan of the capture)  // hardware centre of the capture (humps are measured from it)
   std::vector<double> _gapped_mhz;  // survey: the step's humps in its gapped pass, MHz (for skip_step)
   double _resume_hz = 0;
@@ -318,8 +326,9 @@ private:
   SurveyGrid _grid;
   // survey: how this step is taken (DSP thread; tune() reads it). Gapped: one bank at a time, for the spectrum;
   // Recheck: again streaming, to check its candidates; DigitalRecheck: again streaming only for the digital scan's
-  // timing (no new humps)
-  enum class SurveyPass { Gapped, Recheck, DigitalRecheck };
+  // timing (no new humps); NarrowRecheck: the link does not carry 40 MS/s (set_max_rate): each candidate streaming at
+  // that rate, centred on it (_to_check), as a slower rate does not cover the step
+  enum class SurveyPass { Gapped, Recheck, DigitalRecheck, NarrowRecheck };
   SurveyPass _pass = SurveyPass::Gapped;
   std::map<long, double> _survey_gain;  // survey: gain per step (kHz -> dB), lowered where it clips (under _m)
   struct SurveyKnown {  // survey: a hump already checked (video or not), not checked again for a few sweeps
@@ -328,6 +337,17 @@ private:
     int sweep;
   };
   std::vector<SurveyKnown> _survey_known;  // (under _m)
+  struct StepFound {  // what the checks of the current step found (DSP thread)
+    std::vector<SurveyKnown> checked;
+    std::vector<Pilot> pilots;
+    std::vector<SurveyShot> shots;
+  };
+  StepFound _step_found;
+  struct Candidate {
+    double hz;
+    Hump hump;  // as the gapped pass saw it
+  };
+  std::vector<Candidate> _to_check;  // NarrowRecheck: the last one is being checked
   std::vector<std::pair<double, double>> _shots_bands;  // set_survey_shots (under _m)
   std::vector<SurveyShot> _shots;          // survey: the latest picture of each pilot (under _m)
   // this step's sync check also takes pictures: a hump inside one of _step_bands (kShotCapture; DSP thread)

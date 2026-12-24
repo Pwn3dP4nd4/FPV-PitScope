@@ -21,163 +21,16 @@ if(NOT EMSCRIPTEN)
 endif()
 find_package(Qt6 QUIET COMPONENTS LinguistTools)  # traducciones (lupdate/lrelease)
 
-# ---- upstream kepyur (git submodule third_party/kepyur, sin modificar) -----------------------------------------
-# De kepyur se usan wifi-sdr + devourer (sus submodulos) y su receptor simulado; los decodificadores, de fpvDROID. La radio (src/radio, fpv::Radio) es propia: deriva de native/radio de kepyur.
-set(KEPYUR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/kepyur" CACHE PATH "Arbol de kepyur (submodulo)")
-if(NOT EXISTS "${KEPYUR_DIR}/native/CMakeLists.txt")
-  message(FATAL_ERROR "Falta ${KEPYUR_DIR}. Ejecuta: scripts/update-deps.sh --init")
-endif()
-
 option(KP_WITH_RADIO "Compilar el backend real (adaptador RTL8812BU por USB)" ON)
 if(EMSCRIPTEN)
-  # La version web (Qt for WebAssembly, scripts/build-wasm.sh): solo el ESP32-C5 por Web Serial; sin USB ni hilos
+  # La version web (Qt for WebAssembly, scripts/build-wasm.sh), sin hilos: el ESP32-C5 por Web Serial y el adaptador
+  # con la radio compilada aparte (web/radio), en un Worker
   set(KP_WITH_RADIO OFF CACHE BOOL "" FORCE)
 endif()
 
+# ---- la radio (cmake/radio.cmake; la comparte la radio para el navegador, web/radio) ---------------------------
+include(cmake/radio.cmake)
 if(KP_WITH_RADIO)
-  if(NOT EXISTS "${KEPYUR_DIR}/third_party/wifi-sdr/external/devourer/CMakeLists.txt")
-    message(FATAL_ERROR "Faltan los submodulos de kepyur (wifi-sdr/devourer). Ejecuta: scripts/update-deps.sh --init")
-  endif()
-  # binutils mipsel para el firmware on-chip de wifi-sdr. KEPYUR_MIPS_PREFIX (entorno o -D) = ".../mipsel-linux-gnu-"
-  if(NOT KEPYUR_MIPS_PREFIX AND DEFINED ENV{KEPYUR_MIPS_PREFIX})
-    set(KEPYUR_MIPS_PREFIX "$ENV{KEPYUR_MIPS_PREFIX}")
-  endif()
-  if(NOT KEPYUR_MIPS_PREFIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/mipsel-binutils/bin")
-    set(KEPYUR_MIPS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/tools/mipsel-binutils/bin/mipsel-linux-gnu-")
-  endif()
-  if(KEPYUR_MIPS_PREFIX)
-    set(MIPS_AS "${KEPYUR_MIPS_PREFIX}as${CMAKE_EXECUTABLE_SUFFIX}" CACHE FILEPATH "")
-    set(MIPS_LD "${KEPYUR_MIPS_PREFIX}ld${CMAKE_EXECUTABLE_SUFFIX}" CACHE FILEPATH "")
-    set(MIPS_OBJCOPY "${KEPYUR_MIPS_PREFIX}objcopy${CMAKE_EXECUTABLE_SUFFIX}" CACHE FILEPATH "")
-  endif()
-  find_program(MIPS_AS mipsel-linux-gnu-as)
-  if(NOT MIPS_AS)
-    message(FATAL_ERROR "No encuentro mipsel-linux-gnu-as. Ejecuta scripts/get-mips-binutils.sh "
-                        "(Linux: sudo apt install binutils-mipsel-linux-gnu) o compila con -DKP_WITH_RADIO=OFF.")
-  endif()
-  # wifi-sdr (via devourer) usa pkg-config para libusb-1.0; xxd para los arrays de firmware.
-  find_program(XXD xxd)
-  if(NOT XXD)
-    message(FATAL_ERROR "Falta xxd (Debian: apt install xxd; MSYS2: pacman -S vim)")
-  endif()
-endif()
-
-set(KEPYUR_RADIO ${KP_WITH_RADIO} CACHE BOOL "" FORCE)
-# EXCLUDE_FROM_ALL: solo se compila lo que enlaza la GUI (los kp_* de escritorio de kepyur no hacen falta).
-add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
-
-# ---- cambios a kepyur aplicados al compilar (cmake/kepyur_patches.cmake) ---------------------------------------
-# Copias en el build con los cambios: el submodulo no se toca.
-#   rxdma: desatascar el RX DMA del 8822B al reiniciar el flujo (wifi-sdr receiver.cpp)
-#   gapped: allow_gapped captura a huecos a cualquier velocidad, para el analizador (wifi-sdr receiver.cpp y .h)
-#   linksys: el Linksys WUSB6300 V2 (13b1:0045) en la lista de adaptadores de wifi-sdr (session.h, kUsbAliases)
-include(cmake/kepyur_patches.cmake)
-set(_kp_out "${CMAKE_BINARY_DIR}/kepyur_patched")
-if(KP_WITH_RADIO)
-  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" rxdma gapped linksys)
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/kepyur_patches.cmake")
-if(TARGET wsdrcore)
-  # Los .h parcheados llevan codigo inline: todo lo que los incluye tiene que ver el mismo. Un #include "x.h" mira
-  # antes la carpeta del fichero que lo incluye (tambien si es otro .h), asi que wifi-sdr se compila entero desde una
-  # copia de src con los parcheados dentro, sin depender de que fichero incluye a cual. Fuera de wifi-sdr, la copia
-  # se ve por el include BEFORE.
-  set(_ws_src "${KEPYUR_DIR}/third_party/wifi-sdr/src")
-  set(_ws_out "${_kp_out}/third_party/wifi-sdr/src")
-  file(GLOB _ws_files CONFIGURE_DEPENDS RELATIVE "${KEPYUR_DIR}" "${_ws_src}/*.cpp" "${_ws_src}/*.h")
-  list(REMOVE_ITEM _ws_files ${KP_PATCHED_FILES})
-  foreach(_f IN LISTS _ws_files)
-    configure_file("${KEPYUR_DIR}/${_f}" "${_kp_out}/${_f}" COPYONLY)
-  endforeach()
-  # fuera las de ficheros que wifi-sdr ya no tiene: un .h viejo se encontraria antes que el nuevo
-  file(GLOB _ws_stale RELATIVE "${_kp_out}" "${_ws_out}/*.cpp" "${_ws_out}/*.h")
-  list(REMOVE_ITEM _ws_stale ${_ws_files} ${KP_PATCHED_FILES})
-  foreach(_f IN LISTS _ws_stale)
-    file(REMOVE "${_kp_out}/${_f}")
-  endforeach()
-  get_target_property(_src wsdrcore SOURCES)
-  list(TRANSFORM _src REPLACE "^(.*/)?src/([^/]+\\.cpp)$" "${_ws_out}/\\2")
-  set_property(TARGET wsdrcore PROPERTY SOURCES ${_src})
-  target_include_directories(wsdrcore BEFORE PUBLIC "${_ws_out}")
-  list(TRANSFORM KP_PATCHED_FILES PREPEND "${KEPYUR_DIR}/" OUTPUT_VARIABLE _ws_patched)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ws_patched})
-endif()
-
-# ---- decodificadores de video: fpvDROID (git submodule third_party/fpvdroid, sin modificar) ---------------------
-# github.com/Auburn/fpvDROID (GPL-2.0), derivado de kepyur: native/dsp es su decodificador analogico y HDZero. De
-# fpvDROID solo se compila eso y el dibujo del OSD (native/radio/osd_draw); sus submodulos no hacen falta. Sustituye a
-# native/dsp de kepyur, del que solo queda wifi-sdr: definen los mismos simbolos (kp::, hdz::), no enlazar los dos.
-set(FPVDROID_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fpvdroid" CACHE PATH "Arbol de fpvDROID (submodulo)")
-if(NOT EXISTS "${FPVDROID_DIR}/native/dsp/video.cpp")
-  message(FATAL_ERROR "Falta ${FPVDROID_DIR}. Ejecuta: scripts/update-deps.sh --init")
-endif()
-# Se compila una copia, con el cambio "osdwidth" (cmake/kepyur_patches.cmake): es una cabecera, y las demas la
-# buscan antes en su propia carpeta
-set(_dsp_out "${CMAKE_BINARY_DIR}/fpvdroid")
-kp_patch_files("${FPVDROID_DIR}" "${_dsp_out}" osdwidth)
-set(_dsp_patched ${KP_PATCHED_FILES})
-file(GLOB _dsp_files CONFIGURE_DEPENDS RELATIVE "${FPVDROID_DIR}" "${FPVDROID_DIR}/native/dsp/*.cpp"
-     "${FPVDROID_DIR}/native/dsp/*.h" "${FPVDROID_DIR}/native/dsp/hdz/*.cpp" "${FPVDROID_DIR}/native/dsp/hdz/*.h")
-set(_dsp_src "")
-set(_hdz_src "")
-foreach(_f IN LISTS _dsp_files)
-  if(NOT _f IN_LIST _dsp_patched)
-    configure_file("${FPVDROID_DIR}/${_f}" "${_dsp_out}/${_f}" COPYONLY)
-  endif()
-  if(_f MATCHES "/hdz/.*\\.cpp$")
-    list(APPEND _hdz_src "${_dsp_out}/${_f}")
-  elseif(_f MATCHES "\\.cpp$")
-    list(APPEND _dsp_src "${_dsp_out}/${_f}")
-  endif()
-endforeach()
-add_library(fpv_dsp STATIC EXCLUDE_FROM_ALL ${_dsp_src})
-target_include_directories(fpv_dsp PUBLIC "${_dsp_out}/native/dsp")
-target_compile_options(fpv_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)  # como las compila fpvDROID
-# osd_draw va en una copia: su carpeta (native/radio) tiene otro radio.h y otro hdz_watch.h
-set(_osd_out "${CMAKE_BINARY_DIR}/fpvdroid_osd")
-foreach(_f osd_draw.h osd_draw.cpp)
-  configure_file("${FPVDROID_DIR}/native/radio/${_f}" "${_osd_out}/${_f}" COPYONLY)
-endforeach()
-add_library(fpv_hdz_dsp STATIC EXCLUDE_FROM_ALL ${_hdz_src} "${_osd_out}/osd_draw.cpp")
-target_include_directories(fpv_hdz_dsp PUBLIC "${_dsp_out}/native/dsp/hdz" "${_osd_out}")
-target_link_libraries(fpv_hdz_dsp PUBLIC fpv_dsp)
-target_compile_options(fpv_hdz_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)
-
-# ---- radio propia (src/radio): fpv::Radio sobre wsdr::Receiver, con el DSP de fpvDROID --------------------------
-# Deriva de native/radio de kepyur; lleva como codigo normal lo que antes eran parches: plan de escaneo, peine,
-# senales digitales (src/kp_ext) y huecos en la grabacion de IQ. native/radio de kepyur ya no se compila.
-if(KP_WITH_RADIO)
-  # HDZero: src/radio/hdz_watch (decodificador de fpvDROID, fpv_hdz_dsp) y su ganancia (src/radio/hdz_gain, propia)
-  set(_fpv_radio_src src/radio/radio.cpp src/radio/radio.h src/radio/survey.cpp src/radio/survey.h src/kp_ext/digital_scan.cpp src/kp_ext/digital_scan.h
-    src/radio/hdz_watch.cpp src/radio/hdz_watch.h src/radio/hdz_gain.cpp src/radio/hdz_gain.h)
-  add_library(fpv_radio STATIC ${_fpv_radio_src})
-  target_include_directories(fpv_radio PUBLIC src/radio PRIVATE src/kp_ext)
-  target_link_libraries(fpv_radio PUBLIC fpv_dsp fpv_hdz_dsp wsdrcore)
-  target_compile_options(fpv_radio PRIVATE -O2 -Wall -Wextra)
-  # radio_sim: fpv::Radio sin adaptador (KP_SIM_FILE=grabacion.cs16), como kp_sim de kepyur: sim_receiver.cpp
-  # da todos los simbolos de wsdr::Receiver, asi que el receiver.o de wsdrcore no se enlaza.
-  #   cmake --build build/msys2 --target radio_sim  ->  radio_sim --scan [--digital] (ver test/radio_sim.cpp)
-  find_package(Threads REQUIRED)
-  # simgap: sus bancos a huecos van marcados, como los del 8812BU (cmake/kepyur_patches.cmake)
-  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" simgap)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KEPYUR_DIR}/native/tools/sim_receiver.cpp")
-  add_executable(radio_sim EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
-    src/elrs_advisor.cpp ${_fpv_radio_src} "${_kp_out}/native/tools/sim_receiver.cpp")
-  target_include_directories(radio_sim PRIVATE src src/radio src/kp_ext)
-  target_link_libraries(radio_sim PRIVATE fpv_dsp fpv_hdz_dsp wsdrcore Threads::Threads)
-  target_compile_options(radio_sim PRIVATE -O2 -Wall -Wextra)
-  if(WIN32)
-    target_link_options(radio_sim PRIVATE -static-libgcc -static-libstdc++)
-  endif()
-  # radio_stream_test: ordenes en el ultimo paso y reinicios en mitad de una captura, con su propio wsdr::Receiver
-  # (tampoco se enlaza receiver.o). Lo lanza scripts/radio-sim-test.sh
-  add_executable(radio_stream_test EXCLUDE_FROM_ALL test/radio_stream_test.cpp ${_fpv_radio_src})
-  target_include_directories(radio_stream_test PRIVATE src/radio src/kp_ext)
-  target_link_libraries(radio_stream_test PRIVATE fpv_dsp fpv_hdz_dsp wsdrcore Threads::Threads)
-  target_compile_options(radio_stream_test PRIVATE -O2 -Wall -Wextra)
-  if(WIN32)
-    target_link_options(radio_stream_test PRIVATE -static-libgcc -static-libstdc++)
-  endif()
   # radio_live: lo mismo con el adaptador de verdad (p.ej. grabar IQ desde la consola)
   #   radio_live --watch 5658 --rate 1 --record 5 rec/hdzero --seconds 12
   add_executable(radio_live EXCLUDE_FROM_ALL test/radio_sim.cpp src/scan_plan.cpp src/channel_advisor.cpp
@@ -274,8 +127,8 @@ endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 
 # ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador), siempre: sin el, la app no veia un C5 enchufado
-# y no decia por que (paso el 2026-12-15). En la web, solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su
-# JavaScript, serial_link_web.js, con --pre-js)
+# y no decia por que (paso el 2026-12-15). En la web, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript,
+# serial_link_web.js, con --pre-js), y el adaptador, por src/radio_port_web.h
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
                src/serial_link.h)
 if(NOT EMSCRIPTEN)
@@ -288,10 +141,12 @@ if(NOT EMSCRIPTEN)
 endif()
 if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h
-                 src/web_save.cpp src/web_save.h)
+                 src/web_save.cpp src/web_save.h src/radio_port_web.cpp src/radio_port_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
-  target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js")
-  set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js)
+  foreach(js serial_link_web radio_port_web)
+    target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js")
+    set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js)
+  endforeach()
 else()
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/serial_link_qt.cpp src/serial_link_qt.h)
   if(NOT KP_WITH_RADIO)
@@ -300,6 +155,10 @@ else()
   target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
 endif()
+
+# el adaptador en la web; en el escritorio no se usa: va para que lupdate vea sus textos
+target_sources(FPV-PitScope PRIVATE src/web_radio_backend.cpp src/web_radio_backend.h src/radio_port.h
+               src/radio_status.cpp src/radio_status.h)
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
@@ -380,14 +239,6 @@ endif()
 
 # ---- Banco de pruebas de reapertura (no se instala ni se compila por defecto) --------------------------------
 # cmake --build build/msys2 --target reopen_test  ->  build/msys2/reopen_test.exe --help (ver test/)
-# Detector de senales digitales con senales sinteticas (sin adaptador): cmake --build <dir> --target digital_scan_test
-add_executable(digital_scan_test EXCLUDE_FROM_ALL test/digital_scan_test.cpp src/kp_ext/digital_scan.cpp)
-target_include_directories(digital_scan_test PRIVATE src/kp_ext)
-target_link_libraries(digital_scan_test PRIVATE fpv_dsp)
-if(WIN32)
-  target_link_options(digital_scan_test PRIVATE -static-libgcc -static-libstdc++)
-endif()
-
 # Captura del analizador con el backend de demo: QT_QPA_PLATFORM=offscreen analyzer_shot salida.png [N M [s]]
 add_executable(analyzer_shot test/analyzer_shot.cpp ${KP_ANALYZER_SRC}
                ${KP_SURVEY_SRC}
@@ -504,6 +355,13 @@ if(WIN32)
   target_link_options(c5_backend_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# WebRadioBackend (el RTL8812BU en el navegador) con una radio falsa: --target web_radio_backend_test
+add_executable(web_radio_backend_test EXCLUDE_FROM_ALL test/web_radio_backend_test.cpp src/backend.h
+               src/web_radio_backend.cpp src/web_radio_backend.h src/radio_port.h src/radio_status.cpp)
+target_include_directories(web_radio_backend_test PRIVATE src)
+target_link_libraries(web_radio_backend_test PRIVATE Qt6::Gui fpv_dsp)
+target_compile_options(web_radio_backend_test PRIVATE -Wall -Wextra)
+
 # c5_live: el video del ESP32-C5 de verdad, sin ventana (solo la placa): c5_live DIR [--watch MHz] [--seconds N]
 if(TARGET Qt6::SerialPort)
   add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
@@ -524,14 +382,6 @@ if(WIN32)
 endif()
 
 # Parametros del video grabado (tamano, ritmo, forma del pixel): cmake --build <dir> --target video_params_test
-# fpv::HdzWatch (src/radio/hdz_watch.h, decodificador HDZero de fpvDROID) sin adaptador, con su transmisor
-# HDZero sintetico (native/tools/hdz_tx.h): no necesita wifi-sdr
-find_package(Threads REQUIRED)
-add_executable(hdz_watch_test EXCLUDE_FROM_ALL test/hdz_watch_test.cpp src/radio/hdz_watch.cpp src/radio/hdz_watch.h)
-target_include_directories(hdz_watch_test PRIVATE src/radio "${FPVDROID_DIR}/native/tools")
-target_link_libraries(hdz_watch_test PRIVATE fpv_hdz_dsp fpv_dsp Threads::Threads)
-target_compile_options(hdz_watch_test PRIVATE -O2 -Wall -Wextra)
-
 # Ganancia de HDZero (fpv::HdzGain): sigue el nivel sin perseguir bajadas cortas
 add_executable(hdz_gain_test EXCLUDE_FROM_ALL test/hdz_gain_test.cpp src/radio/hdz_gain.cpp src/radio/hdz_gain.h)
 target_include_directories(hdz_gain_test PRIVATE src/radio)

@@ -48,12 +48,13 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
     const int row = raceTable_->indexOfTopLevelItem(it);
     const auto ms = moves_;  // la tabla se rehace en cada barrido: lo de ahora
     const auto &hs = race_.health();
-    QMenu menu(this);
+    auto *menu = new QMenu(this);  // popup() y no exec(): en la web (un hilo) pararia la app
+    menu->setAttribute(Qt::WA_DeleteOnClose);
     for (const auto &m : ms) {
         if (m.from != row || m.from >= static_cast<int>(hs.size())) continue;
         const QString t = QStringLiteral("%1 \u2192 %2").arg(QString::fromStdString(hs[m.from].ch.name),
                                                              QString::fromStdString(m.to.name));
-        QAction *a = menu.addAction(canApplyAlone(m) ? tr("Apply %1 only").arg(t)
+        QAction *a = menu->addAction(canApplyAlone(m) ? tr("Apply %1 only").arg(t)
                                                      : tr("Apply %1 only (apply the others first)").arg(t));
         a->setEnabled(canApplyAlone(m));
         // con el menu abierto siguen llegando barridos: solo si sigue recomendada (y cabe sola)
@@ -63,14 +64,15 @@ void ChannelAnalyzer::raceTableMenu(const QPoint &pos) {
         });
     }
     if (ms.size() > 1) {
-        QAction *all = menu.addAction(tr("Apply all (%1)").arg(ms.size()));
+        QAction *all = menu->addAction(tr("Apply all (%1)").arg(ms.size()));
         // todas o ninguna: cada una cuenta con las anteriores ya aplicadas
         connect(all, &QAction::triggered, this, [this, ms] {
             const auto v = stillValid(ms);
             if (v.size() == ms.size()) applyMoves(v);
         });
     }
-    if (!menu.isEmpty()) menu.exec(raceTable_->viewport()->mapToGlobal(pos));
+    if (menu->isEmpty()) delete menu;
+    else menu->popup(raceTable_->viewport()->mapToGlobal(pos));
 }
 
 // ---- seguimiento de carrera ---------------------------------------------------------------------------------

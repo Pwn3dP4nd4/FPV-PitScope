@@ -1,0 +1,138 @@
+// La pagina de pruebas (index.html): conecta el adaptador, escanea y mide el USB
+import {RadioLink} from './link.js';
+
+const $ = (id) => document.getElementById(id);
+const sim = new URLSearchParams(location.search).get('sim');
+const say = (text) => { $('state').textContent = text; };
+
+const enable = (on) => { for (const id of ['scan', 'all']) $(id).disabled = !on; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let last = {};  // el ultimo estado de la radio
+const lines = [];
+const FAULTS = /^stream: (stray|bank)|chip skipped|^stream fault|stream restarted/;  // un flujo que no llega repite cientos de estas
+const kFaultsKept = 5;  // de cada orden
+const kDiagKept = 10;  // lineas "diag:" (cmake/kepyur_patches.cmake), de cada orden
+let faults = 0;
+let diags = 0;
+function log(text) {
+  if (/^devourer \[I\]/.test(text)) return;  // el arranque del chip: cientos de lineas que tapan lo demas
+  if (text.startsWith('> ')) faults = diags = 0;
+  if (text.startsWith('diag:') && ++diags > kDiagKept) return;
+  if (FAULTS.test(text) && ++faults > kFaultsKept) return;
+  lines.push(text);
+  $('log').textContent = lines.slice(-200).join('\n');
+}
+
+const link = new RadioLink({log, picture: () => {}, event: (e) => {
+  if (e.ev === 'status') showStatus(e.st);
+  if (e.ev === 'reply') log(`< ${e.cmd}: ${e.text}`);
+}}, sim);
+const command = (cmd) => link.command(cmd);
+
+// al registro, una vez: cada prueba del USB acabada, cada fallo del flujo y los pilotos al cambiar (para copiarlo)
+const logged = {};
+function logOnce(what, text) {
+  if (text && logged[what] !== text) log(`${what}: ${text}`);
+  logged[what] = text;
+}
+
+function showStatus(st) {
+  last = st;
+  if (!st.open) return;
+  logOnce('usb test', st.test?.done ? JSON.stringify(st.test) : '');
+  logOnce('stream fault', st.last_fault);
+  logOnce('pilots', (st.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', '));
+  const what = st.mode === 'scan' ? `Scanning: step ${st.scan_step} of ${st.scan_steps}`
+    : st.mode === 'watch' ? `Watching ${(st.watch_hz / 1e6).toFixed(1)} MHz${st.video?.locked ? ', video locked' : ''}`
+    : st.mode === 'test' ? 'Testing the USB link' : 'Ready';
+  say(st.rx_error ? `${what} (${st.rx_error})` : what);
+  $('pilots').replaceChildren(...(st.pilots ?? []).map((p) => {
+    const tr = document.createElement('tr');
+    for (const v of [p.name || '?', p.mhz.toFixed(1), `${p.snr.toFixed(0)} dB`, p.digital || p.std || 'analog'])
+      tr.insertCell().textContent = v;
+    return tr;
+  }));
+}
+
+async function connect() {
+  const usb = await link.connect({
+    ask: true,
+    stage: (s) => say(s === 'usb3' ? 'Switching the adapter to USB 3…' : 'Starting the chip (~5 s)…'),
+    isolate: () => { throw new Error('the page is not cross-origin isolated (COOP/COEP): serve it with the script'); },
+  });
+  report(`adapter: ${usb}`);
+  enable(true);
+}
+
+const results = [];
+function report(text) {
+  results.push(text);
+  $('report').textContent = results.join('\n');
+}
+
+async function until(done, seconds) {
+  const end = performance.now() + seconds * 1000;
+  while (!done() && performance.now() < end) await sleep(100);
+  return done();
+}
+
+async function video(mhz, when) {
+  say(`Video on ${mhz} MHz, ${when}: 8 s…`);
+  await command('watchrate 2');
+  const r0 = last.restarts ?? 0;
+  await command(`watch ${mhz} 0`);
+  await sleep(8000);
+  const v = last.video ?? {};
+  report(`video on ${mhz} at 20 MS/s, ${when}: ${v.locked ? 'locked' : 'not locked'}, ${v.std || '?'}, ` +
+    `${v.fps?.toFixed(0) ?? 0} fps, SNR ${last.snr_db?.toFixed(0) ?? '?'} dB, ${last.restarts - r0} restarts`);
+  await command('idle');
+}
+
+async function analyzer(mhz) {
+  say('Analyzer: 15 s…');
+  const r0 = last.restarts ?? 0;
+  await command('survey 5470 5950');
+  await sleep(15000);
+  const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
+  report(`analyzer, 15 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
+  report(`spectrum, dB over the noise: ${await command(`peaks ${mhz}`)}`);
+  await command('idle');
+}
+
+// El video antes y despues del analizador (con el adaptador, 2026-12-24, despues no se enganchaba: por si es lo que el
+// analizador deja puesto)
+async function fullTest() {
+  results.splice(0);
+  const mhz = Number($('vtx').value);
+  report(navigator.userAgent);
+  await video(mhz, 'first');
+  await analyzer(mhz);
+  await video(mhz, 'after the analyzer');
+  report('\ndone: press Copy report');
+}
+
+$('all').onclick = async () => {
+  enable(false);
+  $('copy').disabled = true;
+  try {
+    await fullTest();
+  } catch (e) {
+    report(`stopped: ${e.message}`);
+  }
+  $('copy').disabled = false;  // solo entero: a medias se copio una vez sin el analizador ni el video
+  enable(true);
+};
+$('copy').onclick = () => navigator.clipboard.writeText(`${results.join('\n')}\n\n${lines.join('\n')}`);
+$('connect').onclick = async () => {
+  $('connect').disabled = true;
+  try {
+    await connect();
+  } catch (e) {
+    say(`Could not connect: ${e.message}`);
+  }
+  $('connect').disabled = false;
+};
+$('scan').onclick = () => command('scan').catch((e) => say(`scan: ${e.message}`));
+
+link.start().then(() => say(sim ? 'Simulated receiver: press Connect' : 'Press Connect and choose the adapter'),
+  (e) => { say(e.message); log(`fatal: ${e.message}`); });

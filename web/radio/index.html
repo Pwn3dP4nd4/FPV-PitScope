@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Pagina de pruebas de la radio en el navegador (scripts/build-web-radio.sh): conectar, escanear y medir el USB. No
+     se publica: la app usa link.js y worker.js. Con ?sim=grabacion.cs16, sin adaptador (worker.js). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>FPV-PitScope radio test</title>
+  <style>
+    body { margin: 24px; background: #1e2128; color: #e6e8ec; font: 15px system-ui, sans-serif; }
+    button { font: inherit; padding: 6px 14px; }
+    td, th { text-align: left; padding: 4px 18px 4px 0; }
+    pre { color: #9aa3b2; white-space: pre-wrap; font-size: 12px; }
+    #report { color: #e6e8ec; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>FPV-PitScope radio test</h1>
+  <p>
+    <button id="connect">Connect adapter</button>
+    <button id="scan" disabled>Scan</button>
+    <button id="all" disabled>Run the full test (~35 s)</button>
+    <label>VTX on <input id="vtx" value="5843" size="5"> MHz</label>
+    <button id="copy" disabled>Copy report</button>
+  </p>
+  <p id="state">Loading…</p>
+  <pre id="report"></pre>
+  <table><thead><tr><th>Channel<th>MHz<th>SNR<th>Signal</tr></thead><tbody id="pilots"></tbody></table>
+  <pre id="log"></pre>
+  <script type="module" src="page.js"></script>
+</body>
+</html>

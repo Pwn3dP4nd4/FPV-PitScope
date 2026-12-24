@@ -67,6 +67,8 @@ public:
     bool silentUntilReset = false;
     int resets = 0;
     bool known = true;     // ya se abrio alguna vez
+    bool asked = false;    // la ultima apertura podia preguntar al usuario (el navegador)
+    void setMayAsk(bool on) override { asked = on; }
     int remembered = 0;
     bool gainOk = true;        // GAIN contesta OK
     // a VFM: 3 imagenes PAL blancas, enganchado (st 3: lineas y cuadro)
@@ -348,9 +350,20 @@ void noBoardOptional() {
     auto *link = new FakeC5;
     link->present = false;
     C5Backend b(link);
-    b.setOptional(true);
+    b.setMissing(C5Backend::Missing::Silent);
     Seen seen(b);
     check(!openOk(b, seen) && seen.error.isEmpty(), "opcional, sin placa: opened(false) sin aviso");
+    b.setUserAsked(true);  // Conectar los abre todos: el usuario puede querer solo el RTL8812BU
+    Seen both(b);
+    check(!openOk(b, both) && both.error.isEmpty(), "opcional, sin placa y con Conectar: tampoco");
+    b.setMissing(C5Backend::Missing::SayIfAsked);  // la web, con un boton por radio
+    Seen own(b);
+    check(!openOk(b, own) && own.error.contains(QLatin1String("No ESP32-C5 found")), "web, con su boton: se dice");
+    check(link->asked, "web, con su boton: el navegador puede preguntar cual");
+    b.setUserAsked(false);
+    Seen page(b);
+    check(!openOk(b, page) && page.error.isEmpty(), "web, al abrir la pagina: sin aviso");
+    check(!link->asked, "web, al abrir la pagina: el navegador no pregunta");
 }
 
 // Varias placas: cada C5Backend abre la suya (la ultima que no tenga otro), y sin placa libre, ninguna
