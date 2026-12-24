@@ -10,6 +10,7 @@
 //   close | idle
 //   scan              escanear 5,8 GHz (tambien senales digitales); al acabar, ve el piloto mas fuerte
 //   survey LO HI      el analizador: barrer LO..HI MHz sin parar
+//   peaks MHZ         lo mas fuerte del ultimo survey, y lo que hay en MHZ
 //   watch MHZ KIND    ver un canal: KIND 0 analogico, 1 HDZero
 //   watchrate RATE    para el siguiente watch analogico (RATE, como en test)
 //   test RATE SECS    solo contar lo que llega por USB (RATE 1: 40 MS/s, 2: 20 MS/s)
@@ -17,7 +18,9 @@
 #include <emscripten.h>
 #include <emscripten/threading.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +32,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "radio.h"
 #include "scan_plan.h"
@@ -56,6 +60,27 @@ std::string quoted(const std::string &s) {
 }
 
 // Ejecuta una orden y devuelve el texto de la respuesta; si algo va mal, lanza con el motivo
+// Los 5 picos del espectro, a 10 MHz o mas unos de otros, y lo que hay cerca de `mhz`: "MHz media/pico" en dB sobre
+// el ruido. Con un VTX que no sale dice si la radio oye algo (WiFi, otra frecuencia) o nada
+std::string peaks(std::vector<fpv::SurveyBin> bins, double floor_db, double mhz) {
+  std::sort(bins.begin(), bins.end(), [](const auto &a, const auto &b) { return a.peak_db > b.peak_db; });
+  std::ostringstream o;
+  o.precision(1);
+  o << std::fixed << "floor " << floor_db << " dB; strongest";
+  const auto add = [&o](const fpv::SurveyBin &b) { o << ' ' << b.mhz << " (" << b.mean_db << '/' << b.peak_db << ')'; };
+  std::vector<double> shown;
+  for (const auto &b : bins) {
+    if (shown.size() == 5) break;
+    if (std::any_of(shown.begin(), shown.end(), [&b](double s) { return std::fabs(s - b.mhz) < 10; })) continue;
+    shown.push_back(b.mhz);
+    add(b);
+  }
+  o << "; near " << mhz;
+  const auto near = std::find_if(bins.begin(), bins.end(), [mhz](const auto &b) { return std::fabs(b.mhz - mhz) < 5; });
+  if (near != bins.end()) add(*near);
+  return o.str();
+}
+
 std::string run(const std::string &op, std::istringstream &in) {
   const auto args = [&in](auto &...v) {
     if (!(in >> ... >> v)) throw std::runtime_error("bad arguments");
@@ -81,6 +106,11 @@ std::string run(const std::string &op, std::istringstream &in) {
     g_radio->set_scan_plan(survey_plan_for(lo, hi));
     g_radio->survey();
     return "surveying";
+  }
+  if (op == "peaks") {
+    double mhz = 0;
+    args(mhz);
+    return peaks(g_radio->survey_spectrum(), g_radio->survey_health().floor_db, mhz);
   }
   if (op == "watchrate") {
     int rate = 1;

@@ -124,10 +124,11 @@ async function fullTest() {
   report(navigator.userAgent);
   await usbTest('20 MS/s', 2, 20);
   let r0 = last.restarts;
-  await command('survey 5640 5950');
+  await command('survey 5470 5950');
   await sleep(20000);
   const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
   report(`analyzer, 20 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
+  report(`spectrum, dB over the noise: ${await command(`peaks ${mhz}`)}`);
   await command('watchrate 2');
   r0 = last.restarts;
   await command(`watch ${mhz} 0`);
