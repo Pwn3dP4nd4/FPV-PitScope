@@ -466,7 +466,9 @@ def first_visit(ws):
     n = until(ws, 'JSON.stringify(%s.filter((e) => e.tagName === "BUTTON").length)' % APP_ELEMENTS, lambda n: n > 1, 10)
     pressed = press(ws, '^Adapter$')
     a = until(ws, seen, lambda a: a.get('isolated') and a.get('workers'), 60)
-    check(pressed == 1 and a.get('isolated') and a.get('mark') == 0 and a.get('workers') == ['worker.js'],
+    # al menos uno: ~1 s despues de activarla, la capa de accesibilidad de Qt pone otra copia del boton, sin colocar en
+    # la ventana (medido: en la CI, mas lenta, ya estaba al pulsar)
+    check(pressed >= 1 and a.get('isolated') and a.get('mark') == 0 and a.get('workers') == ['worker.js'],
           'adaptador, elegido: la pagina se recarga aislada y abre la radio sola', dict(a, pressed=pressed, buttons=n))
 
 
