@@ -16,7 +16,7 @@ set(LIBUSB_PREFIX "" CACHE PATH "Donde dejo web/libusb de kepyur su libusb-1.0.a
 add_link_options(-fwasm-exceptions -pthread -sJSPI -lembind "-L${LIBUSB_PREFIX}/lib")  # embind: libusb habla con WebUSB
 
 set(KP_WITH_RADIO ON CACHE BOOL "" FORCE)
-set(KP_EXTRA_PATCHES diag)  # lo que mide la pagina de pruebas (cmake/kepyur_patches.cmake)
+set(KP_EXTRA_PATCHES halt diag)  # parar el chip de verdad y lo que mide la pagina (cmake/kepyur_patches.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/radio.cmake)
 # las lecturas del flujo, encoladas desde JavaScript (wifi-sdr bulkin_js.h; wsdrBulkStart/Stop en worker.js). Medido
 # por kepyur a 20 MS/s: por libusb llegaba el 90,8 % de los bancos; asi, el 100 %
@@ -41,8 +41,15 @@ foreach(t fpv-radio fpv-radio-sim)
     -sEXPORTED_RUNTIME_METHODS=stringToNewUTF8,HEAPU8,HEAP32,ENV,FS)
 endforeach()
 
+# Cpu8822b::halt con un chip falso (cambio "halt"): su libusb_control_transfer es el de la prueba
+set(_ws "${_kp_out}/third_party/wifi-sdr/src")
+add_executable(web_halt_test EXCLUDE_FROM_ALL ${FPV_ROOT}/test/web_halt_test.cpp ${_ws}/cpu88xx.cpp ${_ws}/la88xx.cpp
+  ${_ws}/rtlreg.cpp)
+target_include_directories(web_halt_test PRIVATE $<TARGET_PROPERTY:wsdrcore,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_options(web_halt_test PRIVATE -O2 -Wall -Wextra)
+
 # Las pruebas sin adaptador, con Node: scripts/radio-sim-test.sh build/web-radio/wasm
-foreach(t radio_sim radio_stream_test digital_scan_test hdz_watch_test)
+foreach(t radio_sim radio_stream_test digital_scan_test hdz_watch_test web_halt_test)
   target_link_options(${t} PRIVATE -sENVIRONMENT=node,worker -sNODERAWFS -sPROXY_TO_PTHREAD -sEXIT_RUNTIME
     -sINITIAL_MEMORY=1GB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB -sPTHREAD_POOL_SIZE=16
     "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/node_env.js")

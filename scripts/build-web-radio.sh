@@ -15,7 +15,7 @@ cd "$ROOT"
 TESTS=()
 case "${1:-}" in
   '') ;;
-  --tests) TESTS=(radio_sim radio_stream_test digital_scan_test hdz_watch_test) ;;
+  --tests) TESTS=(radio_sim radio_stream_test digital_scan_test hdz_watch_test web_halt_test) ;;
   *) echo "uso: $0 [--tests]" >&2; exit 2 ;;
 esac
 EMSDK=${EMSDK:-$HOME/emsdk}

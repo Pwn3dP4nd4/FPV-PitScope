@@ -141,12 +141,12 @@ async function video(mhz, when) {
 }
 
 async function analyzer(mhz) {
-  say('Analyzer: 10 s…');
+  say('Analyzer: 15 s…');
   const r0 = last.restarts ?? 0;
   await command('survey 5470 5950');
-  await sleep(10000);
+  await sleep(15000);
   const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
-  report(`analyzer, 10 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
+  report(`analyzer, 15 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
   report(`spectrum, dB over the noise: ${await command(`peaks ${mhz}`)}`);
   await command('idle');
 }

@@ -14,6 +14,8 @@
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
 #              van marcados "a huecos", como los del 8812BU con el conjunto gapped
+#   halt       wifi-sdr Cpu8822b::halt: parar de verdad el programa del chip antes de tocar sus registros (por ahora, solo
+#              la radio del navegador; test/web_halt_test.cpp)
 #   diag       solo la radio del navegador (web/radio): por stderr, al empezar cada tramo del flujo, los registros de los
 #              que depende que el ADC escriba, y al acabar, cuantos bancos llegaron sin reescribir y unas muestras
 #
@@ -123,6 +125,34 @@ _kp_change(simgap native/tools/sim_receiver.cpp
 ]=]
   [=[      m.shift_hz = s.freq - m.centre_hz;
       m.gapped = s.allow_gapped;  // [FPV-PitScope, added at build time] as the 8812BU with "gapped"
+]=])
+
+# ---- halt --------------------------------------------------------------------------------------------------
+# Con su programa en marcha, el chip ejecuta casi todas las escrituras con el dato de la ultima lectura (medido por
+# wifi-sdr, FINDINGS "Gain changes while streaming": 4 de cada 5). halt() lee el registro 3 y lo escribe con un bit
+# menos: se queda como estaba, el programa sigue y los registros que se devuelven despues reciben basura. Visto con el
+# adaptador en Chrome en Windows (2026-12-24), tras el analizador: REG_CR 06ff -> 0101 y 0x808 2e028233 -> 0000ff33 (OFDM
+# apagado: el ADC deja de escribir y todos los bancos repiten lo mismo). Lo que falla es esto y no las lecturas que
+# Chrome no corta, pero sin cortarlas el programa sigue enviando mientras se devuelven los registros.
+# Como con la ganancia en marcha (stream88xx.cpp, kIgiTabReg): leer antes un byte que ya valga lo que se va a escribir.
+_kp_change(halt third_party/wifi-sdr/src/cpu88xx.cpp
+  [=[  _r.m8(0x0003, 0x04, 0x00); // SYS_FUNC_EN+1 [2]: CPU enable
+]=]
+  [=[  // [FPV-PitScope, added at build time] SYS_FUNC_EN+1 [2]: CPU enable. While its program runs the chip executes most
+  // writes with the data of the last control-IN transfer: the byte is read first from the live-gain table (byte i = i
+  // at 0x8800, stream88xx.cpp), so it lands either way, and the register is read back.
+  constexpr int kHaltTries = 20;
+  for (int i = 0;; i++) {
+    const uint8_t on = _r.r8(0x0003);
+    const uint8_t off = static_cast<uint8_t>(on & ~0x04);
+    if (on == off)
+      break;
+    if (i == kHaltTries)
+      throw std::runtime_error("the chip's CPU does not halt");
+    // the plain write first (a program that is not the streamer has no table); then only with the byte in place
+    if (i == 0 || _r.r8(static_cast<uint16_t>(0x8800 + off)) == off)
+      _r.w8(0x0003, off);
+  }
 ]=])
 
 # ---- diag --------------------------------------------------------------------------------------------------
