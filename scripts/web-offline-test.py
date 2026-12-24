@@ -496,6 +496,44 @@ def scan_channels(ws):
           'canales a escanear: la ventana se abre, se elige uno y la app sigue', after)
 
 
+# Viendo al piloto simulado, Captura baja un PNG: antes se guardaba en el disco del navegador, que no se ve. La lista de
+# pilotos y las secciones se pulsan en su sitio, con una ventana de ordenador
+def snapshot(ws):
+    def click(x, y):
+        for kind in ('mousePressed', 'mouseReleased'):
+            ws.send('Input.dispatchMouseEvent', {'type': kind, 'x': x, 'y': y, 'button': 'left', 'clickCount': 1})
+        time.sleep(1)
+    ws.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 760, 'deviceScaleFactor': 1,
+                                                   'mobile': False})
+    time.sleep(1)
+    press(ws, '^Stop$')
+    time.sleep(2)
+    click(60, 247)   # Video
+    click(300, 150)  # el piloto
+    evaluate(ws, """(() => { window.saves = []; window.pitscopeSave = async (bytes, name, type) => {
+      const b = await createImageBitmap(new Blob([bytes], {type}));
+      const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0);
+      const px = c.getImageData(0, 0, b.width, b.height).data, tones = new Set();
+      for (let i = 0; i < px.length; i += 4) tones.add(px[i]);
+      window.saves.push({name, type, width: b.width, height: b.height, tones: tones.size}); };
+      return '0'; })()""")
+    saves = []
+    for _ in range(10):  # sin imagen aun no hay nada que capturar
+        time.sleep(1)
+        press(ws, '^Snapshot$')
+        time.sleep(0.5)
+        saves = evaluate(ws, 'JSON.stringify(window.saves)')
+        if saves: break
+    s = saves[0] if saves else {}
+    check(re.fullmatch(r'fpv-\d{8}-\d{6}-\S+\.png', s.get('name', '')) and s['type'] == 'image/png' and
+          s['width'] >= 640 and s['tones'] > 20, 'captura: baja un PNG con la imagen del piloto', saves)
+    if SHOTS:
+        png = ws.send('Page.captureScreenshot', {'format': 'png'})['result']['data']
+        with open(os.path.join(SHOTS, 'video.png'), 'wb') as f:
+            f.write(base64.b64decode(png))
+    ws.send('Emulation.clearDeviceMetricsOverride')
+
+
 def sim_adapter(ws, url, served):
     site = os.path.join(ROOT, 'build', 'web-radio', 'site')
     for f in ('fpv-radio-sim.js', 'fpv-radio-sim.wasm'):
@@ -521,6 +559,7 @@ def sim_adapter(ws, url, served):
         png = ws.send('Page.captureScreenshot', {'format': 'png'})['result']['data']
         with open(os.path.join(SHOTS, 'adapter.png'), 'wb') as f:
             f.write(base64.b64decode(png))
+    snapshot(ws)
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 

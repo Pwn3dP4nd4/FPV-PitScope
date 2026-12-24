@@ -2215,6 +2215,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Captura</translation>
     </message>
     <message>
+        <source>Save the current picture as PNG (S)</source>
+        <translation>Guarda la imagen actual en PNG (S)</translation>
+    </message>
+    <message>
         <source>Save the current picture as PNG (S). Folder: %1</source>
         <translation>Guarda la imagen actual en PNG (S). Carpeta: %1</translation>
     </message>

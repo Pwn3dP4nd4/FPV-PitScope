@@ -5,7 +5,11 @@
 #include "app_settings.h"
 #include "video_recorder.h"
 #include "video_widget.h"
+#ifdef Q_OS_WASM
+#include "web_save.h"
+#endif
 
+#include <QBuffer>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -62,6 +66,15 @@ void MainWindow::takeSnapshot() {
         return;
     }
     const QString dir = snapshotsDir();
+#ifdef Q_OS_WASM
+    // en el navegador no hay carpeta: se descarga (en Android, se comparte). Dentro del clic, o no deja compartir
+    QByteArray png;
+    QBuffer buf(&png);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, "PNG");
+    webSave(png, QFileInfo(mediaFileName(dir, QStringLiteral(".png"))).fileName(), "image/png");
+    return;
+#endif
     if (!QDir().mkpath(dir)) {
         QMessageBox::warning(this, kAppName, tr("Could not create the folder %1.").arg(QDir::toNativeSeparators(dir)));
         return;
@@ -155,7 +168,11 @@ void MainWindow::updateMediaButtons() {
     const bool watchingNow = open_ && lastStatus_.open && lastStatus_.mode == RadioMode::Watch;
     snapBtn_->setText(tr("Snapshot"));
     snapBtn_->setEnabled(watchingNow);
+#ifdef Q_OS_WASM
+    snapBtn_->setToolTip(tr("Save the current picture as PNG (S)"));
+#else
     snapBtn_->setToolTip(tr("Save the current picture as PNG (S). Folder: %1").arg(QDir::toNativeSeparators(snapshotsDir())));
+#endif
     const bool rec = dvr_->isRecording();
     if (rec) {
         const qint64 s = dvr_->elapsedMs() / 1000;
