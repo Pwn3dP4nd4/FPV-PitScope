@@ -15,6 +15,7 @@
 
 #include "log.h"
 #include "radio.h"
+#include "radio_setup.h"
 #include "scan_plan.h"
 #include "video_widget.h"  // perf_now_ns()
 #include "usb3_switch.h"
@@ -74,14 +75,7 @@ void RadioBackend::ensureObjects() {
     if (!radio_) {
         radio_ = std::make_unique<fpv::Radio>([this](const kp::Frame &f) { onFrame(f); });
         radio_->set_scan_plan(scanPlan_);  // seleccion recibida antes de crear la radio
-        // senales digitales (src/kp_ext/digital_scan.h) siempre al escanear: HDZero se lista siempre y las demas en
-        // el modo experimental (MainWindow::listed). Un escaneo nunca se queda viendo una digital (no tiene imagen).
-        radio_->set_digital_scan(true);
-        // Video analogico: todas las mejoras de fpvDROID que en su app van activas de serie (PictureOpts, video.h):
-        // filtro peine (detalle sin arcoiris), lineas intermedias suaves, lineas rotas por interferencias con la
-        // imagen anterior, negro y blanco segun la camara, y menos grano en las zonas lisas
-        radio_->set_picture({.comb = true, .smooth_lines = true, .hold_torn = true, .auto_levels = true,
-                             .noise_filter = true});
+        setupRadio(*radio_);
         loadOsdFont(*radio_);
         radio_->set_survey_shots(surveyShots_);
     }

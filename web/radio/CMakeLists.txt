@@ -42,7 +42,7 @@ foreach(t fpv-radio fpv-radio-sim)
   target_link_options(${t} PRIVATE -sENVIRONMENT=web,worker -sMODULARIZE -sEXPORT_ES6
     -sEXPORT_NAME=createRadio -sINITIAL_MEMORY=512MB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB
     -sPTHREAD_POOL_SIZE=20 -Wl,--wrap=libusb_cancel_transfer -Wl,--wrap=libusb_submit_transfer
-    -sEXPORTED_FUNCTIONS=_radio_init,_radio_cmd,_malloc,_free
+    -sEXPORTED_FUNCTIONS=_radio_init,_radio_cmd,_radio_frame_taken,_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=stringToNewUTF8,HEAPU8,HEAP32,ENV,FS)
 endforeach()
 
