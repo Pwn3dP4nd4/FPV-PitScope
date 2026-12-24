@@ -20,8 +20,18 @@ function command(cmd) {
   return new Promise((resolve, reject) => waiting.push({resolve, reject}));
 }
 
+// al registro, una vez: cada prueba del USB acabada, cada fallo del flujo y los pilotos al cambiar (para copiarlo)
+const logged = {};
+function logOnce(what, text) {
+  if (text && logged[what] !== text) log(`${what}: ${text}`);
+  logged[what] = text;
+}
+
 function showStatus(st) {
   if (!st.open) return;
+  logOnce('usb test', st.test?.done ? JSON.stringify(st.test) : '');
+  logOnce('stream fault', st.last_fault);
+  logOnce('pilots', (st.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', '));
   const what = st.mode === 'scan' ? `Scanning: step ${st.scan_step} of ${st.scan_steps}`
     : st.mode === 'watch' ? `Watching ${(st.watch_hz / 1e6).toFixed(1)} MHz${st.video?.locked ? ', video locked' : ''}`
     : st.mode === 'test' ? 'Testing the USB link' : 'Ready';
