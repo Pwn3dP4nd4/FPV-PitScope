@@ -154,10 +154,10 @@ private:
     QString historyText(bool csv, const QString &imagesDir = QString(), int race = 0) const;
     void askClear();  // el boton Limpiar: pregunta antes (se lleva las imagenes y no se puede deshacer)
     void save();
-    // el boton Informe: escribirlo y abrirlo en el navegador; si la carrera ya tiene el suyo, pregunta si abrirlo
+    // el boton Informe, como pagina web: escribirlo y abrirlo en el navegador; si la carrera ya tiene el suyo, pregunta si abrirlo
     void saveReport();
     void saveNewReport();  // preguntar donde, escribirlo, recordarlo (los guardados) y abrirlo
-    void savePdf();  // el boton PDF: el mismo informe, en PDF; preguntar donde, escribirlo y abrirlo
+    void savePdf();  // el boton Informe, en PDF: el mismo informe; preguntar donde, escribirlo y abrirlo
     void reportSaved(const QString &fn);  // un informe guardado a mano (pagina o PDF): decirlo, recordarlo y abrirlo
     int reportRace() const;  // la carrera del informe: la elegida arriba o, con todas, si solo hay una, esa; 0 si no
     QString existingReport() const;  // el informe que se guardo solo al acabar reportRace(); vacio si no lo hay
@@ -180,7 +180,7 @@ private:
     QLabel *histHint_ = nullptr;
     QPushButton *histCopy_ = nullptr, *histSave_ = nullptr, *histClear_ = nullptr;
     QPushButton *histReport_ = nullptr;
-    QToolButton *histPdf_ = nullptr;  // sin marco: con el de un boton normal, la ventana mas estrecha no cabia
+    QAction *reportHtml_ = nullptr, *reportPdf_ = nullptr;  // su menu: el formato
     QToolButton *histAuto_ = nullptr;  // engranaje, junto a Generar informe: el autoguardado (solo icono)
     QToolButton *histReports_ = nullptr;  // carpeta, antes del engranaje: abrir los informes ya guardados
     // ---- autoguardado al acabar cada carrera (ajustes "history/...") ----

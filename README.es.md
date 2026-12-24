@@ -356,11 +356,11 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*): antes de la carrera, la tabla dice en vivo quién
    está en el aire, quién falta y qué señales sin fijar podrían ser suyas, en otro canal. Guarda un *Historial* (en la misma pestaña) de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes, y qué señal ajena pisa un canal (analógica, HDZero, DJI o
-   WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica y una tabla para
+   WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web o un PDF, lo que elijas, con una gráfica y una tabla para
    comparar a todos los pilotos y, de cada uno, una gráfica de SNR, sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un
    VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día por canal. El
    informe se guarda solo al parar cada carrera (el engranaje junto a *Informe...* lo guarda también en PDF, y los datos,
-   CSV e imágenes). El botón **PDF** lo guarda para imprimirlo o enviarlo, y el de la carpeta abre los informes
+   CSV e imágenes). El botón de la carpeta abre los informes
    guardados antes
    ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 

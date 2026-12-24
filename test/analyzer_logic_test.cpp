@@ -1946,6 +1946,8 @@ int main(int argc, char **argv) {
             QFile f(fn);
             return f.open(QIODevice::ReadOnly) && f.readAll().startsWith("%PDF-");
         };
+        // un solo boton: el formato se elige en el (en Android, un boton PDF aparte salia pequeno y suelto, 2026-12-24)
+        check(!w.findChild<QAbstractButton *>(QStringLiteral("historyPdf")), "Report...: sin boton PDF aparte");
         drive::savePdf(w, QString());
         check(urls.opened.isEmpty(), "PDF: cancelar no guarda ni abre nada");
         drive::savePdf(w, pdfFn);

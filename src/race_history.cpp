@@ -119,13 +119,14 @@ QHBoxLayout *RaceHistory::buildTop() {
     // aqui y no con los botones de abajo: en su fila no cabian en la ventana mas estrecha
     histReport_ = new QPushButton;
     histReport_->setObjectName(QStringLiteral("historyReport"));
-    connect(histReport_, &QPushButton::clicked, this, &RaceHistory::saveReport);
+    auto *formats = new QMenu(this);
+    reportHtml_ = formats->addAction(QString(), this, &RaceHistory::saveReport);
+    reportHtml_->setObjectName(QStringLiteral("reportHtml"));
+    reportPdf_ = formats->addAction(QString(), this, &RaceHistory::savePdf);
+    reportPdf_->setObjectName(QStringLiteral("reportPdf"));
+    connect(histReport_, &QPushButton::clicked, this,
+            [this, formats] { formats->popup(histReport_->mapToGlobal(QPoint(0, histReport_->height()))); });
     top->addWidget(histReport_, 0, Qt::AlignTop);
-    histPdf_ = new QToolButton;
-    histPdf_->setObjectName(QStringLiteral("historyPdf"));
-    histPdf_->setAutoRaise(true);
-    connect(histPdf_, &QToolButton::clicked, this, &RaceHistory::savePdf);
-    top->addWidget(histPdf_, 0, Qt::AlignTop);
     histReports_ = new QToolButton;  // al lado: los ya guardados, para abrirlos sin ir a buscarlos a la carpeta
     histReports_->setObjectName(QStringLiteral("historyReports"));
     histReports_->setAutoRaise(true);
@@ -272,10 +273,10 @@ void RaceHistory::retranslate() {
     autoDir_->setText(tr("Folder: %1 (change...)").arg(QDir::toNativeSeparators(autosaveDir())));
     autoOpen_->setText(tr("Open the folder"));
     setInWindow(inWindow_);
-    histReport_->setToolTip(tr("A page to open in the browser, send or print: each pilot with its weak video "
+    histReport_->setToolTip(tr("A web page or a PDF, to read, send or print: each pilot with its weak video "
                                "pictures and times, and the timeline. Of the race chosen above."));
-    histPdf_->setText(QStringLiteral("PDF"));
-    histPdf_->setToolTip(tr("The same report as a PDF, to print or send. Of the race chosen above."));
+    reportHtml_->setText(tr("Web page (HTML)..."));
+    reportPdf_->setText(tr("PDF..."));
     const QString autoTip = tr("Automatic saving: the report and/or the data of each race, when it ends.");
     histAuto_->setText(autoTip);  // lo que lee un lector de pantalla
     histAuto_->setToolTip(autoTip);
@@ -803,7 +804,6 @@ void RaceHistory::countChanged() {
     histCopy_->setEnabled(!events_.isEmpty());
     histSave_->setEnabled(!events_.isEmpty());
     histReport_->setEnabled(!events_.isEmpty());
-    histPdf_->setEnabled(!events_.isEmpty());
     histClear_->setEnabled(!events_.isEmpty());
     emit eventsChanged(events_.size());
 }

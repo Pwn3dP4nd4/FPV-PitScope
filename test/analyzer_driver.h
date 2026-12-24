@@ -454,13 +454,26 @@ inline bool clearHistory(QWidget &w, bool yes) {
 // Autoguardado al acabar cada carrera (el desplegable de Generar informe): una de sus opciones, por objectName
 // ("autosaveReport", "autosavePdf", "autosaveCsv")
 inline QAction *autosaveOption(ChannelAnalyzer &w, const char *name) { return find<QAction>(&w, name); }
-// "Report...". Si ya hay un informe de esa carrera, pregunta: answer es la respuesta (QMessageBox::Open, abrirlo;
+// "Report..." y, en el menu que abre, el formato (por objectName: "reportHtml", "reportPdf"). En el dialogo de guardar
+// se escribe fn (vacio: se cancela)
+inline void chooseReport(QWidget &w, const char *format, const QString &fn) {
+    find<QPushButton>(&w, "historyReport")->click();
+    auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    if (!menu) {
+        std::fprintf(stderr, "analyzer_driver: Report... no ha abierto su menu\n");
+        std::abort();
+    }
+    auto *option = find<QAction>(menu, format);
+    menu->hide();
+    answerFileDialog(fn);
+    option->trigger();
+    QApplication::processEvents();
+}
+// "Report..." como pagina web. Si ya hay un informe de esa carrera, pregunta: answer es la respuesta (QMessageBox::Open, abrirlo;
 // Save, generar otro; Cancel). Al generarlo, en el dialogo de guardar se escribe fn (vacio: se cancela). Devuelve si
 // ha preguntado
 inline bool generateReport(QWidget &w, QMessageBox::StandardButton answer, const QString &fn = QString()) {
-    answerFileDialog(fn);  // si no pregunta, el dialogo de guardar sale ya
-    find<QPushButton>(&w, "historyReport")->click();
-    QApplication::processEvents();
+    chooseReport(w, "reportHtml", fn);  // si no pregunta, el dialogo de guardar sale ya
     QMessageBox *ask = nullptr;
     for (QMessageBox *m : w.findChildren<QMessageBox *>())
         if (m->isVisible() && m->button(QMessageBox::Open)) ask = m;
@@ -470,12 +483,8 @@ inline bool generateReport(QWidget &w, QMessageBox::StandardButton answer, const
     QApplication::processEvents();
     return true;
 }
-// "PDF": en el dialogo de guardar se escribe fn (vacio: se cancela)
-inline void savePdf(QWidget &w, const QString &fn) {
-    answerFileDialog(fn);
-    find<QToolButton>(&w, "historyPdf")->click();
-    QApplication::processEvents();
-}
+// "Report..." en PDF
+inline void savePdf(QWidget &w, const QString &fn) { chooseReport(w, "reportPdf", fn); }
 // El boton de los informes guardados (junto a "Report..."): las entradas de su menu al abrirlo, una por informe
 inline QList<QAction *> savedReports(QWidget &w) {
     QMenu *m = find<QToolButton>(&w, "historyReports")->menu();
