@@ -348,6 +348,13 @@ if(WIN32)
   target_link_options(c5_backend_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# WebRadioBackend (el RTL8812BU en el navegador) con una radio falsa: --target web_radio_backend_test
+add_executable(web_radio_backend_test EXCLUDE_FROM_ALL test/web_radio_backend_test.cpp src/backend.h
+               src/web_radio_backend.cpp src/web_radio_backend.h src/radio_port.h src/radio_status.cpp)
+target_include_directories(web_radio_backend_test PRIVATE src)
+target_link_libraries(web_radio_backend_test PRIVATE Qt6::Gui fpv_dsp)
+target_compile_options(web_radio_backend_test PRIVATE -Wall -Wextra)
+
 # c5_live: el video del ESP32-C5 de verdad, sin ventana (solo la placa): c5_live DIR [--watch MHz] [--seconds N]
 if(TARGET Qt6::SerialPort)
   add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
