@@ -16,8 +16,8 @@ analógico, una placa **ESP32-C5**):
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** con su OSD
   (720p60, 540p y 1080p30, una antena: [detalles](#hdzero)).
 
-**Versión web** del analizador de 5,8 GHz y del vídeo analógico (de poca resolución y color aproximado, experimental),
-con una placa ESP32-C5 en lugar del adaptador: [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en
+**Versión web** del analizador de 5,8 GHz y del vídeo analógico, con el adaptador (en Chrome en un ordenador; nuevo) o
+con una placa ESP32-C5 (vídeo de poca resolución y color aproximado, experimental): [pwn3dp4nd4.com/FPV-PitScope](https://pwn3dp4nd4.com/FPV-PitScope/), en
 Chrome o Edge en un ordenador o en Chrome en Android. Cabe en la pantalla de un móvil, se instala como una app y
 funciona sin red ([detalles](#placa-esp32-c5-firmware-pitscope-c5)).
 
@@ -80,6 +80,7 @@ FPV-PitScope/
 │       └── external/devourer
 ├── third_party/fpvdroid/    submódulo -> github.com/Auburn/fpvDROID  (SIN modificar)
 │   └── native/dsp           sus decodificadores de vídeo analógico y HDZero
+├── web/radio/               fpv::Radio en el navegador (WebUSB), para la app web, y su página de pruebas
 ├── test/                    bancos de prueba; radio_sim.cpp: fpv::Radio sin adaptador (grabación)
 ├── compat/win32/            WinUSB en Windows (RAW_IO en el endpoint de streaming)
 ├── scripts/                 build, actualización de dependencias, binutils MIPS, despliegue Windows
@@ -225,13 +226,13 @@ Microsoft).
 - Probado con BrosTrend AC1200 (`0bda:b812`) en USB 3, Windows 11: escaneo completo de 29 pasos a 40 MS/s sin
   fallos; 2 minutos viendo a 20 MS/s con 0 bancos perdidos y 0 reinicios.
 
-### Versión web (solo ESP32-C5)
+### Versión web
 
 Qt for WebAssembly (de un hilo) y Emscripten, en las versiones que dice el principio de `scripts/build-wasm.sh`;
 luego la página, el manifiesto, los iconos y el service worker en `dist/web`, y su prueba sin red (Chromium o Chrome):
 
 ```bash
-scripts/build-wasm.sh && scripts/package-web.sh
+scripts/build-wasm.sh && scripts/build-web-radio.sh && scripts/package-web.sh
 scripts/web-offline-test.py
 python3 -m http.server -d dist/web 8000   # http://localhost:8000 en Chrome o Edge
 ```
@@ -443,6 +444,12 @@ y se vuelve a conectar sola al enchufar otra vez la placa. Con el móvil en hori
 la vista y Vídeo pone la imagen al lado de sus controles; el botón de abajo a la derecha de la imagen la pone en
 pantalla completa (en Android, también en horizontal). En Android, el informe de carrera y los archivos exportados se
 comparten en lugar de descargarse. Ahí la placa también necesita el mismo firmware.
+
+La versión web también admite el **adaptador RTL8812BU**, por WebUSB: *Adaptador* en la barra de arriba, y elígelo en la
+lista del navegador (la primera vez la página se recarga una vez). En Windows necesita el mismo driver que la app de
+escritorio, y solo un programa puede usar el adaptador a la vez. Probado en Chrome en Windows con el analizador de
+5,8 GHz; Android, HDZero y el analizador de 2,4 GHz, aún sin probar. Va a 20 MS/s, así que cada barrido tarda más que en
+la app de escritorio, y no graba vídeo.
 
 Para instalarlo, una vez, lo más fácil: en Chrome o Edge en un ordenador, abre el instalador de la versión web,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (en la app, **Ayuda >
