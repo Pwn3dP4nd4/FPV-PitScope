@@ -75,7 +75,7 @@ try {
   await until(page, 'y se queda viendolo, enganchado', `/^Watching 576[89].*video locked/.test(${state})`, 20);
   await page(`document.getElementById('all').click()`);
   const report = `document.getElementById('report').textContent`;
-  await until(page, 'la prueba completa acaba', `/^(done|stopped.*)$/m.test(${report})`, 120);
+  await until(page, 'la prueba completa acaba', `/^(done|stopped)/m.test(${report})`, 120);
   await until(page, 'el analizador da vueltas y ve R4', `/analyzer.* [1-9]\\d* sweeps.*R4 576[89]/.test(${report})`, 1);
   await until(page, 'el video se engancha a 20 MS/s', `/^video on 5769.*: locked, NTSC/m.test(${report})`, 1);
   console.log(await page(report));

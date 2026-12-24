@@ -10,8 +10,13 @@ const enable = (on) => { for (const id of ['scan', 'all']) $(id).disabled = !on;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let last = {};  // el ultimo estado de la radio
 const lines = [];
+const FAULTS = /^stream: stray|^stream fault|stream restarted/;  // un flujo que no llega repite cientos de estas
+const kFaultsKept = 5;  // de cada orden
+let faults = 0;
 function log(text) {
   if (/^devourer \[I\]/.test(text)) return;  // el arranque del chip: cientos de lineas que tapan lo demas
+  if (text.startsWith('> ')) faults = 0;
+  if (FAULTS.test(text) && ++faults > kFaultsKept) return;
   lines.push(text);
   $('log').textContent = lines.slice(-200).join('\n');
 }
@@ -91,7 +96,6 @@ const results = [];
 function report(text) {
   results.push(text);
   $('report').textContent = results.join('\n');
-  $('copy').disabled = false;
 }
 
 async function until(done, seconds) {
@@ -101,22 +105,24 @@ async function until(done, seconds) {
 }
 
 async function usbTest(name, rate, seconds) {
-  say(`USB test at ${name}: ${seconds} s…`);
+  say(`USB test at ${name}: ${seconds} sâ€¦`);
   const before = JSON.stringify(last.test);
   await command(`test ${rate} ${seconds}`);
   const ended = await until(() => last.test?.done && JSON.stringify(last.test) !== before, seconds + 15);
   if (!ended) return report(`USB ${name}: no result (${last.last_fault || 'no data came'})`);
   const t = last.test;
   const share = (100 * t.banks / t.expected).toFixed(1);
-  report(`USB ${name}: ${share} % of the data, ${t.restarts} restarts, ${t.seq_gaps} gaps`);
+  // t.restarts cuenta desde que se abrio el adaptador; los de la prueba, uno menos que sus tramos
+  report(`USB ${name}: ${share} % of the data, ${t.stream_runs - 1} restarts, ${t.seq_gaps} gaps`);
 }
 
-// Si el USB lleva el flujo a 20 y a 40 MS/s, si el analizador da vueltas y si el video de un VTX se engancha a 20
+// Si el USB lleva el flujo a 20 MS/s, si el analizador da vueltas y si el video de un VTX se engancha a 20. A 40 no se
+// prueba: medido en Chrome en Windows (2026-12-24), cada banco tarda ~245 us en salir y hay uno cada 205
 async function fullTest() {
+  results.splice(1);  // queda la linea del adaptador
   const mhz = Number($('vtx').value);
   report(navigator.userAgent);
   await usbTest('20 MS/s', 2, 20);
-  await usbTest('40 MS/s', 1, 10);
   let r0 = last.restarts;
   await command('survey 5640 5950');
   await sleep(20000);
@@ -131,16 +137,18 @@ async function fullTest() {
     `${v.fps?.toFixed(0) ?? 0} fps, SNR ${last.snr_db?.toFixed(0) ?? '?'} dB, ${last.restarts - r0} restarts`);
   await command('idle');
   await command('watchrate 1');
-  report('done');
+  report('done: press Copy report');
 }
 
 $('all').onclick = async () => {
   enable(false);
+  $('copy').disabled = true;
   try {
     await fullTest();
   } catch (e) {
     report(`stopped: ${e.message}`);
   }
+  $('copy').disabled = false;  // solo entero: a medias se copio una vez sin el analizador ni el video
   enable(true);
 };
 $('copy').onclick = () => navigator.clipboard.writeText(`${results.join('\n')}\n\n${lines.join('\n')}`);
