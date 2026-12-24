@@ -6,6 +6,7 @@
 # Tras scripts/build.sh, en la misma carpeta de compilacion (con KP_WITH_RADIO, el backend real):
 #   scripts/radio-sim-test.sh                 (build/release en Linux, build/msys2 en la consola MSYS2 UCRT64)
 #   scripts/radio-sim-test.sh build/demo      (otra carpeta)
+#   scripts/radio-sim-test.sh build/web-radio/wasm   la radio para el navegador, con Node (tras build-web-radio.sh)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -16,14 +17,17 @@ esac
 [ -f "$BUILD/CMakeCache.txt" ] || { echo "No hay compilacion en $BUILD: ejecuta antes scripts/build.sh" >&2; exit 2; }
 grep -q '^KP_WITH_RADIO:BOOL=ON' "$BUILD/CMakeCache.txt" || { echo "$BUILD no lleva la radio (--demo): nada que probar"; exit 0; }
 cmake --build "$BUILD" --target radio_sim radio_stream_test digital_scan_test hdz_watch_test
+# con Emscripten los programas son .js y los ejecuta Node (JSPI: lo pide libusb, enlazada aunque aqui no se use)
+RUN='' EXT=''
+[ -f "$BUILD/radio_sim.js" ] && RUN="node --experimental-wasm-jspi" EXT=.js
 
 SIM=$(mktemp -d)
 trap 'rm -rf "$SIM"' EXIT
-"$BUILD/digital_scan_test" --write "$SIM/fm.cs16" fm 5769 20 >/dev/null
-"$BUILD/digital_scan_test" --write "$SIM/hdz.cs16" hdzero 5769 15 >/dev/null
-"$BUILD/hdz_watch_test" --write "$SIM/hdz-video.cs16" -1e6  # un VTX HDZero de verdad (con video) en 5769
-"$BUILD/digital_scan_test" --write "$SIM/dji10.cs16" dji10 5768.5 15 >/dev/null
-"$BUILD/digital_scan_test" --write "$SIM/dji40.cs16" dji40 5770 15 >/dev/null
+$RUN "$BUILD/digital_scan_test$EXT" --write "$SIM/fm.cs16" fm 5769 20 >/dev/null
+$RUN "$BUILD/digital_scan_test$EXT" --write "$SIM/hdz.cs16" hdzero 5769 15 >/dev/null
+$RUN "$BUILD/hdz_watch_test$EXT" --write "$SIM/hdz-video.cs16" -1e6  # un VTX HDZero de verdad (con video) en 5769
+$RUN "$BUILD/digital_scan_test$EXT" --write "$SIM/dji10.cs16" dji10 5768.5 15 >/dev/null
+$RUN "$BUILD/digital_scan_test$EXT" --write "$SIM/dji40.cs16" dji40 5770 15 >/dev/null
 
 failed=()
 # caso: nombre, grabacion, segundos, lo que tiene que salir en la ultima linea de estado (grep -E), argumentos
@@ -32,7 +36,7 @@ run() {
   shift 4
   echo "==== $name"
   local last
-  last=$(KP_SIM_FILE="$SIM/$rec" timeout $((secs + 30)) "$BUILD/radio_sim" "$@" --seconds "$secs" 2>&1 |
+  last=$(KP_SIM_FILE="$SIM/$rec" timeout $((secs + 30)) $RUN "$BUILD/radio_sim$EXT" "$@" --seconds "$secs" 2>&1 |
          grep '^{"open"' | tail -1 || true)
   echo "${last:0:400}"
   if grep -qE "$want" <<<"$last"; then echo "ok"; else echo "FALLO: se esperaba $want"; failed+=("$name"); fi
@@ -53,7 +57,7 @@ run "analizador: FM en R4" fm.cs16 25 '"mode":"scan".*"pilots":\[\{"mhz":576[89]
 # con --shots, la comprobacion de su video deja una imagen suya (la prueba visual de la carrera); solo de los
 # pilotos pedidos (los fijados): pidiendo otro canal, ninguna (y el VTX se sigue viendo)
 echo "==== analizador: imagen de FM en R4"
-out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 || true)
+out=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 $RUN "$BUILD/radio_sim$EXT" --survey 5640 5950 --shots 5769 --seconds 25 2>&1 || true)
 pics=$(grep 'picture of' <<<"$out" || true)
 echo "$pics"
 if grep -qE 'picture of 576[89]\.[0-9] MHz, 720x484' <<<"$pics" && [ "$(wc -l <<<"$pics")" = 1 ]; then echo "ok"
@@ -80,9 +84,9 @@ fi
 # un fijado tan flojo que ya no hace joroba (FM a -2: ninguna; a 0, 10 dB) se comprueba igual en su canal: su video
 # empeorando es lo que la carrera vigila. Medido con el adaptador (2026-12-03): al alejar el VTX, su joroba se perdio
 # en menos de un barrido sin pasar por 6-12 dB, y la carrera no vio ningun empeoramiento ni guardo imagen
-"$BUILD/digital_scan_test" --write "$SIM/fm-weak.cs16" fm 5769 -2 >/dev/null
+$RUN "$BUILD/digital_scan_test$EXT" --write "$SIM/fm-weak.cs16" fm 5769 -2 >/dev/null
 echo "==== analizador: fijado sin joroba"
-weak=$(KP_SIM_FILE="$SIM/fm-weak.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5769 --seconds 20 \
+weak=$(KP_SIM_FILE="$SIM/fm-weak.cs16" timeout 55 $RUN "$BUILD/radio_sim$EXT" --survey 5640 5950 --shots 5769 --seconds 20 \
        2>&1 || true)
 grep -E 'hump|picture' <<<"$weak" | head -3 || true
 if grep -qE 'picture of 576[89]\.[0-9] MHz' <<<"$weak" &&
@@ -92,14 +96,14 @@ else echo "FALLO: se esperaba R4 listado y con imagen aunque no haga joroba"; fa
 # adaptador (2026-12-21, B7 5847 fijado, el VTX en 5843): la comprobacion en 5847 enganchaba su video a 4 MHz, la
 # radio listaba un "B7 5847" ademas de R6 y la carrera tomaba el R6 de verdad como otro encima de su canal
 echo "==== analizador: fijado con el VTX fuera de su canal"
-off=$(KP_SIM_CENTRE=5844e6 KP_SIM_FILE="$SIM/fm.cs16" timeout 60 "$BUILD/radio_sim" --survey 5623 5952 --shots 5847 \
+off=$(KP_SIM_CENTRE=5844e6 KP_SIM_FILE="$SIM/fm.cs16" timeout 60 $RUN "$BUILD/radio_sim$EXT" --survey 5623 5952 --shots 5847 \
       --seconds 25 2>&1 || true)
 grep -E 'picture of|^\{"open"' <<<"$off" | tail -2 | cut -c1-200 || true
 if grep -qE 'picture of 584[23]\.[0-9] MHz' <<<"$off" && ! grep -q '5847\.0 MHz picture' <<<"$off" &&
    grep '^{"open"' <<<"$off" | tail -1 | grep -qE '"pilots":\[\{"mhz":584[23][^}]*"name":"R6"[^}]*\}\]'; then echo "ok"
 else echo "FALLO: se esperaba la imagen en 5843 (no en 5847) y solo R6"; failed+=("fijado fuera de su canal"); fi
 echo "==== analizador: imagen pedida de otro canal"
-other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 "$BUILD/radio_sim" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
+other=$(KP_SIM_FILE="$SIM/fm.cs16" timeout 55 $RUN "$BUILD/radio_sim$EXT" --survey 5640 5950 --shots 5806 --seconds 25 2>&1 |
         grep -E 'picture|^\{"open"' | tail -3 || true)
 if ! grep -q 'picture' <<<"$other" && grep -qE '"pilots":\[\{"mhz":576[89]' <<<"$other"; then echo "ok"
 else echo "FALLO: pidiendo R5, ni imagen de R4 ni dejar de listarlo"; failed+=("imagen de otro canal"); fi
@@ -117,13 +121,13 @@ run "escaneo: DJI 10 MHz" dji10.cs16 20 '"pilots":\[\{"mhz":576[89][^}]*"digital
   --scan --digital
 # una senal que tampoco cabe en el paso que se le anade (Radio::add_cut_steps): cada paso anadido, una sola vez
 echo "==== escaneo: DJI 40 MHz, pasos anadidos sin repetir"
-steps=$(KP_SIM_FILE="$SIM/dji40.cs16" timeout 50 "$BUILD/radio_sim" --scan --digital --seconds 20 2>&1 |
+steps=$(KP_SIM_FILE="$SIM/dji40.cs16" timeout 50 $RUN "$BUILD/radio_sim$EXT" --scan --digital --seconds 20 2>&1 |
         grep -o 'extra step at [0-9.]*' || true)
 sort <<<"$steps" | uniq -c
 if [ -n "$steps" ] && [ -z "$(sort <<<"$steps" | uniq -d)" ]; then echo "ok"
 else echo "FALLO: pasos repetidos (o ninguno)"; failed+=("pasos anadidos"); fi
 echo "==== ordenes y reinicios del flujo (radio_stream_test)"
-if "$BUILD/radio_stream_test" "$SIM/fm.cs16" 2>/dev/null; then echo "ok"
+if $RUN "$BUILD/radio_stream_test$EXT" "$SIM/fm.cs16" 2>/dev/null; then echo "ok"
 else echo "FALLO: radio_stream_test"; failed+=("radio_stream_test"); fi
 run "escaneo: HDZero en R4" hdz.cs16 20 '"pilots":\[\{"mhz":57[67][0-9][^}]*"digital":"hdzero' --scan --digital
 
