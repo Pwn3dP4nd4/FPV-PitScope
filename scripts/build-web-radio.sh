@@ -5,7 +5,7 @@
 #                                         build/web-radio/wasm y scripts/web-radio-test.mjs)
 # Para abrirla: node third_party/kepyur/web/serve.mjs 8080 build/web-radio/site
 #   http://localhost:8080/index.html en Chrome o Edge
-# (ese servidor pone las cabeceras COOP/COEP que piden los hilos; la app web aun no la usa).
+# (ese servidor pone las cabeceras COOP/COEP que piden los hilos; en la app web las pone web/sw.js).
 # Su wifi-sdr es un submodulo propio (web/radio/third_party/wifi-sdr, ver web/radio/CMakeLists.txt).
 # Necesita el Emscripten de scripts/build-wasm.sh (EMSDK, por defecto ~/emsdk), los binutils MIPS (como
 # scripts/build.sh), cmake, ninja, pkg-config y xxd. En Windows, desde la consola MSYS2 UCRT64.
