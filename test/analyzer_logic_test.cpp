@@ -2739,8 +2739,46 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 4; k++) emit b.surveyUpdated(survey(k, {pilot(kR1), pilot(5843)}));
         check(drive::raceRows(w) == QStringList({QStringLiteral("R1 · Ana"), QStringLiteral("R6 · Bea")}),
               "RotorHazard: sus canales fijados, cada uno con su piloto", drive::raceRows(w).join(" / "));
-        rh.body = rhState(QStringLiteral("Final"), QStringLiteral("done"), QStringLiteral("Ana=5658,=5732,Bea=5843"));
+        // sus vueltas: al informe de cada uno, tambien las que se corrigen o llegan con la carrera ya parada
+        QTemporaryDir out;
+        const auto timer = [&](const char *status, const QList<QByteArray> &laps) {
+            rh.body = rhState(QStringLiteral("Final"), QLatin1String(status), QStringLiteral("Ana=5658,=5732,Bea=5843"),
+                              40000, laps);
+            const int asked = rh.requests;
+            waitFor([&] { return rh.requests >= asked + 2; });  // la segunda: la primera ya se ha atendido
+        };
+        const auto report = [&] {
+            const QString fn = out.filePath(QStringLiteral("vueltas.html"));
+            QFile::remove(fn);
+            drive::generateReport(w, QMessageBox::Save, fn);
+            QFile f(fn);
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+        const QByteArray first = R"({"number": 1, "at_ms": 21000, "time_ms": 21000})";
+        const QByteArray second = R"({"number": 2, "at_ms": 39500, "time_ms": 18500})";
+        timer("racing", {"[" + first + "]", "[]", "[]"});
+        check(report().contains(QStringLiteral("21.00 s")), "RotorHazard: una vuelta, en el informe");
+        timer("done", {"[" + first + "," + second + "]", "[]", R"([{"number": 1, "at_ms": 25250, "time_ms": 25250}])"});
         check(waitFor([&] { return !drive::raceOn(w); }), "RotorHazard: su carrera acaba, la de aqui tambien");
+        const QString both = report();
+        const qsizetype ana = both.indexOf(QStringLiteral("18.50 s")), bea = both.indexOf(QStringLiteral("25.25 s"));
+        const auto titleOf = [&](qsizetype at) {  // en el apartado de quien
+            const qsizetype i = both.lastIndexOf(QStringLiteral("<details open><summary>"), at);
+            const qsizetype j = both.lastIndexOf(QStringLiteral("<details><summary>"), at);
+            return both.mid(std::max(i, j), 60);
+        };
+        check(ana > 0 && bea > 0 && titleOf(ana).contains(QStringLiteral("Ana")) &&
+                  titleOf(bea).contains(QStringLiteral("Bea")),
+              "RotorHazard: la ultima vuelta llega con el final; cada uno, las suyas");
+        timer("done", {"[" + second + "]", "[]", "[]"});
+        const QString fixed = report();
+        check(!fixed.contains(QStringLiteral("21.00 s")) && fixed.contains(QStringLiteral("18.50 s")) &&
+                  !fixed.contains(QStringLiteral("25.25 s")),
+              "RotorHazard: una vuelta borrada despues, fuera");
+        rh.body = rhState(QStringLiteral("Final"), QStringLiteral("ready"), QStringLiteral("Ana=5658,=5732,Bea=5843"));
+        const int saved = rh.requests;
+        waitFor([&] { return rh.requests >= saved + 2; });
+        check(report().contains(QStringLiteral("18.50 s")), "RotorHazard: guardada alli, aqui se quedan sus vueltas");
         const pilotlog::Log log = pilotlog::load(appSettings());
         check(log.entries.size() == 2 && log.entries[0].heat == QStringLiteral("Final"),
               "RotorHazard: cada piloto a su historial, con su manga");

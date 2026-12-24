@@ -333,7 +333,7 @@ void RaceHistory::syncHealth(const std::vector<race::ChannelHealth> &hs) {
 void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs) {
     if (races_.isEmpty()) return;
     auto &ps = races_.back().pilots;
-    const double t = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    const double t = raceS();
     for (int i = 0; i < static_cast<int>(hs.size()) && i < ps.size(); i++) {
         const race::ChannelHealth &h = hs[i];
         racerec::Sample x;
@@ -347,6 +347,11 @@ void RaceHistory::addSweep(int sweep, const std::vector<race::ChannelHealth> &hs
         if (x.seen) addDropout(sweep, i);
     }
     changed();
+}
+
+void RaceHistory::setLaps(int pilot, const QVector<racerec::Lap> &laps) {
+    if (races_.isEmpty() || pilot < 0 || pilot >= races_.back().pilots.size()) return;
+    races_.back().pilots[pilot].laps = laps;
 }
 
 void RaceHistory::addDropout(int sweep, int pilot) {
@@ -416,7 +421,7 @@ RaceHistory::RaceEvent RaceHistory::makeEvent(Ev kind, int sweep, const QString 
                                               const QString &detail, int pilot, const QString &stats) const {
     RaceEvent e;
     e.when = QDateTime::currentDateTime();
-    e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    e.raceS = raceS();
     e.sweep = sweep;
     e.kind = kind;
     e.channel = channel;
@@ -444,7 +449,7 @@ void RaceHistory::addShot(int pilot, int episode, int sweep, const QString &chan
     if (races_.isEmpty() || image.isNull()) return;
     RaceEvent e;
     e.when = QDateTime::currentDateTime();
-    e.raceS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    e.raceS = raceS();
     e.sweep = sweep;
     e.kind = Ev::Shot;
     e.channel = channel;
@@ -484,7 +489,7 @@ void RaceHistory::episodeStarted(int pilot, int episode) {
     e.pilot = pilot;
     e.episode = episode;
     e.start = QDateTime::currentDateTime();
-    e.startS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+    e.startS = raceS();
     episodes_.push_back(e);
     changed();
 }
@@ -494,7 +499,7 @@ void RaceHistory::episodeEnded(int pilot, int episode) {
     for (racerec::Episode &e : episodes_)
         if (e.race == races_.back().no && e.pilot == pilot && e.episode == episode && !e.end.isValid()) {
             e.end = QDateTime::currentDateTime();
-            e.endS = raceClock_.isValid() ? raceClock_.elapsed() / 1000.0 : 0;
+            e.endS = raceS();
         }
     changed();
 }

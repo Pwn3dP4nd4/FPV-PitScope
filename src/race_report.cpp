@@ -77,7 +77,8 @@ table.day{background:#fff;border:1px solid #e1e4e8;border-radius:10px;border-col
 table.day th,table.day td{padding:6px 10px;text-align:center;white-space:nowrap;border-top:1px solid #eef0f2}
 table.day tr:first-child th{border-top:0;font-weight:500;font-size:12.5px;color:#636c76}
 table.day td:first-child,table.day th:first-child{text-align:left;width:auto}
-.lost h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
+.laps{width:auto}.laps td{padding-right:22px}.laps .tag{margin-right:4px}
+.lost h3,.scroll+.legend+div h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
 .lost td:first-child{width:auto}
 svg.chart{width:100%;height:auto;display:block;font:11px "Segoe UI",system-ui,sans-serif}
 svg.chart .name{font-weight:600}svg.chart .dim{opacity:.12}svg.key{width:22px;height:12px;flex:none}
@@ -487,6 +488,50 @@ QString pilotTags(const racerec::Row &r, int weak, int shots, int gaps, int lost
     return t.isEmpty() ? tag("ok", T::tr("no trouble")) : t;
 }
 
+// "32.50 s", "1:05.20"
+QString lapTime(double s) {
+    const int minutes = int(s) / 60;
+    const QString sec = QLocale().toString(s - minutes * 60, 'f', 2);
+    if (minutes == 0) return T::tr("%1 s").arg(sec);
+    return QStringLiteral("%1:%2").arg(minutes).arg(sec, 5, QLatin1Char('0'));
+}
+
+// sus vueltas (de RotorHazard) y como llego su video en cada una; vacio sin ellas
+QString lapBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
+    const racerec::Pilot &p = c.race.pilots[pilot];
+    if (p.laps.isEmpty()) return QString();
+    QVector<racerec::LapVideo> video;
+    for (const racerec::Lap &l : p.laps) video << racerec::lapVideo(p, l, gaps);
+    const racerec::LapPicks picks = racerec::pickLaps(p.laps, video);
+    QString body = QStringLiteral("<tr>");
+    for (const QString &x : {T::tr("Lap"), T::tr("Time"), T::tr("SNR usual / low"), T::tr("Good video"), QString()})
+        body += QStringLiteral("<th>%1</th>").arg(esc(x));
+    body += QStringLiteral("</tr>");
+    for (int i = 0; i < p.laps.size(); i++) {
+        const racerec::Lap &l = p.laps[i];
+        const racerec::LapVideo &v = video[i];
+        const QString rating =
+            v.rated() ? QStringLiteral("<td>%1 / %2 dB</td><td>%3</td>")
+                            .arg(v.snrMed, 0, 'f', 0).arg(v.snrLow, 0, 'f', 0)
+                            .arg(esc(T::tr("%1 %").arg(v.goodPercent)))
+                      : QStringLiteral("<td colspan=\"2\" class=\"rel\">%1</td>")
+                            .arg(esc(T::tr("few data (%1)").arg(v.measured)));
+        QStringList notes;
+        if (i == picks.best) notes << tag("ok", T::tr("best lap"));
+        if (i == picks.worst) notes << tag("warn", T::tr("worst video"));
+        if (v.unseenS > 0) notes << tag("warn", T::tr("not seen for %1").arg(duration(v.unseenS)));
+        if (v.intruder) notes << tag("warn", T::tr("intruder"));
+        body += QStringLiteral("<tr><td>%1</td><td>%2</td>%3<td>%4</td></tr>")
+                    .arg(l.number == 0 ? esc(T::tr("Start")) : QString::number(l.number), esc(lapTime(l.timeS)), rating,
+                         notes.join(c.paper() ? QStringLiteral(" &nbsp; ") : QStringLiteral(" ")));
+    }
+    const QString rows = table(c, "cmp laps", body);
+    return QStringLiteral("<div><h3>%1</h3>%2<p class=\"note\">%3</p></div>")
+        .arg(esc(T::tr("Laps")), c.paper() ? rows : QStringLiteral("<div class=\"scroll\">%1</div>").arg(rows),
+             esc(T::tr("Lap times from RotorHazard. The video is what the adapter received in the pits; laps with "
+                       "fewer than %1 measurements are not rated.").arg(racerec::kMinLapSamples)));
+}
+
 QString pilotSection(const Ctx &c, const racerec::Row &r) {
     const QVector<const Event *> es = raceEvents(c, r.pilot, false);
     QVector<const Event *> shots, others;
@@ -520,6 +565,7 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
     if (racechart::measured(c.traces[r.pilot].samples))
         h += chartBlock(c, racechart::pilotChart(c.traces[r.pilot], c.scale, c.chartWidth()),
                         T::tr("SNR at each sweep"), false);
+    h += lapBlock(c, r.pilot, gaps);
     for (const Event *s : shots) h += episodeBlock(c, *s);
     h += dropoutBlock(c, r.pilot, gaps);
     if (!others.isEmpty())
@@ -577,7 +623,7 @@ int goodPercent(const racerec::Pilot &p) {
     for (const auto &x : p.samples)
         if (x.seen && x.measured) {
             n++;
-            good += x.snr >= race::kLowSnrDb && !x.intruder;
+            good += racerec::goodVideo(x);
         }
     return n > 0 ? qRound(100.0 * good / n) : -1;
 }

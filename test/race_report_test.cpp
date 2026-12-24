@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QLocale>
 #include <QPalette>
 #include <QRegularExpression>
 #include <QTemporaryDir>
@@ -210,6 +211,45 @@ void comparisonCases() {
     check(pages1 >= 1 && pages2 > pages1, "PDF: cada carrera empieza en su pagina: " + std::to_string(pages1) + " y " +
                                               std::to_string(pages2));
 }
+
+// las vueltas de RotorHazard en el apartado de su piloto: Bea va a 40 dB hasta los 60 s y a 20 despues
+void lapCases() {
+    QLocale::setDefault(QLocale::c());  // los tiempos, con punto
+    racerec::Race r = groupRace();
+    // salida a los 2 s; vueltas de 30 s, 27 (la mejor), 33 (la del video flojo) y 30, esta con solo 2 medidas
+    r.pilots[1].laps = {{0, 2, 2}, {1, 32, 30}, {2, 59, 27}, {3, 92, 33}, {4, 122, 30}};
+    for (auto &x : r.pilots[1].samples) x.measured = x.raceS <= 100;
+    const QString h = racereport::html({r}, {}, {}, 0);
+    const qsizetype from = h.indexOf(QStringLiteral("<table class=\"cmp laps\""));
+    const QString table = h.mid(from, h.indexOf(QStringLiteral("</table>"), from) - from);
+    const QStringList rows = table.split(QStringLiteral("<tr>"));
+    check(h.count(QStringLiteral("<table class=\"cmp laps\"")) == 1 && rows.size() == 7,
+          "vueltas: una tabla, solo de quien las tiene, con una fila por paso por meta");
+    const auto has = [&](int row, const char *text) { return rows.value(row).contains(QString::fromUtf8(text)); };
+    check(has(2, "Start") && has(2, "2.00 s"), "vueltas: el primer paso, la salida");
+    check(has(3, "30.00 s") && has(3, "40 / 40 dB") && has(3, "100 %") && !has(3, "class=\"tag"),
+          "vueltas: su tiempo, su SNR y su buen video");
+    check(has(4, "27.00 s") && has(4, "best lap"), "vueltas: la mejor, marcada (la salida no cuenta)");
+    check(has(5, "20 / 20 dB") && has(5, "0 %") && has(5, "worst video"), "vueltas: la de peor video, marcada");
+    check(has(6, "few data (2)") && !has(6, "dB"), "vueltas: con pocas medidas, sin nota de video");
+
+    racerec::Race cut = groupRace();
+    for (auto &x : cut.pilots[0].samples)
+        if (x.raceS > 40 && x.raceS < 80) x.seen = x.measured = false;
+    cut.pilots[0].samples[5].intruder = true;  // a los 20 s
+    cut.pilots[0].laps = {{1, 34, 34}, {2, 90, 56}};
+    const QString hc = racereport::html({cut}, {}, {}, 0);
+    check(hc.contains(QStringLiteral("not seen for 40 s")) && hc.count(QStringLiteral("not seen for")) == 1,
+          "vueltas: el corte, en la suya");
+    check(hc.count(QStringLiteral(">intruder<")) == 1, "vueltas: la que tuvo a otro encima");
+    racerec::Race good = groupRace();
+    good.pilots[0].laps = {{1, 30, 30}, {2, 60, 30}};
+    check(!racereport::html({good}, {}, {}, 0).contains(QStringLiteral("worst video")),
+          "vueltas: todas con buen video, ninguna es la peor");
+    check(!racereport::html({groupRace()}, {}, {}, 0).contains(QStringLiteral("cmp laps")),
+          "vueltas: sin RotorHazard, el informe de siempre");
+    check(racereport::pdf({r}, {}, {}, 0).startsWith("%PDF-"), "vueltas: tambien en PDF");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -396,6 +436,7 @@ int main(int argc, char **argv) {
           "grafica de SNR: su leyenda, con el umbral de video flojo: " + legendOf(h, 0).join(" / ").toStdString());
     check(!h.contains(QStringLiteral("SNR of all pilots")), "la de todos: con un solo piloto medido, no sale");
     comparisonCases();
+    lapCases();
     // el corte de 100 a 120 s: desde la ultima SNR medida (96 s) hasta que se le vuelve a ver (124 s)
     check(h.contains(QStringLiteral("Pilot not seen: 1 time(s), 28 s in total")),
           "cortes: cuantos y cuanto en total, en su piloto");
