@@ -2671,14 +2671,6 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Su informe en PDF</translation>
     </message>
     <message>
-        <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
-        <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
-    </message>
-    <message>
-        <source>The same report as a PDF, to print or send. Of the race chosen above.</source>
-        <translation>El mismo informe en PDF, para imprimirlo o enviarlo. De la carrera elegida arriba.</translation>
-    </message>
-    <message>
         <source>Automatic saving: the report and/or the data of each race, when it ends.</source>
         <translation>Guardado automático: el informe y/o los datos de cada carrera, al acabar.</translation>
     </message>
@@ -2893,6 +2885,18 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Open the folder</source>
         <translation>Abrir la carpeta</translation>
+    </message>
+    <message>
+        <source>A web page or a PDF, to read, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
+        <translation>Una página web o un PDF, para leerlo, enviarlo o imprimirlo: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
+    </message>
+    <message>
+        <source>Web page (HTML)...</source>
+        <translation>Página web (HTML)...</translation>
+    </message>
+    <message>
+        <source>PDF...</source>
+        <translation>PDF...</translation>
     </message>
     <message>
         <source>Folder for the race reports</source>

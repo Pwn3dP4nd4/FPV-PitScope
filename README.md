@@ -346,12 +346,12 @@ that graph; a click on it, or the button again, closes it:
    pilots take off (*Start when the pilots are up*): before the race the table shows live who is on the air,
    who is missing and which unpinned signals could be theirs, on the wrong channel. It keeps a *History* (in the same tab) of its warnings, with a picture of each
    pilot's weak video and its dropouts, and which foreign signal is on a channel (analog, HDZero, DJI or WiFi, and at
-   what frequency). After the race, the *Report...* button makes a web page with a chart and a table to
+   what frequency). After the race, the *Report...* button makes a web page or a PDF, as you choose, with a chart and a table to
    compare all the pilots and, for each one, an SNR chart, its
    weak-video episodes with their pictures and its dropouts, a thermometer on the pilots that flew off their channel
    (an overheating VTX drifts), the channel changes for the next race, and a day summary by channel. The report is
    saved by itself when each race stops (the gear next to *Report...* also saves it as a PDF, and the data, CSV and pictures).
-   The **PDF** button saves it to print or send, and the folder button opens the reports saved before
+   The folder button opens the reports saved before
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 **Pilots and heats.** The pencil next to the heat selector opens the pilots, the heats and the channel each pilot
