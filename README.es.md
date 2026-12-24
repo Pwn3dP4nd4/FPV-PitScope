@@ -11,7 +11,7 @@ Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con 
 analógico, una placa **ESP32-C5**):
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
-  Guarda tus pilotos y mangas, o los coge de un cronometrador [RotorHazard](#rotorhazard).
+  Guarda tus pilotos y mangas, o los toma de un cronometrador [RotorHazard](#rotorhazard).
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** con su OSD
   (720p60, 540p y 1080p30, una antena: [detalles](#hdzero)).
@@ -371,7 +371,7 @@ mejor (*Historial...*, en la misma ventana).
 ### RotorHazard
 
 Con el plugin [fpvpitscope-rotorhazard](https://github.com/Pwn3dP4nd4/fpvpitscope-rotorhazard) instalado en un
-cronometrador RotorHazard, la app de escritorio coge los pilotos y canales de la manga que lleve, y empieza y para la
+cronometrador RotorHazard, la app de escritorio usa los pilotos y canales de la manga que lleve, y empieza y para la
 carrera a la vez que él. En modo práctica fija las frecuencias de sus nodos. Escribe la dirección del cronometrador en
 la ventana de pilotos y mangas, pulsa **Probar conexión** y elige *RotorHazard* como manga. El plugin solo lee: en
 RotorHazard no cambia nada. La versión web no puede llegar al cronometrador (el navegador no la deja). Probado con un
