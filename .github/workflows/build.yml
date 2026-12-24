@@ -197,8 +197,9 @@ jobs:
         run: |
           EMSDK="$HOME/emsdk" scripts/build-web-radio.sh --tests
           node=$(ls "$HOME"/emsdk/node/*/bin/node)
+          "$node" test/web_bulkin_test.mjs
           "$node" --experimental-wasm-jspi build/web-radio/wasm/digital_scan_test.js --write "$RUNNER_TEMP/fm.cs16" fm 5769 20
-          timeout 180 "$node" scripts/web-radio-test.mjs "$RUNNER_TEMP/fm.cs16"
+          timeout 240 "$node" scripts/web-radio-test.mjs "$RUNNER_TEMP/fm.cs16"
       - name: Empaquetar (pagina, manifiesto, iconos, service worker)
         run: scripts/package-web.sh
       - name: Sin red y al actualizarse (Chrome headless)

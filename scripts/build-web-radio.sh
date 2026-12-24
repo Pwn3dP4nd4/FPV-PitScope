@@ -40,6 +40,6 @@ cmake --build "$OUT/wasm" --target fpv-radio fpv-radio-sim ${TESTS[@]+"${TESTS[@
 
 rm -rf "$OUT/site"
 mkdir -p "$OUT/site"
-cp web/radio/{index.html,page.js,worker.js,adapters.js} "$OUT"/wasm/fpv-radio{,-sim}.{js,wasm} "$OUT/site/"
+cp web/radio/{index.html,page.js,worker.js,bulkin.js,adapters.js} "$OUT"/wasm/fpv-radio{,-sim}.{js,wasm} "$OUT/site/"
 ls -l "$OUT/site"
 echo "OK: node third_party/kepyur/web/serve.mjs 8080 $OUT/site  ->  http://localhost:8080/index.html"
