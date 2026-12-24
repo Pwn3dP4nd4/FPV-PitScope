@@ -10,7 +10,7 @@ const enable = (on) => { for (const id of ['scan', 'all']) $(id).disabled = !on;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let last = {};  // el ultimo estado de la radio
 const lines = [];
-const FAULTS = /^stream: stray|^stream fault|stream restarted/;  // un flujo que no llega repite cientos de estas
+const FAULTS = /^stream: (stray|bank)|chip skipped|^stream fault|stream restarted/;  // un flujo que no llega repite cientos de estas
 const kFaultsKept = 5;  // de cada orden
 const kDiagKept = 10;  // lineas "diag:" (cmake/kepyur_patches.cmake), de cada orden
 let faults = 0;

@@ -9,6 +9,7 @@
 // de comprobar la senal y antes de acabar el paso.
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -89,6 +90,7 @@ void Receiver::worker() {
   size_t pos = 0;
   int run_banks = 0;
   bool broken = false;  // este flujo ya se ha reiniciado
+  bool half = false;    // a 20 MS/s: una muestra por cada dos de la grabacion
   BankMeta m;           // seq no vuelve a cero: cuenta desde start(), como en wsdr
   auto next = std::chrono::steady_clock::now();
   while (_active) {
@@ -97,13 +99,16 @@ void Receiver::worker() {
       if (_restart.exchange(false) || m.gen == 0) {
         m.gen = ++_gen;
         m.fs = rate_of(_set.rate_sel);
-        m.centre_hz = _set.freq;
+        // a 20 MS/s, como el chip: centro en la rejilla de 5 MHz (aqui, el de la grabacion) y lo que falta, en shift
+        half = _set.rate_sel == 2;
+        m.centre_hz = half ? kMHz * 1e6 : _set.freq;
+        m.shift_hz = _set.freq - m.centre_hz;
         m.gapped = _set.allow_gapped;
         run_banks = 0;
         broken = false;
       }
     }
-    if (g_break_always && !m.gapped && run_banks > 0 && run_banks % g_break_every == 0) m.gen = ++_gen;
+    if (g_break_always && !m.gapped && !half && run_banks > 0 && run_banks % g_break_every == 0) m.gen = ++_gen;
     if (g_break_run && !broken && run_banks == kGoodBanks + kNoiseBanks) {
       m.gen = ++_gen;
       broken = true;
@@ -112,8 +117,14 @@ void Receiver::worker() {
     run_banks++;
     for (size_t i = 0; i < N; i++) {
       const float k = noise ? 0 : 1 / 16.f, sd = g_noise;
-      const float re = k * g_rec[pos] + sd * nd(rng), im = k * g_rec[pos + 1] + sd * nd(rng);
-      pos = (pos + 2) % g_rec.size();
+      float re = 0, im = 0;
+      for (int j = half ? 2 : 1; j > 0; j--) {
+        re += (half ? k / 2 : k) * g_rec[pos];
+        im += (half ? k / 2 : k) * g_rec[pos + 1];
+        pos = (pos + 2) % g_rec.size();
+      }
+      re += sd * nd(rng);
+      im += sd * nd(rng);
       const uint64_t w = static_cast<uint64_t>(static_cast<int>(re) & 0xFFF) |
                          (static_cast<uint64_t>(static_cast<int>(im) & 0xFFF) << 12);
       std::memcpy(bank.data() + 8 * i, &w, 8);
@@ -138,10 +149,11 @@ void check(bool ok, const std::string &what) {
 
 std::function<void()> g_order;  // se da una vez, en el primer "VIDEO" (se pone antes de empezar el escaneo)
 std::atomic<bool> g_armed{false};
-std::atomic<int> g_videos{0}, g_pictures{0}, g_skips{0}, g_restarts{0};  // lineas del log, para explicar un fallo
+std::atomic<int> g_checks{0}, g_videos{0}, g_pictures{0}, g_skips{0}, g_restarts{0};  // lineas del log, para explicar un fallo
 void on_log(kp::LogLevel, const char *line) {
   if (std::strstr(line, "-> VIDEO") && g_armed.exchange(false)) g_order();
   if (std::strstr(line, "-> VIDEO")) g_videos++;
+  if (std::strstr(line, " hump ")) g_checks++;
   if (std::strstr(line, "picture taken")) g_pictures++;
   if (std::strstr(line, "skipped")) g_skips++;
   if (std::strstr(line, "restart")) g_restarts++;
@@ -317,6 +329,28 @@ int main(int argc, char **argv) {
     check(swept && pilots == 1, "imagenes pedidas y un flujo que no aguanta su captura larga: el VTX se sigue viendo");
   }
   g_break_every = kBreakEvery;
+  {
+    // WebUSB en Chrome en Windows (medido con el 8812BU, 2026-12-24): a 40 MS/s seguidos no llega, a 20 si. El analizador
+    // veia el VTX en el espectro (47 dB) y no lo listaba nunca
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.set_max_rate(2);
+    radio.open(-1);
+    radio.set_scan_plan({kMHz * 1e6});
+    radio.set_survey_shots({{5764, 5774}, {5755, 5761}});  // el segundo, sin VTX: dos candidatos en el paso
+    g_skips = g_checks = 0;
+    radio.survey();
+    const bool swept = wait_for([&] { return has(radio.status_json(), "\"sweeps\":2"); }, 20);
+    const auto p = radio.pilots();
+    check(swept && p.size() == 1 && std::fabs(p[0].mhz - 5769) < 1.5, "enlace de 20 MS/s: el analizador lista el VTX");
+    check(swept && g_skips == 0, "enlace de 20 MS/s: ningun paso se salta");
+    check(swept && g_checks >= 4, "enlace de 20 MS/s: comprueba los dos candidatos del paso");
+    check(radio.survey_shots().size() == 1, "enlace de 20 MS/s: con su imagen");
+    g_restarts = 0;
+    radio.watch(5769e6);
+    const bool locked = wait_for([&] { return has(radio.status_json(), "\"locked\":true"); }, 10);
+    check(locked && has(radio.status_json(), "\"watch_msps\":20") && g_restarts == 0,
+          "enlace de 20 MS/s: y se ve a 20 desde el principio");
+  }
   g_break_always = false;
   {
     // un VTX fuerte y cerca: su paso se ha comprobado una vez y luego el flujo continuo falla siempre (medido con el

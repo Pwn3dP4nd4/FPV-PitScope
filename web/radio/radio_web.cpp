@@ -170,6 +170,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void radio_init() {
   if (g_radio) return;
   g_radio = std::make_unique<fpv::Radio>([](const kp::Frame &) {});  // aun sin video en la pagina
+  g_radio->set_max_rate(2);  // WebUSB no llega a 40 MS/s seguidos (radio.h)
   g_radio->set_digital_scan(true);  // como la app (RadioBackend::ensureObjects)
   std::thread(command_loop).detach();
   std::thread(status_loop).detach();
