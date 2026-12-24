@@ -2687,8 +2687,16 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Los eventos como tabla (CSV) o texto, para abrirlos en una hoja de cálculo; las imágenes van en una carpeta al lado.</translation>
     </message>
     <message>
+        <source>Its report as PDF</source>
+        <translation>Su informe en PDF</translation>
+    </message>
+    <message>
         <source>A page to open in the browser, send or print: each pilot with its weak video pictures and times, and the timeline. Of the race chosen above.</source>
         <translation>Una página para abrir en el navegador, enviar o imprimir: cada piloto con las imágenes y horas de su vídeo degradado, y la cronología. De la carrera elegida arriba.</translation>
+    </message>
+    <message>
+        <source>The same report as a PDF, to print or send. Of the race chosen above.</source>
+        <translation>El mismo informe en PDF, para imprimirlo o enviarlo. De la carrera elegida arriba.</translation>
     </message>
     <message>
         <source>Automatic saving: the report and/or the data of each race, when it ends.</source>
@@ -2759,6 +2767,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Página web (*.html)</translation>
     </message>
     <message>
+        <source>PDF (*.pdf)</source>
+        <translation>PDF (*.pdf)</translation>
+    </message>
+    <message>
         <source>Report saved to %1.</source>
         <translation>Informe guardado en %1.</translation>
     </message>
@@ -2773,6 +2785,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Open race report</source>
         <translation>Abrir un informe de carrera</translation>
+    </message>
+    <message>
+        <source>Race reports (*.html *.pdf)</source>
+        <translation>Informes de carrera (*.html *.pdf)</translation>
     </message>
     <message>
         <source>Double-click to see the picture. It is what the adapter received in the pits, not what the pilot saw in the goggles.</source>
@@ -3114,6 +3130,50 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>sin problemas</translation>
     </message>
     <message>
+        <source>Lap</source>
+        <translation>Vuelta</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Tiempo</translation>
+    </message>
+    <message>
+        <source>few data (%1)</source>
+        <translation>pocos datos (%1)</translation>
+    </message>
+    <message>
+        <source>best lap</source>
+        <translation>mejor vuelta</translation>
+    </message>
+    <message>
+        <source>worst video</source>
+        <translation>peor vídeo</translation>
+    </message>
+    <message>
+        <source>not seen for %1</source>
+        <translation>%1 sin verlo</translation>
+    </message>
+    <message>
+        <source>intruder</source>
+        <translation>intruso</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Salida</translation>
+    </message>
+    <message>
+        <source>Laps</source>
+        <translation>Vueltas</translation>
+    </message>
+    <message>
+        <source>Lap times from RotorHazard. The video is what the adapter received in the pits; laps with fewer than %1 measurements are not rated.</source>
+        <translation>Tiempos de RotorHazard. El vídeo es el que recibió el adaptador en boxes; las vueltas con menos de %1 medidas no se puntúan.</translation>
+    </message>
+    <message>
+        <source>Not seen in any of the %1 sweeps: its VTX was off, on another channel or out of reach of the adapter.</source>
+        <translation>No se le ha visto en ninguno de los %1 barridos: su VTX estaba apagado, en otro canal o fuera del alcance del adaptador.</translation>
+    </message>
+    <message>
         <source>Last seen %1 (+%2).</source>
         <translation>Visto por última vez a las %1 (+%2).</translation>
     </message>
@@ -3136,6 +3196,46 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>No trouble</source>
         <translation>Sin problemas</translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>All pilots</source>
+        <translation>Todos los pilotos</translation>
+    </message>
+    <message>
+        <source>SNR of all pilots</source>
+        <translation>SNR de todos los pilotos</translation>
+    </message>
+    <message>
+        <source>Pilot</source>
+        <translation>Piloto</translation>
+    </message>
+    <message>
+        <source>Good video</source>
+        <translation>Buen vídeo</translation>
+    </message>
+    <message>
+        <source>SNR usual / low</source>
+        <translation>SNR habitual / baja</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Calidad</translation>
+    </message>
+    <message>
+        <source>Not seen</source>
+        <translation>Sin verlo</translation>
+    </message>
+    <message>
+        <source>Intruders</source>
+        <translation>Intrusos</translation>
+    </message>
+    <message>
+        <source>Good video: sweeps measured at %1 dB or more with nobody else on its channel.</source>
+        <translation>Buen vídeo: barridos medidos a %1 dB o más y sin nadie más en su canal.</translation>
     </message>
     <message>
         <source>Summary by channel</source>
@@ -3184,10 +3284,6 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <source> · no pilot seen after %1 (+%2)</source>
         <translation> · ningún piloto visto después de las %1 (+%2)</translation>
     </message>
-    <message>
-        <source>Charts: SNR at each sweep (dB) against the time from the start. The video is weak below the dashed line (%1 dB); red band: weak video; grey band: its pilot not seen; orange dots: someone else on its channel.</source>
-        <translation>Gráficas: la SNR de cada barrido (dB) según el tiempo desde la salida. Por debajo de la línea discontinua (%1 dB) el vídeo es flojo; franja roja: vídeo degradado; franja gris: no se ve a su piloto; puntos naranjas: alguien más en su canal.</translation>
-    </message>
     <message numerus="yes">
         <source>Timeline (%n event(s))</source>
         <translation>
@@ -3198,6 +3294,30 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Race report</source>
         <translation>Informe de carrera</translation>
+    </message>
+    <message>
+        <source>SNR (dB)</source>
+        <translation>SNR (dB)</translation>
+    </message>
+    <message>
+        <source>time from the start</source>
+        <translation>tiempo desde la salida</translation>
+    </message>
+    <message>
+        <source>weak video below this line (%1 dB)</source>
+        <translation>vídeo degradado por debajo de esta línea (%1 dB)</translation>
+    </message>
+    <message>
+        <source>weak video</source>
+        <translation>vídeo degradado</translation>
+    </message>
+    <message>
+        <source>pilot not seen</source>
+        <translation>no se ve al piloto</translation>
+    </message>
+    <message>
+        <source>someone else on its channel</source>
+        <translation>otro emitiendo en su canal</translation>
     </message>
 </context>
 <context>

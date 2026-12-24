@@ -5,6 +5,7 @@
 #include <QIODevice>
 
 #include <algorithm>
+#include <utility>
 
 namespace racerec {
 
@@ -141,6 +142,45 @@ QVector<Gap> dropouts(const Pilot &p, const QVector<double> &movesS) {
         if (x.measured || !seen) lastS = x.raceS;
         seen = true;
     }
+    return out;
+}
+
+LapVideo lapVideo(const Pilot &p, const Lap &lap, const QVector<Gap> &gaps) {
+    const double from = lap.atS - lap.timeS;
+    LapVideo v;
+    QVector<float> snr;
+    int good = 0;
+    for (const Sample &x : p.samples) {
+        if (x.raceS <= from || x.raceS > lap.atS || !x.seen || !x.measured) continue;
+        snr << x.snr;
+        good += goodVideo(x);
+        v.intruder = v.intruder || x.intruder;
+    }
+    for (const Gap &g : gaps) v.unseenS += std::max(0.0, std::min(g.toS, lap.atS) - std::max(g.fromS, from));
+    v.measured = int(snr.size());
+    if (snr.isEmpty()) return v;
+    std::sort(snr.begin(), snr.end());
+    v.snrLow = snr.front();
+    v.snrMed = snr[snr.size() / 2];
+    v.goodPercent = qRound(100.0 * good / v.measured);
+    return v;
+}
+
+LapPicks pickLaps(const QVector<Lap> &laps, const QVector<LapVideo> &video) {
+    LapPicks out;
+    int timed = 0, rated = 0;
+    for (int i = 0; i < laps.size(); i++) {
+        if (laps[i].number > 0) {
+            timed++;
+            if (out.best < 0 || laps[i].timeS < laps[out.best].timeS) out.best = i;
+        }
+        if (!video[i].rated()) continue;
+        rated++;
+        const auto how = [&](int k) { return std::pair(video[k].goodPercent, video[k].snrMed); };
+        if (out.worst < 0 || how(i) < how(out.worst)) out.worst = i;
+    }
+    if (timed < 2) out.best = -1;
+    if (rated < 2 || video[out.worst].goodPercent == 100) out.worst = -1;
     return out;
 }
 

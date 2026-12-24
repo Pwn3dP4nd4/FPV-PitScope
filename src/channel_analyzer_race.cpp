@@ -248,6 +248,7 @@ void ChannelAnalyzer::beginRaceRec() {
         who.push_back({p.pilot, named ? named->name : QString()});
     }
     history_->beginRace(race_.health(), channels, who);
+    rhRace_.reset();  // otra carrera: la de RotorHazard, si va, se enlaza con su siguiente respuesta
     const heats::Heat *h = heats::heat(roster_, heatId_);
     raceHeat_ = heatId_ == kRotorHazardHeat ? rhHeat_ : h ? h->name : QString();
     evidence_.start(race_.health().size());

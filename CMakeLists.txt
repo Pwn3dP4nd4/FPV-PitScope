@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FPV-PitScope VERSION 0.22.0 LANGUAGES C CXX)
+project(FPV-PitScope VERSION 0.23.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -82,7 +82,7 @@ set(KP_GUI_SRC
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
   src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h src/pilot_log.cpp src/pilot_log.h
   src/pilot_history.cpp src/pilot_history.h src/rotorhazard.cpp src/rotorhazard.h
-  src/race_report.cpp src/race_report.h
+  src/race_report.cpp src/race_report.h src/race_chart.cpp src/race_chart.h src/paper.cpp src/paper.h
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/tuning_hint.cpp src/tuning_hint.h src/update_banner.cpp src/update_banner.h
@@ -247,7 +247,7 @@ add_executable(analyzer_shot test/analyzer_shot.cpp ${KP_ANALYZER_SRC}
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp src/stub_backend.cpp
-               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
+               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/race_chart.cpp src/paper.cpp src/heats.cpp src/heats_dialog.cpp
                src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                src/stub_backend.h src/backend.h src/video_widget.cpp src/theme.cpp)
 target_include_directories(analyzer_shot PRIVATE src)
@@ -282,7 +282,7 @@ add_executable(analyzer_logic_test EXCLUDE_FROM_ALL test/analyzer_logic_test.cpp
                src/collapsible.cpp src/card.cpp src/card.h
                src/action_button.cpp src/action_button.h src/icons.cpp
                src/channel_advisor.cpp src/race_monitor.cpp src/race_history.cpp src/channel_names.cpp
-               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/heats.cpp src/heats_dialog.cpp
+               src/race_evidence.cpp src/race_record.cpp src/race_report.cpp src/race_chart.cpp src/paper.cpp src/heats.cpp src/heats_dialog.cpp
                src/pilot_log.cpp src/pilot_history.cpp src/rotorhazard.cpp src/rotorhazard_link.cpp
                test/fake_rotorhazard.h src/backend.h src/video_widget.cpp)
 target_include_directories(analyzer_logic_test PRIVATE src test)
@@ -532,6 +532,7 @@ target_link_libraries(self_update_test PRIVATE Qt6::Network Qt6::Test fpv_dsp)
 
 # Informe HTML de la carrera con un historial hecho a mano: cmake --build <dir> --target race_report_test
 add_executable(race_report_test EXCLUDE_FROM_ALL test/race_report_test.cpp src/race_report.cpp src/race_report.h
+               src/race_chart.cpp src/race_chart.h src/paper.cpp src/paper.h
                src/race_record.cpp src/race_record.h)
 target_include_directories(race_report_test PRIVATE src)
 target_link_libraries(race_report_test PRIVATE Qt6::Gui fpv_dsp)

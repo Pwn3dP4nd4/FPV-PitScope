@@ -1,6 +1,8 @@
 #include "race_report.h"
 
 #include "app_name.h"
+#include "paper.h"
+#include "race_chart.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -27,8 +29,16 @@ struct Ctx {
     const racerec::Race &race;
     const QVector<Event> &events;
     const QVector<racerec::Episode> &episodes;
-    double spanS;  // lo que abarcan las graficas de SNR (s desde la salida): la misma para todos sus pilotos
     const ImageSrc &imageSrc;  // vacio: las imagenes, dentro
+    // en papel (racereport::pdf), donde van las figuras: el HTML solo dice cual va en cada sitio, y es el sencillo que
+    // entiende QTextDocument (sin rejillas ni apartados plegables). nullptr: la pagina web
+    QVector<paper::Figure> *figures = nullptr;
+    double spanS = 1;                   // lo que abarcan las graficas de SNR (s desde la salida)
+    racechart::Scale scale{};           // la de todas sus graficas
+    QVector<racechart::Trace> traces{};  // uno por piloto, en su orden
+
+    bool paper() const { return figures != nullptr; }
+    double chartWidth() const { return paper() ? paper::kWidth : 900; }
 };
 
 const char *kStyle = R"(
@@ -67,14 +77,29 @@ table.day{background:#fff;border:1px solid #e1e4e8;border-radius:10px;border-col
 table.day th,table.day td{padding:6px 10px;text-align:center;white-space:nowrap;border-top:1px solid #eef0f2}
 table.day tr:first-child th{border-top:0;font-weight:500;font-size:12.5px;color:#636c76}
 table.day td:first-child,table.day th:first-child{text-align:left;width:auto}
-.lost h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
+.laps{width:auto}.laps td{padding-right:22px}.laps .tag{margin-right:4px}
+.lost h3,.scroll+.legend+div h3{margin:2px 0 6px;font-size:15px}.lost table{width:auto}.lost td{padding-right:28px}
 .lost td:first-child{width:auto}
-svg.snr{width:100%;height:auto;display:block;margin:0 0 12px;font:11px "Segoe UI",system-ui,sans-serif}
-svg.snr .grid{stroke:#eef0f2}svg.snr .axis{fill:#8c959f}svg.snr .thr{stroke:#d1242f;stroke-dasharray:4 3}
-svg.snr .weak{fill:#fdecea}svg.snr polyline{fill:none;stroke:#1a5fb4;stroke-width:1.6;stroke-linejoin:round}
-svg.snr .gap{fill:#e6e8eb}svg.snr .intr{fill:#e8890c}
+svg.chart{width:100%;height:auto;display:block;font:11px "Segoe UI",system-ui,sans-serif}
+svg.chart .name{font-weight:600}svg.chart .dim{opacity:.12}svg.key{width:22px;height:12px;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:2px 0 14px;font-size:12.5px;color:#444c56}
+.legend>*{display:inline-flex;align-items:center;gap:6px}
+.legend button{font:inherit;color:#1f2328;font-weight:600;background:none;border:0;padding:0;cursor:pointer}
+.legend button.off{opacity:.4}
+.all{background:#fff;border:1px solid #e1e4e8;border-radius:10px;padding:14px 16px 4px;margin:0 0 14px}
+.all h2{font-size:16px;margin:0 0 8px}.scroll{overflow-x:auto}
+table.cmp th{font-weight:500;font-size:12.5px;color:#636c76;text-align:left;padding:5px 8px}
+table.cmp td{white-space:nowrap;border-top:1px solid #eef0f2}table.cmp td:first-child{width:auto;font-weight:600}
+table.cmp svg.key{margin-right:6px}
+#tip{position:fixed;z-index:8;pointer-events:none;background:#fff;border:1px solid #d0d7de;border-radius:8px;
+  padding:6px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.14)}#tip[hidden]{display:none}
+#tip div{display:flex;gap:6px;align-items:center}#tip i{width:14px;border-top:3px solid}#tip b{min-width:42px}
 
-@media print{details{break-inside:avoid}#zoomed{display:none}}
+@media (max-width:640px){main{padding:18px 12px 28px}.cards{grid-template-columns:repeat(2,1fr)}
+.ep{grid-template-columns:1fr}.scroll svg.chart{min-width:600px}}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:#fff}main{padding:0}
+.ep,.all,svg.chart,tr{break-inside:avoid}summary{break-after:avoid}section+section{break-before:page}
+summary::before{display:none}#zoomed,#tip{display:none}}
 )";
 
 // una imagen (img.zoom), en grande al hacer clic: la misma de la pagina, sin repetirla (cada una son ~60 KB); con un
@@ -85,6 +110,59 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.classList.contains('zoom')){zi.src=t.src;zp.textContent=t.alt;z.hidden=false;}
   else if(!z.hidden&&z.contains(t))z.hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')z.hidden=true;});
+// al imprimir, los apartados cerrados tambien
+addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(d=>d.open=true));
+// en cada grafica, al pasar el raton: el tiempo y la SNR de cada piloto en ese momento
+const tip=document.getElementById('tip');
+const time=t=>{t=Math.round(t);const p=n=>String(n).padStart(2,'0'),h=Math.floor(t/3600);
+  return '+'+(h?h+':'+p(Math.floor(t/60)%60):Math.floor(t/60))+':'+p(t%60);};
+document.querySelectorAll('svg.chart').forEach(s=>{
+  const d=Object.fromEntries(Object.entries(s.dataset).map(([k,v])=>[k,+v]));
+  const lines=[...s.querySelectorAll('polyline.snr')].map(l=>({l,pts:[...l.points].map(p=>[p.x,p.y])}));
+  const cross=document.createElementNS('http://www.w3.org/2000/svg','line');
+  cross.setAttribute('stroke','#8c959f');cross.setAttribute('y1',d.t);cross.setAttribute('y2',d.b);
+  cross.style.display='none';s.append(cross);
+  const hide=()=>{tip.hidden=true;cross.style.display='none';};
+  s.addEventListener('pointerleave',hide);
+  const show=e=>{
+    const r=s.getBoundingClientRect(),x=(e.clientX-r.left)*s.viewBox.baseVal.width/r.width,best=new Map();
+    for(const {l,pts} of lines)for(const p of pts){const k=l.dataset.pilot,o=Math.abs(p[0]-x);
+      if(o<20&&!l.classList.contains('dim')&&(!best.has(k)||o<best.get(k).o))best.set(k,{o,l,p});}
+    if(!best.size)return hide();
+    const rows=[...best.values()].sort((a,b)=>a.p[1]-b.p[1]),near=rows.reduce((a,b)=>b.o<a.o?b:a).p[0];
+    cross.setAttribute('x1',near);cross.setAttribute('x2',near);cross.style.display='';
+    tip.replaceChildren(time((near-d.l)/(d.r-d.l)*d.span),...rows.map(({l,p})=>{
+      const row=document.createElement('div'),i=document.createElement('i'),b=document.createElement('b');
+      i.style.borderColor=l.getAttribute('stroke');
+      b.textContent=Math.round((d.b-p[1])/(d.b-d.t)*d.max)+' dB';row.append(i,b,l.dataset.name);return row;}));
+    tip.hidden=false;
+    tip.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8))+'px';
+    tip.style.top=Math.max(4,e.clientY-tip.offsetHeight-12)+'px';};
+  s.addEventListener('pointermove',show);s.addEventListener('pointerdown',show);});
+// en la de todos, un clic en un nombre deja solo su linea; otro, todas
+document.addEventListener('click',e=>{const b=e.target.closest('.legend button');if(!b)return;
+  const all=b.closest('.all'),bs=[...all.querySelectorAll('.legend button')],
+        solo=!b.classList.contains('on');
+  bs.forEach(x=>{x.classList.toggle('on',solo&&x===b);x.classList.toggle('off',solo&&x!==b);});
+  all.querySelectorAll('polyline.snr').forEach(l=>l.classList.toggle('dim',solo&&l.dataset.pilot!==b.dataset.pilot));});
+)";
+
+// en papel: lo que entiende QTextDocument (ni rejillas, ni bordes redondeados, ni margenes en las etiquetas)
+const char *kPaperStyle = R"(
+body{color:#1f2328}
+h1{font-size:21px;font-weight:600;margin:0}
+h2{font-size:15px;font-weight:600;margin-top:20px;margin-bottom:4px}
+h3{font-size:13px;font-weight:600;margin-top:12px;margin-bottom:2px}
+p{margin-top:0;margin-bottom:5px}
+.sub,.stats,.rel,.dur,.l{color:#636c76}.sub{margin-bottom:12px}
+.note,.rel,.l,.legend{font-size:11px}.note{color:#636c76}.dur{font-weight:400}
+.v{font-size:15px;font-weight:600}
+.bad{background-color:#fdecea;color:#b42318}.warn{background-color:#fff4dc;color:#8a5a00}
+.chg{background-color:#e7f0fd;color:#1a5fb4}.ok{background-color:#e8f6ec;color:#1e7a3c}
+.none{background-color:#eef0f2;color:#636c76}.tag{font-size:11px;font-weight:500}
+th{font-size:11px;font-weight:500;color:#636c76;text-align:left}
+td{border-top:1px solid #e1e4e8}
+.plain td{border-top:0px}
 )";
 
 QString esc(const QString &s) { return s.toHtmlEscaped(); }
@@ -148,6 +226,9 @@ QVector<const Event *> raceEvents(const Ctx &c, int pilot, bool allPilots) {
     return out;
 }
 
+// cuando acaba un empeoramiento (s desde la salida): el que no se recupero, al final de la carrera
+double episodeEndS(const Ctx &c, const racerec::Episode &e) { return e.end.isValid() ? e.endS : c.spanS; }
+
 // sus cortes (racerec::dropouts), con los cambios de canal que se le han aplicado
 QVector<racerec::Gap> gapsOf(const Ctx &c, int pilot) {
     QVector<double> moves;
@@ -156,10 +237,48 @@ QVector<racerec::Gap> gapsOf(const Ctx &c, int pilot) {
     return racerec::dropouts(c.race.pilots[pilot], moves);
 }
 
+// sus empeoramientos (pilot -1: los de todos), tengan imagen o no: la foto (Ev::Shot) no siempre llega, y con el
+// ESP32-C5 no la hay
+int episodesOf(const Ctx &c, int pilot) {
+    return int(std::count_if(c.episodes.begin(), c.episodes.end(), [&](const racerec::Episode &e) {
+        return e.race == c.race.no && (pilot < 0 || e.pilot == pilot);
+    }));
+}
+
+// ha tenido algun problema: un grave o un aviso, no se le vio, un corte o un empeoramiento
+bool troubled(const Ctx &c, const racerec::Row &r) {
+    return r.score() > 0 || episodesOf(c, r.pilot) > 0 || !gapsOf(c, r.pilot).isEmpty();
+}
+
 QDateTime at(const Ctx &c, double s) { return c.race.start.addMSecs(qint64(s * 1000)); }
 
 QString tag(const char *cls, const QString &text) {
     return QStringLiteral("<span class=\"tag %1\">%2</span>").arg(QLatin1String(cls), esc(text));
+}
+
+// ---- lo que cambia entre la pagina y el papel ----
+// una grafica o la muestra de una clave: en la pagina, dibujada ahi mismo; en papel, aparte (paper::Figure)
+QString figure(const Ctx &c, const racechart::Scene &s, const char *cls, const QString &label = QString()) {
+    if (!c.paper()) return racechart::svg(s, QLatin1String(cls), label);
+    *c.figures << s;
+    return paper::figureTag(int(c.figures->size()) - 1, s.size);
+}
+
+// un apartado: en la pagina se pliega; en papel, su titulo y todo a la vista. inner: dentro de otro; extra: sus
+// etiquetas, junto al titulo
+QString fold(const Ctx &c, bool open, bool inner, const QString &title, const QString &content,
+             const QString &extra = QString()) {
+    if (c.paper()) return QStringLiteral("<h%1>%2</h%1>%3%4").arg(inner ? 3 : 2).arg(title, extra, content);
+    return QStringLiteral("<details%1%2><summary>%3</summary>%4</details>")
+        .arg(inner ? QStringLiteral(" class=\"inner\"") : QString(), open ? QStringLiteral(" open") : QString(),
+             extra.isEmpty() ? title : title + QLatin1Char(' ') + extra, content);
+}
+
+// una tabla a lo ancho; en papel, sus medidas van como atributos
+QString table(const Ctx &c, const char *cls, const QString &rows) {
+    return QStringLiteral("<table class=\"%1\"%2>%3</table>")
+        .arg(QLatin1String(cls),
+             c.paper() ? QStringLiteral(" width=\"100%\" cellspacing=\"0\" cellpadding=\"4\"") : QString(), rows);
 }
 
 // lo que dice un evento en una lista: un corte o un video flojo van a la hora en que empezaron (startS), asi que
@@ -175,7 +294,7 @@ QString spanDetail(const Ctx &c, const Event &e) {
 
 // hora (y debajo, desde la salida) y que paso, por filas
 QString eventTable(const Ctx &c, const QVector<const Event *> &es, bool withPilot) {
-    QString h = QStringLiteral("<table>");
+    QString h;
     for (const Event *e : es) {
         QString what = esc(e->what);
         const QString detail = spanDetail(c, *e);
@@ -186,10 +305,11 @@ QString eventTable(const Ctx &c, const QVector<const Event *> &es, bool withPilo
         const double from = startS(c, *e);
         // las estadisticas del momento, en su ayuda: las de su piloto ya van arriba
         const QString title = e->stats.isEmpty() ? QString() : QStringLiteral(" title=\"%1\"").arg(esc(e->stats));
-        h += QStringLiteral("<tr%4><td>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
-                 .arg(clock(from != e->raceS ? at(c, from) : e->when), raceTime(from), what, title);
+        h += QStringLiteral("<tr%4><td%5>%1<br><span class=\"rel\">+%2</span></td><td>%3</td></tr>")
+                 .arg(clock(from != e->raceS ? at(c, from) : e->when), raceTime(from), what, title,
+                      c.paper() ? QStringLiteral(" width=\"70\"") : QString());
     }
-    return h + QStringLiteral("</table>");
+    return table(c, "events", h);
 }
 
 // un empeoramiento: su imagen, de que hora a que hora y su peor momento
@@ -210,114 +330,62 @@ QString episodeBlock(const Ctx &c, const Event &shot) {
     // su pie al verla en grande: de quien y de cuando
     const QString caption = pilotName(c.race, shot.pilot) + QStringLiteral(" · ") + clock(shot.when) +
                             QStringLiteral(" (+") + raceTime(shot.raceS) + QStringLiteral(") · ") + shot.detail;
+    const QString what =
+        QStringLiteral("<h3>%1%2</h3><p class=\"rel\">%3</p><p>%4</p><p class=\"note\">%5</p>")
+            .arg(esc(T::tr("Weak video")), span.isEmpty() ? QString() : QStringLiteral(" · ") + span, esc(rel), worst,
+                 esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")));
+    if (c.paper()) {
+        const QImage img = QImage::fromData(shot.jpeg, "JPG");
+        constexpr double kPhotoW = 180;
+        const QSizeF size = img.isNull() ? QSizeF(kPhotoW, 0) : QSizeF(kPhotoW, kPhotoW * img.height() / img.width());
+        *c.figures << img;
+        return QStringLiteral("<table class=\"plain\" width=\"100%\"><tr><td width=\"%1\">%2</td><td>%3</td></tr></table>")
+            .arg(qRound(kPhotoW) + 14)
+            .arg(paper::figureTag(int(c.figures->size()) - 1, size), what);
+    }
     // ya guardada al lado (los datos exportados): enlazada; si no, dentro
     const QString src = c.imageSrc
                             ? esc(c.imageSrc(shot))
                             : QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(shot.jpeg.toBase64());
-    return QStringLiteral("<div class=\"ep\"><img class=\"zoom\" src=\"%1\" alt=\"%7\" "
-                          "title=\"%8\"><div><h3>%2%3</h3><p class=\"rel\">%4</p><p>%5</p>"
-                          "<p class=\"note\">%6</p></div></div>")
-        .arg(src, esc(T::tr("Weak video")), span.isEmpty() ? QString()
-             : QStringLiteral(" · ") + span, esc(rel), worst,
-             esc(T::tr("What the adapter received in the pits, not what the pilot saw in the goggles.")),
-             esc(caption), esc(T::tr("Click to enlarge")));
+    return QStringLiteral("<div class=\"ep\"><img class=\"zoom\" src=\"%1\" alt=\"%2\" title=\"%3\">"
+                          "<div>%4</div></div>")
+        .arg(src, esc(caption), esc(T::tr("Click to enlarge")), what);
 }
 
-// ---- grafica de SNR de un piloto (SVG dentro de la pagina), por capas ----
-struct Geometry {
-    static constexpr double kW = 900, kH = 150, kLeft = 30, kRight = 10, kTop = 14, kBottom = 20;
-    double spanS = 1, maxDb = 50;
-    double x(double s) const { return kLeft + (kW - kLeft - kRight) * std::clamp(s / spanS, 0.0, 1.0); }
-    double y(double db) const { return kTop + (kH - kTop - kBottom) * (1 - std::clamp(db / maxDb, 0.0, 1.0)); }
-    double bottom() const { return kH - kBottom; }
-};
-
-QString num(double v) { return QString::number(v, 'f', 1); }  // con punto: es SVG, no texto para leer
-
-// las rayas cada 10 dB, el tiempo desde la salida (unas 8 marcas) y el umbral de video flojo
-QString drawAxes(const Geometry &g) {
-    QString h;
-    for (int db = 0; db <= g.maxDb; db += 10)
-        h += QStringLiteral("<line class=\"grid\" x1=\"%1\" x2=\"%2\" y1=\"%3\" y2=\"%3\"/>"
-                            "<text class=\"axis\" x=\"%4\" y=\"%5\" text-anchor=\"end\">%6</text>")
-                 .arg(num(g.x(0)), num(g.x(g.spanS)), num(g.y(db)), num(g.x(0) - 4), num(g.y(db) + 4))
-                 .arg(db);
-    double step = 15;
-    for (double st : {15, 30, 60, 120, 300, 600, 900, 1800, 3600})
-        if (g.spanS / st <= 8) {
-            step = st;
-            break;
-        }
-    for (double t = 0; t <= g.spanS + 0.5; t += step)
-        h += QStringLiteral("<text class=\"axis\" x=\"%1\" y=\"%2\" text-anchor=\"middle\">%3</text>")
-                 .arg(num(g.x(t)), num(Geometry::kH - 5), racerec::raceTime(t));
-    return h + QStringLiteral("<line class=\"thr\" x1=\"%1\" x2=\"%2\" y1=\"%3\" y2=\"%3\"/>")
-                   .arg(num(g.x(0)), num(g.x(g.spanS)), num(g.y(race::kLowSnrDb)));
-}
-
-// sus empeoramientos (race::Evidence), sombreados de principio a fin
-QString drawEpisodes(const Ctx &c, int pilot, const Geometry &g) {
-    QString h;
-    for (const auto &e : c.episodes)
-        if (e.race == c.race.no && e.pilot == pilot) {
-            const double to = e.end.isValid() ? e.endS : g.spanS;
-            h += QStringLiteral("<rect class=\"weak\" x=\"%1\" y=\"%2\" width=\"%3\" height=\"%4\"/>")
-                     .arg(num(g.x(e.startS)), num(Geometry::kTop), num(std::max(1.0, g.x(to) - g.x(e.startS))),
-                          num(g.bottom() - Geometry::kTop));
-        }
-    return h;
-}
-
-// sus cortes (racerec::dropouts), sombreados en gris de principio a fin
-QString drawGaps(const QVector<racerec::Gap> &gaps, const Geometry &g) {
-    QString h;
-    for (const racerec::Gap &x : gaps)
-        h += QStringLiteral("<rect class=\"gap\" x=\"%1\" y=\"%2\" width=\"%3\" height=\"%4\"/>")
-                 .arg(num(g.x(x.fromS)), num(Geometry::kTop), num(std::max(1.0, g.x(x.toS) - g.x(x.fromS))),
-                      num(g.bottom() - Geometry::kTop));
-    return h;
-}
-
-// la SNR de cada barrido en que se midio, partida donde no se le ve; los barridos con un intruso encima, puntos
-QString drawSamples(const QVector<racerec::Sample> &ss, const Geometry &g) {
-    QString h, line;
-    const auto flush = [&] {
-        if (!line.isEmpty()) h += QStringLiteral("<polyline points=\"%1\"/>").arg(line.trimmed());
-        line.clear();
-    };
-    for (const racerec::Sample &x : ss) {
-        if (!x.seen) {
-            flush();
-            continue;
-        }
-        if (!x.measured) continue;
-        line += num(g.x(x.raceS)) + QLatin1Char(',') + num(g.y(x.snr)) + QLatin1Char(' ');
-        if (x.intruder)
-            h += QStringLiteral("<circle class=\"intr\" cx=\"%1\" cy=\"%2\" r=\"3\"/>")
-                     .arg(num(g.x(x.raceS)), num(g.y(x.snr)));
+// ---- graficas de SNR (src/race_chart.h) ----
+// lo que se dibuja de cada piloto
+QVector<racechart::Trace> tracesOf(const Ctx &c) {
+    QVector<racechart::Trace> out;
+    for (int i = 0; i < c.race.pilots.size(); i++) {
+        racechart::Trace t{i, pilotName(c.race, i), c.race.pilots[i].samples, {}, {}};
+        for (const auto &e : c.episodes)
+            if (e.race == c.race.no && e.pilot == i) t.weak << racechart::Span{e.startS, episodeEndS(c, e)};
+        for (const racerec::Gap &g : gapsOf(c, i)) t.gaps << racechart::Span{g.fromS, g.toS};
+        out << t;
     }
-    flush();
-    return h;
+    return out;
 }
 
-// nada si no se le ha medido la SNR nunca
-QString snrChart(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
-    const QVector<racerec::Sample> &ss = c.race.pilots[pilot].samples;
-    Geometry g;
-    g.spanS = c.spanS;
-    bool any = false;
-    for (const auto &x : ss)
-        if (x.measured) {
-            any = true;
-            g.maxDb = std::max(g.maxDb, std::ceil(double(x.snr) / 10) * 10);
-        }
-    if (!any) return QString();
-    return QStringLiteral("<svg class=\"snr\" viewBox=\"0 0 %1 %2\" role=\"img\" aria-label=\"%3\">")
-               .arg(Geometry::kW)
-               .arg(Geometry::kH)
-               .arg(esc(T::tr("SNR at each sweep"))) +
-           drawEpisodes(c, pilot, g) + drawGaps(gaps, g) + drawAxes(g) + drawSamples(ss, g) +
-           QStringLiteral("</svg>");
+constexpr int kPaperKeys = 3;  // claves por fila de la leyenda, en papel
+
+// la grafica y, debajo, que es cada cosa. En la de todos (names), los nombres son botones: dejan solo su linea
+QString chartBlock(const Ctx &c, const racechart::Chart &chart, const QString &label, bool names) {
+    QString keys;
+    int n = 0;
+    for (const racechart::Key &k : chart.legend) {
+        const QString in = figure(c, k.swatch, "key") + (c.paper() ? QStringLiteral("&nbsp;") : QString()) + esc(k.text);
+        if (c.paper())  // en columnas: seguidas, una clave se partia entre dos lineas
+            keys += QStringLiteral("%1<td width=\"33%\">%2</td>")
+                        .arg(n > 0 && n % kPaperKeys == 0 ? QStringLiteral("</tr><tr>") : QString(), in);
+        else if (names && k.pilot >= 0)
+            keys += QStringLiteral("<button type=\"button\" data-pilot=\"%1\">%2</button>").arg(k.pilot).arg(in);
+        else keys += QStringLiteral("<span>%1</span>").arg(in);
+        n++;
+    }
+    const QString pic = figure(c, chart.scene, "chart", label);
+    if (c.paper())
+        return QStringLiteral("<p>%1</p><table class=\"plain legend\" width=\"100%\"><tr>%2</tr></table><p></p>").arg(pic, keys);
+    return QStringLiteral("<div class=\"scroll\">%1</div><div class=\"legend\">%2</div>").arg(pic, keys);
 }
 
 // lo que abarcan las graficas: hasta el ultimo barrido o evento
@@ -345,8 +413,8 @@ QString dropoutBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps)
                          esc(c.race.pilots[pilot].channels.value(x.channel)));
     }
     const int n = int(gaps.size());
-    return QStringLiteral("<div class=\"lost\"><h3>%1</h3><table>%2</table><p class=\"note\">%3</p></div>")
-        .arg(esc(T::tr("Pilot not seen: %n time(s), %1 in total", nullptr, n).arg(duration(total))), rows,
+    return QStringLiteral("<div class=\"lost\"><h3>%1</h3>%2<p class=\"note\">%3</p></div>")
+        .arg(esc(T::tr("Pilot not seen: %n time(s), %1 in total", nullptr, n).arg(duration(total))), table(c, "gaps", rows),
              esc(T::tr("From its last SNR measured before (pilots are measured every ~14 s) to the sweep that sees "
                        "it again. Under 30 s without it is not counted.")));
 }
@@ -405,19 +473,63 @@ QString driftLine(const race::ChannelHealth &h) {
                .arg(h.seen);
 }
 
-// shots, lost: sus eventos Shot y Lost (avisos con su propia etiqueta); gaps: sus cortes
-QString pilotTags(const racerec::Row &r, int shots, int gaps, int lost) {
+// weak: sus empeoramientos; shots, lost: sus eventos Shot y Lost (avisos con su propia etiqueta); gaps: sus cortes
+QString pilotTags(const racerec::Row &r, int weak, int shots, int gaps, int lost) {
     if (r.noData()) return tag("none", T::tr("no data"));
     QString t;
     if (r.neverSeen()) t += tag("bad", T::tr("never seen"));
     if (r.rec && race::maybeHot(r.rec->health))
         t += tag("warn", kThermometer + QLatin1Char(' ') + T::tr("off channel"));
     if (r.n[0]) t += tag("bad", T::tr("%n serious", nullptr, r.n[0]));
-    if (shots) t += tag("warn", T::tr("%n weak video(s)", nullptr, shots));
+    if (weak) t += tag("warn", T::tr("%n weak video(s)", nullptr, weak));
     if (gaps) t += tag("warn", T::tr("%n dropout(s)", nullptr, gaps));
     if (r.n[1] > shots + lost) t += tag("warn", T::tr("%n warning(s)", nullptr, r.n[1] - shots - lost));
     if (r.n[2]) t += tag("chg", T::tr("%n change(s)", nullptr, r.n[2]));
     return t.isEmpty() ? tag("ok", T::tr("no trouble")) : t;
+}
+
+// "32.50 s", "1:05.20"
+QString lapTime(double s) {
+    const int minutes = int(s) / 60;
+    const QString sec = QLocale().toString(s - minutes * 60, 'f', 2);
+    if (minutes == 0) return T::tr("%1 s").arg(sec);
+    return QStringLiteral("%1:%2").arg(minutes).arg(sec, 5, QLatin1Char('0'));
+}
+
+// sus vueltas (de RotorHazard) y como llego su video en cada una; vacio sin ellas
+QString lapBlock(const Ctx &c, int pilot, const QVector<racerec::Gap> &gaps) {
+    const racerec::Pilot &p = c.race.pilots[pilot];
+    if (p.laps.isEmpty()) return QString();
+    QVector<racerec::LapVideo> video;
+    for (const racerec::Lap &l : p.laps) video << racerec::lapVideo(p, l, gaps);
+    const racerec::LapPicks picks = racerec::pickLaps(p.laps, video);
+    QString body = QStringLiteral("<tr>");
+    for (const QString &x : {T::tr("Lap"), T::tr("Time"), T::tr("SNR usual / low"), T::tr("Good video"), QString()})
+        body += QStringLiteral("<th>%1</th>").arg(esc(x));
+    body += QStringLiteral("</tr>");
+    for (int i = 0; i < p.laps.size(); i++) {
+        const racerec::Lap &l = p.laps[i];
+        const racerec::LapVideo &v = video[i];
+        const QString rating =
+            v.rated() ? QStringLiteral("<td>%1 / %2 dB</td><td>%3</td>")
+                            .arg(v.snrMed, 0, 'f', 0).arg(v.snrLow, 0, 'f', 0)
+                            .arg(esc(T::tr("%1 %").arg(v.goodPercent)))
+                      : QStringLiteral("<td colspan=\"2\" class=\"rel\">%1</td>")
+                            .arg(esc(T::tr("few data (%1)").arg(v.measured)));
+        QStringList notes;
+        if (i == picks.best) notes << tag("ok", T::tr("best lap"));
+        if (i == picks.worst) notes << tag("warn", T::tr("worst video"));
+        if (v.unseenS > 0) notes << tag("warn", T::tr("not seen for %1").arg(duration(v.unseenS)));
+        if (v.intruder) notes << tag("warn", T::tr("intruder"));
+        body += QStringLiteral("<tr><td>%1</td><td>%2</td>%3<td>%4</td></tr>")
+                    .arg(l.number == 0 ? esc(T::tr("Start")) : QString::number(l.number), esc(lapTime(l.timeS)), rating,
+                         notes.join(c.paper() ? QStringLiteral(" &nbsp; ") : QStringLiteral(" ")));
+    }
+    const QString rows = table(c, "cmp laps", body);
+    return QStringLiteral("<div><h3>%1</h3>%2<p class=\"note\">%3</p></div>")
+        .arg(esc(T::tr("Laps")), c.paper() ? rows : QStringLiteral("<div class=\"scroll\">%1</div>").arg(rows),
+             esc(T::tr("Lap times from RotorHazard. The video is what the adapter received in the pits; laps with "
+                       "fewer than %1 measurements are not rated.").arg(racerec::kMinLapSamples)));
 }
 
 QString pilotSection(const Ctx &c, const racerec::Row &r) {
@@ -433,9 +545,15 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
     std::sort(shots.begin(), shots.end(), [](const Event *a, const Event *b) { return a->episode < b->episode; });
     const QVector<racerec::Gap> gaps = gapsOf(c, r.pilot);
     const bool hot = r.rec && race::maybeHot(r.rec->health);
-    QString h = QStringLiteral("<details%1><summary>%2 %3</summary>")
-                    .arg(r.score() > 0 || !gaps.isEmpty() || hot ? QStringLiteral(" open") : QString(),
-                         esc(pilotName(c.race, r.pilot)), pilotTags(r, int(shots.size()), int(gaps.size()), lost));
+    QString tags = pilotTags(r, std::max(episodesOf(c, r.pilot), int(shots.size())), int(shots.size()), int(gaps.size()), lost);
+    if (c.paper())  // debajo del titulo; QTextDocument no deja espacio alrededor
+        tags = QStringLiteral("<p>%1</p>").arg(tags.replace(QStringLiteral("\">"), QStringLiteral("\">&nbsp;"))
+                                                   .replace(QStringLiteral("</span>"), QStringLiteral("&nbsp;</span> ")));
+    QString h;
+    if (r.neverSeen())
+        h += QStringLiteral("<p class=\"stats\">%1</p>")
+                 .arg(esc(T::tr("Not seen in any of the %1 sweeps: its VTX was off, on another channel or out of "
+                                "reach of the adapter.").arg(r.rec->health.sweeps)));
     if (r.rec && r.rec->health.seen > 0)
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(statsLine(r.rec->health)));
     if (hot) h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(driftLine(r.rec->health)));
@@ -444,18 +562,27 @@ QString pilotSection(const Ctx &c, const racerec::Row &r) {
                  .arg(esc(T::tr("Last seen %1 (+%2).").arg(clock(at(c, last)), raceTime(last))));
     if (const QString m = movesLine(c, r.pilot); !m.isEmpty())
         h += QStringLiteral("<p class=\"stats\">%1</p>").arg(esc(m));
-    h += snrChart(c, r.pilot, gaps);
+    if (racechart::measured(c.traces[r.pilot].samples))
+        h += chartBlock(c, racechart::pilotChart(c.traces[r.pilot], c.scale, c.chartWidth()),
+                        T::tr("SNR at each sweep"), false);
+    h += lapBlock(c, r.pilot, gaps);
     for (const Event *s : shots) h += episodeBlock(c, *s);
     h += dropoutBlock(c, r.pilot, gaps);
     if (!others.isEmpty())
-        h += QStringLiteral("<details class=\"inner\"><summary>%1</summary>%2</details>")
-                 .arg(esc(T::tr("Events (%1)").arg(others.size())), eventTable(c, others, false));
-    return h + QStringLiteral("</details>");
+        h += fold(c, false, true, esc(T::tr("Events (%1)").arg(others.size())), eventTable(c, others, false));
+    return fold(c, troubled(c, r) || hot, false, esc(pilotName(c.race, r.pilot)), h, tags);
 }
 
-QString card(const QString &label, const QString &value) {
+QString card(const Ctx &c, const QString &label, const QString &value) {
+    if (c.paper())
+        return QStringLiteral("<td width=\"25%\"><p class=\"l\">%1</p><p class=\"v\">%2</p></td>").arg(esc(label), esc(value));
     return QStringLiteral("<div class=\"card\"><div class=\"l\">%1</div><div class=\"v\">%2</div></div>")
         .arg(esc(label), esc(value));
+}
+
+// en una tarjeta, de quien es algo de este canal: "Bea (R6)"; sin nombre basta el canal
+QString withName(const racerec::Pilot &p, const QString &channel) {
+    return p.name.isEmpty() ? channel : QStringLiteral("%1 (%2)").arg(p.name, channel);
 }
 
 // de un vistazo: peor video, empeoramientos, cambios y los que no han tenido problemas
@@ -464,28 +591,95 @@ QString cards(const Ctx &c, const QVector<racerec::Row> &rows) {
     // los ha tenido, nadie (medido: el de menos calidad salia a la vez de peor y entre los sin problemas)
     const racerec::Row *worst = nullptr;
     for (const auto &r : rows)
-        if (!worst && r.pilot >= 0 && r.score() > 0 && r.rec && r.rec->health.seen > 0) worst = &r;
-    int shots = 0;
+        if (!worst && r.pilot >= 0 && troubled(c, r) && r.rec && r.rec->health.seen > 0) worst = &r;
     QMap<int, QString> moves;  // los cambios de canal para la carrera siguiente, por piloto: "R2 → R5"
     for (const Event *e : raceEvents(c, -1, true)) {
-        shots += e->kind == Ev::Shot;
-        if (e->kind == Ev::Move && !e->to.isEmpty()) moves[e->pilot] = e->channel + QStringLiteral(" → ") + e->to;
+        if (e->kind == Ev::Move && !e->to.isEmpty()) 
+            moves[e->pilot] = withName(c.race.pilots.value(e->pilot), e->channel + QStringLiteral(" → ") + e->to);
     }
     const QStringList next = moves.values();
     QStringList fine;
     for (const auto &r : rows)
-        if (r.pilot >= 0 && r.score() == 0 && r.rec && !r.neverSeen() && !r.noData() && gapsOf(c, r.pilot).isEmpty())
-            fine << r.rec->channels.join(QStringLiteral(" → "));
+        if (r.pilot >= 0 && r.rec && !r.noData() && !troubled(c, r))
+            fine << withName(*r.rec, r.rec->channels.join(QStringLiteral(" → ")));
     const QString worstTxt = !worst ? QStringLiteral("–")
                                     : T::tr("%1 (%2) · %3 dB")
                                           .arg(racerec::pilotName(*worst->rec, worst->pilot))
                                           .arg(worst->rec->channels.join(QStringLiteral(" → ")))
                                           .arg(worst->rec->health.quality, 0, 'f', 0);
-    return QStringLiteral("<div class=\"cards\">") + card(T::tr("Worst video"), worstTxt) +
-           card(T::tr("Weak video episodes"), QString::number(shots)) +
-           card(T::tr("For the next race"), next.isEmpty() ? QStringLiteral("–") : next.join(QStringLiteral(", "))) +
-           card(T::tr("No trouble"), fine.isEmpty() ? QStringLiteral("–") : fine.join(QStringLiteral(", "))) +
-           QStringLiteral("</div>");
+    const QString none = QStringLiteral("–"), sep = QStringLiteral(", ");
+    const QString all = card(c, T::tr("Worst video"), worstTxt) +
+                        card(c, T::tr("Weak video episodes"), QString::number(episodesOf(c, -1))) +
+                        card(c, T::tr("For the next race"), next.isEmpty() ? none : next.join(sep)) +
+                        card(c, T::tr("No trouble"), fine.isEmpty() ? none : fine.join(sep));
+    if (c.paper()) return table(c, "cards", QStringLiteral("<tr>") + all + QStringLiteral("</tr>"));
+    return QStringLiteral("<div class=\"cards\">") + all + QStringLiteral("</div>");
+}
+
+// ---- todos los pilotos juntos ----
+// en que parte de los barridos en que se midio su video llego bien: ni flojo ni con otro encima; -1 si no se midio
+int goodPercent(const racerec::Pilot &p) {
+    int n = 0, good = 0;
+    for (const auto &x : p.samples)
+        if (x.seen && x.measured) {
+            n++;
+            good += racerec::goodVideo(x);
+        }
+    return n > 0 ? qRound(100.0 * good / n) : -1;
+}
+
+QString comparisonRow(const Ctx &c, const racerec::Row &r) {
+    const racerec::Pilot &p = c.race.pilots[r.pilot];
+    const race::ChannelHealth &h = p.health;
+    QStringList cells;
+    if (h.seen > 0) {
+        int n = 0;
+        double weak = 0;
+        for (const auto &e : c.episodes)
+            if (e.race == c.race.no && e.pilot == r.pilot) {
+                n++;
+                weak += episodeEndS(c, e) - e.startS;
+            }
+        const int good = goodPercent(p);
+        cells << (good < 0 ? QStringLiteral("–") : T::tr("%1 %").arg(good))
+              << QStringLiteral("%1 / %2 dB").arg(h.snr_med, 0, 'f', 0).arg(h.snr_low, 0, 'f', 0)
+              << QStringLiteral("%1 dB").arg(h.quality, 0, 'f', 0)
+              << (n == 0 ? QStringLiteral("–") : QStringLiteral("%1 · %2").arg(n).arg(duration(weak)))
+              << T::tr("%1 %").arg(racerec::lostPercent(h))
+              << T::tr("%1 %").arg(h.sweeps > 0 ? qRound(100.0 * h.intruders / h.sweeps) : 0);
+    }
+    QString out = QStringLiteral("<tr><td>%1 %2</td>")
+                      .arg(figure(c, racechart::pilotSwatch(r.pilot), "key"), esc(pilotName(c.race, r.pilot)));
+    if (cells.isEmpty())
+        out += QStringLiteral("<td colspan=\"6\">%1</td>").arg(esc(r.noData() ? T::tr("no data") : T::tr("never seen")));
+    for (const QString &x : cells) out += QStringLiteral("<td>%1</td>").arg(esc(x));
+    return out + QStringLiteral("</tr>");
+}
+
+// para compararlos: la SNR de todos en una grafica (si se ha medido a mas de uno) y sus numeros en una tabla, del peor
+// al mejor. Con un solo piloto, nada: ya lo dice su apartado
+QString comparison(const Ctx &c, const QVector<racerec::Row> &rows) {
+    if (c.race.pilots.size() < 2) return QString();
+    QVector<racechart::Trace> seen;
+    for (const auto &t : c.traces)
+        if (racechart::measured(t.samples)) seen << t;
+    const QString title = T::tr("All pilots");
+    QString h = QStringLiteral("<h2>%1</h2>").arg(esc(title));
+    if (seen.size() > 1)
+        h += chartBlock(c, racechart::raceChart(seen, c.scale, c.chartWidth()), T::tr("SNR of all pilots"), true);
+    QString body = QStringLiteral("<tr>");
+    for (const QString &x : {T::tr("Pilot"), T::tr("Good video"), T::tr("SNR usual / low"), T::tr("Quality"),
+                             T::tr("Weak video"), T::tr("Not seen"), T::tr("Intruders")})
+        body += QStringLiteral("<th>%1</th>").arg(esc(x));
+    body += QStringLiteral("</tr>");
+    for (const auto &r : rows)
+        if (r.pilot >= 0) body += comparisonRow(c, r);
+    const QString numbers = table(c, "cmp", body);
+    h += c.paper() ? numbers : QStringLiteral("<div class=\"scroll\">%1</div>").arg(numbers);
+    h += QStringLiteral("<p class=\"note\">%1</p>")
+             .arg(esc(T::tr("Good video: sweeps measured at %1 dB or more with nobody else on its channel.")
+                          .arg(race::kLowSnrDb, 0, 'f', 0)));
+    return c.paper() ? h : QStringLiteral("<div class=\"all\">%1</div>").arg(h);
 }
 
 // ---- resumen del dia por canal (informe de todas las carreras) ----
@@ -548,16 +742,21 @@ QString dayCell(const DayCell &c) {
 
 // por canal, como le fue en cada carrera (las que tienen a alguien visto, de la primera a la ultima), en cuantas
 // tuvo problemas y su calidad mediana. Vacio con menos de dos carreras
-QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &events) {
+QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &events, bool paper) {
     QVector<const racerec::Race *> races;
     for (const racerec::Race &r : all)
         if (r.anySeen()) races << &r;
     if (races.size() < 2) return QString();
-    QString h = QStringLiteral("<section><h2>%1</h2><table class=\"day\"><tr><th></th>")
-                    .arg(esc(T::tr("Summary by channel")));
-    for (const racerec::Race *r : races)
+    QString h = QStringLiteral("<section><h2>%1</h2><div class=\"scroll\">"
+                                       "<table class=\"day\"%2><tr><th></th>")
+                    .arg(esc(T::tr("Summary by channel")),
+                         paper ? QStringLiteral(" cellspacing=\"0\" cellpadding=\"4\"") : QString());
+    for (const racerec::Race *r : races) {
+        const QString name = esc(T::tr("Race %1").arg(r->no));
         h += QStringLiteral("<th class=\"race\">%1<br><span class=\"rel\">%2</span></th>")
-                 .arg(esc(T::tr("Race %1").arg(r->no)), clock(r->start).left(5));
+                 .arg(paper ? name : QStringLiteral("<a href=\"#race-%1\">%2</a>").arg(r->no).arg(name),
+                      clock(r->start).left(5));
+    }
     h += QStringLiteral("<th>%1</th><th>%2</th></tr>").arg(esc(T::tr("Trouble")), esc(T::tr("Median quality")));
     for (const DayRow &row : dayRows(races, events)) {
         int used = 0, trouble = 0;
@@ -574,7 +773,7 @@ QString daySummary(const QVector<racerec::Race> &all, const QVector<Event> &even
         h += QStringLiteral("<td>%1</td><td>%2</td></tr>")
                  .arg(esc(T::tr("%1 of %2").arg(trouble).arg(used)), med);
     }
-    return h + QStringLiteral("</table></section>");
+    return h + QStringLiteral("</table></div></section>");
 }
 
 QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
@@ -601,42 +800,67 @@ QString raceSection(const Ctx &c, const QVector<racerec::Row> &rows) {
     for (const auto &p : c.race.pilots) last = std::max(last, lastSeenS(p));
     if (last >= 0 && c.race.start.msecsTo(end) / 1000.0 - last > kIdleS)
         sub += T::tr(" · no pilot seen after %1 (+%2)").arg(clock(at(c, last)), raceTime(last));
-    QString h = QStringLiteral("<section><h1>%1</h1><p class=\"sub\">%2</p>")
-                    .arg(esc(raceName(c.race) + QStringLiteral(" · ") + date), esc(sub));
+    QString h = QStringLiteral("<section id=\"race-%3\"><h1>%1</h1><p class=\"sub\">%2</p>")
+                    .arg(esc(raceName(c.race) + QStringLiteral(" · ") + date), esc(sub))
+                    .arg(c.race.no);
     h += cards(c, rows);
-    if (std::any_of(c.race.pilots.begin(), c.race.pilots.end(), [](const racerec::Pilot &p) {
-            return std::any_of(p.samples.begin(), p.samples.end(), [](const auto &x) { return x.measured; });
-        }))
-        h += QStringLiteral("<p class=\"note\">%1</p>")
-                 .arg(esc(T::tr("Charts: SNR at each sweep (dB) against the time from the start. The video is weak "
-                                "below the dashed line (%1 dB); red band: weak video; grey band: its pilot not "
-                                "seen; orange dots: someone else on its channel.")
-                              .arg(race::kLowSnrDb, 0, 'f', 0)));
+    h += comparison(c, rows);
     for (const auto &r : rows)
         if (r.pilot >= 0) h += pilotSection(c, r);
-    h += QStringLiteral("<details><summary>%1</summary>%2</details>")
-             .arg(esc(T::tr("Timeline (%n event(s))", nullptr, int(all.size()))), eventTable(c, all, true));
+    h += fold(c, false, false, esc(T::tr("Timeline (%n event(s))", nullptr, int(all.size()))), eventTable(c, all, true));
     return h + QStringLiteral("</section>");
+}
+}  // namespace
+
+namespace {
+struct Report {
+    QString title, body;
+};
+// el contenido, para la pagina (figures nullptr) o para el papel
+Report build(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
+             const QVector<racerec::Episode> &episodes, int race, const ImageSrc &imageSrc,
+             QVector<paper::Figure> *figures) {
+    bool first = true;
+    Report out{T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName),
+               race == 0 ? daySummary(races, events, figures != nullptr) : QString()};
+    for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
+        const racerec::Race &r = races[i];
+        if (race != 0 && r.no != race) continue;
+        // varias abiertas en el navegador
+        if (race != 0) out.title = raceName(r) + QStringLiteral(" · ") + out.title;
+        Ctx c{r, events, episodes, imageSrc, figures};
+        c.spanS = chartSpan(r, raceEvents(c, -1, true));
+        c.traces = tracesOf(c);
+        c.scale = racechart::scaleOf(c.traces, c.spanS);
+        QString section = raceSection(c, racerec::rows(races, events, r.no));
+        if (c.paper()) section.remove(kThermometer + QLatin1Char(' '));  // en el PDF, un emoji sale como un cuadro
+        if (c.paper() && !first)  // cada carrera, en su pagina (la primera, tras el resumen del dia)
+            section.replace(QStringLiteral("<h1>"), QStringLiteral("<h1 style=\"page-break-before:always\">"));
+        first = false;
+        out.body += section;
+    }
+    return out;
 }
 }  // namespace
 
 QString html(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
              const QVector<racerec::Episode> &episodes, int race, const ImageSrc &imageSrc) {
-    QString body = race == 0 ? daySummary(races, events) : QString();
-    QString title = T::tr("Race report") + QStringLiteral(" · ") + QLatin1String(kAppName);
-    for (int i = races.size() - 1; i >= 0; i--) {  // la ultima primero
-        const racerec::Race &r = races[i];
-        if (race != 0 && r.no != race) continue;
-        if (race != 0) title = raceName(r) + QStringLiteral(" · ") + title;  // varias abiertas en el navegador
-        Ctx c{r, events, episodes, 1, imageSrc};
-        c.spanS = chartSpan(r, raceEvents(c, -1, true));
-        body += raceSection(c, racerec::rows(races, events, r.no));
-    }
+    const Report r = build(races, events, episodes, race, imageSrc, nullptr);
     return QStringLiteral("<!DOCTYPE html>\n<html lang=\"%1\"><head><meta charset=\"utf-8\">"
                           "<meta name=\"viewport\" content=\"width=device-width\"><title>%2</title><style>%3</style>"
                           "</head><body><main>%4</main><div id=\"zoomed\" hidden><img alt=\"\"><p></p></div>"
-                          "<script>%5</script></body></html>\n")
-        .arg(QLocale().bcp47Name(), esc(title), QLatin1String(kStyle), body, QLatin1String(kScript));
+                          "<div id=\"tip\" hidden></div><script>%5</script></body></html>\n")
+        .arg(QLocale().bcp47Name(), esc(r.title), QLatin1String(kStyle), r.body, QLatin1String(kScript));
+}
+
+QByteArray pdf(const QVector<racerec::Race> &races, const QVector<racerec::Event> &events,
+               const QVector<racerec::Episode> &episodes, int race) {
+    paper::Document d;
+    const Report r = build(races, events, episodes, race, {}, &d.figures);
+    d.title = r.title;
+    d.css = QLatin1String(kPaperStyle);
+    d.body = r.body;
+    return paper::pdf(d);
 }
 
 QString autosaveName(const racerec::Race &race) {
@@ -644,7 +868,7 @@ QString autosaveName(const racerec::Race &race) {
 }
 
 QStringList savedReports(const QString &dir, const QStringList &others, int max) {
-    QFileInfoList all = QDir(dir).entryInfoList({QStringLiteral("*.html")}, QDir::Files);
+    QFileInfoList all = QDir(dir).entryInfoList({QStringLiteral("*.html"), QStringLiteral("*.pdf")}, QDir::Files);
     for (const QString &fn : others) all << QFileInfo(fn);
     std::stable_sort(all.begin(), all.end(),
                      [](const QFileInfo &a, const QFileInfo &b) { return a.lastModified() > b.lastModified(); });

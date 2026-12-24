@@ -267,7 +267,30 @@ void ChannelAnalyzer::rotorHazardReplied(const rotorhazard::Reply &r) {
     const rotorhazard::RaceCmd cmd = rotorhazard::raceCommand(rhStatus_.value_or(rotorhazard::Status::Ready), s.status);
     rhStatus_ = s.status;
     if (cmd == rotorhazard::RaceCmd::Start && !auto_.running()) setRace(true, tr("Started by RotorHazard"));
-    else if (cmd == rotorhazard::RaceCmd::Stop && auto_.running()) setRace(false, tr("Stopped by RotorHazard"));
+    takeLaps(s, line);  // antes de parar: al acabar se guarda su informe
+    if (cmd == rotorhazard::RaceCmd::Stop && auto_.running()) setRace(false, tr("Stopped by RotorHazard"));
+}
+
+void ChannelAnalyzer::takeLaps(const rotorhazard::State &s, const rotorhazard::Lineup &line) {
+    if (!s.elapsedS) return rhRace_.reset();  // sin carrera (o ya guardada): lo apuntado se queda
+    const double startS = history_->raceS() - *s.elapsedS;
+    if (!rhRace_) {
+        if (s.status != rotorhazard::Status::Racing || !auto_.running()) return;
+        rhRace_ = RhRace{s.heatId, startS};
+    }
+    if (rhRace_->heatId != s.heatId) return;
+    // una respuesta que se atiende tarde (la ventana, ocupada) solo puede dar una salida posterior: vale la primera
+    rhRace_->startS = std::min(rhRace_->startS, startS);
+    const auto &pilots = race_.health();
+    for (int k = 0; k < line.lineup.size(); k++)
+        for (int i = 0; i < int(pilots.size()); i++) {
+            const advisor::Candidate &ch = pilots[size_t(i)].ch;
+            if (ch.hdzero || ch.name != line.lineup[k].channel.toStdString()) continue;
+            QVector<racerec::Lap> laps;
+            for (const rotorhazard::Lap &l : s.seats[line.seats[k]].laps)
+                laps.push_back({l.number, rhRace_->startS + l.atS, l.timeS});
+            history_->setLaps(i, laps);
+        }
 }
 
 void ChannelAnalyzer::rotorHazardLost(const QString &why) {

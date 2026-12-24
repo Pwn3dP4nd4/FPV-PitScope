@@ -31,12 +31,24 @@ std::optional<Status> statusOf(const QString &s) {
     return std::nullopt;
 }
 
+QVector<Lap> lapsOf(const QJsonArray &a) {
+    QVector<Lap> out;
+    for (const QJsonValue &v : a) {
+        const QJsonObject o = v.toObject();
+        const int number = o.value(QLatin1String("number")).toInt(-1);
+        const double at = o.value(QLatin1String("at_ms")).toDouble(-1);
+        const double time = o.value(QLatin1String("time_ms")).toDouble(-1);
+        if (number >= 0 && at >= 0 && time >= 0) out.push_back({number, at / 1000, time / 1000});
+    }
+    return out;
+}
+
 Seat seatOf(const QJsonObject &o) {
     const QJsonObject p = o.value(QLatin1String("pilot")).toObject();
     QString who = p.value(QLatin1String("callsign")).toString().trimmed();
     if (who.isEmpty()) who = p.value(QLatin1String("name")).toString().trimmed();
     return {who, o.value(QLatin1String("frequency")).toDouble(), o.value(QLatin1String("band")).toString(),
-            o.value(QLatin1String("channel")).toInt()};
+            o.value(QLatin1String("channel")).toInt(), lapsOf(o.value(QLatin1String("laps")).toArray())};
 }
 
 // El canal de PitScope de un puesto: el mas cercano a su frecuencia (R3 5732 y B1 5733); si hay dos en la misma (R7
@@ -81,6 +93,8 @@ Reply parse(const QByteArray &json) {
     r.state.heatName = heat.value(QLatin1String("name")).toString().trimmed();
     r.state.status = *status;
     r.state.plugin = o.value(QLatin1String("plugin")).toString();
+    const QJsonValue elapsed = o.value(QLatin1String("elapsed_ms"));
+    if (elapsed.isDouble()) r.state.elapsedS = elapsed.toDouble() / 1000;
     for (const QJsonValue &v : o.value(QLatin1String("seats")).toArray()) r.state.seats.push_back(seatOf(v.toObject()));
     r.problem = Problem::None;
     return r;
@@ -123,7 +137,8 @@ QString stateUrl(const QString &base) { return base + QLatin1String("/fpvpitscop
 Lineup lineupOf(heats::Roster &roster, const State &s, const std::vector<advisor::Candidate> &channels) {
     const bool practice = s.heatId == 0;  // sin manga ni pilotos: lo que se vuela son las frecuencias de sus nodos
     Lineup l;
-    for (const Seat &seat : s.seats) {
+    for (int i = 0; i < s.seats.size(); i++) {
+        const Seat &seat = s.seats[i];
         if (practice ? seat.mhz <= 0 : seat.pilot.isEmpty()) continue;
         const QString ch = channelOf(seat, channels);
         const bool taken =
@@ -134,6 +149,7 @@ Lineup lineupOf(heats::Roster &roster, const State &s, const std::vector<advisor
             continue;
         }
         l.lineup.push_back({practice ? QString() : pilotNamed(roster, seat.pilot), ch, false});
+        l.seats.push_back(i);
     }
     return l;
 }

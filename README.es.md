@@ -11,7 +11,7 @@ Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con 
 analógico, una placa **ESP32-C5**):
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
-  Guarda tus pilotos y mangas, o los coge de un cronometrador [RotorHazard](#rotorhazard).
+  Guarda tus pilotos y mangas, o los toma de un cronometrador [RotorHazard](#rotorhazard).
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** con su OSD
   (720p60, 540p y 1080p30, una antena: [detalles](#hdzero)).
@@ -356,11 +356,12 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    solo cuando despegan los pilotos (*Empezar al salir los pilotos*): antes de la carrera, la tabla dice en vivo quién
    está en el aire, quién falta y qué señales sin fijar podrían ser suyas, en otro canal. Guarda un *Historial* (en la misma pestaña) de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes, y qué señal ajena pisa un canal (analógica, HDZero, DJI o
-   WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica de SNR por piloto,
-   sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un
+   WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica y una tabla para
+   comparar a todos los pilotos y, de cada uno, una gráfica de SNR, sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un
    VTX que se calienta se desvía), los cambios de canal para la próxima carrera, y un resumen del día por canal. El
-   informe se guarda solo al parar cada carrera (el engranaje junto a *Informe...* guarda también los datos, CSV e
-   imágenes), y el botón de la carpeta, a su lado, abre los informes guardados antes
+   informe se guarda solo al parar cada carrera (el engranaje junto a *Informe...* lo guarda también en PDF, y los datos,
+   CSV e imágenes). El botón **PDF** lo guarda para imprimirlo o enviarlo, y el de la carpeta abre los informes
+   guardados antes
    ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
 
 **Pilotos y mangas.** El lápiz que hay junto al selector de manga abre los pilotos, las mangas y el canal de cada
@@ -371,11 +372,12 @@ mejor (*Historial...*, en la misma ventana).
 ### RotorHazard
 
 Con el plugin [fpvpitscope-rotorhazard](https://github.com/Pwn3dP4nd4/fpvpitscope-rotorhazard) instalado en un
-cronometrador RotorHazard, la app de escritorio coge los pilotos y canales de la manga que lleve, y empieza y para la
+cronometrador RotorHazard, la app de escritorio usa los pilotos y canales de la manga que lleve, y empieza y para la
 carrera a la vez que él. En modo práctica fija las frecuencias de sus nodos. Escribe la dirección del cronometrador en
 la ventana de pilotos y mangas, pulsa **Probar conexión** y elige *RotorHazard* como manga. El plugin solo lee: en
-RotorHazard no cambia nada. La versión web no puede llegar al cronometrador (el navegador no la deja). Probado con un
-RotorHazard 4.5.2 simulado y un VTX real, todavía no con un cronometrador de verdad
+RotorHazard no cambia nada. Con la versión 0.2.0 del plugin o posterior, el informe de carrera también muestra las
+vueltas de cada piloto y cómo fue el vídeo en cada una. La versión web no puede llegar al cronometrador (el navegador no la deja). Probado con un
+RotorHazard 4.5.2 simulado y un VTX real (las vueltas, solo con señales simuladas), todavía no con un cronometrador de verdad
 ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#con-rotorhazard)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
