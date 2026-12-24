@@ -6,9 +6,12 @@ const sim = new URLSearchParams(location.search).get('sim');
 const say = (text) => { $('state').textContent = text; };
 const waiting = [];  // las ordenes se contestan de una en una y en orden
 
-const enable = (on) => { for (const id of ['scan', 'test20', 'test40']) $(id).disabled = !on; };
+const enable = (on) => { for (const id of ['scan', 'all']) $(id).disabled = !on; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let last = {};  // el ultimo estado de la radio
 const lines = [];
 function log(text) {
+  if (/^devourer \[I\]/.test(text)) return;  // el arranque del chip: cientos de lineas que tapan lo demas
   lines.push(text);
   $('log').textContent = lines.slice(-200).join('\n');
 }
@@ -28,6 +31,7 @@ function logOnce(what, text) {
 }
 
 function showStatus(st) {
+  last = st;
   if (!st.open) return;
   logOnce('usb test', st.test?.done ? JSON.stringify(st.test) : '');
   logOnce('stream fault', st.last_fault);
@@ -36,7 +40,6 @@ function showStatus(st) {
     : st.mode === 'watch' ? `Watching ${(st.watch_hz / 1e6).toFixed(1)} MHz${st.video?.locked ? ', video locked' : ''}`
     : st.mode === 'test' ? 'Testing the USB link' : 'Ready';
   say(st.rx_error ? `${what} (${st.rx_error})` : what);
-  if (st.test) $('usb').textContent = JSON.stringify(st.test);
   $('pilots').replaceChildren(...(st.pilots ?? []).map((p) => {
     const tr = document.createElement('tr');
     for (const v of [p.name || '?', p.mhz.toFixed(1), `${p.snr.toFixed(0)} dB`, p.digital || p.std || 'analog'])
@@ -80,10 +83,67 @@ async function connect() {
   }
   say('Starting the chip (~5 s)â€¦');
   const usb = await command('open');
-  $('usb').textContent = usb;
+  report(`adapter: ${usb}`);
   enable(true);
 }
 
+const results = [];
+function report(text) {
+  results.push(text);
+  $('report').textContent = results.join('\n');
+  $('copy').disabled = false;
+}
+
+async function until(done, seconds) {
+  const end = performance.now() + seconds * 1000;
+  while (!done() && performance.now() < end) await sleep(100);
+  return done();
+}
+
+async function usbTest(name, rate, seconds) {
+  say(`USB test at ${name}: ${seconds} s…`);
+  const before = JSON.stringify(last.test);
+  await command(`test ${rate} ${seconds}`);
+  const ended = await until(() => last.test?.done && JSON.stringify(last.test) !== before, seconds + 15);
+  if (!ended) return report(`USB ${name}: no result (${last.last_fault || 'no data came'})`);
+  const t = last.test;
+  const share = (100 * t.banks / t.expected).toFixed(1);
+  report(`USB ${name}: ${share} % of the data, ${t.restarts} restarts, ${t.seq_gaps} gaps`);
+}
+
+// Si el USB lleva el flujo a 20 y a 40 MS/s, si el analizador da vueltas y si el video de un VTX se engancha a 20
+async function fullTest() {
+  const mhz = Number($('vtx').value);
+  report(navigator.userAgent);
+  await usbTest('20 MS/s', 2, 20);
+  await usbTest('40 MS/s', 1, 10);
+  let r0 = last.restarts;
+  await command('survey 5640 5950');
+  await sleep(20000);
+  const list = (last.pilots ?? []).map((p) => `${p.name || '?'} ${p.mhz.toFixed(1)}`).join(', ');
+  report(`analyzer, 20 s: ${last.sweeps ?? 0} sweeps, ${last.restarts - r0} restarts, pilots: ${list || 'none'}`);
+  await command('watchrate 2');
+  r0 = last.restarts;
+  await command(`watch ${mhz} 0`);
+  await sleep(12000);
+  const v = last.video ?? {};
+  report(`video on ${mhz} at 20 MS/s: ${v.locked ? 'locked' : 'not locked'}, ${v.std || '?'}, ` +
+    `${v.fps?.toFixed(0) ?? 0} fps, SNR ${last.snr_db?.toFixed(0) ?? '?'} dB, ${last.restarts - r0} restarts`);
+  await command('idle');
+  await command('watchrate 1');
+  report('done');
+}
+
+$('all').onclick = async () => {
+  enable(false);
+  try {
+    await fullTest();
+  } catch (e) {
+    report(`stopped: ${e.message}`);
+  }
+  enable(true);
+};
+$('copy').onclick = () => navigator.clipboard.writeText(`${results.join('\n')}\n\n${lines.join('\n')}`);
 $('connect').onclick = async () => {
   $('connect').disabled = true;
   try {
@@ -93,10 +153,7 @@ $('connect').onclick = async () => {
   }
   $('connect').disabled = false;
 };
-const send = (cmd) => () => command(cmd).catch((e) => say(`${cmd}: ${e.message}`));
-$('scan').onclick = send('scan');
-$('test20').onclick = send('test 2 20');
-$('test40').onclick = send('test 1 20');
+$('scan').onclick = () => command('scan').catch((e) => say(`scan: ${e.message}`));
 
 if (!sim && !navigator.usb) say('This browser has no WebUSB: use Chrome or Edge');
 else if (!crossOriginIsolated) say('The page is not cross-origin isolated (COOP/COEP): serve it with the script');

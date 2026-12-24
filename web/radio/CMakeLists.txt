@@ -21,7 +21,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/radio.cmake)
 # por kepyur a 20 MS/s: por libusb llegaba el 90,8 % de los bancos; asi, el 100 %
 target_compile_definitions(wsdrcore PRIVATE WSDR_JS_BULKIN)
 
-set(_common radio_web.cpp ${FPV_ROOT}/src/usb3_switch.cpp ${KEPYUR_DIR}/web/usb_abort.cpp)
+set(_common radio_web.cpp ${FPV_ROOT}/src/usb3_switch.cpp ${FPV_ROOT}/src/scan_plan.cpp
+  ${KEPYUR_DIR}/web/usb_abort.cpp)
 # fpv-radio: con el adaptador. fpv-radio-sim: el mismo modulo con el receptor simulado de radio_sim (una grabacion)
 add_executable(fpv-radio ${_common})
 target_link_libraries(fpv-radio PRIVATE fpv_radio)

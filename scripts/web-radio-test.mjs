@@ -73,10 +73,12 @@ try {
   await until(page, 'el escaneo encuentra R4 en 5769',
     `/^R4\\t576[89]\\.\\d\\t.*NTSC$/m.test(document.getElementById('pilots').innerText)`, 40);
   await until(page, 'y se queda viendolo, enganchado', `/^Watching 576[89].*video locked/.test(${state})`, 20);
-  await page(`document.getElementById('test40').click()`);
-  await until(page, 'la prueba del USB a 40 MS/s acaba',
-    `/"done":true/.test(document.getElementById('usb').textContent)`, 40);
-  console.log(await page(`document.getElementById('usb').textContent`));
+  await page(`document.getElementById('all').click()`);
+  const report = `document.getElementById('report').textContent`;
+  await until(page, 'la prueba completa acaba', `/^(done|stopped.*)$/m.test(${report})`, 120);
+  await until(page, 'el analizador da vueltas y ve R4', `/analyzer.* [1-9]\\d* sweeps.*R4 576[89]/.test(${report})`, 1);
+  await until(page, 'el video se engancha a 20 MS/s', `/^video on 5769.*: locked, NTSC/m.test(${report})`, 1);
+  console.log(await page(report));
 } catch (e) {
   failed = true;
   console.log(`FALLO  ${e.message}`);

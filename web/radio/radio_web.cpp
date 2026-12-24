@@ -9,7 +9,9 @@
 //   open              abrirlo (~5 s); text "USB 3" o "USB 2"
 //   close | idle
 //   scan              escanear 5,8 GHz (tambien senales digitales); al acabar, ve el piloto mas fuerte
+//   survey LO HI      el analizador: barrer LO..HI MHz sin parar
 //   watch MHZ KIND    ver un canal: KIND 0 analogico, 1 HDZero
+//   watchrate RATE    para el siguiente watch analogico (RATE, como en test)
 //   test RATE SECS    solo contar lo que llega por USB (RATE 1: 40 MS/s, 2: 20 MS/s)
 // Ademas, cada 250 ms: {"ev":"status","st":<fpv::Radio::status_json()>}
 #include <emscripten.h>
@@ -24,10 +26,12 @@
 #include <memory>
 #include <mutex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
 #include "radio.h"
+#include "scan_plan.h"
 #include "usb3_switch.h"
 
 namespace {
@@ -66,7 +70,24 @@ std::string run(const std::string &op, std::istringstream &in) {
   }
   if (op == "close") return g_radio->close(), "closed";
   if (op == "idle") return g_radio->idle(), "idle";
-  if (op == "scan") return g_radio->scan(), "scanning";
+  if (op == "scan") {
+    g_radio->set_scan_plan({});  // el completo (survey pone el suyo)
+    g_radio->scan();
+    return "scanning";
+  }
+  if (op == "survey") {
+    double lo = 0, hi = 0;
+    args(lo, hi);
+    g_radio->set_scan_plan(survey_plan_for(lo, hi));
+    g_radio->survey();
+    return "surveying";
+  }
+  if (op == "watchrate") {
+    int rate = 1;
+    args(rate);
+    g_radio->set_watch_rate(rate);
+    return "set";
+  }
   if (op == "watch") {
     double mhz = 0;
     int kind = 0;

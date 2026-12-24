@@ -11,6 +11,7 @@
     button { font: inherit; padding: 6px 14px; }
     td, th { text-align: left; padding: 4px 18px 4px 0; }
     pre { color: #9aa3b2; white-space: pre-wrap; font-size: 12px; }
+    #report { color: #e6e8ec; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -18,11 +19,12 @@
   <p>
     <button id="connect">Connect adapter</button>
     <button id="scan" disabled>Scan</button>
-    <button id="test20" disabled>USB test, 20 MS/s</button>
-    <button id="test40" disabled>USB test, 40 MS/s</button>
+    <button id="all" disabled>Run the full test (~70 s)</button>
+    <label>VTX on <input id="vtx" value="5769" size="5"> MHz</label>
+    <button id="copy" disabled>Copy report</button>
   </p>
   <p id="state">Loading…</p>
-  <p id="usb"></p>
+  <pre id="report"></pre>
   <table><thead><tr><th>Channel<th>MHz<th>SNR<th>Signal</tr></thead><tbody id="pilots"></tbody></table>
   <pre id="log"></pre>
   <script type="module" src="page.js"></script>
