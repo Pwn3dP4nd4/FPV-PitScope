@@ -306,7 +306,7 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
     std::lock_guard<std::mutex> l(_m);
     // survey: fixed gain for the spectrum; the candidate check (_pass) with the usual gain (AGC): a VTX
     // close by clips at the survey's fixed gain and its video never locks (measured: lock 0.08 vs 0.96)
-    const bool gapped = _survey && _pass == SurveyPass::Gapped;
+    const bool gapped = gapped_pass();
     const double g = gapped ? survey_gain(hz) : _gain_db;
     // survey: one bank at a time (cmake/kepyur_patches.cmake, set "gapped"): it needs no contiguous samples
     // and the chip then never misses a deadline while it retunes nonstop
@@ -320,6 +320,11 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
   _req_rate = rate_sel;
 }
 
+bool Radio::gapped_pass() const {
+  // a scan too when the link does not carry 40 MS/s (set_max_rate): contiguous, no step with a candidate was finished
+  return _mode == Mode::Scan && (_survey || _max_rate != 1) && _pass == SurveyPass::Gapped;
+}
+
 void Radio::set_mode(Mode m) {
   _mode = m;
   _mode_epoch++;
@@ -331,6 +336,7 @@ void Radio::set_mode(Mode m) {
 void Radio::scan(double prefer_hz) {
   std::lock_guard<std::mutex> l(_m);
   _survey = false;
+  _survey_gain.clear();
   _resume_hz = prefer_hz > 0 ? prefer_hz : _mode == Mode::Watch ? _watch_hz : 0;
   // what it goes back to when it finds nothing keeps its kind; another channel has none yet
   if (_mode != Mode::Watch || _resume_hz != _watch_hz) _watch_kind = VideoKind::Analog;
@@ -549,6 +555,7 @@ void Radio::start_scan() {
   _cap.clear();
   _phase = StepPhase::Retuned;
   _step_restarts = 0;
+  _gain_retune = false;
   _pass = SurveyPass::Gapped;
   _to_check.clear();
   _step_found = {};
@@ -944,11 +951,12 @@ bool Radio::capture(const Bank &b) {
   if (b.gen != _cap_gen) {
     _cap_gen = b.gen;
     long_cut();
-    if (_phase != StepPhase::Retuned) {  // not the restart of its own retune
+    if (_phase != StepPhase::Retuned && !_gain_retune) {  // not the restart of its own retune
       _step_restarts++;
       KP_LOGI("scan: %.1f MHz: stream restarted during the step (%d)", _plan[_step] / 1e6, _step_restarts);
     }
     _phase = StepPhase::Retuned;
+    _gain_retune = false;
   }
   if (_phase == StepPhase::Retuned) {
     _phase = StepPhase::Settling;
@@ -963,6 +971,7 @@ bool Radio::capture(const Bank &b) {
       return false;
     }
     _phase = StepPhase::Spectrum;  // first just enough for the spectrum
+    _gain_retune = false;
     if (_pass == SurveyPass::NarrowRecheck) {  // its spectrum is known: straight to the sync check
       _phase = StepPhase::SyncCheck;
       _humps = {_to_check.back().hump};
@@ -994,6 +1003,7 @@ Radio::SurveyView Radio::survey_view(double req) const {
   SurveyView v;
   v.survey = _survey;
   v.spectrum_only = _survey && _survey_spectrum_only;
+  v.gapped = gapped_pass();
   if (_survey) v.shots = _shots_bands;
   v.floor_hint = _grid.reference(_cap_centre);
   v.gain = survey_gain(req);
@@ -1014,6 +1024,13 @@ bool Radio::spectrum_step(double req) {
   _spectrum_centre = _cap_centre;
   _humps = find_humps(psd_db, kFs, kEdge);
   const SurveyView sv = survey_view(req);
+  // a scan passes only once: a step that clips is taken again now, with less gain (the survey, in its next sweep)
+  if (sv.gapped && !sv.survey && survey_step(x, req, sv)) {
+    _gain_retune = true;
+    tune(req, 1);
+    _phase = StepPhase::Retuned;
+    return false;
+  }
   _step_shots = false;
   _step_bands = sv.shots;
   add_pinned_humps(psd_db, req);
@@ -1021,7 +1038,7 @@ bool Radio::spectrum_step(double req) {
   // timing (band_duty, tdd_frame) needs contiguous samples. A step with a block that may be digital is taken
   // again streaming, as for the video sync check, and that capture replaces this one. Measured with a real DJI
   // in R2: gapped, its 2.5 ms frame read as 1.28 ms (every burst and gap half as long) and it was never listed.
-  const bool gapped = sv.survey && _pass == SurveyPass::Gapped;
+  const bool gapped = sv.gapped;
   // spectrum only (2.4 GHz): no video sync or digital checks, just the spectrum of every step
   if (sv.spectrum_only) _humps.clear();
   if (_digital && !sv.spectrum_only) _digital->analyse(psd_db, x.data(), x.size(), kFs, kEdge);
@@ -1034,7 +1051,7 @@ bool Radio::spectrum_step(double req) {
       _whole_spans.emplace_back(_cap_centre + h.offset_hz - h.width_hz / 2, _cap_centre + h.offset_hz + h.width_hz / 2);
     add_cut_steps(psd_db);
   }
-  if (gapped) {  // (a step taken again to check a candidate is already counted)
+  if (gapped && sv.survey) {  // (a step taken again to check a candidate is already counted)
     survey_step(x, req, sv);
     skip_known_humps();
   }
@@ -1078,7 +1095,7 @@ void Radio::start_narrow_check() {
   _phase = StepPhase::Retuned;
 }
 
-void Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &sv) {
+bool Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &sv) {
   // measured gain dB under the survey's: back to its scale (the hint comes in that scale)
   const double corr = kSurveyGainDb - sv.gain;
   // [-reach, +reach) of the centre; with a band (survey(lo, hi)), the end steps out to its edges
@@ -1092,7 +1109,7 @@ void Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &
   survey_scale(st, corr);
   const bool clipped = st.clip > kSurveyClipMax;
   std::lock_guard<std::mutex> l(_m);
-  if (mode_changed()) return;  // another order came in: this step is not from its survey
+  if (mode_changed()) return false;  // another order came in: this step is not from its survey
   const long key = std::lround(req / 1e3);
   if (clipped && sv.gain > kSurveyGainMin) {
     // a strong signal close by clips the ADC: its spurious products would read as interference. Not
@@ -1100,11 +1117,12 @@ void Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &
     _survey_gain[key] = std::max(kSurveyGainMin, sv.gain - kSurveyGainStepDown);
     KP_LOGI("survey: %.1f MHz clips (%.3f%% of samples): gain %.0f -> %.0f dB", req / 1e6, st.clip * 100.0,
             sv.gain, _survey_gain[key]);
-  } else {
-    if (_survey) _grid.merge(st);
-    if (!clipped && st.peak_abs < kSurveyRaiseUnder && sv.gain < kSurveyGainDb)
-      _survey_gain[key] = std::min(kSurveyGainDb, sv.gain + kSurveyGainStepUp);
+    return true;
   }
+  if (_survey) _grid.merge(st);
+  if (!clipped && st.peak_abs < kSurveyRaiseUnder && sv.gain < kSurveyGainDb)
+    _survey_gain[key] = std::min(kSurveyGainDb, sv.gain + kSurveyGainStepUp);
+  return false;
 }
 
 void Radio::skip_known_humps() {

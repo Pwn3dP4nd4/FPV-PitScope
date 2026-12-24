@@ -12,6 +12,7 @@
 //             KP_SIM_CENTRE=<Hz> da el centro de la grabacion (p. ej. 5660e6 para una de R1 hecha con "Grabar IQ")
 //   --gain DB: ganancia fija para ver HDZero (sin ella, la automatica: src/radio/hdz_gain.h); -v escribe el nivel de
 //              cada ventana de ~100 ms
+//   --max-rate 2: como la web, un enlace que no aguanta 40 MS/s seguidos (Radio::set_max_rate)
 //   --plan: escanear solo esos centros de paso (MHz), p. ej. para dejar una senal entre dos pasos
 //   radio_live pasa el adaptador a USB 3 antes de abrirlo, como la app; --usb2: dejarlo como este
 //   --survey 2402 2482: el analizador de 2,4 GHz (ELRS, solo espectro): al acabar, lo que dice src/elrs_advisor.cpp
@@ -54,6 +55,7 @@ int main(int argc, char **argv) {
   double gain = -1;  // --gain DB
   double rec_s = 0, survey_lo = 0, survey_hi = 0;
   std::string rec_prefix, dump;
+  int max_rate = 1;
   std::vector<double> plan;  // --plan: centros de paso del escaneo (Hz); vacio = el plan completo
   for (int i = 1; i < argc; i++) {
     const std::string k = argv[i];
@@ -70,6 +72,7 @@ int main(int argc, char **argv) {
     else if (k == "--frames") frames = true;
     else if (k == "--dump" && i + 1 < argc) dump = argv[++i];
     else if (k == "--usb2") usb2 = true;
+    else if (k == "--max-rate" && i + 1 < argc) max_rate = std::atoi(argv[++i]);
     else if (k == "--hdzero") hdzero = true;
     else if (k == "--gain" && i + 1 < argc) gain = std::atof(argv[++i]);
     else if (k == "--plan" && i + 1 < argc) {
@@ -85,7 +88,7 @@ int main(int argc, char **argv) {
     else {
       std::fprintf(stderr, "usage: radio_sim [--scan | --survey LO HI | --watch MHZ | --test RATE_SEL SECONDS] [--digital] [--comb] "
                            "[--rate 1|2] [--record S PREFIX] [--seconds S] [--frames] [--dump FILE] [--plan MHZ,MHZ...] "
-                           "[--usb2] [--hdzero] [--gain DB] [--shots MHZ] [-v]\n");
+                           "[--usb2] [--max-rate 1|2] [--hdzero] [--gain DB] [--shots MHZ] [-v]\n");
       return 2;
     }
   }
@@ -116,6 +119,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   radio.set_digital_scan(digital);
+  radio.set_max_rate(max_rate);
   if (shots) radio.set_survey_shots({{shots_mhz - 5, shots_mhz + 5}});
   radio.set_picture({.comb = comb});
   if (watch_rate) radio.set_watch_rate(watch_rate);
