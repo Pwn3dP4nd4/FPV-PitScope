@@ -5,9 +5,14 @@
 // auto-inicio y fin automatico de la carrera con su aviso. Usa su propio .ini (carpeta temporal).
 #include <QApplication>
 #include <QDesktopServices>
+#include <QScrollArea>
 #include <QFileInfo>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextDocument>
@@ -1250,7 +1255,7 @@ int main(int argc, char **argv) {
               "exportar: con algo medido, se puede");
         QTemporaryDir dir;
         const QString csv = dir.filePath(QStringLiteral("espectro.csv"));
-        drive::saveAs(exp, csv);
+        drive::exportAs(w, "exportCsv", csv);
         QFile f(csv);
         const QStringList lines =
             f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)
@@ -1263,12 +1268,183 @@ int main(int argc, char **argv) {
         check(at5800 != lines.end() && at5800->section(QLatin1Char(','), 1) == QStringLiteral("25.0,25.0,1.00"),
               "exportar CSV: los dB y la fraccion de rafagas de cada frecuencia");
         const QString png = dir.filePath(QStringLiteral("espectro.png"));
-        drive::saveAs(exp, png);
+        drive::exportAs(w, "exportPng", png);
         check(QImage(png).size() == v->grab().size(), "exportar PNG: la grafica, como se ve");
         drive::stop(w);
         drive::start(w);  // un analisis nuevo borra lo medido
         check(!exp->isEnabled(), "exportar: al empezar otro analisis, otra vez sin nada medido, apagado");
         drive::stop(w);
+    }
+    {
+        // compartir la medida (Export... > Share measurement...): un aviso y, segun su boton, nada, el fichero donde
+        // se elija o el formulario de GitHub medio relleno. Sin nombres de pilotos ni de redes
+        QTemporaryDir dir;
+        appSettings().setValue("analyzer/shareDir", dir.filePath(QStringLiteral("nueva")));
+        heats::Roster roster;  // una manga: el canal fijado lleva el nombre de su piloto
+        const QString h1 = heats::addHeat(roster, QStringLiteral("Heat 1"));
+        heats::assign(roster, h1, heats::addPilot(roster, QStringLiteral("Ana")), QStringLiteral("R3"), false);
+        heats::save(appSettings(), roster);
+        UrlCatcher urls;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &urls, "open");
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), &urls, "open");
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        drive::chooseHeat(w, QStringLiteral("Heat 1"));
+        drive::start(w);
+        SurveyData d = survey(4, {pilot(kR3), digital(kR8, "hdzero")});
+        d.floorDb = 21.5;
+        d.clippedMHz = {5740};
+        emit b.surveyUpdated(d);
+        const QDateTime measured = QDateTime::currentDateTime();
+        QTest::qWait(1100);  // se guarda mas tarde que se mide: el informe lleva la hora con segundos
+        const QDir out(dir.filePath(QStringLiteral("nueva")));
+        drive::shareMeasurement(w, "cancelMeasurement");
+        check(!out.exists() && urls.opened.isEmpty(), "compartir: cancelar no guarda ni abre nada");
+        drive::saveMeasurementAs(w, QString());
+        check(out.entryList(QDir::Files).isEmpty(), "compartir: cancelar el dialogo de guardar no guarda nada");
+        const QDir chosen(dir.filePath(QStringLiteral("elegida")));
+        QDir().mkpath(chosen.path());
+        drive::saveMeasurementAs(w, chosen.filePath(QStringLiteral("mi vtx.json")));
+        check(chosen.entryList(QDir::Files) == QStringList{QStringLiteral("mi vtx.json")} &&
+                  out.entryList(QDir::Files).isEmpty() && urls.opened.isEmpty(),
+              "compartir: guardar, donde y con el nombre que se elija, sin abrir nada",
+              chosen.entryList(QDir::Files).join(QLatin1Char(' ')));
+        QFile f(chosen.filePath(QStringLiteral("mi vtx.json")));
+        const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        const QJsonObject o = QJsonDocument::fromJson(text).object();
+        check(!text.isEmpty() && !text.contains("Ana") && !text.contains("Heat 1"),
+              "compartir: sin el nombre del piloto ni el de la manga");
+        check(o[QStringLiteral("format")].toString() == QStringLiteral("fpv-pitscope-measurement") &&
+                  o[QStringLiteral("format_version")].toInt() == 2 &&
+                  o[QStringLiteral("receiver")].toString() == QStringLiteral("RTL8812BU") &&
+                  o[QStringLiteral("sweeps")].toInt() == 4 && o[QStringLiteral("floor_db")].toDouble() == 21.5 &&
+                  o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},
+              "compartir: con que se midio y como estaba el receptor");
+        const QString when = o[QStringLiteral("when")].toString();
+        const QDateTime whenAt = QDateTime::fromString(when, Qt::ISODate);
+        check(whenAt.isValid() && whenAt <= measured, "compartir: la hora es la de medir, no la de guardar", when);
+        check(!o.contains(QStringLiteral("radio")) && !o.contains(QStringLiteral("demo")),
+              "compartir: una medida real no dice que es de demostracion");
+#ifdef Q_OS_WIN
+        const QString platform = QStringLiteral("windows");
+#else
+        const QString platform = QStringLiteral("linux");
+#endif
+        check(o[QStringLiteral("platform")].toString() == platform,
+              "compartir: con que version de la app (Windows, Linux o web)",
+              o[QStringLiteral("platform")].toString());
+        const QJsonArray pilots = o[QStringLiteral("pilots")].toArray();
+        const QJsonObject r3 = pilots.at(0).toObject(), r8 = pilots.at(1).toObject();
+        check(pilots.size() == 2 && r3[QStringLiteral("mhz")].toDouble() == kR3 && r3[QStringLiteral("mine")].toBool() &&
+                  r3[QStringLiteral("system")].toString() == QStringLiteral("analog") &&
+                  !r8[QStringLiteral("mine")].toBool() &&
+                  r8[QStringLiteral("system")].toString() == QStringLiteral("hdzero"),
+              "compartir: los pilotos detectados y cuales son mios (un canal fijado)");
+        check(o[QStringLiteral("pinned")].toArray().at(0).toObject()[QStringLiteral("channel")].toString() ==
+                  QStringLiteral("R3"),
+              "compartir: los canales fijados, lo que de verdad hay encendido");
+        const QJsonArray bins = o[QStringLiteral("spectrum")].toArray();
+        const auto atR3 = std::find_if(bins.begin(), bins.end(), [](const QJsonValue &v) {
+            return std::abs(v.toArray().at(0).toDouble() - kR3) < 0.1;
+        });
+        check(bins.size() == d.bins.size() && atR3 != bins.end() && atR3->toArray().at(1).toDouble() == 25 &&
+                  atR3->toArray().at(3).toDouble() == 1,
+              "compartir: el espectro entero, sin quitar los mios");
+        drive::stop(w);
+        // parado, lo medido sigue ahi. Publicar: la carpeta (para arrastrar el fichero) y el formulario, con lo que se
+        // sabe seguro: el receptor y los fijados. Lo detectado (R8), no: hay que saber si la app acerto
+        urls.opened.clear();
+        drive::shareMeasurement(w, "publishMeasurement");
+        check(urls.opened.size() == 2 && urls.opened.value(0).isLocalFile() &&
+                  urls.opened.value(1).toString().startsWith(QLatin1String(kRepoUrl) + QStringLiteral("/issues/new?")),
+              "compartir: publicar abre la carpeta y el formulario de GitHub");
+        QTest::qWait(1100);
+        drive::shareMeasurement(w, "publishMeasurement");
+        const QStringList files = chosen.entryList({QStringLiteral("medicion-*.json")}, QDir::Files);
+        check(QDir(urls.opened.value(0).toLocalFile()) == chosen &&
+                  files == QStringList{whenAt.toLocalTime().toString(
+                               QStringLiteral("'medicion-'yyyyMMdd-HHmmss'.json'"))},
+              "compartir: publicar guarda en la ultima carpeta elegida, y dos veces la misma medida no la repite",
+              files.join(QLatin1Char(' ')));
+        appSettings().setValue("analyzer/shareDir", out.path());
+        drive::shareMeasurement(w, "publishMeasurement");
+        check(out.entryList(QDir::Files) == files, "compartir: publicar crea la carpeta si no existe");
+        const QUrlQuery q(urls.opened.value(1));
+        const QString vtx = q.queryItemValue(QStringLiteral("vtx"), QUrl::FullyDecoded);
+        check(q.queryItemValue(QStringLiteral("template")) == QStringLiteral("measurement.yml") &&
+                  q.queryItemValue(QStringLiteral("adapter")) == QStringLiteral("RTL8812BU") &&
+                  vtx == QStringLiteral("(brand and model), analog, R3, (power) mW"),
+              "compartir: el formulario, con el receptor y los fijados, sin lo detectado ni nombres", vtx);
+        drive::setPinned(w, {});
+        appSettings().remove(QLatin1String(heats::kSettingsKey));
+        QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+
+        // el aviso: en un ordenador, una ventana; en un movil, a pantalla completa como las demas, con la letra de la web
+        // (16 px) y sus botones enteros y a la vista. En vertical, uno por linea: al lado el texto salia cortado (visto
+        // en Android con la v0.22.0)
+        const auto openNotice = [&w] {
+            drive::find<QAction>(&w, "shareMeasurement")->trigger();
+            QApplication::processEvents();
+            return drive::find<QDialog>(&w, "shareNotice");
+        };
+        const auto closeNotice = [](QDialog *notice) {
+            drive::find<QPushButton>(notice, "cancelMeasurement")->click();
+            QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+        const QSize before = w.size();
+        w.resize(1100, 760);
+        QDialog *notice = openNotice();
+        check(!notice->isFullScreen(), "compartir: en un ordenador, el aviso es una ventana");
+        closeNotice(notice);
+        const QFont font = QApplication::font();
+        QFont big = font;
+        big.setPixelSize(16);
+        QApplication::setFont(big);
+        for (const QSize phone : {QSize(412, 760), QSize(760, 360)}) {
+            w.resize(phone);
+            notice = openNotice();
+            const bool full = notice->isFullScreen();
+            notice->resize(phone);  // la pantalla de offscreen es otra
+            QApplication::processEvents();
+            const auto *scroll = drive::find<QScrollArea>(notice, "noticeScroll");
+            const bool uncut = scroll->widget()->width() <= scroll->viewport()->width();  // nada a la derecha, fuera
+            QList<int> rows;
+            bool whole = notice->size() == phone;  // si no cabe, no encoge tanto
+            for (const char *name : {"saveMeasurement", "publishMeasurement", "cancelMeasurement"}) {
+                const auto *b = drive::find<QPushButton>(notice, name);
+                const QRect r(b->mapTo(notice, QPoint()), b->size());
+                whole = whole && r.width() >= b->sizeHint().width() && notice->rect().contains(r);
+                rows << r.y();
+            }
+            const bool portrait = phone.width() < phone.height();
+            const bool stacked = rows[0] != rows[1] && rows[1] != rows[2] && rows[0] != rows[2];
+            const QString seen = QStringLiteral("completa %1, %2 x %3, filas %4 %5 %6").arg(full)
+                                     .arg(notice->width()).arg(notice->height()).arg(rows[0]).arg(rows[1]).arg(rows[2]);
+            check(full && whole && uncut && stacked == portrait,
+                  portrait ? "compartir: en un movil en vertical, a pantalla completa y un boton por linea"
+                           : "compartir: en un movil en horizontal, a pantalla completa y los botones en una fila",
+                  seen);
+            closeNotice(notice);
+        }
+        QApplication::setFont(font);
+        w.resize(before);
+
+        // en modo demostracion el receptor tambien sale como RTL8812BU: el informe tiene que decir que no es real
+        struct DemoBackend : FakeBackend {
+            QString name() const override { return QStringLiteral("demo"); }
+        } sim;
+        ChannelAnalyzer wd(&sim);
+        open(sim);
+        drive::start(wd);
+        emit sim.surveyUpdated(survey(1, {}));
+        drive::saveMeasurementAs(wd, dir.filePath(QStringLiteral("demo.json")));
+        drive::stop(wd);
+        QFile fd(dir.filePath(QStringLiteral("demo.json")));
+        const QByteArray demo = fd.open(QIODevice::ReadOnly) ? fd.readAll() : QByteArray();
+        check(QJsonDocument::fromJson(demo).object()[QStringLiteral("demo")].toBool(),
+              "compartir: una medida de demostracion lo dice");
+        QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
     }
     {
         // saturacion: el suelo de toda la banda sube (una emisora cerca a mucha potencia, fuera de banda) o un paso

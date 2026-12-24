@@ -2,6 +2,8 @@
 #include <QObject>
 #include <QString>
 
+#include <functional>
+
 #include "update_check.h"
 
 class QNetworkAccessManager;
@@ -24,7 +26,9 @@ QString tarProgram();
 // Lo que no viene en el paquete se queda. last (el ejecutable): el ultimo, para que mientras tanto siga el de antes.
 // Antes de tocar nada apunta en kJournal lo que va a cambiar: si se corta a mitad (la app cerrada, un apagon), recover
 // lo deshace al abrir.
-bool install(const QString &appDir, const QString &from, const QString &last = {});
+// progress, tras poner cada fichero: cuantos van y cuantos son
+using Progress = std::function<void(int done, int total)>;
+bool install(const QString &appDir, const QString &from, const QString &last = {}, const Progress &progress = {});
 inline constexpr char kJournal[] = ".update-install.json";
 // Deshace una instalacion que no acabo (kJournal): la version de antes, entera. true: no habia, o ya esta deshecha;
 // false: algo no se pudo (se deja apuntado y los .old sin borrar, para la proxima vez)
@@ -42,7 +46,7 @@ public:
     Updater(const QString &appDir, const QString &exeName, QObject *parent = nullptr);
     void fetch(const Release &release);
     // tras pulsar Actualizar, con la ventana ya cerrada: si hay una lista, la instala (true si la ha puesto)
-    bool installReady();
+    bool installReady(const Progress &progress = {});
 
 signals:
     void ready(const QString &version);

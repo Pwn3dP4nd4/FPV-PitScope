@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(FPV-PitScope VERSION 0.20.0 LANGUAGES C CXX)
+project(FPV-PitScope VERSION 0.22.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -208,7 +208,8 @@ set(KP_SURVEY_SRC src/survey_link.cpp src/survey_link.h src/receiver_picker.cpp 
                   src/receivers.cpp src/receivers.h)
 # La ventana del analizador de 5,8 GHz: ChannelAnalyzer va repartida en varios .cpp, y su grafica aparte
 set(KP_ANALYZER_SRC src/channel_analyzer.cpp src/channel_analyzer.h src/channel_analyzer_build.cpp
-  src/channel_analyzer_pins.cpp src/channel_analyzer_race.cpp src/analyzer_parts.h src/spectrum_view.cpp src/spectrum_view.h)
+  src/channel_analyzer_pins.cpp src/channel_analyzer_race.cpp src/analyzer_parts.h src/spectrum_view.cpp src/spectrum_view.h
+  src/measurement.cpp src/measurement.h)
 # (KP_GUI_SRC: la ventana sin main(); tambien la usa test/main_window_shot.cpp)
 set(KP_GUI_SRC
   src/main_window.cpp src/main_window.h src/main_window_build.cpp src/main_window_media.cpp src/main_window_radios.cpp
@@ -232,6 +233,7 @@ set(KP_GUI_SRC
   src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/tuning_hint.cpp src/tuning_hint.h src/update_banner.cpp src/update_banner.h
+  src/update_progress.cpp src/update_progress.h
   src/i18n.cpp src/i18n.h src/theme.cpp src/theme.h
   src/pilot_card.cpp src/pilot_card.h src/pilot_delegate.cpp src/pilot_delegate.h
   src/icons.cpp src/icons.h src/nav_bar.cpp src/nav_bar.h src/action_button.cpp src/action_button.h

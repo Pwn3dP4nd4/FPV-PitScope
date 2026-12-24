@@ -9,8 +9,10 @@
 #include "elrs_analyzer.h"
 #include "i18n.h"
 #include "icons.h"
+#include "notice_dialog.h"
 #include "pilot_delegate.h"
 #include "receiver_picker.h"
+#include "screen_shape.h"
 #include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "theme.h"
 #include "update_banner.h"
@@ -21,8 +23,10 @@
 #include <QAbstractSpinBox>
 #include <QActionGroup>
 #include <QApplication>
+#include <QBoxLayout>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFile>
 #include <QFormLayout>
@@ -32,6 +36,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -434,6 +439,7 @@ void MainWindow::buildMenus() {
     c5FirmwareAct_->setObjectName(QStringLiteral("c5Firmware"));
     c5FirmwareAct_->setVisible(!c5s_.isEmpty());  // sin el C5 (solo el RTL) no hace falta
     aboutAct_ = helpMenu_->addAction(QString(), this, &MainWindow::showAbout);
+    aboutAct_->setObjectName(QStringLiteral("aboutAction"));
 }
 
 // Archivo: captura y video, sus carpetas, la de las grabaciones de IQ, el registro, acceso directo y driver
@@ -830,12 +836,17 @@ QIcon MainWindow::dvrIcon() const {
 }
 
 void MainWindow::showAbout() {
-    auto *box = new QMessageBox(this);  // sin exec(), como el aviso de onOpened
-    box->setAttribute(Qt::WA_DeleteOnClose);
-    box->setWindowTitle(tr("About %1").arg(kAppName));
-    box->setIconPixmap(QPixmap(QStringLiteral(":/icons/app-128.png")));
-    box->setTextFormat(Qt::RichText);
-    box->setText(tr("<h3>%1 %2</h3>"
+    auto *d = new QDialog(this);  // open() y no exec(), como el aviso de onOpened
+    d->setObjectName(QStringLiteral("about"));
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(tr("About %1").arg(kAppName));
+    const QPixmap logo(QStringLiteral(":/icons/app-128.png"));
+    const bool desktop = screenShape(pageOf(this)) == ScreenShape::Desktop;
+    auto *text = new QLabel;
+    text->setObjectName(QStringLiteral("aboutText"));
+    text->setOpenExternalLinks(true);
+    text->setTextFormat(Qt::RichText);
+    text->setText(tr("<h3>%1 %2</h3>"
                     "<p>FPV channel analyzer and race assistant with a 5.8 GHz video receiver, with an RTL8812BU "
                     "USB WiFi adapter or an ESP32-C5 board.</p>"
                     "<p>It owes a lot to other free projects: "
@@ -849,7 +860,13 @@ void MainWindow::showAbout() {
                     "firmware; and Qt and FFmpeg.</p>"
                     "<p>GPL-2.0 license &middot; <a href='%3'>%3</a></p>")
                      .arg(kAppName, KP_VERSION, QString::fromLatin1(kRepoUrl)));
-    box->open();
+    auto *close = new QPushButton(tr("Close"));
+    close->setObjectName(QStringLiteral("aboutClose"));
+    close->setDefault(true);
+    connect(close, &QPushButton::clicked, d, &QDialog::accept);
+    layOutNotice(d, this, desktop ? logo : logo.scaledToWidth(64, Qt::SmoothTransformation), text, QSize(600, 380))
+        ->addWidget(close);
+    d->open();
 }
 
 void MainWindow::applyDeveloperMode(bool on) {

@@ -11,6 +11,7 @@ Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con 
 analógico, una placa **ESP32-C5**):
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
+  Guarda tus pilotos y mangas, o los coge de un cronometrador [RotorHazard](#rotorhazard).
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
 - **Vídeo analógico:** NTSC y PAL, con capturas y grabación en MP4. **Vídeo HDZero** con su OSD
   (720p60, 540p y 1080p30, una antena: [detalles](#hdzero)).
@@ -46,9 +47,9 @@ adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario
 Qt 6 SerialPort, libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
 
 Desde entonces la app avisa cuando sale una versión nueva: un aviso arriba de la ventana ofrece **Actualizar** (descarga
-la versión nueva, la comprueba y reinicia la app) y **Novedades**. Espera mientras hay una carrera en marcha, y
-**Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la app a la vez: si la abres otra vez,
-trae al frente la ventana que ya está abierta.
+la versión nueva, la comprueba y reinicia la app, con una ventana pequeña que te dice cómo va) y **Novedades**. Espera
+mientras hay una carrera en marcha, y **Opciones → Buscar versiones nuevas** lo desactiva. Solo se abre una copia de la
+app a la vez: si la abres otra vez, trae al frente la ventana que ya está abierta.
 
 ¿Vienes de FPVDesktopWiFiReceiver, el nombre anterior de la app? Los ajustes se conservan la primera vez; las
 capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre viejo.
@@ -61,6 +62,8 @@ capturas, grabaciones y logs anteriores siguen en las carpetas con el nombre vie
   tu adaptador, sistema y puerto USB, y si funcionó.
 - [**Race day feedback**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml):
   cómo fueron los canales, el seguimiento de carrera y el informe con pilotos de verdad.
+- [**Measurement**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=measurement.yml):
+  lo que vio el analizador de 5,8 GHz con tu VTX (*Exportar... → Compartir medición...*), para mejorarlo.
 - [**Bug report**](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml), con el log
   (*Archivo → Abrir carpeta del log*).
 - Ideas y preguntas: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
@@ -336,7 +339,10 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
    van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,
    borra las gráficas y la media y vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo
-   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG. La
+   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG.
+   Su opción **Compartir medición...** guarda en un solo archivo la medición y lo que ha detectado la app, sin nombres
+   de pilotos ni de redes WiFi: **Guardar informe...** te pregunta dónde, y **Publicar en GitHub...** te abre el
+   [formulario](#opiniones-y-fallos) para mandárnoslo, con el receptor y los canales fijados ya puestos. La
    respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
    a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
    ha tenido que bajar ahí su ganancia.
@@ -347,7 +353,8 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    carrera** (pestaña *Carrera*) vigila cada canal fijado (SNR, cortes, intrusos, interferencia) y dice cuáles tienen
    un problema; al parar la carrera, dice a qué canal cambiar a cada piloto para la próxima (*R3 → F3*) cuando otro
    canal libre sería claramente mejor, y *Aplicar* lo fija (en plena carrera no se mueve a nadie). Puede empezar
-   solo cuando despegan los pilotos (*Empezar al salir los pilotos*) y guarda un *Historial* (en la misma pestaña) de sus avisos, con una
+   solo cuando despegan los pilotos (*Empezar al salir los pilotos*): antes de la carrera, la tabla dice en vivo quién
+   está en el aire, quién falta y qué señales sin fijar podrían ser suyas, en otro canal. Guarda un *Historial* (en la misma pestaña) de sus avisos, con una
    imagen del vídeo degradado de cada piloto y sus cortes, y qué señal ajena pisa un canal (analógica, HDZero, DJI o
    WiFi, y en qué frecuencia). Al acabar, el botón *Informe...* crea una página web con una gráfica de SNR por piloto,
    sus vídeos degradados con sus imágenes y sus cortes, un termómetro en los pilotos que volaron fuera de su canal (un
@@ -355,6 +362,21 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    informe se guarda solo al parar cada carrera (el engranaje junto a *Informe...* guarda también los datos, CSV e
    imágenes), y el botón de la carpeta, a su lado, abre los informes guardados antes
    ([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#revisar-el-historial)).
+
+**Pilotos y mangas.** El lápiz que hay junto al selector de manga abre los pilotos, las mangas y el canal de cada
+piloto en cada una. La tabla de la carrera, los consejos, el historial y el informe usan entonces sus nombres. La app
+también guarda, de un día para otro, cómo le fue a cada piloto con nombre en cada carrera y qué canales le han ido
+mejor (*Historial...*, en la misma ventana).
+
+### RotorHazard
+
+Con el plugin [fpvpitscope-rotorhazard](https://github.com/Pwn3dP4nd4/fpvpitscope-rotorhazard) instalado en un
+cronometrador RotorHazard, la app de escritorio coge los pilotos y canales de la manga que lleve, y empieza y para la
+carrera a la vez que él. En modo práctica fija las frecuencias de sus nodos. Escribe la dirección del cronometrador en
+la ventana de pilotos y mangas, pulsa **Probar conexión** y elige *RotorHazard* como manga. El plugin solo lee: en
+RotorHazard no cambia nada. La versión web no puede llegar al cronometrador (el navegador no la deja). Probado con un
+RotorHazard 4.5.2 simulado y un VTX real, todavía no con un cronometrador de verdad
+([detalles](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Seguir-una-carrera#con-rotorhazard)).
 
 Cómo mide: con ganancia fija, así todos los pasos del barrido están en la misma escala (si un VTX cercano satura
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su
@@ -503,16 +525,17 @@ recuerda). Lo que hace:
    los entrega (desde kepyur 2c27910, wifi-sdr 7619def; lo que falta, a ceros) en todo flujo continuo a 40 MS/s,
    también el analógico y el del analizador. **Medido** con la versión anterior de esta app de la misma idea
    (2026-12-02, un PC, adaptador en el controlador USB del chipset, 20 s por prueba): sin ella, un 3 % de las muestras
-   y 66 reinicios; con ella, un 99 % y ninguno. La de wifi-sdr aún no se ha probado con esta app y el adaptador. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
-   imágenes en 5 s (59 por segundo), EVM −24 dB, y las dañadas donde llegaron bancos tarde. Las capturas y la
+   y 66 reinicios; con ella, un 99 % y ninguno. Con un VTX HDZero en R1 a 3 m y 25 mW: 299
+   imágenes en 5 s (59 por segundo), EVM −24 dB, y las dañadas donde llegaron bancos tarde. Con la de wifi-sdr, en
+   esta app (2026-12-23, R1 a 720p60): alrededor de un minuto a 60 por segundo, EVM −26 dB y ningún reinicio. Las capturas y la
    grabación en MP4 van al tamaño y ritmo de su modo. Si no sale imagen, la señal puede ser demasiado fuerte: a 60 cm
    y 200 mW no salió imagen.
 3. **Graba su señal** para analizarla: en modo desarrollador, **Grabar IQ 5 s** mientras se ve (o viendo su
    frecuencia a **40 MS/s**: a 20 MS/s, lo que usa Windows por defecto, solo cabe parte de los 27 MHz). El `.json` anota los huecos del flujo (`gaps`, `gap_at`: muestra del fichero tras cada uno) y el
    `.sigmf-meta` los marca como discontinuidades, con la señal anotada. A 40 MS/s son 160 MB por segundo.
 
-Límites conocidos del vídeo: probado con **un VTX, en R1 y en un PC**, con un programa de prueba y grabaciones; en
-esta app con el adaptador, aún sin probar. Los demás modos solo se han probado con un transmisor sintético. Los puntos
+Límites conocidos del vídeo: probado con **un VTX, en R1 y en un PC**, a 720p60 y alrededor de un minuto seguido. Los
+demás modos solo se han probado con un transmisor sintético. Los puntos
 de colores sueltos de versiones anteriores son menos, pero no han desaparecido: en una grabación de R1 saltan unos 21
 bloques por imagen, frente a 136 antes; en una de R2 quedan más. En el otro controlador USB
 de este PC (el de la CPU), una prueba anterior a 40 MS/s tuvo unos 2 cortes `no packet` por segundo, que
