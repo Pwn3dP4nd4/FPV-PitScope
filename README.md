@@ -346,11 +346,12 @@ that graph; a click on it, or the button again, closes it:
    pilots take off (*Start when the pilots are up*): before the race the table shows live who is on the air,
    who is missing and which unpinned signals could be theirs, on the wrong channel. It keeps a *History* (in the same tab) of its warnings, with a picture of each
    pilot's weak video and its dropouts, and which foreign signal is on a channel (analog, HDZero, DJI or WiFi, and at
-   what frequency). After the race, the *Report...* button makes a web page with an SNR chart per pilot, its
+   what frequency). After the race, the *Report...* button makes a web page with a chart and a table to
+   compare all the pilots and, for each one, an SNR chart, its
    weak-video episodes with their pictures and its dropouts, a thermometer on the pilots that flew off their channel
    (an overheating VTX drifts), the channel changes for the next race, and a day summary by channel. The report is
-   saved by itself when each race stops (the gear next to *Report...* also saves the data, CSV and pictures), and the
-   folder button next to it opens the reports saved before
+   saved by itself when each race stops (the gear next to *Report...* also saves it as a PDF, and the data, CSV and pictures).
+   The **PDF** button saves it to print or send, and the folder button opens the reports saved before
    ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#review-the-history)).
 
 **Pilots and heats.** The pencil next to the heat selector opens the pilots, the heats and the channel each pilot
@@ -364,8 +365,9 @@ With the [fpvpitscope-rotorhazard](https://github.com/Pwn3dP4nd4/fpvpitscope-rot
 RotorHazard timer, the desktop app takes the pilots and channels of its current heat, and starts and stops the race
 with it. In practice mode it pins the frequencies of the timer's nodes. Type the timer's address in the pilots and
 heats window, press **Test connection** and choose *RotorHazard* as the heat. The plugin only reads: nothing changes
-in RotorHazard. The web version cannot reach the timer (the browser blocks it). Tried with a simulated RotorHazard
-4.5.2 and a real VTX, not yet with a real timer
+in RotorHazard. With version 0.2.0 of the plugin or later, the race report also shows each pilot's laps and how the
+video was in each one. The web version cannot reach the timer (the browser blocks it). Tried with a simulated RotorHazard
+4.5.2 and a real VTX (the laps, only with simulated signals), not yet with a real timer
 ([details](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Track-a-race#with-rotorhazard)).
 
 How it measures: with a fixed gain, so every step of the sweep is on the same scale (if a nearby VTX clips a
