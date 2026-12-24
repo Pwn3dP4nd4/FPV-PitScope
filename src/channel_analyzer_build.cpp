@@ -820,10 +820,9 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
     exportBtn_->setText(tr("Export..."));
-#ifdef Q_OS_WASM
     exportCsvAct_->setText(tr("Data (CSV)"));
     exportPngAct_->setText(tr("Picture of the graph (PNG)"));
-#endif
+    shareAct_->setText(tr("Share measurement..."));
     updateExportButton();
     clearBtn_->setText(tr("Clear"));
     updateClearButton();

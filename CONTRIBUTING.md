@@ -8,7 +8,8 @@ Thanks for helping! English or Spanish, both welcome. By taking part you accept 
 ## Without writing code
 
 - [Hardware report](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=hardware_report.yml),
-  [race day feedback](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml) or
+  [race day feedback](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml),
+  [analyzer measurement](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=measurement.yml) or
   [bug report](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml).
 - Ideas and questions: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
 - Security problems: in private, see [SECURITY.md](SECURITY.md).
@@ -56,7 +57,8 @@ scripts/radio-sim-test.sh    # the radio, with synthetic recordings
 ## Sin escribir código
 
 - [Informe de hardware](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=hardware_report.yml),
-  [opinión tras un día de carreras](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml)
+  [opinión tras un día de carreras](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=race_day_feedback.yml),
+  [medición del analizador](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=measurement.yml)
   o [aviso de un fallo](https://github.com/Pwn3dP4nd4/FPV-PitScope/issues/new?template=bug_report.yml).
 - Ideas y preguntas: [Discussions](https://github.com/Pwn3dP4nd4/FPV-PitScope/discussions).
 - Problemas de seguridad: en privado, ver [SECURITY.md](SECURITY.md#política-de-seguridad).

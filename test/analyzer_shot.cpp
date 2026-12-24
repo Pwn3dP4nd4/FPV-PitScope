@@ -22,7 +22,8 @@
 // (autoguardado), abierto; su captura, SALIDA-autosave.png. --wifi-names: la tarjeta WiFi del equipo, simulada, ve
 // los AP del backend de demo (132 a 40 MHz y 165). --race-menu: el desplegable del boton de la carrera, abierto; su
 // captura, SALIDA-race-menu.png. --reports-menu: el menu de los informes guardados del Historial, abierto; su captura,
-// SALIDA-reports.png.
+// SALIDA-reports.png. --share: el menu de Export... y el aviso de compartir la medicion; sus capturas,
+// SALIDA-export-menu.png y SALIDA-share.png.
 #include <QApplication>
 #include <QMenu>
 #include <QDir>
@@ -53,6 +54,7 @@ int main(int argc, char **argv) {
     bool pilotHistory = false;  // --pilot-history (SALIDA-pilot.png)
     QString rotorHazard;        // --rotorhazard DIRECCION
     bool raceMenu = false;  // --race-menu: el desplegable del boton de la carrera (SALIDA-race-menu.png)
+    bool share = false;  // --share (SALIDA-export-menu.png y SALIDA-share.png)
     bool idle = false;  // --idle: sin empezar el analisis
     int tab = -1;  // --tab N
     int autoN = -1;  // --auto N: armar el auto-inicio (0 = todos los fijados) en vez de --race
@@ -79,6 +81,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--heats-dialog")) heatsDialog = true;
         else if (a == QLatin1String("--pilot-history")) pilotHistory = true;
         else if (a == QLatin1String("--rotorhazard") && i + 1 < argc) rotorHazard = QString::fromLocal8Bit(argv[++i]);
+        else if (a == QLatin1String("--share")) share = true;
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
@@ -202,6 +205,22 @@ int main(int argc, char **argv) {
             QString a = out;
             m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-race-menu.png")));
             m->hide();
+        }
+        if (share) {
+            auto *button = drive::find<QToolButton>(&w, "exportSpectrum");
+            QMenu *m = button->menu();
+            m->popup(button->mapToGlobal(QPoint(0, button->height())));
+            QString a = out;
+            m->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-export-menu.png")));
+            m->hide();
+            drive::find<QAction>(&w, "shareMeasurement")->trigger();
+            auto *notice = drive::find<QDialog>(&w, "shareNotice");
+            QApplication::processEvents();
+            if (notice->isFullScreen()) notice->resize(size);  // la pantalla de offscreen es otra
+            QApplication::processEvents();  // que se recoloque
+            a = out;
+            notice->grab().save(a.replace(QStringLiteral(".png"), QStringLiteral("-share.png")));
+            drive::find<QPushButton>(notice, "cancelMeasurement")->click();
         }
         if (heatsDialog) {
             QString a = out;

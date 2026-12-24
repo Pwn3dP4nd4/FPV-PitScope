@@ -3,11 +3,14 @@
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
 //                    [--no-adapter] [--c5-only] [--mosaic N] [--vtx MHZ] [--update VERSION] [--phone-font]
+//                    [--updating VERSION] [--about]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
 // --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
 // ESP32-C5 (como la version web: solo el analizador de 5,8 GHz); --mosaic N: Ver > Mosaico con N radios de demo (la
 // primera hace de RTL8812BU y las demas de placas ESP32-C5, cada una viendo un canal); --vtx: el VTX esta en MHZ y
 // se ve el 5769 (a los ~7 s, con 3 MHz o mas, sale el aviso de sintonia); --update: hay una version nueva;
+// --updating: solo la ventana de progreso al actualizarse, a mitad;
+// --about: la ventana Acerca de, en lugar de la app;
 // --phone-font: la letra de un movil en el navegador (12 pt y ancha; la de offscreen en Windows es estrecha).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
@@ -26,6 +29,7 @@
 #include "main_window.h"
 #include "stub_backend.h"
 #include "theme.h"
+#include "update_progress.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -40,11 +44,11 @@ int main(int argc, char **argv) {
     QDir(ini).removeRecursively();
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
-    bool measure = false, collapsed = false, why = false, connect = true, c5Only = false;
+    bool measure = false, collapsed = false, why = false, about = false, connect = true, c5Only = false;
     int mosaic = 1;
     QSize size(1280, 760);
     double vtx = 0;
-    QString update;
+    QString update, updating;
     QTranslator tr;
     for (int i = 3; i < argc; i++) {
         const QString a = QString::fromLocal8Bit(argv[i]);
@@ -56,9 +60,11 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--why")) why = true;
         else if (a == QLatin1String("--no-adapter")) connect = false;
         else if (a == QLatin1String("--c5-only")) c5Only = true;
+        else if (a == QLatin1String("--about")) about = true;
         else if (a == QLatin1String("--mosaic")) mosaic = qBound(1, next.toInt(), 5);
         else if (a == QLatin1String("--vtx")) vtx = next.toDouble();
         else if (a == QLatin1String("--update")) update = next;
+        else if (a == QLatin1String("--updating")) updating = next;
         else if (a == QLatin1String("--phone-font")) {
             QFont f = QApplication::font();
             f.setPointSize(12);
@@ -68,6 +74,11 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);
         else if (a == QLatin1String("--size"))
             size = QSize(next.section(QLatin1Char('x'), 0, 0).toInt(), next.section(QLatin1Char('x'), 1, 1).toInt());
+    }
+    if (!updating.isEmpty()) {
+        UpdateProgress p(updating);
+        p.setInstalled(3, 5);
+        return p.grab().save(out) ? 0 : 1;
     }
     qRegisterMetaType<SurveyData>();
     qRegisterMetaType<RadioStatus>();
@@ -116,7 +127,14 @@ int main(int argc, char **argv) {
             }
         });
         QTimer::singleShot(secs * 1000, &w, [&] {
-            if (!w.grab().save(out)) rc = 1;
+            QWidget *shown = &w;
+            if (about) {
+                w.findChild<QAction *>(QStringLiteral("aboutAction"))->trigger();
+                QCoreApplication::processEvents();
+                shown = drive::find<QDialog>(&w, "about");
+                if (shown->isFullScreen()) shown->resize(size);  // la pantalla de offscreen es otra
+            }
+            if (!shown->grab().save(out)) rc = 1;
             w.close();
             app.quit();
         });

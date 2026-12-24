@@ -162,9 +162,16 @@ void fetching() {
     check(ready.size() == 1 && ready.value(0).value(0).toString() == QStringLiteral("0.20.0"),
           "descargar: comprobada y descomprimida, lista");
     check(read(app.filePath(kExe)) == "exe 1", "descargar: aun sin instalar (hasta pulsar Actualizar)");
-    check(u.installReady() && read(app.filePath(kExe)) == "exe 2" &&
+    QList<int> done;  // lo que ensena la barra (src/update_progress.h)
+    int total = 0;
+    const auto progress = [&](int n, int of) {
+        done << n;
+        total = of;
+    };
+    check(u.installReady(progress) && read(app.filePath(kExe)) == "exe 2" &&
               read(app.filePath(QStringLiteral("plugins/lib.dll"))) == "lib 2",
           "Actualizar: instalada");
+    check(total == 3 && done == QList<int>{1, 2, 3}, "Actualizar: dice como va, fichero a fichero");
     updates::removeLeftovers(app.path());
     check(files(app.path()) == files(server.path() + QStringLiteral("/FPV-PitScope")),
           "al abrir la nueva: igual que el paquete, sin restos de la descarga");

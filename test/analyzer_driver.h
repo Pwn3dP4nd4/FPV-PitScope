@@ -7,8 +7,10 @@
 #include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QFileDialog>
+#include <QLineEdit>
 #include <QFrame>
 #include <QImage>
 #include <QMouseEvent>
@@ -50,14 +52,17 @@ T *find(const QWidget *w, const char *name) {
 // El proximo dialogo de ficheros que se abra (QFileDialog::getSaveFileName / getOpenFileName), con el nombre fn. Sin
 // dialogos nativos (offscreen) es el de Qt y se llena como lo haria el usuario. Sin nombre, se cancela: aceptar
 // tomaria el que propone el dialogo, en la carpeta del usuario
-inline void answerFileDialog(const QString &fn) {
-    QTimer::singleShot(0, [fn] {
+// Con ms, cuando el dialogo no se abre en el acto
+inline void answerFileDialog(const QString &fn, int ms = 0) {
+    QTimer::singleShot(ms, [fn] {
         if (auto *d = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
             if (fn.isEmpty()) {
                 d->reject();
                 return;
             }
             d->selectFile(fn);
+            // con el foco en el nombre, selectFile cambia la carpeta pero deja el nombre propuesto: se escribe
+            if (auto *name = d->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))) name->setText(fn);
             QMetaObject::invokeMethod(d, "accept");  // el boton Guardar / Abrir (accept es protegido)
         }
     });
@@ -68,6 +73,27 @@ inline void saveAs(QAbstractButton *b, const QString &fn) {
     if (fn.isEmpty()) std::fprintf(stderr, "analyzer_driver: saveAs sin nombre de fichero, se cancela\n");
     answerFileDialog(fn);
     b->click();
+}
+
+// Una opcion del menu Export... del espectro que abre el dialogo de guardar ("exportCsv", "exportPng"): guardar en fn
+inline void exportAs(QWidget &w, const char *option, const QString &fn) {
+    answerFileDialog(fn);
+    find<QAction>(&w, option)->trigger();
+}
+
+// Export... > compartir la medida, y a su aviso, este boton ("publishMeasurement", "saveMeasurement",
+// "cancelMeasurement")
+inline void shareMeasurement(QWidget &w, const char *answer) {
+    find<QAction>(&w, "shareMeasurement")->trigger();
+    find<QPushButton>(find<QDialog>(&w, "shareNotice"), answer)->click();
+    QApplication::processEvents();
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);  // el aviso se borra al cerrarse
+}
+
+// Export... > compartir la medida > guardarla con el nombre fn (vacio: se cancela en el dialogo)
+inline void saveMeasurementAs(QWidget &w, const QString &fn) {
+    answerFileDialog(fn, 50);  // el dialogo se abre al cerrarse el aviso
+    shareMeasurement(w, "saveMeasurement");
 }
 
 inline void setChecked(QAbstractButton *b, bool on) {

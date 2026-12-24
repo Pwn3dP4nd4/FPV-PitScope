@@ -111,6 +111,10 @@
         <translation>Barrido: recién medido (brillante), se apaga hasta la siguiente pasada</translation>
     </message>
     <message>
+        <source>Share measurement...</source>
+        <translation>Compartir medición...</translation>
+    </message>
+    <message>
         <source>Legend</source>
         <translation>Leyenda</translation>
     </message>
@@ -297,10 +301,6 @@
     <message>
         <source>Export spectrum</source>
         <translation>Exportar el espectro</translation>
-    </message>
-    <message>
-        <source>CSV (*.csv);;PNG picture (*.png)</source>
-        <translation>CSV (*.csv);;Imagen PNG (*.png)</translation>
     </message>
     <message>
         <source>Could not save %1.</source>
@@ -577,6 +577,18 @@
     <message>
         <source>Start the analysis to clear the graphs while it runs.</source>
         <translation>Empieza el análisis para poder limpiar las gráficas mientras se hace.</translation>
+    </message>
+    <message>
+        <source>Save report...</source>
+        <translation>Guardar informe...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>JSON (*.json)</source>
+        <translation>JSON (*.json)</translation>
     </message>
     <message>
         <source>The heat sets these channels. Raise the number of pilots flying together to get channels for more.</source>
@@ -995,6 +1007,34 @@
     <message>
         <source>its edge overlaps WiFi network %1</source>
         <translation>su borde roza la red WiFi %1</translation>
+    </message>
+    <message>
+        <source>PNG picture (*.png)</source>
+        <translation>Imagen PNG (*.png)</translation>
+    </message>
+    <message>
+        <source>CSV (*.csv)</source>
+        <translation>CSV (*.csv)</translation>
+    </message>
+    <message>
+        <source>Share measurement</source>
+        <translation>Compartir medición</translation>
+    </message>
+    <message>
+        <source>Send this measurement to help improve the analyzer?</source>
+        <translation>¿Mandar esta medición para ayudar a mejorar el analizador?</translation>
+    </message>
+    <message>
+        <source>It is one file with the spectrum, the receiver used and what the app detected, without pilot or WiFi names. It is most useful after a few sweeps and with the channels in use pinned.
+
+Publishing opens a form on GitHub, partly filled in: drag the file there and complete it. You need a GitHub account, what you send is public, and nothing is published until you submit the form.</source>
+        <translation>Es un archivo con el espectro, el receptor usado y lo que ha detectado la app, sin nombres de pilotos ni de redes WiFi. Es más útil tras unos cuantos barridos y con los canales en uso fijados.
+
+Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y complétalo. Hace falta una cuenta de GitHub, lo que mandes es público y no se publica nada hasta que envíes el formulario.</translation>
+    </message>
+    <message>
+        <source>Publish on GitHub...</source>
+        <translation>Publicar en GitHub...</translation>
     </message>
     <message>
         <source>in the block of WiFi %1 (up to %2 MHz): hit if that network uses its whole width</source>
@@ -1930,6 +1970,10 @@ Toca para controlarla</translation>
     <message>
         <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
     <message>
         <source>F / double-click: full screen   O: OSD   Esc: leave full screen
@@ -3432,6 +3476,21 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Later</source>
         <translation>Más tarde</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateProgress</name>
+    <message>
+        <source>Updating %1 to version %2</source>
+        <translation>Actualizando %1 a la versión %2</translation>
+    </message>
+    <message>
+        <source>Installing the new version...</source>
+        <translation>Instalando la versión nueva...</translation>
+    </message>
+    <message>
+        <source>Opening the new version...</source>
+        <translation>Abriendo la versión nueva...</translation>
     </message>
 </context>
 <context>

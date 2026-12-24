@@ -21,6 +21,7 @@
 #include "card.h"
 #include "channel_advisor.h"
 #include "heats.h"
+#include "measurement.h"
 #include "rotorhazard.h"
 #include "race_evidence.h"
 #include "race_history.h"
@@ -151,17 +152,23 @@ private:
     void fillAddMenu(QMenu *menu);     // el menu de +: los canales, por bandas, y HDZero
     void addPilot(const QString &ch);  // "R3" o "hdz:R3": mio aunque no se vea
     void onSurvey(const SurveyData &d);
-    // el boton Export...: lo medido (last_) en CSV, una fila por frecuencia, o la grafica en PNG, segun el nombre
-    // (el escritorio: su dialogo de guardar elige el tipo)
-    void exportSpectrum();
+    // el boton Export...: un menu con lo medido (last_) en CSV, una fila por frecuencia, la grafica en PNG o la medida
+    // para compartirla. En el escritorio, con el dialogo de guardar; en la web, webSave (en Android se comparte, si no
+    // se descarga)
+    void exportSpectrum(bool png);
     QByteArray spectrumFile(bool png) const;  // lo que se guarda: el CSV de lo medido o la grafica en PNG
     static QString spectrumName();            // sin extension: "espectro-20261216-1830"
-#ifdef Q_OS_WASM
-    // el navegador no tiene dialogo de guardar con tipos: el boton despliega los dos y el elegido se guarda (webSave:
-    // en Android se comparte, si no se descarga)
-    void downloadSpectrum(bool png);
-    QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr;
+    QAction *exportCsvAct_ = nullptr, *exportPngAct_ = nullptr, *shareAct_ = nullptr;
+    // compartir la medida (src/measurement.h): un aviso con lo que es y sus botones, publicar en GitHub (guardarla en
+    // la ultima carpeta, abrirla y abrir el formulario medio relleno) o solo guardarla, donde se elija
+    void askShareMeasurement();
+    void saveMeasurement(const measurement::Measurement &m);
+    void publishMeasurement(const measurement::Measurement &m);
+#ifndef Q_OS_WASM
+    static QString measurementDir();  // la crea si no existe
+    bool writeMeasurement(const measurement::Measurement &m, const QString &fn);  // false: no se ha podido, y avisa
 #endif
+    measurement::Measurement currentMeasurement() const;
     // encendido con algo medido (last_); apagado, el tooltip dice por que
     void updateExportButton();
     // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
@@ -365,6 +372,7 @@ private:
     void updateOpen();             // si se puede medir (o seguir midiendo): de link_
     QString connectFirst() const;  // el aviso de que falta la radio
     double surveyT_ = 0;           // s de session_.now() en el ultimo barrido recibido
+    QDateTime surveyAt_;           // y a que hora
     QLabel *memoryLbl_ = nullptr;
     QListWidget *air_ = nullptr;  // pilotos en el aire; marcados = mios (su canal no cuenta como ocupado)
     QToolButton *addPilotBtn_ = nullptr;  // + : anadir uno mio sin verlo (solo analizando: al empezar se olvidan)

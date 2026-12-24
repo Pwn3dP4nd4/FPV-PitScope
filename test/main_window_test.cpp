@@ -5,12 +5,14 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFont>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -40,6 +42,7 @@
 #include "main_window.h"
 #include "pilot_delegate.h"
 #include "stub_backend.h"
+#include "update_progress.h"
 #include "video_widget.h"
 
 namespace {
@@ -882,14 +885,44 @@ void c5Only() {
     QCoreApplication::processEvents();
     // lo que lee el usuario: una app propia que da credito a quien debe (como el README), no "basada en kepyur"; y
     // con solo la placa (como en la web) tiene que nombrarla, no solo el adaptador
-    QMessageBox *aboutBox = nullptr;
-    for (QMessageBox *b : w.findChildren<QMessageBox *>())
-        if (b->windowTitle().startsWith(QLatin1String("About"))) aboutBox = b;
-    const QString aboutText = aboutBox ? aboutBox->text() : QString();
+    const auto aboutDialog = [&w] { return w.findChild<QDialog *>(QStringLiteral("about")); };
+    const auto *aboutLabel = aboutDialog() ? aboutDialog()->findChild<QLabel *>(QStringLiteral("aboutText")) : nullptr;
+    const QString aboutText = aboutLabel ? aboutLabel->text() : QString();
     check(!aboutText.contains(QLatin1String("based on")) && aboutText.contains(QLatin1String("ESP32-C5")) &&
               aboutText.contains(QLatin1String("kepyur")) && aboutText.contains(QLatin1String("ESPsoup")),
           "Acerca de: app propia, con la placa ESP32-C5 y los creditos (kepyur, ESPsoup)");
-    if (aboutBox) aboutBox->close();
+    check(aboutDialog() && !aboutDialog()->isFullScreen(), "Acerca de: en un ordenador, una ventana");
+    const auto closeAbout = [&aboutDialog] {  // con su boton; devuelve si se ha cerrado
+        if (!aboutDialog()) return false;
+        drive::find<QPushButton>(aboutDialog(), "aboutClose")->click();
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return aboutDialog() == nullptr;
+    };
+    check(closeAbout(), "Acerca de: el boton lo cierra");
+    // en un movil, a pantalla completa como las demas ventanas (sin marco: hace falta el boton), con la letra de la
+    // web, sin nada mas ancho que la pantalla y con el boton siempre a la vista
+    const QSize before = w.size();
+    const QFont font = QApplication::font();
+    QFont big = font;
+    big.setPixelSize(16);
+    QApplication::setFont(big);
+    for (const QSize phone : {QSize(412, 800), QSize(760, 360)}) {
+        w.resize(phone);
+        QCoreApplication::processEvents();
+        about->trigger();
+        QCoreApplication::processEvents();
+        QDialog *d = aboutDialog();
+        const QString seen = d ? QStringLiteral("%1 x %2").arg(d->minimumSizeHint().width())
+                                     .arg(d->minimumSizeHint().height()) : QString();
+        check(d && d->isFullScreen() && d->minimumSizeHint().width() <= phone.width() &&
+                  d->minimumSizeHint().height() <= phone.height(),
+              (phone.width() < phone.height() ? "Acerca de: en un movil en vertical, a pantalla completa y cabe: "
+                                              : "Acerca de: en un movil en horizontal, a pantalla completa y cabe: ") +
+                  seen.toStdString());
+        check(closeAbout(), "Acerca de: en un movil, el boton lo cierra");
+    }
+    QApplication::setFont(font);
+    w.resize(before);
     w.startup(true, 0, true);  // como --auto: a Video, como con el RTL
     QCoreApplication::processEvents();
     check(w.findChild<VideoWidget *>()->isVisible(), "solo C5: arrancar con --auto lleva a Video");
@@ -1277,6 +1310,24 @@ void updateBanner() {
     now->click();
     check(asked == 1 && urls.opened.size() == 1, "version lista: Actualizar la pide (sin abrir el navegador)");
     QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+}
+
+// Al actualizarse, con la ventana ya cerrada: que version, en que paso va y la barra (main.cpp la ensena en la version
+// vieja y, hasta que abre su ventana, en la nueva)
+void updateProgress() {
+    UpdateProgress p(QStringLiteral("0.22.0"));
+    p.show();
+    auto *step = drive::find<QLabel>(&p, "updateStep");
+    auto *bar = drive::find<QProgressBar>(&p, "updateBar");
+    check(p.isVisible() && drive::find<QLabel>(&p, "updateTitle")->text().contains(QStringLiteral("0.22.0")),
+          "actualizando: dice a que version");
+    check(bar->value() == bar->minimum(), "actualizando: la barra empieza vacia");
+    const QString installing = step->text();
+    p.setInstalled(20, 80);
+    check(bar->value() * 4 == bar->maximum() && step->text() == installing, "actualizando: la barra avanza");
+    p.setOpening();
+    check(bar->value() == bar->maximum() && !step->text().isEmpty() && step->text() != installing,
+          "actualizando: instalada, dice que se esta abriendo");
 }
 
 // Opciones > Buscar versiones nuevas: marcada por defecto, se guarda y lo avisa (main.cpp para o sigue)
@@ -1703,6 +1754,7 @@ int main(int argc, char **argv) {
     boardPlugged();
     racing();
     updateBanner();
+    updateProgress();
     checkUpdatesOption();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
