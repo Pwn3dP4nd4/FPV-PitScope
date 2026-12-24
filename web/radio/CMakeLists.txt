@@ -16,9 +16,14 @@ set(LIBUSB_PREFIX "" CACHE PATH "Donde dejo web/libusb de kepyur su libusb-1.0.a
 add_link_options(-fwasm-exceptions -pthread -sJSPI -lembind "-L${LIBUSB_PREFIX}/lib")  # embind: libusb habla con WebUSB
 
 set(KP_WITH_RADIO ON CACHE BOOL "" FORCE)
+# wifi-sdr 802ecae, mas nuevo que el de kepyur (el del escritorio, 7619def): si el navegador se retrasa tira un banco en
+# vez de reiniciar el flujo. Medido con el 8812BU en Chrome en Windows (2026-12-24), viendo video a 20 MS/s en tres
+# pruebas: 0 reinicios, frente a 0-25
+set(WSDR_BASE "${CMAKE_CURRENT_SOURCE_DIR}")
+set(KP_SIM_PATCHES simstate)
 set(KP_EXTRA_PATCHES halt diag)  # parar el chip de verdad y lo que mide la pagina (cmake/kepyur_patches.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/radio.cmake)
-# las lecturas del flujo, encoladas desde JavaScript (wifi-sdr bulkin_js.h; wsdrBulkStart/Stop en worker.js). Medido
+# las lecturas del flujo, encoladas desde JavaScript (wifi-sdr bulkin_js.h; web/site/wsdr_bulkin.js, en worker.js). Medido
 # por kepyur a 20 MS/s: por libusb llegaba el 90,8 % de los bancos; asi, el 100 %
 target_compile_definitions(wsdrcore PRIVATE WSDR_JS_BULKIN)
 

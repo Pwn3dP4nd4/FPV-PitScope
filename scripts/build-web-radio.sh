@@ -6,7 +6,7 @@
 # Para abrirla: node third_party/kepyur/web/serve.mjs 8080 build/web-radio/site
 #   http://localhost:8080/index.html en Chrome o Edge
 # (ese servidor pone las cabeceras COOP/COEP que piden los hilos; la app web aun no la usa).
-# ALT_KEPYUR=<arbol de kepyur con otro wifi-sdr>: compila ademas la radio con ese, para compararlas en la pagina.
+# Su wifi-sdr es un submodulo propio (web/radio/third_party/wifi-sdr, ver web/radio/CMakeLists.txt).
 # Necesita el Emscripten de scripts/build-wasm.sh (EMSDK, por defecto ~/emsdk), los binutils MIPS (como
 # scripts/build.sh), cmake, ninja, pkg-config y xxd. En Windows, desde la consola MSYS2 UCRT64.
 set -euo pipefail
@@ -22,6 +22,11 @@ EMSDK=${EMSDK:-$HOME/emsdk}
 [ -f "$EMSDK/emsdk_env.sh" ] || { echo "Falta emsdk en $EMSDK (EMSDK=...)" >&2; exit 1; }
 [ -f third_party/kepyur/third_party/wifi-sdr/external/devourer/CMakeLists.txt ] &&
   [ -f third_party/fpvdroid/native/dsp/video.cpp ] || scripts/update-deps.sh --init
+WSDR=web/radio/third_party/wifi-sdr
+if [ ! -f "$WSDR/external/devourer/CMakeLists.txt" ]; then
+  git submodule update --init "$WSDR"
+  git -C "$WSDR" submodule update --init external/devourer  # sin sus reference/* (GBs)
+fi
 PREFIX=$(scripts/get-mips-binutils.sh || BUILD_ANYWAY=1 scripts/get-mips-binutils.sh)
 
 TOOLCHAIN=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake
@@ -41,13 +46,6 @@ cmake --build "$OUT/wasm" --target fpv-radio fpv-radio-sim ${TESTS[@]+"${TESTS[@
 
 rm -rf "$OUT/site"
 mkdir -p "$OUT/site"
-cp web/radio/{index.html,page.js,worker.js,bulkin.js,adapters.js} "$OUT"/wasm/fpv-radio{,-sim}.{js,wasm} "$OUT/site/"
-if [ -n "${ALT_KEPYUR:-}" ]; then
-  cmake -S web/radio -B "$OUT/alt" "${COMMON[@]}" -DLIBUSB_PREFIX="$OUT/prefix" -DKEPYUR_MIPS_PREFIX="$PREFIX" \
-    -DKEPYUR_DIR="$ALT_KEPYUR"
-  cmake --build "$OUT/alt" --target fpv-radio
-  mkdir -p "$OUT/site/alt"
-  cp "$OUT"/alt/fpv-radio.{js,wasm} "$ALT_KEPYUR/third_party/wifi-sdr/web/site/wsdr_bulkin.js" "$OUT/site/alt/"
-fi
+cp web/radio/{index.html,page.js,worker.js,adapters.js} "$WSDR/web/site/wsdr_bulkin.js" "$OUT"/wasm/fpv-radio{,-sim}.{js,wasm} "$OUT/site/"
 ls -l "$OUT/site"
 echo "OK: node third_party/kepyur/web/serve.mjs 8080 $OUT/site  ->  http://localhost:8080/index.html"

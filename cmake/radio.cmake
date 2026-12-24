@@ -7,12 +7,16 @@ get_filename_component(FPV_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 # De kepyur se usan wifi-sdr + devourer (sus submodulos) y su receptor simulado; los decodificadores, de fpvDROID.
 # La radio (src/radio, fpv::Radio) es propia: deriva de native/radio de kepyur.
 set(KEPYUR_DIR "${FPV_ROOT}/third_party/kepyur" CACHE PATH "Arbol de kepyur (submodulo)")
+# Donde esta third_party/wifi-sdr: el que fija kepyur o, en la radio del navegador, uno mas nuevo (web/radio)
+if(NOT WSDR_BASE)
+  set(WSDR_BASE "${KEPYUR_DIR}")
+endif()
 if(NOT EXISTS "${KEPYUR_DIR}/native/CMakeLists.txt")
   message(FATAL_ERROR "Falta ${KEPYUR_DIR}. Ejecuta: scripts/update-deps.sh --init")
 endif()
 
 if(KP_WITH_RADIO)
-  if(NOT EXISTS "${KEPYUR_DIR}/third_party/wifi-sdr/external/devourer/CMakeLists.txt")
+  if(NOT EXISTS "${WSDR_BASE}/third_party/wifi-sdr/external/devourer/CMakeLists.txt")
     message(FATAL_ERROR "Faltan los submodulos de kepyur (wifi-sdr/devourer). Ejecuta: scripts/update-deps.sh --init")
   endif()
   # binutils mipsel para el firmware on-chip de wifi-sdr. KEPYUR_MIPS_PREFIX (entorno o -D) = ".../mipsel-linux-gnu-"
@@ -46,7 +50,11 @@ endif()
 
 set(KEPYUR_RADIO ${KP_WITH_RADIO} CACHE BOOL "" FORCE)
 # EXCLUDE_FROM_ALL: solo se compila lo que enlaza la GUI (los kp_* de escritorio de kepyur no hacen falta).
-add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
+if(WSDR_BASE STREQUAL KEPYUR_DIR)
+  add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
+else()  # native/ enlaza siempre el wifi-sdr de kepyur, y de native/ no se compila nada mas
+  add_subdirectory("${WSDR_BASE}/third_party/wifi-sdr" wifi-sdr EXCLUDE_FROM_ALL)
+endif()
 
 # ---- cambios a kepyur aplicados al compilar (cmake/kepyur_patches.cmake) ---------------------------------------
 # Copias en el build con los cambios: el submodulo no se toca.
@@ -56,7 +64,7 @@ add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
 include(${FPV_ROOT}/cmake/kepyur_patches.cmake)
 set(_kp_out "${CMAKE_BINARY_DIR}/kepyur_patched")
 if(KP_WITH_RADIO)
-  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" rxdma gapped linksys ${KP_EXTRA_PATCHES})
+  kp_patch_files("${WSDR_BASE}" "${_kp_out}" rxdma gapped linksys ${KP_EXTRA_PATCHES})
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FPV_ROOT}/cmake/kepyur_patches.cmake")
 if(TARGET wsdrcore)
@@ -64,12 +72,12 @@ if(TARGET wsdrcore)
   # antes la carpeta del fichero que lo incluye (tambien si es otro .h), asi que wifi-sdr se compila entero desde una
   # copia de src con los parcheados dentro, sin depender de que fichero incluye a cual. Fuera de wifi-sdr, la copia
   # se ve por el include BEFORE.
-  set(_ws_src "${KEPYUR_DIR}/third_party/wifi-sdr/src")
+  set(_ws_src "${WSDR_BASE}/third_party/wifi-sdr/src")
   set(_ws_out "${_kp_out}/third_party/wifi-sdr/src")
-  file(GLOB _ws_files CONFIGURE_DEPENDS RELATIVE "${KEPYUR_DIR}" "${_ws_src}/*.cpp" "${_ws_src}/*.h")
+  file(GLOB _ws_files CONFIGURE_DEPENDS RELATIVE "${WSDR_BASE}" "${_ws_src}/*.cpp" "${_ws_src}/*.h")
   list(REMOVE_ITEM _ws_files ${KP_PATCHED_FILES})
   foreach(_f IN LISTS _ws_files)
-    configure_file("${KEPYUR_DIR}/${_f}" "${_kp_out}/${_f}" COPYONLY)
+    configure_file("${WSDR_BASE}/${_f}" "${_kp_out}/${_f}" COPYONLY)
   endforeach()
   # fuera las de ficheros que wifi-sdr ya no tiene: un .h viejo se encontraria antes que el nuevo
   file(GLOB _ws_stale RELATIVE "${_kp_out}" "${_ws_out}/*.cpp" "${_ws_out}/*.h")
@@ -81,7 +89,7 @@ if(TARGET wsdrcore)
   list(TRANSFORM _src REPLACE "^(.*/)?src/([^/]+\\.cpp)$" "${_ws_out}/\\2")
   set_property(TARGET wsdrcore PROPERTY SOURCES ${_src})
   target_include_directories(wsdrcore BEFORE PUBLIC "${_ws_out}")
-  list(TRANSFORM KP_PATCHED_FILES PREPEND "${KEPYUR_DIR}/" OUTPUT_VARIABLE _ws_patched)
+  list(TRANSFORM KP_PATCHED_FILES PREPEND "${WSDR_BASE}/" OUTPUT_VARIABLE _ws_patched)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_ws_patched})
 endif()
 
@@ -142,7 +150,7 @@ if(KP_WITH_RADIO)
   #   cmake --build build/msys2 --target radio_sim  ->  radio_sim --scan [--digital] (ver test/radio_sim.cpp)
   find_package(Threads REQUIRED)
   # simgap: sus bancos a huecos van marcados, como los del 8812BU (cmake/kepyur_patches.cmake)
-  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" simgap)
+  kp_patch_files("${KEPYUR_DIR}" "${_kp_out}" simgap ${KP_SIM_PATCHES})
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KEPYUR_DIR}/native/tools/sim_receiver.cpp")
   add_executable(radio_sim EXCLUDE_FROM_ALL ${FPV_ROOT}/test/radio_sim.cpp ${FPV_ROOT}/src/scan_plan.cpp
     ${FPV_ROOT}/src/channel_advisor.cpp ${FPV_ROOT}/src/elrs_advisor.cpp

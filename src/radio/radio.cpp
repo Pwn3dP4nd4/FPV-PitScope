@@ -140,6 +140,17 @@ SurveyShot take_shot(const cf *x, size_t n, double fs, double offset_hz) {
   return s;
 }
 
+// Banks that did not arrive whole and on time, and packets handed on as zeros. The newer wifi-sdr of the browser build
+// (web/radio) drops such a bank whole and counts only that (drops).
+template <class S> uint64_t late_banks(const S &s) {
+  if constexpr (requires { s.late_banks; }) return s.late_banks;
+  else return s.drops;
+}
+template <class S> uint64_t missing_packets(const S &s) {
+  if constexpr (requires { s.missing_packets; }) return s.missing_packets;
+  else return 0;
+}
+
 // A picture is coming: most lines find their hsync, or the signal is weak and the decoder holds its grid by the
 // fold of the lines (holding; lock_recent is then the few lines that still find theirs). As kepyur's radio.
 bool locked(const DecoderStats &s) { return !s.acquiring && (s.lock_recent > 0.5f || s.holding); }
@@ -578,7 +589,7 @@ void Radio::account_load(std::chrono::steady_clock::time_point t0) {
     KP_LOGI("status: watch %.1f MHz HDZero, cpu dsp %.0f%%, dropped usb %llu queue %llu, restarts %llu, late %llu "
             "missing %llu, %s %s evm %.1f dB fps %.0f frames %llu dropped %llu, gain %.0f dB level %.0f", _watch_hz / 1e6,
             _load * 100, (unsigned long long)_dropped.load(), (unsigned long long)h.queue_dropped,
-            (unsigned long long)rs.restarts, (unsigned long long)rs.late_banks, (unsigned long long)rs.missing_packets,
+            (unsigned long long)rs.restarts, (unsigned long long)late_banks(rs), (unsigned long long)missing_packets(rs),
             h.mode, h.locked ? "locked" : "searching", h.evm_db, h.fps, (unsigned long long)h.frames,
             (unsigned long long)h.dropped, _hdz_gain_db, _hdz_level);
   } else if (_status_ticks % 5 == 0 && _mode == Mode::Watch)
@@ -1467,7 +1478,7 @@ std::string Radio::status_json() {
     << ",\"watch_msps\":" << (_mode == Mode::Watch ? wsdr::Receiver::rate_of(_req_rate) / 1e6 : 0)
     << ",\"fallback\":" << (_fallback ? "true" : "false")
     << ",\"kind\":" << (_watch_kind == VideoKind::Hdzero ? "\"hdzero\"" : "\"analog\"")
-    << ",\"late_banks\":" << rs.late_banks << ",\"missing_packets\":" << rs.missing_packets;
+    << ",\"late_banks\":" << late_banks(rs) << ",\"missing_packets\":" << missing_packets(rs);
   if (_mode == Mode::Watch && _snr_db >= 0) o << ",\"snr_db\":" << _snr_db;
   if (_mode == Mode::Scan) o << ",\"scan_step\":" << _step << ",\"scan_steps\":" << _plan.size();
   if (_survey) o << ",\"survey\":true,\"sweeps\":" << _grid.sweeps();

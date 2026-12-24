@@ -25,20 +25,10 @@ function log(text) {
 }
 
 let worker;
-let running = false;  // el wifi-sdr del worker en marcha: false el de la app, true el otro (?alt)
-let onReady;
-function startWorker(alt) {
-  worker?.terminate();
-  waiting.splice(0);
-  last = {};
-  running = alt;
-  log(`== wifi-sdr ${alt ? 'alt' : 'app'}`);
-  const query = new URLSearchParams(location.search);
-  if (alt) query.set('alt', '1');
-  worker = new Worker(`worker.js?${query}`, {type: 'module'});
+function startWorker() {
+  worker = new Worker(`worker.js${location.search}`, {type: 'module'});
   worker.onmessage = onMessage;
   worker.onerror = (e) => say(`The radio could not start: ${e.message}`);
-  return new Promise((resolve) => { onReady = resolve; });
 }
 function command(cmd) {
   log(`> ${cmd}`);
@@ -77,10 +67,7 @@ function onMessage({data}) {
     say(`The radio could not start: ${data.fatal}`);
     log(`fatal: ${data.fatal}`);
   }
-  if (data.ready) {
-    say(sim ? 'Simulated receiver: press Connect' : 'Press Connect and choose the adapter');
-    onReady();
-  }
+  if (data.ready) say(sim ? 'Simulated receiver: press Connect' : 'Press Connect and choose the adapter');
   if (data.event?.ev === 'status') showStatus(data.event.st);
   if (data.event?.ev === 'reply') {
     log(`< ${data.event.cmd}: ${data.event.text}`);
@@ -152,23 +139,14 @@ async function analyzer(mhz) {
 }
 
 // El video antes y despues del analizador (con el adaptador, 2026-12-24, despues no se enganchaba: por si es lo que el
-// analizador deja puesto), y todo con cada wifi-sdr: con el de la web de kepyur ese VTX si se ve
+// analizador deja puesto)
 async function fullTest() {
   results.splice(0);
   const mhz = Number($('vtx').value);
   report(navigator.userAgent);
-  for (const alt of [false, true]) {
-    say('Starting the chip (~5 s)…');
-    if (alt !== running) {
-      await command('close');
-      await startWorker(alt);
-    }
-    if (!last.open) await command('open');
-    report(`\n== wifi-sdr ${alt ? 'of the kepyur page' : 'of this app'}`);
-    await video(mhz, 'first');
-    await analyzer(mhz);
-    await video(mhz, 'after the analyzer');
-  }
+  await video(mhz, 'first');
+  await analyzer(mhz);
+  await video(mhz, 'after the analyzer');
   report('\ndone: press Copy report');
 }
 
@@ -197,4 +175,4 @@ $('scan').onclick = () => command('scan').catch((e) => say(`scan: ${e.message}`)
 
 if (!sim && !navigator.usb) say('This browser has no WebUSB: use Chrome or Edge');
 else if (!crossOriginIsolated) say('The page is not cross-origin isolated (COOP/COEP): serve it with the script');
-else startWorker(false);
+else startWorker();

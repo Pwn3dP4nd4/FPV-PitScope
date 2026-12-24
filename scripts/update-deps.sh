@@ -5,6 +5,8 @@
 #     third_party/libusb, third_party/wifi-sdr          -> las versiones que kepyur tiene fijadas
 #       external/devourer                               -> la version que wifi-sdr tiene fijada
 #   third_party/fpvdroid                                -> github.com/Auburn/fpvDROID (los decodificadores de video)
+#   web/radio/third_party/wifi-sdr                      -> solo la radio del navegador; lo trae build-web-radio.sh y se
+#                                                          cambia a mano (no lo mueve este guion)
 #
 # Solo kepyur y fpvDROID se siguen "a la ultima"; wifi-sdr/devourer/libusb van en las versiones que kepyur ha probado.
 #

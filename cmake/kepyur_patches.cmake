@@ -1,7 +1,8 @@
 # Cambios a kepyur que se aplican al compilar, sobre copias en la carpeta de compilacion: el submodulo
 # third_party/kepyur no se modifica nunca y scripts/update-deps.sh lo sigue actualizando sin conflictos.
 # Cada cambio es "texto de anclaje -> texto nuevo" (sin \r). Si upstream cambia un anclaje, la configuracion
-# falla diciendo cual: revisar aqui. Cuando upstream incorpore un conjunto, se borra de esta lista.
+# falla diciendo cual: revisar aqui. Los de wifi-sdr valen para las dos versiones (la de kepyur, en el escritorio, y la
+# de web/radio, en el navegador). Cuando upstream incorpore un conjunto, se borra de esta lista.
 #
 # Conjuntos:
 #   rxdma      wifi-sdr Receiver: tras un "no packet within timeout" del 8822B, apagar y encender el RX DMA
@@ -14,6 +15,7 @@
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
 #              van marcados "a huecos", como los del 8812BU con el conjunto gapped
+#   simstate   el mismo receptor simulado con el wifi-sdr de web/radio, mas nuevo: set_state lleva un argumento mas
 #   halt       wifi-sdr Cpu8822b::halt: parar de verdad el programa del chip antes de tocar sus registros (por ahora, solo
 #              la radio del navegador; test/web_halt_test.cpp)
 #   diag       solo la radio del navegador (web/radio): por stderr, al empezar cada tramo del flujo, los registros de los
@@ -61,8 +63,7 @@ set(_kp_n 0)
 # arrancar, no llega el primer paquete: eso cubre el mismo atasco despues del reinicio. Esto se queda (sin probar
 # quitarlo): lo hace antes de reiniciar y es lo medido aqui. Hacerlo dos veces no molesta (el ciclo es el mismo).
 _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
-  [=[    RxState next = RxState::Starting;
-    std::string why = "stream fault (restarting): " + ss.error;
+  [=[    std::string why = "stream fault (restarting): " + ss.error;
 ]=]
   [=[    // [FPV-PitScope, added at build time] 8822B on some USB 3 host controllers: the RX DMA ->
     // bulk-IN path locks up (C2H request stuck, r294 BIT16) and every restart then misses its first packet.
@@ -78,7 +79,6 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
       } catch (const std::exception &) {
       }
     }
-    RxState next = RxState::Starting;
     std::string why = "stream fault (restarting): " + ss.error;
 ]=])
 
@@ -88,11 +88,9 @@ _kp_change(rxdma third_party/wifi-sdr/src/receiver.cpp
 # huecos no hay plazo que cumplir (wifi-sdr no comprueba el deadline). RxSettings::allow_gapped ya existia
 # (velocidades que el enlace no da en continuo); aqui ademas fuerza los huecos a cualquier velocidad.
 _kp_change(gapped third_party/wifi-sdr/src/receiver.cpp
-  [=[    c.gapped = cur.rate_sel < _caps.min_rate_sel;
-]=]
-  [=[    // [FPV-PitScope, added at build time] allow_gapped: gapped at any rate (channel survey)
-    c.gapped = cur.rate_sel < _caps.min_rate_sel || cur.allow_gapped;
-]=])
+  [=[c.gapped = cur.rate_sel < ]=]
+  [=[c.gapped = /* [FPV-PitScope, added at build time] at any rate (channel survey) */ cur.allow_gapped ||
+             cur.rate_sel < ]=])
 # Con ganancia fija, set() no reinicia el flujo si solo cambia la ganancia: la aplica el flujo en marcha, pero solo
 # el continuo (stream88xx.cpp). wifi-sdr sabe si lo es por la velocidad, y aqui hay huecos a cualquiera: sin esto,
 # con ganancia manual el paso que el analizador repite sin huecos (misma frecuencia) se quedaba a huecos. Como la
@@ -125,6 +123,13 @@ _kp_change(simgap native/tools/sim_receiver.cpp
 ]=]
   [=[      m.shift_hz = s.freq - m.centre_hz;
       m.gapped = s.allow_gapped;  // [FPV-PitScope, added at build time] as the 8812BU with "gapped"
+]=])
+
+# ---- simstate -----------------------------------------------------------------------------------------------
+_kp_change(simstate native/tools/sim_receiver.cpp
+  [=[void Receiver::set_state(RxState s, const std::string &err) {
+]=]
+  [=[void Receiver::set_state(RxState s, const std::string &err, RxGaveUp) { // [FPV-PitScope, added at build time]
 ]=])
 
 # ---- halt --------------------------------------------------------------------------------------------------

@@ -78,6 +78,8 @@ FPV-PitScope/
 │       └── external/devourer
 ├── third_party/fpvdroid/    submodule -> github.com/Auburn/fpvDROID  (UNMODIFIED)
 │   └── native/dsp           its analog and HDZero video decoders
+├── web/radio/               fpv::Radio in the browser (WebUSB), in progress: a test page, not in the web app yet
+│   └── third_party/wifi-sdr submodule, newer than kepyur's: it drops a late bank instead of restarting the stream
 ├── test/                    test benches; radio_sim.cpp: fpv::Radio without an adapter (recording)
 ├── compat/win32/            WinUSB on Windows (RAW_IO on the streaming endpoint)
 ├── scripts/                 build, dependency updates, MIPS binutils, Windows deployment
