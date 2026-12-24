@@ -184,6 +184,7 @@ signals:
     void message(const QString &text);        // linea para la barra de estado / log
     void lost(const QString &text);           // adaptador desenchufado: se reconecta solo al volver
     void surveyUpdated(const SurveyData &data);
+    void plugged();  // el navegador: se ha enchufado una radio que ya tenia permiso (WebRadioBackend)
     // El analizador se ha parado: una respuesta por cada stopSurvey() (aunque ya estuviera parado) y una cuando otra
     // orden (escanear, ver un canal, adaptador perdido) para un analisis en marcha
     void surveyStopped();

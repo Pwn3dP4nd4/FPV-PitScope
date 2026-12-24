@@ -23,7 +23,8 @@ find_package(Qt6 QUIET COMPONENTS LinguistTools)  # traducciones (lupdate/lrelea
 
 option(KP_WITH_RADIO "Compilar el backend real (adaptador RTL8812BU por USB)" ON)
 if(EMSCRIPTEN)
-  # La version web (Qt for WebAssembly, scripts/build-wasm.sh): solo el ESP32-C5 por Web Serial; sin USB ni hilos
+  # La version web (Qt for WebAssembly, scripts/build-wasm.sh), sin hilos: el ESP32-C5 por Web Serial y el adaptador
+  # con la radio compilada aparte (web/radio), en un Worker
   set(KP_WITH_RADIO OFF CACHE BOOL "" FORCE)
 endif()
 
@@ -126,8 +127,8 @@ endif()
 target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 
 # ---- ESP32-C5: con Qt SerialPort (se busca al conectar el adaptador), siempre: sin el, la app no veia un C5 enchufado
-# y no decia por que (paso el 2026-12-15). En la web, solo el C5, por Web Serial o WebUSB (src/serial_link_web.h; su
-# JavaScript, serial_link_web.js, con --pre-js)
+# y no decia por que (paso el 2026-12-15). En la web, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript,
+# serial_link_web.js, con --pre-js), y el adaptador, por src/radio_port_web.h
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
                src/serial_link.h)
 if(NOT EMSCRIPTEN)
@@ -140,10 +141,12 @@ if(NOT EMSCRIPTEN)
 endif()
 if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h
-                 src/web_save.cpp src/web_save.h)
+                 src/web_save.cpp src/web_save.h src/radio_port_web.cpp src/radio_port_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
-  target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js")
-  set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/serial_link_web.js)
+  foreach(js serial_link_web radio_port_web)
+    target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js")
+    set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js)
+  endforeach()
 else()
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/serial_link_qt.cpp src/serial_link_qt.h)
   if(NOT KP_WITH_RADIO)
@@ -152,6 +155,10 @@ else()
   target_link_libraries(FPV-PitScope PRIVATE Qt6::SerialPort)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
 endif()
+
+# el adaptador en la web; en el escritorio no se usa: va para que lupdate vea sus textos
+target_sources(FPV-PitScope PRIVATE src/web_radio_backend.cpp src/web_radio_backend.h src/radio_port.h
+               src/radio_status.cpp src/radio_status.h)
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
 # Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de

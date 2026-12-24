@@ -223,6 +223,7 @@ void ChannelAnalyzer::setAdapterOpen(bool open) { link_->setRtlOpen(open); }
 
 void ChannelAnalyzer::addEsp32c5(Backend *c5) {
     link_->addEsp32c5(c5);
+    if (!session_.running() && !link_->canStart()) state_->setText(connectFirst());  // ya puede ser el
 }
 
 void ChannelAnalyzer::updateOpen() {
@@ -232,8 +233,9 @@ void ChannelAnalyzer::updateOpen() {
     bool lostRun;
     if (!session_.setAdapterOpen(open, &lostRun)) return;
     if (lostRun) {
-        showStopped(QString(), link_->hasRtl() ? tr("The adapter was disconnected")
-                                               : tr("The ESP32-C5 was disconnected"));
+        showStopped(QString(), link_->receiver() == receivers::Receiver::Rtl8812bu
+                                       ? tr("The adapter was disconnected")
+                                       : tr("The ESP32-C5 was disconnected"));
         emit runningChanged(false);
         if (link_->canStart()) return updateOpen();  // se perdio su radio, pero hay otra
     }
@@ -243,8 +245,9 @@ void ChannelAnalyzer::updateOpen() {
                              : connectFirst());
 }
 
-// lo que hay que conectar: el adaptador; sin RTL8812BU (la version web), el C5
+// lo que hay que conectar: cualquiera de las radios que puede haber
 QString ChannelAnalyzer::connectFirst() const {
+    if (link_->hasRtl() && link_->hasC5()) return tr("Connect the adapter or an ESP32-C5 first.");
     return link_->hasRtl() ? tr("Connect the adapter first.") : tr("Connect the ESP32-C5 first.");
 }
 

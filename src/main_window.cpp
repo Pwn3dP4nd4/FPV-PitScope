@@ -270,8 +270,11 @@ void MainWindow::updateScanButton() {
     scanCfgBtn_->setToolTip(tr("Choose which channels to scan"));
 }
 
-// lo que se conecta: el adaptador (RTL8812BU) o, sin el, el C5
-QString MainWindow::connectText() const { return backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5"); }
+// el boton de conectar: el adaptador (RTL8812BU) o, sin el, el C5
+QString MainWindow::connectText() const {
+    if (askPerRadio_) return tr("Adapter");  // al lado del del C5 (buildAlert)
+    return backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5");
+}
 
 void MainWindow::updateConnectButton() {
     nav_->setAdapterOpen(open_);

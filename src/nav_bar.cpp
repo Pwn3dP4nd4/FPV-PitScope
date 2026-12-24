@@ -154,7 +154,9 @@ void NavBar::setCollapsed(bool on) {
         b->setToolButtonStyle(icons  ? Qt::ToolButtonIconOnly
                               : rail ? Qt::ToolButtonTextUnderIcon
                                      : Qt::ToolButtonTextBesideIcon);
-        b->setText(rail ? twoLines(names_[size_t(i)]) : names_[size_t(i)]);
+        b->setText(rail                               ? twoLines(names_[size_t(i)])
+                   : shape_ == ScreenShape::Portrait ? shortNames_[size_t(i)]
+                                                     : names_[size_t(i)]);
     }
     if (desktop()) setFixedWidth(on ? kNarrow : kWide);
     if (rail) fitRail();
@@ -192,6 +194,9 @@ void NavBar::retranslate() {
     names_[size_t(Section::Video)] = tr("Video");
     names_[size_t(Section::Channels)] = tr("5.8 GHz channels");
     names_[size_t(Section::Elrs)] = tr("ELRS 2.4 GHz");
+    shortNames_[size_t(Section::Video)] = names_[size_t(Section::Video)];
+    shortNames_[size_t(Section::Channels)] = tr("5.8 GHz");
+    shortNames_[size_t(Section::Elrs)] = QStringLiteral("ELRS");
     setCollapsed(collapsed_);  // los nombres, en una linea o en dos, y el ancho
 }
 

@@ -24,6 +24,7 @@ public:
     SurveyLink(receivers::Task task, Backend *rtl, QObject *parent = nullptr);
     void addEsp32c5(Backend *c5);  // una por placa; en el escritorio, siempre (sin placa, cerrado)
     bool hasRtl() const { return rtl_ != nullptr; }
+    bool hasC5() const { return !c5s_.empty(); }
     // hay radios entre las que elegir (ReceiverPicker): el RTL y un C5 enchufado
     bool canChoose() const { return rtl_ && openC5() > 0; }
 

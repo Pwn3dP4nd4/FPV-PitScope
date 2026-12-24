@@ -515,6 +515,10 @@
         <translation>Se ha desconectado el adaptador</translation>
     </message>
     <message>
+        <source>Connect the adapter or an ESP32-C5 first.</source>
+        <translation>Conecta primero el adaptador o un ESP32-C5.</translation>
+    </message>
+    <message>
         <source>Channels of this band to analyse: %1 of %2</source>
         <translation>Canales de esta banda a analizar: %1 de %2</translation>
     </message>
@@ -1972,6 +1976,10 @@ Toca para controlarla</translation>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
     </message>
     <message>
+        <source>Connect your receiver:</source>
+        <translation>Conecta tu receptor:</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
@@ -2314,6 +2322,10 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Analizador parado</translation>
     </message>
     <message>
+        <source>Adapter</source>
+        <translation>Adaptador</translation>
+    </message>
+    <message>
         <source>Connecting to the ESP32-C5...</source>
         <translation>Conectando con el ESP32-C5...</translation>
     </message>
@@ -2459,6 +2471,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>ELRS 2.4 GHz</source>
         <translation>ELRS 2,4 GHz</translation>
+    </message>
+    <message>
+        <source>5.8 GHz</source>
+        <translation>5,8 GHz</translation>
     </message>
     <message>
         <source>Expand the sidebar</source>
@@ -3397,6 +3413,17 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>peak %1 dB · %2 s ago</source>
         <translation>pico %1 dB · hace %2 s</translation>
+    </message>
+</context>
+<context>
+    <name>WebRadioBackend</name>
+    <message>
+        <source>This browser cannot use the WiFi adapter (it has no WebUSB): open the page in Chrome or Edge.</source>
+        <translation>Este navegador no puede usar el adaptador WiFi (no tiene WebUSB): abre la página en Chrome o Edge.</translation>
+    </message>
+    <message>
+        <source>No adapter was chosen. Plug in the RTL8812BU adapter, connect again and choose it in the browser&apos;s list. On Windows it needs the WinUSB driver, which the FPV-PitScope app for Windows installs (File &gt; Install adapter driver).</source>
+        <translation>No se ha elegido ningún adaptador. Enchufa el adaptador RTL8812BU, conecta otra vez y elígelo en la lista del navegador. En Windows necesita el driver WinUSB, que instala la app FPV-PitScope para Windows (Archivo &gt; Instalar driver del adaptador).</translation>
     </message>
 </context>
 <context>

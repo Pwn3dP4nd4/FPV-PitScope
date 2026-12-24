@@ -140,7 +140,11 @@ bool MainWindow::chooseVideoRadio(Backend *wantBoard) {
     using receivers::RadioState;
     // en el mosaico se elige tocando la imagen
     videoPick_->setVisible(rtlState() == RadioState::Open && c5State() == RadioState::Open && !mosaicOn());
-    const receivers::Receiver want = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
+    // con un boton por radio, sin ninguna arriba sigue la ultima: es la que el usuario pidio, y su error el que se ve
+    const auto up = [](RadioState s) { return s == RadioState::Open || s == RadioState::Opening; };
+    const receivers::Receiver want = askPerRadio_ && !up(rtlState()) && !up(c5State())
+                                         ? videoOn_
+                                         : receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
     Backend *board = want == receivers::Receiver::Esp32c5 ? videoBoard(wantBoard) : videoC5_;
     if (want == videoOn_ && board == videoC5_) return false;
     if (dvr_->isRecording()) toggleVideoRecording();  // la grabacion es de la imagen de esa radio
@@ -277,15 +281,37 @@ void MainWindow::boardPlugged() {
     startup(false, 0, false);
 }
 
-void MainWindow::connectAdapter(bool userInitiated) {
-    userConnect_ = userInitiated;
+void MainWindow::setAskPerRadio() {
+    askPerRadio_ = true;
+    alertC5Btn_->setVisible(true);
+    ignorePageSizes();
+    retranslate();
+}
+
+void MainWindow::showConnecting() {
     opening_ = true;
     connectBtn_->setEnabled(false);
     updateConnectButton();
     screen_ = Screen::Connecting;
     updatePlaceholder();
-    resetRadios(true);
     chooseVideoRadio();  // la elegida, aunque abra despues que la otra
+}
+
+void MainWindow::connectOnly(Backend *b) {
+    userConnect_ = true;
+    resetRadios(false);  // el boton solo esta con todas cerradas
+    radio(b).state = receivers::RadioState::Opening;
+    showConnecting();
+    QMetaObject::invokeMethod(b, [b] {  // en el navegador, en el acto: el permiso pide que sea dentro del clic
+        b->setUserAsked(true);
+        b->openDevice();
+    });
+}
+
+void MainWindow::connectAdapter(bool userInitiated) {
+    userConnect_ = userInitiated;
+    resetRadios(true);
+    showConnecting();
     emit openAsked(userInitiated);
     emit requestOpen();  // todas las radios (connectBackend)
 }

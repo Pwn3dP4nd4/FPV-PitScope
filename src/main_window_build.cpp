@@ -111,9 +111,17 @@ QWidget *MainWindow::buildAlert() {
     alertText_->setWordWrap(true);  // en un movil, en dos lineas al lado del boton
     alertBtn_ = new QPushButton;
     alertBtn_->setObjectName(QStringLiteral("alertConnect"));
-    connect(alertBtn_, &QPushButton::clicked, this, [this] { connectAdapter(true); });
+    connect(alertBtn_, &QPushButton::clicked, this, [this] {
+        if (askPerRadio_) connectOnly(backend_);
+        else connectAdapter(true);
+    });
+    alertC5Btn_ = new QPushButton;
+    alertC5Btn_->setObjectName(QStringLiteral("alertConnectC5"));
+    alertC5Btn_->hide();
+    connect(alertC5Btn_, &QPushButton::clicked, this, [this] { connectOnly(c5s_.value(0)); });
     row->addWidget(alertText_, 1);
     row->addWidget(alertBtn_);
+    row->addWidget(alertC5Btn_);
     return alert_;
 }
 
@@ -642,19 +650,24 @@ void MainWindow::buildLanguageMenu() {
 // velocidad de muestreo (el C5 va siempre a 20 MS/s) y los canales del escaneo (el C5 barre toda la banda)
 void MainWindow::hideRtlOnly() {
     nav_->hideSection(Section::Elrs);
+    ignorePageSizes();
+    for (QAction *a : {driverAct_, recDirAct_})
+        if (a) a->setVisible(false);
+}
+
+void MainWindow::ignorePageSizes() {
     // Video no cuenta para el tamano minimo de la ventana (QStackedWidget toma el de la mayor: ~800 px), o en un movil
     // no bajaria del ancho de un ordenador y no se colocaria como un movil (setShape, que la hace caber)
     for (Section s : {Section::Elrs, Section::Video})
         pages_->widget(static_cast<int>(s))->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    for (QAction *a : {driverAct_, recDirAct_})
-        if (a) a->setVisible(false);
 }
 
 // Lo que no tiene sentido en el navegador: no hay carpetas que abrir (el log va a la consola) y la app se cierra
 // cerrando la pestana. Un menu sin nada que mostrar, tampoco
 void MainWindow::hidePlatformOnly() {
 #ifdef Q_OS_WASM
-    for (QAction *a : {logDirAct_, quitAct_, checkUpdatesAct_}) a->setVisible(false);  // la web se actualiza sola
+    // la web se actualiza sola, y no graba I/Q
+    for (QAction *a : {logDirAct_, quitAct_, checkUpdatesAct_, recDirAct_}) a->setVisible(false);
 #endif
     const auto shown = fileMenu_->actions();
     const bool any =
@@ -794,8 +807,11 @@ void MainWindow::retranslate() {
         rtlVideo() ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
                  : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
-    alertText_->setText(backend_ ? tr("No adapter connected") : tr("No ESP32-C5 connected"));
+    alertText_->setText(askPerRadio_ ? tr("Connect your receiver:")
+                        : backend_   ? tr("No adapter connected")
+                                     : tr("No ESP32-C5 connected"));
     alertBtn_->setText(connectText());
+    alertC5Btn_->setText(QStringLiteral("ESP32-C5"));  // corto: los dos caben en un movil (375 px)
     helpMenu_->setTitle(tr("&Help"));
     manualAct_->setText(tr("&Manual and source code (GitHub)"));
     c5FirmwareAct_->setText(tr("Install the ESP32-C5 &firmware (pitscope-c5)"));

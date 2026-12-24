@@ -33,9 +33,11 @@ WebRadioBackend::WebRadioBackend(RadioPort *port, QObject *parent) : Backend(par
                                                       : "Starting the chip (~5 s)..."));
     });
     connect(port_, &RadioPort::plugged, this, [this] {
-        if (link_ != Link::Lost) return;  // el que aun no se ha abierto lo abre la ventana (MainWindow::boardPlugged)
-        link_ = Link::Reopening;
-        port_->open(false);
+        if (link_ == Link::Lost) {
+            link_ = Link::Reopening;
+            port_->open(false);
+        }
+        emit plugged();  // el que aun no se ha abierto lo abre la ventana (MainWindow::boardPlugged)
     });
 }
 
@@ -76,8 +78,8 @@ void WebRadioBackend::onOpened(RadioPort::Open result, const QString &why) {
         emit opened(false, tr("This browser cannot use the WiFi adapter (it has no WebUSB): open the page in Chrome or "
                               "Edge."));
     } else {
-        emit opened(false, tr("No adapter was chosen. Plug in the RTL8812BU adapter, press Connect adapter and choose "
-                              "it in the browser's list. On Windows it needs the WinUSB driver, which the FPV-PitScope "
+        emit opened(false, tr("No adapter was chosen. Plug in the RTL8812BU adapter, connect again and choose it in "
+                              "the browser's list. On Windows it needs the WinUSB driver, which the FPV-PitScope "
                               "app for Windows installs (File > Install adapter driver)."));
     }
 }
@@ -216,7 +218,8 @@ void WebRadioBackend::onSurvey(const QJsonObject &e) {
     for (const auto &v : bins) {
         const QJsonArray b = v.toArray();  // en el orden de SpectrumPoint
         const auto f = [&b](int i) { return static_cast<float>(b.at(i).toDouble()); };
-        d.bins.push_back(SpectrumPoint{b.at(0).toDouble(), f(1), f(2), f(3), static_cast<quint32>(b.at(4).toInt()), f(5)});
+        const auto seq = static_cast<quint32>(b.at(4).toInt());
+        d.bins.push_back(SpectrumPoint{b.at(0).toDouble(), f(1), f(2), f(3), seq, f(5)});
     }
     d.pilots = pilots_;
     d.sweeps = e.value("sweeps").toInt();
