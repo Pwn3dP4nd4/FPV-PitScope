@@ -254,9 +254,14 @@ void MainWindow::analyzerRunning(QObject *who, bool on) {
 }
 
 void MainWindow::chooseScanChannels() {
-    ScanChannelsDialog dlg(scanChannels_, this);
-    if (dlg.exec() != QDialog::Accepted) return;
-    scanChannels_ = dlg.selected();
+    auto *d = new ScanChannelsDialog(scanChannels_, this);  // sin exec(): en la web (un hilo) pararia la app
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    connect(d, &QDialog::accepted, this, [this, d] { scanChannelsChosen(d->selected()); });
+    d->open();
+}
+
+void MainWindow::scanChannelsChosen(const QStringList &names) {
+    scanChannels_ = names;
     if (scanChannels_.isEmpty()) appSettings().remove("scanChannels");
     else appSettings().setValue("scanChannels", scanChannels_);
     emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
@@ -538,19 +543,22 @@ void MainWindow::choosePilotChannel(double mhz, const QPoint &at) {
     for (const Pilot &x : pilots_)
         if (qAbs(x.freqMHz - mhz) < 0.05) p = &x;
     if (!p || p->altNames.size() < 2) return;  // un solo canal posible: nada que elegir
-    QMenu menu(this);
-    menu.addSection(tr("Which channel is it? (%1 MHz)").arg(mhz, 0, 'f', 1));
+    auto *menu = new QMenu(this);  // popup() y no exec(), como chooseScanChannels
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addSection(tr("Which channel is it? (%1 MHz)").arg(mhz, 0, 'f', 1));
     for (const QString &n : p->altNames) {
-        QAction *a = menu.addAction(QStringLiteral("%1   %2 MHz").arg(n).arg(chnames::channelMHz(n), 0, 'f', 0));
+        QAction *a = menu->addAction(QStringLiteral("%1   %2 MHz").arg(n).arg(chnames::channelMHz(n), 0, 'f', 0));
         a->setCheckable(true);
         a->setChecked(p->nameChosen && n == p->name);
-        a->setData(n);
+        connect(a, &QAction::triggered, this,
+                [this, was = p->altNames.join(QLatin1Char('/')), n] { pilotChannelChosen(was, n); });
     }
-    QAction *a = menu.exec(at);
-    if (!a) return;
-    const QString was = p->altNames.join(QLatin1Char('/')), now = a->data().toString();
+    menu->popup(at);
+}
+
+void MainWindow::pilotChannelChosen(const QString &was, const QString &now) {
     chnames::choose(now);
-    onPilots(QVector<Pilot>(pilots_));  // con el nombre elegido (lista, OSD, ficheros); p ya no vale
+    onPilots(QVector<Pilot>(pilots_));  // con el nombre elegido (lista, OSD, ficheros)
     onStatus(lastStatus_);
     statusBar()->showMessage(tr("%1 will be shown as %2 from now on").arg(was, now), 6000);
 }

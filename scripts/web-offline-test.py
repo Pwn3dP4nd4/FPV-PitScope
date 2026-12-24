@@ -479,6 +479,23 @@ CONSOLE = ENGLISH + """window.logged = [];
   }"""
 
 
+# El engranaje de los canales a escanear: con exec() la app se paraba (Qt wasm, un hilo). Abierto, contesta: se quitan
+# todos, se marca uno y el boton de escanear lo dice
+def scan_channels(ws):
+    buttons = f"""JSON.stringify({APP_ELEMENTS}.filter((e) => e.tagName === 'BUTTON')
+      .map((e) => e.getAttribute('aria-label') || e.textContent))"""
+    gear = press(ws, '\u2699')
+    opened = until(ws, buttons, lambda b: 'None' in b, 10)
+    press(ws, '^None$')
+    evaluate(ws, f"""(() => {{ const c = {APP_ELEMENTS}.find((e) => e.type === 'checkbox' &&
+      e.getAttribute('aria-label') === 'R4 5769'); if (c) c.click(); return '0'; }})()""")
+    time.sleep(1)
+    press(ws, '^OK$')
+    after = until(ws, buttons, lambda b: 'Scan 1 channel' in b, 10)
+    check(gear and 'None' in opened and 'Scan 1 channel' in after,
+          'canales a escanear: la ventana se abre, se elige uno y la app sigue', after)
+
+
 def sim_adapter(ws, url, served):
     site = os.path.join(ROOT, 'build', 'web-radio', 'site')
     for f in ('fpv-radio-sim.js', 'fpv-radio-sim.wasm'):
@@ -492,6 +509,7 @@ def sim_adapter(ws, url, served):
     check('> open' in s, 'adaptador simulado: la app lo abre al cargar', s)
     press(ws, 'Screen Reader')
     time.sleep(3)
+    scan_channels(ws)  # antes de medir: midiendo, el boton esta apagado
     started = press(ws, '^Start analysis$')
     # lo que ha medido se ve en lo que recomienda: ningun canal a menos de 20 MHz del piloto
     advice = lambda s: next((l for l in s if 'recomendacion (barrido' in l), '')

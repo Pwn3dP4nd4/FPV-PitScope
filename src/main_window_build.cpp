@@ -250,6 +250,7 @@ QWidget *MainWindow::buildSide() {
     scanRow->setSpacing(4);
     scanRow->addWidget(scanBtn_, 1);
     scanCfgBtn_ = new QToolButton;
+    scanCfgBtn_->setObjectName(QStringLiteral("scanChannels"));
     scanCfgBtn_->setText(QString(QChar(0x2699)));  // engranaje
     scanCfgBtn_->setMinimumWidth(scanBtn_->sizeHint().height());
     scanRow->addWidget(scanCfgBtn_);
@@ -668,6 +669,8 @@ void MainWindow::hidePlatformOnly() {
 #ifdef Q_OS_WASM
     // la web se actualiza sola, y no graba I/Q
     for (QAction *a : {logDirAct_, quitAct_, checkUpdatesAct_, recDirAct_}) a->setVisible(false);
+    // elegir una carpeta espera dentro del dialogo, y eso para la app (un hilo)
+    for (QMenu *m : {snapDirMenu_, videoDirMenu_}) m->menuAction()->setVisible(false);
 #endif
     const auto shown = fileMenu_->actions();
     const bool any =

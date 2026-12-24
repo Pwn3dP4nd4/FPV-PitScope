@@ -152,8 +152,10 @@ private:
     void watchChannelFromCombo();
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
     void choosePilotChannel(double mhz, const QPoint &globalPos);
+    void pilotChannelChosen(const QString &was, const QString &now);
     QString channelTag(double mhz) const;  // para nombres de fichero: "R4", o "R5-A4-F4" si no se sabe cual
     void chooseScanChannels();
+    void scanChannelsChosen(const QStringList &names);
     void updateScanButton();
     void showAbout();
 #ifdef _WIN32

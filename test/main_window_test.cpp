@@ -60,7 +60,7 @@ public:
     void openDevice() override { opens++; }
     void closeDevice() override {}
     void startScan() override { scans++; }
-    void setScanChannels(const QVector<double> &) override {}
+    void setScanChannels(const QVector<double> &mhz) override { toScan = mhz; }
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
@@ -82,7 +82,7 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    QVector<double> watched, watchedHdz;
+    QVector<double> watched, watchedHdz, toScan;
     int scans = 0;
     int videoStops = 0;
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
@@ -384,6 +384,50 @@ void connectOneByOne() {
     check(channels->isRunning() && rtl.surveys == 1 && c5.surveys == 0, "el de 5,8 GHz mide con el adaptador");
     drive::stop(*channels);
     QCoreApplication::processEvents();
+}
+
+// Video con el adaptador en la web (Qt wasm de un hilo): nada puede esperar con exec(), o la pagina se para. El
+// engranaje de los canales a escanear (visto por el usuario en Chrome) y el menu de que canal es un piloto
+void videoWithoutBlocking() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    auto *gear = drive::find<QToolButton>(&w, "scanChannels");
+    check(!blocks([&] { gear->click(); }), "canales a escanear: la ventana no bloquea (sin exec)");
+    QCoreApplication::processEvents();  // el temporizador de blocks() la cierra
+    const auto choose = [&](bool accept) {  // solo R4
+        gear->click();
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!d) return;
+        for (QCheckBox *c : d->findChildren<QCheckBox *>())
+            if (const QVariant ch = c->property("channel"); ch.isValid()) c->setChecked(ch == QStringLiteral("R4"));
+        accept ? d->accept() : d->reject();
+    };
+    const auto *scan = drive::find<QPushButton>(&w, "scan");
+    choose(false);
+    check(b.toScan.isEmpty() && scan->text() == QStringLiteral("Scan 5.8 GHz"), "canales a escanear: cancelar, nada");
+    choose(true);
+    check(b.toScan == QVector<double>{5769} && scan->text() == QStringLiteral("Scan 1 channel"),
+          "canales a escanear: aceptar, solo el elegido");
+    appSettings().remove("scanChannels");
+
+    Pilot p;
+    p.freqMHz = 5805.6;  // R5 (5806) o A4 (5805)
+    p.snrDb = 25;
+    emit b.pilotsChanged({p});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    QMenu *menu = drive::contextMenu(list->viewport(), list->visualItemRect(list->item(0)).center());
+    check(menu, "que canal es: el menu no bloquea (sin exec)");
+    if (!menu) return;
+    emit b.pilotsChanged({p});  // con el menu abierto, la lista se rehace
+    for (QAction *a : menu->actions())
+        if (a->text().startsWith(QStringLiteral("A4"))) {
+            drive::pick(menu, a);
+            break;
+        }
+    check(list->item(0)->text().startsWith(QStringLiteral("A4 ")), "que canal es: la lista, con el elegido");
 }
 
 // Varias placas C5: cada cosa con una distinta. Viendo video con una, el analizador de 5,8 GHz mide con otra y el
@@ -1790,6 +1834,7 @@ int main(int argc, char **argv) {
     }
     rtlAndC5();
     connectOneByOne();
+    videoWithoutBlocking();
     fullScreenKeepsState();
     c5Only();
     c5Video();

@@ -7,6 +7,7 @@
 #include <QClipboard>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDir>
 #include <QFileDialog>
@@ -31,6 +32,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 
 #include "action_button.h"
 #include "channel_analyzer.h"
@@ -47,6 +49,26 @@ T *find(const QWidget *w, const char *name) {
         std::abort();
     }
     return c;
+}
+
+// El menu del clic derecho en pos de w; nullptr si no sale o si bloquea hasta cerrarse (con exec(): en la web, Qt wasm
+// de un hilo, la app se para). Si bloquea, un temporizador lo cierra
+inline QMenu *contextMenu(QWidget *w, const QPoint &pos) {
+    const auto inside = std::make_shared<bool>(true);
+    QTimer::singleShot(0, [inside] {
+        if (QWidget *m = QApplication::activePopupWidget(); m && *inside) m->close();
+    });
+    QContextMenuEvent e(QContextMenuEvent::Mouse, pos, w->mapToGlobal(pos));
+    QApplication::sendEvent(w, &e);
+    *inside = false;
+    return qobject_cast<QMenu *>(QApplication::activePopupWidget());
+}
+
+// Elegir una opcion de un menu abierto, como con un clic: se cierra y actua
+inline void pick(QMenu *m, QAction *a) {
+    m->setActiveAction(a);
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(m, &enter);
 }
 
 // El proximo dialogo de ficheros que se abra (QFileDialog::getSaveFileName / getOpenFileName), con el nombre fn. Sin
