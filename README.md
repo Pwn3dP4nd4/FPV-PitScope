@@ -440,9 +440,9 @@ same firmware there too.
 
 The web version also takes the **RTL8812BU adapter**, over WebUSB: *Adapter* in the bar at the top, and choose it in the
 browser's list (the first time the page reloads once). On Windows it needs the same driver as the desktop app, and
-only one program can use the adapter at a time. Tried in Chrome on Windows with the 5.8 GHz analyzer; Android, HDZero
-and the 2.4 GHz analyzer are not tried yet. It works at 20 MS/s, so a sweep takes longer than in the desktop app, and it
-does not record video.
+only one program can use the adapter at a time. Tried in Chrome on Windows with the 5.8 GHz scan and analyzer; Android,
+HDZero and the 2.4 GHz analyzer are not tried yet. It works at 20 MS/s, so a sweep takes longer than in the desktop app,
+DJI signals are not listed and it does not record video.
 
 To install it, once, the easy way: in Chrome or Edge on a computer, open the installer of the web version,
 [pwn3dp4nd4.com/FPV-PitScope/c5-firmware](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/) (in the app, **Help >
