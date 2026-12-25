@@ -4,7 +4,7 @@
 
 # FPV-PitScope
 
-![Canales 5,8 GHz: el espectro con los canales recomendados y los pilotos en el aire, la cascada y la leyenda](docs/img/analyzer-5g8-es.png)
+![Demo de la app: canales de 5,8 GHz recomendados, seguimiento de la carrera, informe, consejos para ELRS en 2,4 GHz y vídeo analógico](docs/img/demo-es.webp)
 
 Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con un receptor de vídeo **analógico** de
 5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR (o, para el analizador de 5,8 GHz y el vídeo
