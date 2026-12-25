@@ -993,8 +993,8 @@
         <translation>más cerca de lo ideal de otro piloto</translation>
     </message>
     <message>
-        <source>intermodulation from two other pilots lands here</source>
-        <translation>aquí cae la intermodulación de otros dos pilotos</translation>
+        <source>intermodulation from %1 and %2 lands here</source>
+        <translation>aquí cae la intermodulación de %1 y %2</translation>
     </message>
     <message>
         <source>partly outside the analysed range</source>

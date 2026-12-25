@@ -390,8 +390,9 @@ rest of its block; with traffic, whatever it uses lights up and shows. Blocks fo
 (Europe: no channels 144 or 169–177). The graph shows them as *WiFi 149* or *WiFi 100–112*. What it is based on:
 [5.8 GHz analyzer](https://github.com/Pwn3dP4nd4/FPV-PitScope/wiki/Channel-analyzer), in the wiki.
 Between the chosen ones it requires a minimum spacing (25 MHz between analog; with HDZero, edges must not touch),
-penalises going under the ideal (37, 40 and 37 MHz), avoids 3rd-order intermodulation (2·f1 − f2 of two analog pilots
-on another chosen channel, HDZero too) and, with a
+penalises going under the ideal (37, 40 and 37 MHz), avoids 3rd-order intermodulation (2·f1 − f2 of two analog VTXs
+on a chosen channel, HDZero too; other people's VTXs already on the air count as well, and the table says which two it
+comes from), breaks ties with the mixes of three (f1 + f2 − f3) and, with a
 clean band, spreads them as far as possible (4 pilots on Raceband: R1, R3, R6, R8). If they don't fit with safe
 spacing, it says so. The maths is in `src/channel_advisor.cpp` (test bench: `channel_advisor_test`).
 
