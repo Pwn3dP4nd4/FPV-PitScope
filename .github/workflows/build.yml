@@ -18,13 +18,44 @@ permissions:
   contents: read
 
 jobs:
+  # Si solo cambia documentacion (scripts/ci-docs-only.sh), los demas trabajos se saltan. Con un if en cada trabajo y
+  # no con paths-ignore: GitHub da por buena una comprobacion obligatoria (linux, windows) saltada asi, y sin lanzar el
+  # workflow la PR se quedaria esperandola. Se compara todo lo que trae la rama, no solo el ultimo push: si no, un push
+  # de documentacion taparia el fallo del codigo anterior. Los lunes, a mano y en las etiquetas se compila siempre
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            pull_request:*) base=HEAD^1 ;;  # HEAD es la fusion de prueba: su primer padre es main
+            push:refs/heads/main) base=$BEFORE ;;
+            push:refs/heads/*) base=$(git merge-base origin/main HEAD || true) ;;
+            *) base= ;;
+          esac
+          code=true
+          if [ -n "$base" ] && scripts/ci-docs-only.sh "$base"; then code=false; fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   linux:
+    needs: changes
+    # !cancelled() y != 'false': si changes falla, se compila (saltarlo daria la comprobacion por buena)
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Notas de la version
         # la PR que sube la version trae sus notas: si no, la release fallaria al final, tras compilar
         run: scripts/release-notes.sh --check
+      - name: Prueba de ci-docs-only.sh
+        run: scripts/ci-docs-only-test.sh
       - name: Submodulos
         run: |
           if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.update_deps }}" = true ]; then
@@ -67,9 +98,11 @@ jobs:
   # las carreras entre los hilos de fpv::Radio (DSP, decodificador, receptor). Solo en las PR, los lunes, a mano y
   # en las etiquetas: tarda ~25 min (medido: digital_scan_test, 10 min con ASan), demasiado para cada push
   sanitizers:
+    needs: changes
     if: >-
-      contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name) ||
-      startsWith(github.ref, 'refs/tags/v')
+      !cancelled() && needs.changes.outputs.code != 'false' &&
+      (contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name) ||
+      startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -129,9 +162,11 @@ jobs:
   # video) y el JSON de estado de la radio. Se lanza como sanitizers. Si encuentra un fallo,
   # la entrada que lo da queda en el artefacto fuzz-crashes
   fuzz:
+    needs: changes
     if: >-
-      contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name) ||
-      startsWith(github.ref, 'refs/tags/v')
+      !cancelled() && needs.changes.outputs.code != 'false' &&
+      (contains(fromJSON('["pull_request", "schedule", "workflow_dispatch"]'), github.event_name) ||
+      startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -153,6 +188,8 @@ jobs:
 
   # La version web: Qt for WebAssembly de un hilo (scripts/build-wasm.sh) y la radio del adaptador, aparte
   wasm:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     env:
       QT_VERSION: 6.12.1
@@ -219,7 +256,7 @@ jobs:
         with:
           path: dist/web
 
-  # La version web en GitHub Pages con cada push a main (en el repo: Settings > Pages > Source: GitHub Actions)
+  # La version web en GitHub Pages con cada push a main que compile wasm (en el repo: Settings > Pages > Source: GitHub Actions)
   pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: wasm
@@ -238,6 +275,8 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
 
   windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
     defaults:
       run:
