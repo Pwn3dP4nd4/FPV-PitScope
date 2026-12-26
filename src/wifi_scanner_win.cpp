@@ -15,7 +15,9 @@ wifinames::Bss toBss(const WLAN_BSS_ENTRY &e) {
     const auto *p = reinterpret_cast<const char *>(e.dot11Ssid.ucSSID);
     const std::string ssid(p, std::min<ULONG>(e.dot11Ssid.uSSIDLength, DOT11_SSID_MAX_LENGTH));
     // ulChCenterFrequency (kHz): la del canal principal, el de los beacons
-    return {wifinames::clean_ssid(ssid), e.ulChCenterFrequency / 1000.0, int(e.lRssi)};
+    wifinames::Bss b{wifinames::clean_ssid(ssid), e.ulChCenterFrequency / 1000.0, int(e.lRssi)};
+    wifinames::set_width_from_ies(b, reinterpret_cast<const uint8_t *>(&e) + e.ulIeOffset, e.ulIeSize);
+    return b;
 }
 
 // Conexion con el servicio WiFi (WLAN AutoConfig). Si no esta en marcha, se vuelve a intentar en la siguiente

@@ -46,7 +46,8 @@ std::optional<wifinames::Bss> accessPoint(const QString &ap) {
     const uint mhz = p.value(QStringLiteral("Frequency")).toUInt();  // la del canal principal (MHz)
     if (mhz == 0) return std::nullopt;
     return wifinames::from_networkmanager(p.value(QStringLiteral("Ssid")).toByteArray().toStdString(), mhz,
-                                          p.value(QStringLiteral("Strength")).toInt());
+                                          p.value(QStringLiteral("Strength")).toInt(),
+                                          p.value(QStringLiteral("Bandwidth")).toUInt());
 }
 
 std::optional<std::vector<wifinames::Bss>> readNetworkManager() {

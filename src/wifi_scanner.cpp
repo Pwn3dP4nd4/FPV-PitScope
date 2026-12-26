@@ -3,6 +3,7 @@
 #include "log.h"
 
 WifiScanner::WifiScanner(Source source, QObject *parent) : QObject(parent), source_(std::move(source)) {
+    clock_.start();
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, &WifiScanner::poll);
 }
@@ -24,16 +25,16 @@ void WifiScanner::poll() {
     if (got.has_value() != available_)
         KP_LOGI("wifi card: %s", got ? "reading the networks it sees" : "not available (no card, or no access)");
     available_ = got.has_value();
-    std::vector<wifinames::Bss> now = got ? std::move(*got) : std::vector<wifinames::Bss>{};
-    const auto same = [](const wifinames::Bss &a, const wifinames::Bss &b) {
-        return a.ssid == b.ssid && a.mhz == b.mhz && a.rssi_dbm == b.rssi_dbm;
-    };
-    if (std::equal(now.begin(), now.end(), bss_.begin(), bss_.end(), same)) return;
-    bss_ = std::move(now);
-    emit changed();
+    if (!got) {  // ya no se puede leer: sin nombres
+        const bool had = !nets_.known().empty();
+        nets_ = wifinames::Memory(advisor::kWifiHoldS);
+        if (had) emit changed();
+        return;
+    }
+    if (nets_.update(std::move(*got), clock_.elapsed() / 1000.0)) emit changed();
 }
 
 QString WifiScanner::names(double firstMhz, double lastMhz) const {
     return QString::fromStdString(
-        wifinames::label(wifinames::on_channels(bss_, firstMhz, lastMhz), tr("hidden network").toStdString()));
+        wifinames::label(wifinames::on_channels(nets_.known(), firstMhz, lastMhz), tr("hidden network").toStdString()));
 }
