@@ -2,6 +2,7 @@
 // Worker (web/radio/radio_web.cpp): lo que veria la ventana y las ordenes que le llegan a la radio.
 //   web_radio_backend_test        sale con 1 si algun caso falla
 #include <QCoreApplication>
+#include <QElapsedTimer>
 
 #include <cstdio>
 #include <string>
@@ -9,6 +10,7 @@
 #include "web_radio_backend.h"
 
 namespace {
+constexpr int kRetryMs = 20;  // en vez de WebRadioBackend::kRetryMs
 int failures = 0;
 
 void check(bool ok, const std::string &what) {
@@ -29,7 +31,7 @@ public:
 
 struct Rig {
     FakePort *port = new FakePort;
-    WebRadioBackend b{port};
+    WebRadioBackend b{port, nullptr, kRetryMs};
     QList<QPair<bool, QString>> opened;
     QStringList lost;
     QList<SurveyData> surveys;
@@ -49,6 +51,18 @@ struct Rig {
         b.setUserAsked(true);
         b.openDevice();
         emit port->openFinished(RadioPort::Open::Ok, {});
+    }
+    void reopenFails() {  // atascado, y el adaptador, aun enchufado, no se deja abrir
+        port->status("\"mode\":\"watch\",\"rx_state\":\"error\"");
+        emit port->openFinished(RadioPort::Open::Failed, "LIBUSB_ERROR_BUSY");
+    }
+    bool opensAgain() const {  // sin que nadie lo pida, en el tiempo de varios intentos
+        const int before = port->opens;
+        QElapsedTimer t;
+        t.start();
+        while (port->opens == before && t.elapsed() < 15 * kRetryMs)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        return port->opens > before;
     }
 };
 
@@ -144,6 +158,54 @@ void losing() {
     emit r.port->plugged();
     check(r.port->opens == 3, "desconectado a mano: enchufar no lo abre desde aqui");
 }
+
+void retrying() {
+    Rig r;
+    r.connect();
+    r.b.watch(5843);
+    r.reopenFails();
+    check(r.lost.size() == 1 && r.lost[0].contains("LIBUSB_ERROR_BUSY"), "no se puede reabrir: se dice con el motivo");
+    check(r.opensAgain() && !r.port->asked, "y se vuelve a intentar solo, sin preguntar");
+    check(!r.opensAgain(), "sin otro intento mientras no acabe el que esta en marcha");
+    emit r.port->openFinished(RadioPort::Open::Failed, "LIBUSB_ERROR_BUSY");
+    check(r.opensAgain(), "si falla otra vez, otro intento");
+    emit r.port->openFinished(RadioPort::Open::Ok, {});
+    check(r.opened.size() == 2 && r.port->sent.last() == "watch 5843.000 0", "al abrirse, sigue viendo el mismo canal");
+    check(!r.opensAgain(), "reconectado: no se intenta mas");
+}
+
+void retryingStops() {
+    Rig closed;
+    closed.connect();
+    closed.reopenFails();
+    closed.b.closeDevice();
+    check(!closed.opensAgain(), "desconectado a mano: no se intenta mas");
+
+    Rig unplugged;
+    unplugged.connect();
+    unplugged.reopenFails();
+    check(unplugged.opensAgain(), "desenchufado entre intentos: el siguiente no lo encuentra");
+    emit unplugged.port->openFinished(RadioPort::Open::NotFound, "No adapter");
+    check(!unplugged.opensAgain(), "y no se intenta mas");
+    check(!unplugged.lost.last().contains("retrying"), "ni se dice que se reintenta");
+    emit unplugged.port->plugged();
+    emit unplugged.port->openFinished(RadioPort::Open::Ok, {});
+    check(unplugged.opened.size() == 2 && unplugged.opened.last().first, "al volver a enchufarlo: se abre solo");
+
+    Rig replugged;
+    replugged.connect();
+    replugged.reopenFails();
+    const int opens = replugged.port->opens;
+    emit replugged.port->plugged();
+    check(replugged.port->opens == opens + 1 && !replugged.opensAgain(),
+          "enchufado antes del intento: se abre una vez");
+
+    Rig asked;
+    asked.connect();
+    asked.reopenFails();
+    asked.b.openDevice();
+    check(asked.port->asked && !asked.opensAgain(), "Conectar a mano sustituye a los intentos");
+}
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -152,6 +214,8 @@ int main(int argc, char **argv) {
     surveying();
     pilotList();
     losing();
+    retrying();
+    retryingStops();
     std::printf(failures ? "%d FALLOS\n" : "todo bien\n", failures);
     return failures ? 1 : 0;
 }
