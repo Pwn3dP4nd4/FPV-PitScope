@@ -357,8 +357,7 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
     const QColor wc = kWifiSeenColour;
     const double y = g.top + g.fm.height() + 6;
     const auto clip = [&](double mhz) { return g.x(std::clamp(mhz, lo_, hi_)); };
-    QStringList texts;
-    std::vector<double> centers, needs;
+    std::vector<WifiLabel> labels;
     for (const auto &grp : advisor::group_wifi(advice_.wifi)) {
         bool unknownWidth = false;
         double blo = grp.lo, bhi = grp.hi;
@@ -374,22 +373,11 @@ void SpectrumView::drawWifi(QPainter &p, const Geometry &g) const {
         }
         if (grp.hi < lo_ || grp.lo > hi_) continue;
         p.fillRect(QRectF(QPointF(clip(grp.lo), y - 2), QPointF(clip(grp.hi), y + 2)), wc);
-        QString t = grp.first == grp.last ? QStringLiteral("WiFi %1").arg(grp.first)
-                                          : QStringLiteral("WiFi %1\u2013%2").arg(grp.first).arg(grp.last);
-        if (const QString n = groupNames(wifiNames_, grp); !n.isEmpty()) t += QStringLiteral(" \u00b7 ") + n;
-        texts << t;
-        centers.push_back(g.x((grp.lo + grp.hi) / 2));
-        // con decimales y hacia arriba: al ancho entero de horizontalAdvance, elidedText recorta "WiFi 153" a
-        // "WiFi 1..." (medido con el adaptador; y en 1042-1198 de 2124 etiquetas con 4 fuentes)
-        needs.push_back(std::ceil(QFontMetricsF(font()).horizontalAdvance(t)));
+        labels.push_back({g.x((grp.lo + grp.hi) / 2),
+                          QStringLiteral("WiFi ") + wifiGroupText(grp, QStringLiteral("\u2013"), wifiNames_)});
     }
-    // con nombres son largas: cada una sin pisar a la de al lado (medido: dos grupos a 125 px se montaban)
-    const std::vector<double> widths = wifinames::label_widths(centers, needs, 180, 6);
     p.setPen(wc);
-    for (qsizetype i = 0; i < texts.size(); i++) {
-        const QRectF r(centers[i] - widths[i] / 2, y + 3, widths[i], g.fm.height());
-        p.drawText(r, Qt::AlignHCenter | Qt::AlignTop, g.fm.elidedText(texts[i], Qt::ElideRight, int(widths[i])));
-    }
+    drawWifiLabels(p, std::move(labels), 180, y + 3, g.fm.height());
 }
 
 // barra de barrido: cada MHz, del color de la seleccion recien medido y apagandose hasta que vuelve a pasar el

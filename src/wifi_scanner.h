@@ -3,6 +3,7 @@
 // tarjeta, el servicio WiFi esta parado o el sistema no deja leer la lista (Windows 11 24H2 pide permiso de
 // ubicacion), no hay nombres y todo sigue como sin esto.
 #pragma once
+#include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -12,6 +13,7 @@
 #include <optional>
 #include <vector>
 
+#include "channel_advisor.h"  // kWifiHoldS
 #include "wifi_names.h"
 
 class WifiScanner : public QObject {
@@ -33,11 +35,11 @@ public:
         connect(w, &QObject::destroyed, this, [this, w] { setActive(w, false); });
         if (w->isRunning()) setActive(w, true);
     }
-    // "Casa_5G, Bar +1" para los AP con canal principal entre esos canales (centros, MHz); "" si ninguno
+    // "Casa_5G, Bar +1" para los AP con algun canal entre esos (centros, MHz); "" si ninguno
     QString names(double firstMhz, double lastMhz) const;
 
 signals:
-    void changed();  // otra lista
+    void changed();  // otros nombres
 
 private:
     void poll();
@@ -45,6 +47,8 @@ private:
     Source source_;
     QTimer timer_;
     QSet<QObject *> users_;
-    std::vector<wifinames::Bss> bss_;
+    QElapsedTimer clock_;
+    // las redes detectadas se recuerdan kWifiHoldS: sus nombres, lo mismo (aunque un escaneo de la tarjeta no las vea)
+    wifinames::Memory nets_{advisor::kWifiHoldS};
     bool available_ = false;
 };

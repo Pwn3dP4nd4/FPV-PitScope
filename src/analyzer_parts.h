@@ -18,7 +18,7 @@
 #include "channel_advisor.h"
 #include "channel_names.h"
 #include "race_monitor.h"
-#include "wifi_scanner.h"
+#include "wifi_labels.h"
 
 inline const char kBands[] = "ABEFRL";
 
@@ -120,9 +120,11 @@ inline void drawDriftZone(QPainter &p, const QRectF &r) {
     p.drawLine(r.topRight(), r.bottomRight());
 }
 
-// los nombres de los AP cuyo canal principal esta en ese grupo, si se ven desde la tarjeta del equipo
-inline QString groupNames(const WifiScanner *s, const advisor::WifiGroup &g) {
-    return s ? s->names(g.lo + advisor::kWifiOccupied / 2, g.hi - advisor::kWifiOccupied / 2) : QString();
+// "149-153 (Casa_5G)": los canales de un grupo y los nombres de sus redes (s = nullptr: solo los canales)
+inline QString wifiGroupText(const advisor::WifiGroup &g, const QString &dash, const WifiScanner *s) {
+    const QString chs = g.first == g.last ? QString::number(g.first)
+                                          : QString::number(g.first) + dash + QString::number(g.last);
+    return withWifiNames(chs, s, g.lo + advisor::kWifiOccupied / 2, g.hi - advisor::kWifiOccupied / 2);
 }
 
 // un boton encendido, con el fondo de resalte (Max hold; en vivo o el historial)

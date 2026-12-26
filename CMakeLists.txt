@@ -77,7 +77,7 @@ set(KP_GUI_SRC
   src/waterfall.cpp src/waterfall.h src/waterfall_view.cpp src/waterfall_view.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
   src/elrs_analyzer.cpp src/elrs_analyzer.h src/elrs_advisor.cpp src/elrs_advisor.h ${KP_SURVEY_SRC}
-  src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h
+  src/wifi_scanner.cpp src/wifi_scanner.h src/wifi_names.cpp src/wifi_names.h src/wifi_labels.h
   src/race_monitor.cpp src/race_monitor.h src/race_history.cpp src/race_history.h src/analyzer_style.h
   src/race_evidence.cpp src/race_evidence.h src/race_record.cpp src/race_record.h
   src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h src/pilot_log.cpp src/pilot_log.h

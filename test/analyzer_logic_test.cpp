@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QRegularExpression>
 #include <QTextDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -38,6 +39,7 @@
 #include "channel_names.h"
 #include "fake_rotorhazard.h"
 #include "heats.h"
+#include "log.h"
 #include "pilot_log.h"
 #include "race_history.h"
 #include "wifi_scanner.h"
@@ -123,6 +125,8 @@ SurveyData survey(int sweeps, const QVector<Pilot> &pilots) {
     d.pilots = pilots;
     return d;
 }
+
+QStringList loggedAdvice;  // lo que logAdvice escribe en el log (set_log_sink no admite capturas)
 
 // con redes WiFi en estos canales (centros, MHz): a rafagas en su ancho ocupado, sin trafico (solo beacons)
 SurveyData withWifi(int sweeps, const QVector<double> &wifi) {
@@ -272,6 +276,44 @@ int main(int argc, char **argv) {
         check(shown.toPlainText().contains(QStringLiteral("165 (<b>Bar</b> & co):")),
               "SSID con HTML: se ve el nombre tal cual, sin interpretarlo");
         drive::stop(w);
+    }
+    {
+        // los nombres no bailan: un AP que la tarjeta pierde en un escaneo sigue con el suyo (la red detectada tambien
+        // se recuerda), y con el mismo orden aunque cambie la senal. Al log, solo los canales y una vez
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        std::vector<wifinames::Bss> card = {{"Casa_5G", 5745, -60}, {"Bar", 5745, -62}, {"Club", 5745, -64}};
+        WifiScanner scan([&card] { return std::optional(card); });
+        w.setWifiScanner(&scan);
+        open(b);
+        drive::setPinned(w, {QStringLiteral("F1")});
+        drive::setCounts(w, 2, 0);
+        const auto measure = [&] {  // empezar pregunta a la tarjeta en seguida
+            drive::start(w);
+            for (int i = 1; i <= 3; i++) emit b.surveyUpdated(withWifi(i, {5745}));
+        };
+        loggedAdvice.clear();
+        kp::set_log_sink([](kp::LogLevel, const char *line) {
+            const QString l = QString::fromUtf8(line);
+            if (l.contains(QStringLiteral("recomendacion"))) loggedAdvice << l;
+        });
+        measure();
+        const QString names = QStringLiteral("149 (Casa_5G, Bar +1)");
+        check(drive::answer(w).contains(names), "tres redes en el 149: las dos mas fuertes y +1");
+        const auto *advice = drive::find<QTreeWidget>(&w, "advice");
+        QString notes;
+        for (int i = 0; i < advice->topLevelItemCount(); i++) notes += advice->topLevelItem(i)->text(6) + QLatin1Char('\n');
+        check(notes.contains(QStringLiteral("WiFi network ") + names), "la nota de F1, encima de esa red: tambien su nombre");
+        card = {{"Club", 5745, -57}, {"Bar", 5745, -61}};  // Casa_5G no sale en este escaneo y Club pasa a ser la mas fuerte
+        drive::stop(w);
+        drive::start(w);
+        for (int i = 4; i <= 6; i++) emit b.surveyUpdated(withWifi(i, {5745}));
+        check(drive::answer(w).contains(names), "un escaneo sin una de ellas y con otra senal: los mismos nombres");
+        drive::stop(w);
+        kp::set_log_sink(nullptr);
+        check(!loggedAdvice.isEmpty() && loggedAdvice.filter(QStringLiteral("149")).size() == loggedAdvice.size() &&
+                  loggedAdvice.filter(QRegularExpression(QStringLiteral("Casa_5G|Bar|Club"))).isEmpty(),
+              "al log, los canales WiFi sin los nombres de redes ajenas");
     }
     {
         // la respuesta (que canales usar), en grande encima de la grafica; los avisos, debajo y aparte

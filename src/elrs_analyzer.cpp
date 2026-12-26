@@ -6,7 +6,8 @@
 #include "collapsible.h"
 #include "receiver_picker.h"
 #include "log.h"
-#include "wifi_scanner.h"
+#include "plain_tip.h"
+#include "wifi_labels.h"
 #include "wrap_label.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -21,6 +22,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLocale>
+#include <QMap>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -237,6 +239,7 @@ void ElrsView::drawUnreachable(QPainter &p, const Geometry &g) const {
 
 // canales WiFi detectados: su ancho, tenue, y su numero arriba
 void ElrsView::drawWifi(QPainter &p, const Geometry &g) const {
+    std::vector<WifiLabel> labels;
     for (const auto &w : report_.wifi) {
         QColor c = kWifiColour;
         c.setAlpha(w.traffic ? 55 : 30);
@@ -245,12 +248,11 @@ void ElrsView::drawWifi(QPainter &p, const Geometry &g) const {
         c.setAlpha(220);
         p.setPen(QPen(c, 1.5));
         p.drawLine(QPointF(band.left(), g.top - 2), QPointF(band.right(), g.top - 2));
-        QString t = QStringLiteral("WiFi %1").arg(w.ch);
-        if (const QString n = wifiNames_ ? wifiNames_->names(w.mhz, w.mhz) : QString(); !n.isEmpty())
-            t += QStringLiteral(" · ") + n;
-        const QRectF row(band.left() - band.width() / 2, g.barTop + g.barH + 4, 2 * band.width(), g.wifiRowH);
-        p.drawText(row, Qt::AlignCenter, g.fm.elidedText(t, Qt::ElideRight, int(row.width())));
+        labels.push_back({band.center().x(), QStringLiteral("WiFi ") + withWifiNames(QString::number(w.ch), wifiNames_,
+                                                                                     w.mhz, w.mhz)});
     }
+    p.setPen(withAlpha(kWifiColour, 220));
+    drawWifiLabels(p, std::move(labels), 2 * (g.x(kLo + 16.6) - g.x(kLo)), g.barTop + g.barH + 4, g.wifiRowH);
 }
 
 // espectro: rafagas (fondo naranja), picos (linea) y media (area)
@@ -1025,9 +1027,7 @@ void ElrsAnalyzer::setWifiScanner(WifiScanner *s) {
 }
 
 QString ElrsAnalyzer::wifiTitle(const elrs::Wifi &w) const {
-    const QString t = tr("WiFi channel %1").arg(w.ch);
-    const QString n = wifiScan_ ? wifiScan_->names(w.mhz, w.mhz) : QString();
-    return n.isEmpty() ? t : QStringLiteral("%1 (%2)").arg(t, n);
+    return withWifiNames(tr("WiFi channel %1").arg(w.ch), wifiScan_, w.mhz, w.mhz);
 }
 
 // lo que dice el ultimo informe, en run_.held (una fila por clave; el orden de las claves es el de la lista)
@@ -1090,7 +1090,7 @@ void ElrsAnalyzer::showDetectedTexts(const QStringList &keys, double t) {
         for (int c = 0; c < it->cols.size(); c++)
             if (item->text(c) != it->cols[c]) {
                 item->setText(c, it->cols[c]);
-                item->setToolTip(c, it->cols[c]);  // una columna estrecha corta el texto
+                item->setToolTip(c, plainTip(it->cols[c]));  // una columna estrecha corta el texto
             }
         // visto hace un rato (no en este barrido): mas tenue
         const bool stale = t - it->seen > kDimS;
@@ -1206,18 +1206,16 @@ QString ElrsAnalyzer::tipText(elrs::Tip t) const {
                   "when the channel is busy (EN 300 328). With this much activity more packets are skipped: fly "
                   "closer, or remove the sources nearby.");
     case Tip::OwnWifi: {
-        std::vector<int> nums;
+        QMap<int, QString> chs;  // por canal, con su nombre: es lo que dice si es tuya
         for (const auto &w : run_.report.wifi)
-            if (w.peak_db >= elrs::kWifiStrongDb || w.traffic) nums.push_back(w.ch);
-        std::sort(nums.begin(), nums.end());
-        QStringList chs;
-        for (int n : nums) chs << QString::number(n);
+            if (w.peak_db >= elrs::kWifiStrongDb || w.traffic)
+                chs[w.ch] = withWifiNames(QString::number(w.ch), wifiScan_, w.mhz, w.mhz).toHtmlEscaped();
         return tr("<b>WiFi:</b> strong network on channel %1 (%n network(s)). If it is yours (router, phone hotspot, "
                   "goggles' or DVR WiFi, a laptop), turn its 2.4 GHz off or move it to 5 GHz. If not, move away from "
                   "it: distance helps more than any setting. ELRS hops over the whole band, so a WiFi channel cannot "
                   "be avoided by choosing ELRS channels.",
-                  nullptr, int(nums.size()))
-            .arg(chs.join(QStringLiteral(", ")));
+                  nullptr, int(chs.size()))
+            .arg(chs.values().join(QStringLiteral(", ")));
     }
     case Tip::WifiOnTx:
         return tr("<b>ELRS's own WiFi:</b> the TX module (Enable WiFi), the VRx backpack (Enable VRX WiFi) and the "
