@@ -1,4 +1,5 @@
 #pragma once
+#include <QTimer>
 #include <QVector>
 
 #include <optional>
@@ -14,7 +15,9 @@ class QJsonObject;
 class WebRadioBackend : public Backend {
     Q_OBJECT
 public:
-    explicit WebRadioBackend(RadioPort *port, QObject *parent = nullptr);  // se queda con port
+    static constexpr int kRetryMs = 5000;  // entre intentos de reabrirlo, como RadioBackend::tryReconnect
+    // Se queda con port. retryMs: otro solo en las pruebas, para no esperar
+    explicit WebRadioBackend(RadioPort *port, QObject *parent = nullptr, int retryMs = kRetryMs);
     QString name() const override { return QStringLiteral("radio"); }
 
 public slots:
@@ -34,7 +37,8 @@ public slots:
     void setSurveyShots(const QVector<QPair<double, double>> &bands) override;
 
 private:
-    // Closed: hasta que el usuario conecte. Lost: se perdio; al volver a enchufarlo se abre solo
+    // Closed: hasta que el usuario conecte. Lost: se perdio; al volver a enchufarlo se abre solo, y si sigue enchufado
+    // pero no se deja abrir, se reintenta (retry_)
     enum class Link { Closed, Opening, Open, Lost, Reopening };
     void onOpened(RadioPort::Open result, const QString &why);
     void onEvent(const QByteArray &json);
@@ -43,12 +47,14 @@ private:
     void onPicture(RadioPort::Picture kind, const QImage &image, double mhz, double snrDb);
     bool handleFailure(const RadioStatus &s);  // true: ya no hay nada mas que hacer con este estado
     void adapterLost(const QString &why);
+    void reopen();  // sin preguntar al usuario
     void order(const QByteArray &command);  // si esta abierto; si no, se pierde (como en RadioBackend)
     void work(const QByteArray &command);   // lo que la radio hace desde ahora; se repite al recuperarla
     void keep(QByteArray &setting, const QByteArray &command);  // un ajuste: ahora y en cada apertura
 
     RadioPort *port_;
     Link link_ = Link::Closed;
+    QTimer retry_;  // en marcha solo en Lost, tras una reapertura fallida
     bool mayAsk_ = false;
     bool surveying_ = false;
     QByteArray work_;  // la ultima orden de escanear, ver o analizar; vacia, en reposo

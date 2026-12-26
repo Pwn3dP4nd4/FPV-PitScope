@@ -23,8 +23,11 @@ QString said(const char *text) { return QCoreApplication::translate("RadioBacken
 QByteArray number(double v) { return QByteArray::number(v, 'f', 3); }
 }  // namespace
 
-WebRadioBackend::WebRadioBackend(RadioPort *port, QObject *parent) : Backend(parent), port_(port) {
+WebRadioBackend::WebRadioBackend(RadioPort *port, QObject *parent, int retryMs) : Backend(parent), port_(port) {
     port_->setParent(this);
+    retry_.setSingleShot(true);
+    retry_.setInterval(retryMs);
+    connect(&retry_, &QTimer::timeout, this, &WebRadioBackend::reopen);
     connect(port_, &RadioPort::openFinished, this, &WebRadioBackend::onOpened);
     connect(port_, &RadioPort::event, this, &WebRadioBackend::onEvent);
     connect(port_, &RadioPort::picture, this, &WebRadioBackend::onPicture);
@@ -33,12 +36,15 @@ WebRadioBackend::WebRadioBackend(RadioPort *port, QObject *parent) : Backend(par
                                                       : "Starting the chip (~5 s)..."));
     });
     connect(port_, &RadioPort::plugged, this, [this] {
-        if (link_ == Link::Lost) {
-            link_ = Link::Reopening;
-            port_->open(false);
-        }
+        if (link_ == Link::Lost) reopen();
         emit plugged();  // el que aun no se ha abierto lo abre la ventana (MainWindow::boardPlugged)
     });
+}
+
+void WebRadioBackend::reopen() {
+    retry_.stop();
+    link_ = Link::Reopening;
+    port_->open(false);
 }
 
 void WebRadioBackend::openDevice() {
@@ -47,6 +53,7 @@ void WebRadioBackend::openDevice() {
         return;
     }
     if (link_ == Link::Opening || link_ == Link::Reopening) return;  // su opened llegara
+    retry_.stop();  // una conexion manual sustituye a los intentos
     link_ = Link::Opening;
     emit message(said("Looking for the adapter..."));
     port_->open(mayAsk_);
@@ -67,7 +74,14 @@ void WebRadioBackend::onOpened(RadioPort::Open result, const QString &why) {
         emit message(said("Adapter reconnected"));
         return;
     }
-    if (back) return adapterLost(said("Could not reopen the adapter; retrying.") + QStringLiteral("\n\n") + why);
+    if (back && result == RadioPort::Open::Failed) {
+        adapterLost(said("Could not reopen the adapter; retrying.") + QStringLiteral("\n\n") + why);
+        retry_.start();
+        return;
+    }
+    // Ya no esta, o el navegador lo toma por otro (web/radio/link.js) y hay que elegirlo: reintentar no sirve
+    if (back)
+        return adapterLost(tr("The adapter is no longer available. Plug it back in, or connect again and choose it."));
     link_ = Link::Closed;
     if (result == RadioPort::Open::Failed) {
         KP_LOGE("radio: no se abre: %s", qUtf8Printable(why));
@@ -85,6 +99,7 @@ void WebRadioBackend::onOpened(RadioPort::Open result, const QString &why) {
 }
 
 void WebRadioBackend::closeDevice() {
+    retry_.stop();
     link_ = Link::Closed;
     surveying_ = false;
     work_.clear();
@@ -195,8 +210,7 @@ bool WebRadioBackend::handleFailure(const RadioStatus &s) {
     KP_LOGW("receptor en error (%s): reabriendo el adaptador", radio::modeKey(s.mode));
     emit message(said("Receiver stuck: reopening the adapter..."));
     port_->close();
-    link_ = Link::Reopening;  // y sigue con lo que hacia (work_), tambien el analisis
-    port_->open(false);
+    reopen();  // y sigue con lo que hacia (work_), tambien el analisis
     return true;
 }
 

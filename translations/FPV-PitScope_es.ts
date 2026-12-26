@@ -3546,6 +3546,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
 <context>
     <name>WebRadioBackend</name>
     <message>
+        <source>The adapter is no longer available. Plug it back in, or connect again and choose it.</source>
+        <translation>El adaptador ya no está disponible. Vuelve a enchufarlo, o conecta otra vez y elígelo.</translation>
+    </message>
+    <message>
         <source>This browser cannot use the WiFi adapter (it has no WebUSB): open the page in Chrome or Edge.</source>
         <translation>Este navegador no puede usar el adaptador WiFi (no tiene WebUSB): abre la página en Chrome o Edge.</translation>
     </message>
