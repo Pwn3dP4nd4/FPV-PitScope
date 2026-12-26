@@ -1,6 +1,7 @@
 // Ventana del analizador de 2,4 GHz (src/elrs_analyzer.cpp) sin adaptador ni pantalla: que lo mostrado no salte a cada
 // barrido (veredicto con espera, sugerencias que siguen un rato, sugerencias sin rehacer por sus cifras).
 //   elrs_window_test        sale con 1 si algun caso falla (sin pantalla: offscreen)
+#include <QTextDocument>
 #include <QApplication>
 #include <QDir>
 #include <QScrollBar>
@@ -117,6 +118,7 @@ int main(int argc, char **argv) {
     // un AP fuerte que se ve y deja de verse: su consejo sigue un rato
     for (double t = 40; t < 50; t += 0.5) at(t, band(sw++, false, 3));
     check(drive::tips(w).contains(QStringLiteral("strong network")), "AP fuerte en el 3: consejo de la WiFi");
+    check(drive::tips(w).contains(QStringLiteral("on channel 3 (Movil)")), "y el consejo dice cual es, con su nombre");
     check(drive::detected(w).size() == 1 &&
               drive::detected(w)[0].startsWith(QStringLiteral("WiFi channel 3 (Movil) | 2422 MHz | 25 dB | traffic")) &&
               !drive::detected(w)[0].endsWith(QStringLiteral("(tenue)")),
@@ -129,6 +131,31 @@ int main(int argc, char **argv) {
     check(!drive::tips(w).contains(QStringLiteral("strong network")), "el AP calla 16 s: el consejo ya no esta");
     check(drive::detected(w) == QStringList{QStringLiteral("Nothing besides noise |  |  | ")},
           "en el aire, el AP calla 16 s: su fila ya no esta");
+
+    // el nombre de una red ajena es texto, no HTML: en su fila, en la ayuda emergente y en el consejo
+    {
+        NullBackend backend_h;
+        ElrsAnalyzer h(&backend_h);
+        WifiScanner bar([] { return std::optional(std::vector<wifinames::Bss>{{"<b>Bar</b>", 2422, -50}}); });
+        h.setWifiScanner(&bar);
+        h.setAdapterOpen(true);
+        h.setTimeForTest(0);
+        drive::start(h);
+        for (int k = 0; k < 20; k++) {
+            h.setTimeForTest(0.5 * k);
+            emit backend_h.surveyUpdated(band(k, false, 3));
+        }
+        const auto shown = [](const QString &rich) {
+            QTextDocument d;
+            d.setHtml(rich);
+            return d.toPlainText();
+        };
+        const QString want = QStringLiteral("channel 3 (<b>Bar</b>)");
+        const QString tip = drive::find<QTreeWidget>(&h, "detected")->topLevelItem(0)->toolTip(0);
+        check(Qt::mightBeRichText(tip) && shown(tip).contains(want), "SSID con HTML: la ayuda de su fila, tal cual");
+        check(drive::tips(h).contains(want), "SSID con HTML: el consejo, tal cual");
+        drive::stop(h);
+    }
 
     // lo que no es WiFi, en "En el aire": emisoras que saltan, emision continua y un transmisor muy cerca
     {

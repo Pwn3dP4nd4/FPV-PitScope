@@ -1005,8 +1005,8 @@
         <translation>ráfagas tipo WiFi cerca</translation>
     </message>
     <message>
-        <source>on WiFi network %1 (quiet now, not when it is used)</source>
-        <translation>encima de la red WiFi %1 (ahora callada, no cuando se use)</translation>
+        <source>on WiFi network %1: quiet now, not when it is used</source>
+        <translation>encima de la red WiFi %1: ahora callada, no cuando se use</translation>
     </message>
     <message>
         <source>its edge overlaps WiFi network %1</source>
@@ -1041,16 +1041,16 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <translation>Publicar en GitHub...</translation>
     </message>
     <message>
-        <source>in the block of WiFi %1 (up to %2 MHz): hit if that network uses its whole width</source>
-        <translation>en el bloque del WiFi %1 (hasta %2 MHz): lo pisa si esa red usa todo su ancho</translation>
+        <source>in the block, up to %1 MHz, of WiFi network %2: hit if it uses its whole width</source>
+        <translation>en el bloque, de hasta %1 MHz, de la red WiFi %2: lo pisa si usa todo su ancho</translation>
     </message>
     <message>
-        <source>on WiFi network %1 (seen in the last minutes, not right now)</source>
-        <translation>encima de la red WiFi %1 (vista en los últimos minutos, ahora no)</translation>
+        <source>on WiFi network %1: seen in the last minutes, not right now</source>
+        <translation>encima de la red WiFi %1: vista en los últimos minutos, ahora no</translation>
     </message>
     <message>
-        <source>on WiFi network %1 (in use)</source>
-        <translation>encima de la red WiFi %1 (en uso)</translation>
+        <source>on WiFi network %1: in use</source>
+        <translation>encima de la red WiFi %1: en uso</translation>
     </message>
     <message>
         <source>Waiting for the first sweep...</source>

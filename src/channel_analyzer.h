@@ -191,8 +191,9 @@ private:
     };
     Answer answerFor(const advisor::Advice &a, const QStringList &toMove) const;
     void showAnswer(const Answer &a);
-    // "149 (Casa)", "157-161": los canales de cada red, con su nombre si la tarjeta del equipo la ve
-    QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) const;
+    // "149 (Casa)", "157-161": los canales de cada red, con su nombre si la tarjeta del equipo la ve (names)
+    static QStringList wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash,
+                                    const WifiScanner *names);
     QStringList saturationNotes(std::optional<double> rise) const;  // el receptor saturado (src/saturation.h)
     WifiScanner *wifiScan_ = nullptr;
     void logAdvice(const advisor::Advice &a, const QStringList &moving);  // al log, solo si cambia
@@ -207,7 +208,7 @@ private:
     void updateBandTexts();  // "R  Raceband (6/8)"
     void bandsChanged();     // guarda, rehace la zona a barrer y recalcula
     void range(double &lo, double &hi) const;
-    QString noteText(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi) const;
+    QString noteText(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi, const WifiScanner *names) const;
     // los bins para el recomendador (mis pilotos quitados) y los pilotos ajenos; all: tambien los mios
     void prepare(std::vector<advisor::Bin> &bins, std::vector<advisor::Signal> &seen,
                  std::vector<advisor::Signal> *all = nullptr);

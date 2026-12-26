@@ -931,7 +931,8 @@ QStringList ChannelAnalyzer::mineForView() const {
     return mine;
 }
 
-QString ChannelAnalyzer::noteText(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi) const {
+QString ChannelAnalyzer::noteText(const advisor::Pick &p, const std::vector<advisor::Wifi> &wifi,
+                                  const WifiScanner *names) const {
     QStringList n;
     if (p.r.busy >= 0 && p.r.busy < seenIdx_.size()) {
         const Pilot &s = last_.pilots[seenIdx_[p.r.busy]];
@@ -952,13 +953,14 @@ QString ChannelAnalyzer::noteText(const advisor::Pick &p, const std::vector<advi
         const double half = advisor::width(p.r.ch) / 2;
         const double on = std::min(p.r.ch.mhz + half, w.mhz + advisor::kWifiOccupied / 2) -
                           std::max(p.r.ch.mhz - half, w.mhz - advisor::kWifiOccupied / 2);
-        if (p.r.wifi_block)
-            n << tr("in the block of WiFi %1 (up to %2 MHz): hit if that network uses its whole width")
-                     .arg(w.ch).arg(qRound(w.block_hi - w.block_lo));
-        else if (on < advisor::kWifiOccupied / 2) n << tr("its edge overlaps WiFi network %1").arg(w.ch);
-        else if (!w.now) n << tr("on WiFi network %1 (seen in the last minutes, not right now)").arg(w.ch);
-        else if (w.traffic) n << tr("on WiFi network %1 (in use)").arg(w.ch);
-        else n << tr("on WiFi network %1 (quiet now, not when it is used)").arg(w.ch);
+        const QString net = withWifiNames(QString::number(w.ch), names, w.mhz, w.mhz);
+        if (p.r.wifi_block)  // el ancho antes que la red: su nombre es de cualquiera y puede llevar un "%2"
+            n << tr("in the block, up to %1 MHz, of WiFi network %2: hit if it uses its whole width")
+                     .arg(qRound(w.block_hi - w.block_lo)).arg(net);
+        else if (on < advisor::kWifiOccupied / 2) n << tr("its edge overlaps WiFi network %1").arg(net);
+        else if (!w.now) n << tr("on WiFi network %1: seen in the last minutes, not right now").arg(net);
+        else if (w.traffic) n << tr("on WiFi network %1: in use").arg(net);
+        else n << tr("on WiFi network %1: quiet now, not when it is used").arg(net);
     }
     return n.join(QStringLiteral("; "));
 }
@@ -1268,7 +1270,7 @@ void ChannelAnalyzer::addAdviceRow(const advisor::Pick &p, const std::vector<adv
     it->setText(4, QStringLiteral("%1 dB").arg(p.r.noise_db, 0, 'f', 1));
     it->setText(5, QStringLiteral("%1 %").arg(qRound(p.r.burst * 100)));
     QStringList note;
-    if (const QString n = noteText(p, wifi); !n.isEmpty()) note << n;
+    if (const QString n = noteText(p, wifi, wifiScan_); !n.isEmpty()) note << n;
     if (p.pinned)
         // se da por mio sin preguntar (los fijados se guardan: otro dia puede ser otro piloto): que se vea
         for (const Pilot &pl : last_.pilots)
@@ -1331,7 +1333,8 @@ ChannelAnalyzer::Answer ChannelAnalyzer::answerFor(const advisor::Advice &a, con
     if (!a.wifi.empty())
         details << tr("WiFi seen on channel(s) %1: it counts against the channels it covers, "
                       "even while quiet.")
-                       .arg(wifiChannels(a.wifi, QStringLiteral("\u2013")).join(QStringLiteral(", ")).toHtmlEscaped());
+                       .arg(wifiChannels(a.wifi, QStringLiteral("\u2013"), wifiScan_)
+                                .join(QStringLiteral(", ")).toHtmlEscaped());
     if (move) {
         QStringList bold;
         for (const QString &m : toMove) bold << QStringLiteral("<b>%1</b>").arg(m);
@@ -1364,14 +1367,10 @@ QStringList ChannelAnalyzer::saturationNotes(std::optional<double> rise) const {
     return out;
 }
 
-QStringList ChannelAnalyzer::wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash) const {
+QStringList ChannelAnalyzer::wifiChannels(const std::vector<advisor::Wifi> &wifi, const QString &dash,
+                                          const WifiScanner *names) {
     QStringList chs;
-    for (const auto &g : advisor::group_wifi(wifi)) {
-        QString c = g.first == g.last ? QString::number(g.first)
-                                      : QString::number(g.first) + dash + QString::number(g.last);
-        if (const QString n = groupNames(wifiScan_, g); !n.isEmpty()) c += QStringLiteral(" (%1)").arg(n);
-        chs << c;
-    }
+    for (const auto &g : advisor::group_wifi(wifi)) chs << wifiGroupText(g, dash, names);
     return chs;
 }
 
@@ -1389,7 +1388,7 @@ void ChannelAnalyzer::logAdvice(const advisor::Advice &a, const QStringList &mov
     QStringList key, line;
     for (const auto &p : a.picks) {
         const QString name = chName(p.r.ch);
-        const QString note = noteText(p, a.wifi);
+        const QString note = noteText(p, a.wifi, nullptr);  // sin nombres de red: son de otros
         // la clave, con lo que se recomienda y no con su texto: el de una red WiFi cambia casi en cada barrido
         // ("ahora callada" / "vista hace poco" / "en uso") sin que cambie nada de lo recomendado
         QString k = name + (p.pinned ? QStringLiteral("*") : QString());
@@ -1407,7 +1406,7 @@ void ChannelAnalyzer::logAdvice(const advisor::Advice &a, const QStringList &mov
                     .arg(qRound(p.r.burst * 100))
                     .arg(note.isEmpty() ? QString() : QStringLiteral(" (") + note + QLatin1Char(')'));
     }
-    const QStringList wifiChs = wifiChannels(a.wifi, QStringLiteral("-"));
+    const QStringList wifiChs = wifiChannels(a.wifi, QStringLiteral("-"), nullptr);
     key << wifiChs.join(QLatin1Char(',')) << moving.join(QLatin1Char(',')) << (a.complete ? "1" : "0");
     const QString k = key.join(QLatin1Char(';'));
     if (k == adviceLogKey_) return;
