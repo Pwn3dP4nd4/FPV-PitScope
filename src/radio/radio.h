@@ -308,8 +308,8 @@ private:
   StepPhase _phase = StepPhase::Retuned;
   int _settle = 0;
   int _step_restarts = 0;  // stream restarts while taking the current step
-  // the step was just retuned only to lower its gain: banks from before (same frequency, gapped too) may still come, so
-  // the restart after them is its own, not a fault. wifi-sdr may also change the gain without one (Receiver::live_gain)
+  // the step was just retuned only to lower its gain: banks from before (same frequency, gapped too) still come, and
+  // are dropped until the stream restarts with the new gain
   bool _gain_retune = false;
   uint64_t _cap_last_seq = 0;
   uint32_t _cap_gen = 0;  // the stream run (BankMeta::gen) of the step's samples
