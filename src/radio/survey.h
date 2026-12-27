@@ -6,10 +6,11 @@
 // and down the band). A signal as wide as a whole step (a 40/80/160 MHz WiFi channel) raises that step's floor
 // suddenly, so it still shows; it would not if each step were measured against its own floor alone.
 //
-// Every bin keeps the average of the last memory() seconds (set_memory), so what changes in the band (a WiFi that
-// turns on, a pilot that leaves) shows; the strongest burst fades 20 dB over that time. A window, not an exponential
-// average: that one lost only 4.3 dB per memory(), so a VTX at 50 dB stayed in it ~12 times as long (measured). Seconds, not
-// sweeps: how long a sweep takes depends on the band, the pilots checked and the receiver.
+// Every bin keeps the average and the strongest burst of the last memory() seconds (set_memory), so what changes in
+// the band (a WiFi that turns on, a pilot that leaves) shows. A window, not an exponential average: that one lost only
+// 4.3 dB per memory(), so a VTX at 50 dB stayed in it ~12 times as long (measured). The burst comes from the same
+// window: fading on its own, it ended up under the average of a VTX just switched off. Seconds, not sweeps: how long
+// a sweep takes depends on the band, the pilots checked and the receiver.
 #pragma once
 #include <array>
 #include <complex>
@@ -25,7 +26,7 @@ struct SurveyBin {
   float mean_db = 0;   // average power, dB over the floor
   float last_peak_db = 0;  // strongest 0.1 ms slice in the last pass alone, dB over the floor (the waterfall: bursts
                            // show, and nothing lingers as in peak_db)
-  float peak_db = 0;   // strongest 0.1 ms slice recently seen, dB over the floor (fades)
+  float peak_db = 0;   // strongest 0.1 ms slice of the last memory() seconds, dB over the floor
   float duty = 0;      // fraction of 0.1 ms slices more than 6 dB over the floor
   unsigned seq = 0;    // SurveyGrid::merges() when this bin was last measured (which part of the band is fresh)
 };
@@ -53,7 +54,6 @@ class SurveyGrid {
   static constexpr double kLo = 5300e6, kBin = 40e6 / 256;
   static constexpr int kBins = 4480;                    // 5300..6000 MHz
   static constexpr double kMemoryS = 60;                // default seconds in the sliding average
-  static constexpr double kPeakFadeDb = 20;             // the strongest burst fades this over memory() seconds
   static constexpr double kDutyOver = 4;                // 6 dB over the floor counts as "on"
   static constexpr double kSlopeDbPerMhz = 0.065;       // the chip's floor changes at most this (measured ~0.026)
   static constexpr double kFloorWeight = 0.25;          // sliding average of each step's floor
@@ -84,15 +84,15 @@ class SurveyGrid {
   struct Slice {
     double start = 0;           // when its first measurement was taken (s)
     double mean = 0, duty = 0;  // sums of its n measurements
+    double peak = 0;            // the strongest of them
     int n = 0;                  // 0: empty
   };
   struct Acc {
     std::array<Slice, kSlices> slices;
     int slice = 0;  // the one being filled
-    double mean = 0, peak = 0, duty = 0;  // mean and duty: over the window
+    double mean = 0, peak = 0, duty = 0;  // over the window
     double last_peak = 0;  // peak of the last merge alone
     bool seen = false;  // measured at least once
-    double t = 0;  // when it was last measured (s)
     long step = 0;  // the step that last saw it (kHz)
     unsigned seq = 0;  // _merges when it was last updated
   };

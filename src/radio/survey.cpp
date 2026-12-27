@@ -86,16 +86,19 @@ void SurveyGrid::average(Acc &a, const SurveyStep::Bin &b, double t_s) const {
   if (now.n == 0) now.start = t_s;
   now.mean += b.mean;
   now.duty += b.duty;
+  now.peak = std::max(now.peak, b.peak);
   now.n++;
   Slice sum;
   for (auto &s : a.slices) {
     if (s.n > 0 && t_s - s.start >= _memory) s = {};
     sum.mean += s.mean;
     sum.duty += s.duty;
+    sum.peak = std::max(sum.peak, s.peak);
     sum.n += s.n;
   }
   a.mean = sum.mean / sum.n;
   a.duty = sum.duty / sum.n;
+  a.peak = sum.peak;
 }
 
 void SurveyGrid::merge(const SurveyStep &s, double t_s) {
@@ -111,10 +114,7 @@ void SurveyGrid::merge(const SurveyStep &s, double t_s) {
     if (b.index < 0 || b.index >= _bins) continue;
     auto &a = _acc[static_cast<size_t>(b.index)];
     average(a, b, t_s);
-    const double part = a.seen ? std::clamp((t_s - a.t) / _memory, 0.0, 1.0) : 1;
     a.seen = true;
-    a.t = t_s;
-    a.peak = std::max(b.peak, a.peak * std::pow(10.0, -kPeakFadeDb * part / 10));
     a.last_peak = b.peak;
     a.step = key;
     a.seq = _merges;
