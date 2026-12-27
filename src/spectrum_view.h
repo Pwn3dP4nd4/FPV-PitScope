@@ -51,10 +51,18 @@ public:
     // la etiqueta del cursor en mhz: "5806 MHz · R5/A4/B5" (canales cerca, src/channel_names.h) y, si hay un MHz
     // medido ahi (cells: de 1 en 1, como los pinta), "avg 12 dB · peak 20 dB"
     // con la retencion de picos (held: lo mas alto visto ahi), tambien " · max 32 dB"
-    static QStringList cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held = {});
+    // y con una referencia (ref: su media ahi), otra linea: "reference 3 dB (+9)"
+    static QStringList cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held = {},
+                                  std::optional<float> ref = {});
     // retencion de picos (boton Max hold): lo mas alto visto en cada MHz, aunque ya no este. Al encenderla y al
     // empezar otro analisis, desde lo de ahora
     void setPeakHold(bool on);
+    // comparar (boton Compare): al encenderlo, la media de ahora queda como referencia, y se marca lo que cambia desde
+    // entonces. Se conserva al limpiar y al empezar otro analisis: es para ver el antes y el despues
+    void setCompare(bool on);
+    enum class Change { None, New, Gone };
+    static constexpr float kChangeDb = 3;  // menos que esto, la media se mueve sola
+    static Change changeOf(float meanDb, float refDb);
 
 signals:
     void pinToggled(const QString &name, bool hdzero);  // fijar si no lo estaba, desfijar si lo estaba
@@ -84,7 +92,9 @@ private:
     void drawPicks(QPainter &p, const Geometry &g) const;      // los recomendados (franjas) y los fijados
     void drawSpectrum(QPainter &p, const Geometry &g) const;   // rafagas, picos y media
     void drawNow(QPainter &p, const Geometry &g) const;        // la ultima pasada sola
+    void drawReference(QPainter &p, const Geometry &g) const;  // la referencia y lo que ha cambiado
     void drawHold(QPainter &p, const Geometry &g) const;       // la retencion de picos
+    void drawCells(QPainter &p, const Geometry &g, const QMap<int, float> &cells, const QColor &c) const;
     void drawWifi(QPainter &p, const Geometry &g) const;       // las redes WiFi que recuerda el analisis
     void drawSweepBar(QPainter &p, const Geometry &g) const;   // la barra de barrido
     void drawSweepHead(QPainter &p, const Geometry &g, qint64 t) const;  // donde va ahora
@@ -105,6 +115,7 @@ private:
     void holdPeaks();  // tras juntar data_.bins
     bool holdOn_ = false;
     QMap<int, float> held_;
+    QMap<int, float> reference_;  // comparar: por MHz, la media de cuando se encendio (vacia: apagado)
 
     // ---- barra de barrido: por MHz (floor), el ultimo seq visto y cuando cambio (ms de sweepClock_) ----
     void trackSweep();  // tras juntar data_.bins: que celdas se han medido desde la ultima vez

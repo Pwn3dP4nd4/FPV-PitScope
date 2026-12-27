@@ -133,6 +133,11 @@ void hold(QPainter &p) {  // un pico y, encima, el maximo retenido en trazos (la
     for (double x : {3.0, 9.5, 16.0}) p.drawLine(QPointF(x, 5), QPointF(x + 4, 5));
 }
 
+void compare(QPainter &p) {  // un pico y, detras, el de antes, en trazos
+    p.drawPolyline(QPolygonF{QPointF(8, 20), QPointF(15, 8), QPointF(21.5, 20)});
+    for (const QLineF &l : {QLineF(2.5, 20, 4, 16.5), QLineF(5.5, 13, 7, 9.5), QLineF(8.5, 6, 10, 9)}) p.drawLine(l);
+}
+
 void save(QPainter &p) {  // una flecha que baja a una bandeja: guardar en un fichero
     p.drawLine(QPointF(12, 3.5), QPointF(12, 14.5));
     p.drawPolyline(QPolygonF{QPointF(7.5, 10), QPointF(12, 14.5), QPointF(16.5, 10)});
@@ -204,6 +209,7 @@ QPixmap draw(Kind k, const QColor &colour, int size) {
     case Kind::Down: down(p); break;
     case Kind::Legend: legend(p); break;
     case Kind::Hold: hold(p); break;
+    case Kind::Compare: compare(p); break;
     case Kind::Save: save(p); break;
     case Kind::FullScreen: fullScreen(p, true); break;
     case Kind::ExitFullScreen: fullScreen(p, false); break;

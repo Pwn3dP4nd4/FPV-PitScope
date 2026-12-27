@@ -963,6 +963,48 @@ int main(int argc, char **argv) {
         const QStringList held = SpectrumView::cursorText(5805.7, cells, 31.6f);
         check(held.size() == 2 && held[1] == QStringLiteral("avg 12 dB · peak 20 dB · max 32 dB"),
               "cursor: con retencion de picos, tambien el maximo visto");
+        const QStringList more = SpectrumView::cursorText(5805.7, cells, {}, 3.2f);
+        const QStringList less = SpectrumView::cursorText(5805.7, cells, {}, 25.f);
+        check(more.size() == 3 && more[2] == QStringLiteral("reference 3 dB (+9)") && less.size() == 3 &&
+                  less[2] == QStringLiteral("reference 25 dB (-13)"),
+              "cursor: con una referencia, la de ahi y cuanto ha cambiado");
+        check(SpectrumView::cursorText(5990, cells, {}, 3.f).size() == 1,
+              "cursor: sin medida ahi, sin comparar");
+    }
+    {
+        // la zona de la media, rellena hasta el eje en toda la banda, tambien junto a un hueco sin medir. Sin cerrar
+        // cada tramo abajo, el relleno acababa en diagonal, del final del tramo a su principio
+        SpectrumView v;
+        v.resize(760, 300);
+        const auto shot = [&v](float db) {
+            SurveyData d;
+            for (double f = 5700.078; f < 5800; f += 0.15625) {
+                if (f > 5740 && f < 5750) continue;  // sin medir
+                SpectrumPoint p{f, db, 35, 0, 1};
+                p.lastMeanDb = 35;
+                d.bins << p;
+            }
+            v.setData(d, {}, 5700, 5800);
+            return v.grab().toImage();
+        };
+        const QImage none = shot(0), full = shot(20);
+        const int left = SpectrumView::plotLeft(QFontMetrics(v.font()));
+        const auto x = [&](double mhz) {
+            return left + int((mhz - 5700) / 100 * (v.width() - SpectrumView::kPlotRightMargin - left));
+        };
+        // filas sin rellenar entre la primera y la ultima que cambian con la media
+        const auto holes = [&](double mhz) {
+            std::vector<bool> changed;
+            for (int y = 0; y < full.height(); ++y) changed.push_back(full.pixel(x(mhz), y) != none.pixel(x(mhz), y));
+            const auto first = std::find(changed.begin(), changed.end(), true);
+            const auto last = std::find(changed.rbegin(), changed.rend(), true).base();
+            return first == changed.end() ? -1 : int(std::count(first, last, false));  // -1: nada pintado
+        };
+        std::printf("    filas sin rellenar: %d (5705), %d (5738), %d (5755), %d (5795); en el hueco %d\n", holes(5705),
+                    holes(5738), holes(5755), holes(5795), holes(5745));
+        check(holes(5705) == 0 && holes(5738) == 0 && holes(5755) == 0 && holes(5795) == 0,
+              "media: rellena hasta el eje en toda la banda");
+        check(holes(5745) == -1, "media: el hueco sin medir, sin rellenar");
     }
     {
         // linea de "ahora": la ultima pasada sola, sobre la media. Con la misma media, sube y baja con lo que hay
@@ -1038,6 +1080,51 @@ int main(int argc, char **argv) {
         drive::start(w);
         emit b.surveyUpdated(survey(0, {}));
         check(hold->isChecked() && upper() == off, "max hold: un analisis nuevo empieza de cero");
+    }
+    {
+        // comparar (boton Compare): la media de cuando se enciende queda dibujada, con lo que cambia desde entonces
+        using Change = SpectrumView::Change;
+        check(SpectrumView::changeOf(20, 1) == Change::New && SpectrumView::changeOf(1, 20) == Change::Gone &&
+                  SpectrumView::changeOf(3, 1) == Change::None && SpectrumView::changeOf(1, 3) == Change::None,
+              "comparar: aparece, se va o, con menos de 3 dB, sigue igual");
+        FakeBackend b;
+        ChannelAnalyzer w(&b);
+        open(b);
+        SpectrumView *v = drive::view(w);
+        v->resize(760, 300);
+        auto *compare = drive::find<QToolButton>(&w, "compare");
+        check(compare->isCheckable() && !compare->isChecked() && !compare->isEnabled(),
+              "comparar: sin nada medido, apagado (no hay con que)");
+        const auto upper = [v] {  // por encima de 20 dB: el piloto de 25 dB se ve; el espectro llano, no
+            v->grab();
+            const QImage img = v->grab().toImage();
+            return img.copy(0, 0, img.width(), img.height() / 2);
+        };
+        drive::start(w);
+        emit b.surveyUpdated(survey(0, {}));
+        const QImage flat = upper();
+        emit b.surveyUpdated(survey(0, {pilot(5800)}));
+        const QImage flying = upper();
+        check(compare->isEnabled(), "comparar: con algo medido, se puede");
+        compare->click();
+        emit b.surveyUpdated(survey(0, {}));
+        const QImage gone = upper();
+        check(gone != flat && gone != flying, "comparar: el piloto que se fue queda marcado como tal");
+        drive::find<QToolButton>(&w, "clearGraphs")->click();
+        check(compare->isEnabled() && compare->isChecked(), "comparar: al limpiar, la referencia se conserva");
+        emit b.surveyUpdated(survey(0, {}));
+        check(upper() == gone, "comparar: tras limpiar, contra la misma referencia");
+        drive::stop(w);
+        drive::start(w);
+        emit b.surveyUpdated(survey(0, {}));
+        check(upper() == gone, "comparar: en otro analisis, contra la misma referencia");
+        compare->click();
+        check(upper() == flat, "comparar: al apagarlo no queda nada");
+        compare->click();
+        check(upper() == flat, "comparar: al volver a encenderlo, contra lo de ahora");
+        emit b.surveyUpdated(survey(0, {pilot(5800)}));
+        check(upper() != flying, "comparar: el piloto que llega queda marcado");
+        drive::stop(w);
     }
     {
         // aviso de carrera en curso: en la cabecera, se vea la pestana que se vea; un clic lleva a la de la carrera

@@ -1,7 +1,7 @@
 // Captura del analizador de canales con el backend de demostracion (sin adaptador), para revisar la ventana:
 //   analyzer_shot SALIDA.png [ANALOGICOS HDZERO [SEGUNDOS]] [--pin R1,R3,hdz:R6] [--race] [--auto N] [--history] [--history-window] [--autosave-menu] [--reports-menu] [--race-menu] [--idle] [--exclude R2,R7] [--menu R] [--stop] [--apply] [--mine R4/A6/B3]
 //   [--qm TRADUCCION.qm] [--theme dark|light] [--tab N] [--cursor F] [--span F0,F1] [--wifi-names] [--colour-blind]
-//   [--hold] [--heat Ana=R1,Bea=hdz:R3]
+//   [--hold] [--compare] [--heat Ana=R1,Bea=hdz:R3]
 // --heat: una manga guardada (src/heats.h), "Heat 1", con esos pilotos y canales, elegida en vez de --pin.
 // --heats-dialog: la ventana de pilotos y mangas (boton del lapiz), abierta; su captura, SALIDA-heats.png. Con
 // --rotorhazard, tras probar la conexion.
@@ -11,6 +11,7 @@
 // manga: sus pilotos y canales, y su carrera.
 // --colour-blind: Ver > Colores para daltonicos (src/analyzer_style.h). --legend: la leyenda del espectro abierta
 // con su boton; --waterfall-legend: la de la cascada. --hold: la retencion de picos (Max hold) encendida al empezar.
+// --compare: a los 0,9 s, lo de entonces como referencia (con --race, luego llega un intruso).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). --pin: canales fijados (hdz: = HDZero); --race: escenario de carrera
 // del backend de demo y el seguimiento de carrera activado; --stop: para la carrera 2 s antes de la captura (los
 // cambios de canal para la siguiente, con Aplicar); --apply: pulsa Aplicar 1.5 s antes de la captura; --mine: pilotos marcados como mios en "En el aire"
@@ -62,6 +63,7 @@ int main(int argc, char **argv) {
     QStringList span;    // --span F0,F1
     bool wifiNames = false;
     bool hold = false;  // --hold
+    bool compare = false;  // --compare
     theme::Theme look = theme::Theme::System;
     QTranslator tr;
     for (int i = 1; i < argc; i++) {
@@ -85,6 +87,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--idle")) idle = true;
         else if (a == QLatin1String("--wifi-names")) wifiNames = true;
         else if (a == QLatin1String("--hold")) hold = true;
+        else if (a == QLatin1String("--compare")) compare = true;
         else if (a == QLatin1String("--size") && i + 1 < argc) {
             const QString n = QString::fromLocal8Bit(argv[++i]);
             size = QSize(n.section(QLatin1Char('x'), 0, 0).toInt(), n.section(QLatin1Char('x'), 1, 1).toInt());
@@ -164,6 +167,7 @@ int main(int argc, char **argv) {
         }
         if (hold) drive::find<QToolButton>(&w, "peakHold")->click();
     });
+    if (compare) QTimer::singleShot(900, &w, [&] { drive::find<QToolButton>(&w, "compare")->click(); });
     // cuando ya se ven los pilotos (empezar borra los marcados)
     if (!mine.isEmpty()) QTimer::singleShot(2000, &w, [&] { drive::setMine(w, mine); });
     if (stop) QTimer::singleShot(secs * 1000 - 2000, &w, [&] { drive::setRace(w, false); });

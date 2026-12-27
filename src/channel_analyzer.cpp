@@ -99,14 +99,19 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     // encendido, con el fondo de resalte (como la seccion elegida en la barra lateral): solo hundido apenas se notaba.
     // Apagado, el del estilo, como los demas botones de la linea
     holdBtn_->setStyleSheet(checkedButtonStyle());
+    compareBtn_ = new QToolButton;
+    compareBtn_->setObjectName(QStringLiteral("compare"));
+    compareBtn_->setCheckable(true);
+    compareBtn_->setStyleSheet(checkedButtonStyle());
     // la leyenda, la ultima: queda encima de la de la cascada
     exportBtn_ = new QToolButton;
     exportBtn_->setObjectName(QStringLiteral("exportSpectrum"));
     specHead->addWidget(exportBtn_);
+    specHead->addWidget(compareBtn_);
     specHead->addWidget(holdBtn_);
     specHead->addWidget(legendButton(kSpectrumLegend, "legendButton"));
     // con icono, como el de la leyenda (del color del tema: tintIcons)
-    for (QToolButton *b : {holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    for (QToolButton *b : {compareBtn_, holdBtn_, exportBtn_}) b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     main->addLayout(specHead);
     view_ = new SpectrumView;
     main->addWidget(view_, 3);
@@ -158,6 +163,8 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(view_, &SpectrumView::unpinAllRequested, this, [this] { setPins({}); });
     connect(this, &ChannelAnalyzer::runningChanged, view_, &SpectrumView::setScanning);
     connect(holdBtn_, &QToolButton::toggled, view_, &SpectrumView::setPeakHold);
+    connect(compareBtn_, &QToolButton::toggled, view_, &SpectrumView::setCompare);
+    connect(compareBtn_, &QToolButton::toggled, this, &ChannelAnalyzer::updateGraphButtons);
     auto *exportMenu = new QMenu(exportBtn_);
     exportCsvAct_ = exportMenu->addAction(QString(), this, [this] { exportSpectrum(false); });
     exportCsvAct_->setObjectName(QStringLiteral("exportCsv"));
@@ -428,7 +435,7 @@ void ChannelAnalyzer::toggle() {
     double lo, hi;
     range(lo, hi);
     last_ = SurveyData{};
-    updateExportButton();
+    updateGraphButtons();
     floor_ = saturation::FloorWatch{};
     airIds_.reset();
     ownSeen_.clear();
@@ -679,8 +686,9 @@ QString spectrumCsv(const QVector<SpectrumPoint> &bins) {
 }
 }  // namespace
 
-void ChannelAnalyzer::updateExportButton() {
+void ChannelAnalyzer::updateGraphButtons() {
     const bool any = !last_.bins.isEmpty();
+    compareBtn_->setEnabled(any || compareBtn_->isChecked());  // sin nada medido, no hay referencia que guardar
     exportBtn_->setEnabled(any);
     exportBtn_->setToolTip(any ? tr("Save what has been measured: the data as CSV (one row per frequency) or the graph "
                                     "as a PNG picture, to compare it later or send it to the race organiser.")
@@ -708,7 +716,7 @@ void ChannelAnalyzer::clearGraphs() {
     link_->survey(lo, hi);
     last_ = SurveyData{};
     lastSweep_ = -1;
-    updateExportButton();
+    updateGraphButtons();
     view_->clear();
     waterfall_->clear();
     state_->setText(tr("Analysing %1-%2 MHz: first sweep...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0));
@@ -859,7 +867,7 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     if (!d.bins.isEmpty() && d.bins.front().mhz < 3000) return;
     session_.onData();
     last_ = d;
-    updateExportButton();
+    updateGraphButtons();
     floor_.add(d.sweeps, d.floorDb);
     waterfall_->add(d, qint64(session_.now() * 1000));
     // el mismo nombre que en la ventana principal ("mio" va con Pilot::airId, no con el nombre)
