@@ -325,9 +325,10 @@ that graph; a click on it, or the button again, closes it:
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
    the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or leaves
-   shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep as a row (newest on
-   top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
-   warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
+   shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep, as tall as
+   the time it took (newest on top, up to the last 6 minutes if the window is tall enough), so even
+   short WiFi bursts show: when a VTX was switched on, one drifting as it warms up, the rhythm of a WiFi.
+   **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
    or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
    from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV
@@ -376,7 +377,7 @@ How it measures: with a fixed gain, so every step of the sweep is on the same sc
 step, that step is measured with 10 dB less and corrected). Each step is measured over its
 own floor, but that floor may rise at most 2 dB over its neighbours' (the chip's changes slowly: ~8 dB from 5950 to
 5640 MHz); a 40/80/160 MHz WiFi that fills a whole step raises its floor suddenly and still shows. For
-every 156 kHz it keeps the average, the strongest burst (fading 20 dB over that time) and how much of the time it is 6 dB
+every 156 kHz it keeps the average, the strongest burst and how much of the time it is 6 dB
 over the floor, as a sliding average of the last seconds (15, 30, 60 or 120: **Remember**) (`src/radio/survey.cpp`, test bench: `survey_test`).
 
 How it chooses: each channel is scored by the average interference within its width (analog 20 MHz, HDZero 27 or

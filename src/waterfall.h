@@ -1,19 +1,21 @@
 #pragma once
 // Cascada del analizador de 5,8 GHz (src/waterfall_view.h): lo que midio cada pasada del barrido, una fila por
 // pasada, para ver lo que la grafica de espectro resume en una curva: cuando se encendio un VTX, si se desplaza al
-// calentarse, el ritmo de un WiFi. Sin Qt Widgets.
+// calentarse, el ritmo de un WiFi. Por tiempo, no por filas: un barrido dura de ~1,4 a ~4 s, segun el receptor y los
+// pilotos que comprueba (medido). Sin Qt Widgets.
 #include <QVector>
 #include <QtGlobal>
 
 #include <deque>
 #include <map>
+#include <vector>
 
 #include "backend.h"  // SpectrumPoint
 
 namespace waterfall {
 
-// ~6 min con el barrido de toda la banda (~3 s por pasada)
-inline constexpr int kRows = 120;
+inline constexpr qint64 kKeepMs = 6 * 60 * 1000;  // lo que se guarda
+inline constexpr float kNothing = -1000;           // History::grid: ahi no se midio nada
 
 struct Row {
     int sweep = 0;           // SurveyData::sweeps al empezarla
@@ -30,7 +32,12 @@ public:
     // medido otra vez y la sustituye). El final del barrido anterior que llega con el contador ya avanzado completa
     // su fila, no la nueva; el principio del siguiente va a una nueva aunque la cascada empezara a mitad de barrido.
     void add(const QVector<SpectrumPoint> &bins, int sweeps, qint64 nowMs);
-    const std::deque<Row> &rows() const { return rows_; }  // la mas reciente primero; como mucho kRows
+    const std::deque<Row> &rows() const { return rows_; }  // la mas reciente primero; kKeepMs
+    // Para pintarla: slices trozos de sliceMs, el que contiene nowMs primero, y en cada uno cells MHz desde firstMhz
+    // (seguidos, trozo a trozo). Cada pasada ocupa desde que empezo hasta la siguiente (la ultima, hasta nowMs); con
+    // varias en un trozo, la mas fuerte: ninguna se pierde. Los trozos van con el reloj (multiplos de sliceMs), no con
+    // nowMs: al avanzar bajan enteros, sin cambiar lo que hay en cada uno
+    std::vector<float> grid(int firstMhz, int cells, int slices, qint64 sliceMs, qint64 nowMs) const;
 
 private:
     void openRow(int sweeps, qint64 nowMs);

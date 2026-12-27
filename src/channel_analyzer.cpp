@@ -870,7 +870,8 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     rememberOwn();
     for (const Pilot &p : last_.pilots)
         if (onAir(p)) seenT_[p.airId] = surveyT_ - p.ageS;
-    // el backend manda el espectro cada segundo, a medio barrido o no: lo que va por barrido, solo con uno nuevo
+    // el backend manda el espectro varias veces por segundo, a medio barrido o no: lo que va por barrido,
+    // solo con uno nuevo
     const bool newSweep = d.sweeps != lastSweep_;
     lastSweep_ = d.sweeps;
     updateAir();

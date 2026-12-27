@@ -440,7 +440,7 @@ private:
     QTreeWidget *table_ = nullptr;
     SurveyData last_;
     saturation::FloorWatch floor_;  // el suelo de este analisis (src/saturation.h)
-    // por barrido, no por actualizacion: el backend manda el espectro cada segundo y un barrido tarda ~3 s. El
+    // por barrido, no por actualizacion: el backend manda el espectro varias veces por barrido. El
     // seguimiento de carrera, la memoria WiFi y la recomendacion solo avanzan con un barrido nuevo (o, la
     // recomendacion, si cambian los pilotos en el aire); en medio solo se repinta la grafica
     int lastSweep_ = -1;

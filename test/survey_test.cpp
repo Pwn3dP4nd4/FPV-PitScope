@@ -218,16 +218,22 @@ int main() {
             };
             for (; t < 120; t += 1.5) merge(vtx);
             for (; t < 120 + cleanS; t += 1.5) merge(quiet);
-            return level(g.spectrum(), 5712, 5728, &SurveyBin::mean_db);
+            const auto s = g.spectrum();
+            return std::pair{level(s, 5712, 5728, &SurveyBin::mean_db), level(s, 5712, 5728, &SurveyBin::peak_db)};
         };
-        const double half = left(30), gone = left(63);
-        std::printf("  VTX apagado, Recordar 60 s: a los 30 s %.1f dB, a los 63 s %.1f dB\n", half, gone);
+        const auto [half, half_pk] = left(30);
+        const auto [late, late_pk] = left(55);
+        const auto [gone, gone_pk] = left(63);
+        std::printf("  VTX apagado, Recordar 60 s: a los 30 s %.1f dB (pico %.1f), a los 55 s %.1f dB "
+                    "(pico %.1f), a los 63 s %.1f dB (pico %.1f)\n", half, half_pk, late, late_pk, gone, gone_pk);
         check(half > 40, "VTX apagado hace 30 s de 60: aun cuenta en la media");
         check(gone < 2, "VTX apagado hace mas de 60 s: la media lo ha olvidado");
+        check(half_pk >= half && late_pk >= late, "VTX apagado: el pico nunca por debajo de la media");
+        check(gone_pk < 6, "VTX apagado hace mas de 60 s: el pico tambien lo ha olvidado");
     }
     // la ultima pasada (cascada): su pico. Un WiFi a rafagas (10 % del tiempo, +20 dB) llega a sus +20 dB, muy por
     // encima de su media (con beacons, ~1 %, la media ni se mueve); el VTX que se apaga deja de verse en la pasada
-    // siguiente, mientras el pico reciente (que se va apagando) aun lo recuerda
+    // siguiente, mientras el pico de los ultimos segundos aun lo recuerda
     {
         SurveyGrid g;
         g.reset();
@@ -252,7 +258,7 @@ int main() {
         std::printf("  ultima pasada (pico): suelo %.1f dB, WiFi %.1f dB (media %.1f dB), VTX %.1f dB, apagado %.1f dB "
                     "(pico reciente %.1f dB)\n", floor, wpk, wmean, on, off, pk);
         check(floor < 6 && wpk > 18 && wpk - wmean > 6, "last_peak_db: un WiFi a rafagas, con su pico, no su media");
-        check(on > 15 && off < 6 && pk > 15, "last_peak_db: la ultima pasada, sin el pico que se va apagando");
+        check(on > 15 && off < 6 && pk > 15, "last_peak_db: la ultima pasada, sin el pico de las anteriores");
     }
     // floor_db: el suelo de la banda (mediana de los pasos, dB en unidades de la FFT) para ver si sube en todos los
     // canales (una emisora cerca a mucha potencia). Los pasos medidos con menos ganancia (recortaban) no cuentan:

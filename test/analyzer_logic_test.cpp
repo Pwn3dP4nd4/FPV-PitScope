@@ -2302,12 +2302,14 @@ int main(int argc, char **argv) {
             }
             emit b.surveyUpdated(d);
         };
+        w.setTimeForTest(100);
         pass(0, 1, 0.2f);
+        w.setTimeForTest(103);
         pass(1, 2, 25);
         WaterfallView *wf = drive::waterfall(w);
         check(wf && wf->isVisibleTo(&w), "cascada: se ve bajo la grafica");
         if (wf) {
-            const QStringList now = wf->cursorText(5769, 0), before = wf->cursorText(5769, 1);
+            const QStringList now = wf->cursorText(5769, 0), before = wf->cursorText(5769, 2);  // hace 3 s
             std::printf("    %s / %s\n", qUtf8Printable(now.join(QStringLiteral(" | "))),
                         qUtf8Printable(before.join(QStringLiteral(" | "))));
             check(now.size() == 2 && now[1].startsWith(QStringLiteral("peak 25 dB")) && before.size() == 2 &&
@@ -2319,7 +2321,7 @@ int main(int argc, char **argv) {
             check(wf->cursorText(5769, 0).size() == 1, "cascada: al volver a empezar, vacia");
         }
     }
-    {
+    for (const int sweepMs : {3000, 1500}) {
         // cascada: cada pasada se ve, aunque sean muchas para su altura. Un VTX que se enciende y apaga en pasadas
         // alternas: tantas franjas como pasadas encendido (al encoger la imagen, filas de menos de un pixel se perdian)
         WaterfallView wf;
@@ -2335,7 +2337,7 @@ int main(int argc, char **argv) {
             SurveyData d;
             d.bins = bins;
             d.sweeps = s;
-            wf.add(d, s * 3000);
+            wf.add(d, s * sweepMs);
         }
         const QImage img = wf.grab().toImage();
         const int left = SpectrumView::plotLeft(QFontMetrics(wf.font()));
@@ -2349,7 +2351,7 @@ int main(int argc, char **argv) {
             stripes += h && !hot;
             hot = h;
         }
-        std::printf("    %d franjas del VTX (15 pasadas encendido)\n", stripes);
+        std::printf("    %d franjas del VTX (15 pasadas de %d ms encendido)\n", stripes, sweepMs);
         check(stripes == 15, "cascada: cada pasada se ve, aunque sean mas que pixeles de alto");
     }
     // etiquetas de lo que hay en el aire: la que pisaria a otra baja una linea (medido: "R6/F6/A2/B7" en 5843 y "F7"

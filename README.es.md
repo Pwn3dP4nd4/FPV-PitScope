@@ -334,8 +334,9 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
    limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con su
    interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que aparece
-   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido en una
-   fila (el más reciente arriba, unos 3 minutos), así que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
+   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido, con el
+   alto de lo que duró (el más reciente arriba, hasta los últimos 6 minutos si la ventana es lo bastante alta), así
+   que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
    un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la gráfica, guarda
    el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
    van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,
@@ -385,8 +386,8 @@ Cómo mide: con ganancia fija, así todos los pasos del barrido están en la mis
 un paso, ese paso se mide con 10 dB menos y se corrige). Cada paso se mide sobre su
 suelo, pero ese suelo solo puede subir 2 dB sobre el de los pasos vecinos (el del chip cambia despacio: ~8 dB de
 5950 a 5640 MHz); un WiFi de 40/80/160 MHz que llena un paso entero sube su suelo de golpe y se ve igual.
-Por cada 156 kHz guarda la media, la ráfaga más fuerte (se apaga 20 dB en ese tiempo) y qué parte del tiempo pasa
-6 dB del suelo, con media deslizante de los últimos segundos (15, 30, 60 o 120: **Recordar**) (`src/radio/survey.cpp`, banco: `survey_test`).
+Por cada 156 kHz guarda la media, la ráfaga más fuerte y qué parte del tiempo pasa
+6 dB del suelo, todo de los últimos segundos (15, 30, 60 o 120: **Recordar**) (`src/radio/survey.cpp`, banco: `survey_test`).
 
 Cómo elige: cada canal se puntúa por la interferencia media dentro de su ancho (analógico 20 MHz, HDZero 27 o 17
 MHz) más la parte del tiempo que lo pisan señales intermitentes (WiFi); un canal donde ya hay un piloto queda
