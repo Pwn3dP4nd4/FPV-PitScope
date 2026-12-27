@@ -19,8 +19,8 @@
 //   watchrate RATE    para el siguiente watch analogico (RATE, como en test)
 //   test RATE SECS    solo contar lo que llega por USB (RATE 1: 40 MS/s, 2: 20 MS/s)
 // Ademas, cada 250 ms: {"ev":"status","st":<fpv::Radio::status_json()>}; con el analizador en marcha, su espectro:
-// {"ev":"survey","sweeps","floor","clipped":[MHz],"bins":[[mhz,mean,peak,duty,seq,last_peak],...]}; y las imagenes
-// (Module.onPicture): el video que se ve y las que pide shots.
+// {"ev":"survey","sweeps","floor","clipped":[MHz],"bins":[[mhz,mean,peak,duty,seq,last_peak,last_mean],...]};
+// y las imagenes (Module.onPicture): el video que se ve y las que pide shots.
 #include <emscripten.h>
 #include <emscripten/threading.h>
 
@@ -246,7 +246,7 @@ void send_survey(int64_t &last_shot_ms) {
   for (size_t i = 0; i < bins.size(); i++) {
     const auto &b = bins[i];
     o << (i ? ",[" : "[") << b.mhz << ',' << num(b.mean_db) << ',' << num(b.peak_db) << ',' << num(b.duty) << ','
-      << b.seq << ',' << num(b.last_peak_db) << ']';
+      << b.seq << ',' << num(b.last_peak_db) << ',' << num(b.last_mean_db) << ']';
   }
   o << "]}";
   to_page(o.str());

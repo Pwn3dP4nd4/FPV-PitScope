@@ -259,6 +259,15 @@ int main() {
                     "(pico reciente %.1f dB)\n", floor, wpk, wmean, on, off, pk);
         check(floor < 6 && wpk > 18 && wpk - wmean > 6, "last_peak_db: un WiFi a rafagas, con su pico, no su media");
         check(on > 15 && off < 6 && pk > 15, "last_peak_db: la ultima pasada, sin el pico de las anteriores");
+        // la linea de "ahora": la media de esa pasada. Al apagarse el VTX cae a la siguiente, con la media aun alta
+        const double now = level(s, 5712, 5728, &SurveyBin::last_mean_db);
+        const double mean = level(s, 5712, 5728, &SurveyBin::mean_db);
+        add(g, survey_measure(vtx.data(), vtx.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
+        const double back = level(g.spectrum(), 5712, 5728, &SurveyBin::last_mean_db);
+        std::printf("  ultima pasada (media): VTX apagado %.1f dB (media %.1f dB), encendido otra vez %.1f dB\n", now,
+                    mean, back);
+        check(now < 2 && mean > 15, "last_mean_db: el VTX apagado ya no esta, aunque la media lo recuerde");
+        check(back > 15, "last_mean_db: el VTX encendido se ve en la primera pasada");
     }
     // floor_db: el suelo de la banda (mediana de los pasos, dB en unidades de la FFT) para ver si sube en todos los
     // canales (una emisora cerca a mucha potencia). Los pasos medidos con menos ganancia (recortaban) no cuentan:

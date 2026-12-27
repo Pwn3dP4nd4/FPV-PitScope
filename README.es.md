@@ -330,24 +330,24 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    piloto analógico a más de 3 MHz de su canal lleva ahí y en la gráfica un termómetro, y en la
    gráfica se sombrea lo que se aparta de su canal: puede estar en un canal cercano, o su VTX desviándose porque se ha
    calentado demasiado.
-3. La gráfica muestra el nivel medio sobre el ruido, la ráfaga más fuerte reciente y las zonas con interferencia a
-   ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
-   limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con su
-   interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que aparece
-   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido, con el
-   alto de lo que duró (el más reciente arriba, hasta los últimos 6 minutos si la ventana es lo bastante alta), así
-   que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
-   un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la gráfica, guarda
-   el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
-   van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,
-   borra las gráficas y la media y vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo
-   medido: los datos en CSV (una fila por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG.
-   Su opción **Compartir medición...** guarda en un solo archivo la medición y lo que ha detectado la app, sin nombres
-   de pilotos ni de redes WiFi: **Guardar informe...** te pregunta dónde, y **Publicar en GitHub...** te abre el
-   [formulario](#opiniones-y-fallos) para mandárnoslo, con el receptor y los canales fijados ya puestos. La
-   respuesta avisa si el receptor se satura: el suelo de ruido de toda la banda sube desde el principio (una emisora
-   a mucha potencia junto al adaptador, aunque no emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador
-   ha tenido que bajar ahí su ganancia.
+3. La gráfica muestra el nivel medio sobre el ruido, una línea fina con el último barrido solo (lo que hay ahora: se
+   separa de la media en cuanto un VTX se enciende o se apaga), la ráfaga más fuerte reciente y las zonas con
+   interferencia a ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal
+   coloreado (verde limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales
+   **recomendados** con su interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la
+   banda: lo que aparece o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de
+   cada barrido, con el alto de lo que duró (el más reciente arriba, hasta los últimos 6 minutos si la ventana es lo
+   bastante alta), así que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió un VTX, uno que se desplaza al
+   calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la gráfica, guarda el nivel más alto visto en cada
+   frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que van y vienen; empieza de cero al
+   encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis, borra las gráficas y la media y
+   vuelve a barrer desde cero sin parar (en carrera no). **Exportar...** guarda lo medido: los datos en CSV (una fila
+   por frecuencia, en dB sobre el suelo de ruido) o la gráfica como imagen PNG. Su opción **Compartir medición...**
+   guarda en un solo archivo la medición y lo que ha detectado la app, sin nombres de pilotos ni de redes WiFi:
+   **Guardar informe...** te pregunta dónde, y **Publicar en GitHub...** te abre el [formulario](#opiniones-y-fallos)
+   para mandárnoslo, con el receptor y los canales fijados ya puestos. La respuesta avisa si el receptor se satura: el
+   suelo de ruido de toda la banda sube desde el principio (una emisora a mucha potencia junto al adaptador, aunque no
+   emita en 5,8 GHz) o hay una señal tan fuerte cerca que el adaptador ha tenido que bajar ahí su ganancia.
 4. **Fija** los canales que ya has dado a los pilotos (casilla en la tabla, o clic derecho sobre una marca de
    canal): se conservan entre análisis y la recomendación solo elige los demás. O elige una **manga** arriba (una
    guardada, o la que lleve RotorHazard): fija sus canales, cada uno con el nombre de su piloto, y antes de la carrera la

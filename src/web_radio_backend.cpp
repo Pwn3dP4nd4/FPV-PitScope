@@ -235,7 +235,7 @@ void WebRadioBackend::onSurvey(const QJsonObject &e) {
         const QJsonArray b = v.toArray();  // en el orden de SpectrumPoint
         const auto f = [&b](int i) { return static_cast<float>(b.at(i).toDouble()); };
         const auto seq = static_cast<quint32>(b.at(4).toInt());
-        d.bins.push_back(SpectrumPoint{b.at(0).toDouble(), f(1), f(2), f(3), seq, f(5)});
+        d.bins.push_back(SpectrumPoint{b.at(0).toDouble(), f(1), f(2), f(3), seq, f(5), f(6)});
     }
     d.pilots = pilots_;
     d.sweeps = e.value("sweeps").toInt();

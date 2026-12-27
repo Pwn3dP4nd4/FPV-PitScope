@@ -110,7 +110,8 @@ void StubBackend::raceTick(SurveyData &d) {
             if (db > p.meanDb) p.meanDb = p.peakDb = db, p.duty = 1;
         }
         p.seq = quint32(k + 1);  // un barrido por actualizacion: todo recien medido
-        p.lastPeakDb = p.peakDb;  // cada barrido, lo suyo (la cascada)
+        p.lastPeakDb = p.peakDb;  // cada barrido, lo suyo (la cascada y la linea de ahora)
+        p.lastMeanDb = p.meanDb;
         d.bins.push_back(p);
     }
     for (const Vtx &v : vtx) {
@@ -211,6 +212,9 @@ void StubBackend::surveyTick() {
         p.lastPeakDb = std::max(p.meanDb, 2.f + float((qHash(qint64(f * 1000) + last) % 20) / 10.0));
         if (f > 5650 && f < 5690 && qHash(qint64(last) * 31 + 7) % 4 == 0) p.lastPeakDb = 28;
         if (std::abs(f - 5825) < 8.3 && qHash(qint64(last) * 17 + 3) % 10 == 0) p.lastPeakDb = 20;
+        // su media (la linea de ahora): los VTX, como siempre; el WiFi, solo en las pasadas con trafico
+        const bool wifi = f > 5650 && f < 5690;
+        p.lastMeanDb = !wifi ? p.meanDb : p.lastPeakDb == 28 ? 12.f : 0.8f;
         d.bins.push_back(p);
     }
     d.pilots.push_back(Pilot{5769, 20, "R4", "NTSC", 0});

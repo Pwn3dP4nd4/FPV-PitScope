@@ -321,7 +321,8 @@ that graph; a click on it, or the button again, closes it:
    while or a weak reading does not make your channel look busy or invent WiFi networks next to it. An analog
    pilot more than 3 MHz from its channel gets a thermometer there and on the graph, where the gap from its channel
    is shaded: it may be on a nearby channel, or its VTX may be drifting because it is overheating.
-3. The graph shows the average level over the noise floor, the strongest recent burst and the areas with bursty
+3. The graph shows the average level over the noise floor, a thin line with the last sweep alone (what is there now: it
+   leaves the average as soon as a VTX turns on or off), the strongest recent burst and the areas with bursty
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
    the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or leaves

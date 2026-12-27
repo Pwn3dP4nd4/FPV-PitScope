@@ -80,6 +80,8 @@ struct SpectrumPoint {
     // el pico de la ultima pasada sola (fpv::SurveyBin::last_peak_db): la cascada (las rafagas se ven y nada se queda,
     // como en peakDb, el de los ultimos segundos)
     float lastPeakDb = 0;
+    // la media de la ultima pasada sola (fpv::SurveyBin::last_mean_db): la linea de "ahora" de la grafica
+    float lastMeanDb = 0;
 };
 // Una imagen del video de un piloto analogico, de la comprobacion de su video durante el analisis
 // (Backend::setSurveyShots; fpv::SurveyShot): el ultimo campo que saco el decodificador

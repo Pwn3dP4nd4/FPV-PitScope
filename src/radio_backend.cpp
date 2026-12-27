@@ -290,7 +290,8 @@ void RadioBackend::emitSurvey(const QVector<Pilot> &pilots) {
     std::vector<fpv::SurveyBin> bins = radio_->survey_spectrum(&d.sweeps);
     d.bins.reserve(int(bins.size()));
     for (const auto &b : bins)
-        d.bins.push_back(SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db});
+        d.bins.push_back(
+            SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db, b.last_mean_db});
     d.pilots = pilots;
     const fpv::Radio::SurveyHealth health = radio_->survey_health();
     d.floorDb = health.floor_db;
