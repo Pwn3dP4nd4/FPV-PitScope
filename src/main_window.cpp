@@ -67,8 +67,8 @@ protected:
 };
 }  // namespace
 
-MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *parent)
-    : QMainWindow(parent), backend_(backend), c5s_(c5s) {
+MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect buttons)
+    : backend_(backend), c5s_(c5s), askPerRadio_(buttons == Connect::PerRadio) {
     setColourBlind(appSettings().value("colourBlind", false).toBool());  // antes de dibujar las leyendas
     setWindowTitle(backend && backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
@@ -101,6 +101,10 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     for (Backend *b : c5s_) connectBackend(b);
     connectRequests();
     if (!backend_) hideRtlOnly();
+    if (askPerRadio_) {
+        alertC5Btn_->show();
+        ignorePageSizes();
+    }
     hidePlatformOnly();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)

@@ -360,7 +360,11 @@ int main(int argc, char **argv) {
     for (Backend *c5 : c5s) c5Threads << startThread(c5, "esp32c5");
 
     WifiScanner wifi(WifiScanner::system());  // los nombres de las redes WiFi detectadas, si hay tarjeta
+#ifdef Q_OS_WASM
+    MainWindow w(backend, c5s, MainWindow::Connect::PerRadio);
+#else
     MainWindow w(backend, c5s);
+#endif
     w.setWifiScanner(&wifi);
 #ifndef Q_OS_WASM
     QObject::connect(&link, &InstanceLink::showRequested, &w, [&w](const QString &token) {
@@ -397,7 +401,6 @@ int main(int argc, char **argv) {
     if (w.checkUpdates()) updateChecker.start();
 #endif
 #ifdef Q_OS_WASM
-    w.setAskPerRadio();
     // la radio que se vuelve a enchufar (o se enchufa despues de abrir la pagina), como al abrir; en cola: el aviso
     // llega del JavaScript, fuera del bucle de eventos
     const auto plugged = [&w] { QMetaObject::invokeMethod(&w, [&w] { w.boardPlugged(); }, Qt::QueuedConnection); };

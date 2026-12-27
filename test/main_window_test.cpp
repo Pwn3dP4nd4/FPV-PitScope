@@ -353,8 +353,7 @@ void rtlAndC5() {
 // En el navegador cada radio pide su permiso, uno por clic: un boton para cada una
 void connectOneByOne() {
     FakeBackend rtl, c5;
-    MainWindow w(&rtl, {&c5});
-    w.setAskPerRadio();
+    MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
     w.show();
     auto *alert = drive::find<QWidget>(&w, "noAdapter");
     auto *rtlBtn = drive::find<QPushButton>(&w, "alertConnect");
@@ -667,8 +666,13 @@ void smallScreen() {
     phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
     QApplication::setFont(phone);
     FakeBackend rtl, c5;  // como la web: las dos radios, cada una con su boton
-    MainWindow w(&rtl, {&c5});
-    w.setAskPerRadio();
+    MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
+    // recien creada: en la web recibe ahi su tamano (el de la pagina, que en un movil ya no cambia hasta girarlo). Con
+    // el minimo de Video (~806 px) nacia de ese ancho y se quedaba como en un ordenador. El ancho con el que nace solo
+    // se ve en el navegador: offscreen no lo sube al minimo
+    check(w.minimumSizeHint().width() <= 375,
+          qPrintable(QStringLiteral("recien creada, la ventana puede ser tan estrecha como un movil (%1 px)")
+                         .arg(w.minimumSizeHint().width())));
     w.show();
     w.setWindowState(Qt::WindowNoState);  // offscreen (800 px) la abre maximizada: no obedeceria a resize
     w.resize(375, 800);  // como el navegador de un movil: la ventana, del ancho de la pagina

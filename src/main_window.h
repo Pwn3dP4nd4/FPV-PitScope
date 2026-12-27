@@ -47,7 +47,10 @@ public:
     // backend: el RTL8812BU (o la demo); c5s: un C5Backend por cada placa ESP32-C5 que pueda haber (se buscan al
     // conectar; en la demo, ninguno). Sin backend (la version web), solo el C5: lo que se conecta es el, y solo queda
     // el analizador de 5,8 GHz
-    explicit MainWindow(Backend *backend, const QList<Backend *> &c5s = {}, QWidget *parent = nullptr);
+    // buttons: con un boton para todas las radios, o uno por radio (en el navegador, cada una pide su permiso y un
+    // clic solo vale para uno). Se dice al crearla: cambia lo que puede medir la ventana, que aqui recibe su tamano
+    enum class Connect { All, PerRadio };
+    explicit MainWindow(Backend *backend, const QList<Backend *> &c5s = {}, Connect buttons = Connect::All);
     ~MainWindow() override;
     void setRate(int rateSel);  // 1 = 40 MS/s, 2 = 20 MS/s (no se guarda: opcion de linea de comandos)
     // los nombres de las redes WiFi de los dos analizadores: la tarjeta del equipo (src/main.cpp); sin esto, ninguno
@@ -60,8 +63,6 @@ public:
     // Arranque: conecta si el ajuste "Conectar el adaptador al abrir" esta activo (por defecto) o si se pidio
     // por linea de comandos. Con watchMHz > 0 (ese canal) o forceScan, se abre en Video; si no, en Canales, y el
     // ultimo canal visto o el escaneo esperan a la primera vez que se entra en Video (la radio no trabaja sin verse).
-    // Cada radio con su boton de conectar: en el navegador, cada una pide su permiso y un clic solo vale para uno
-    void setAskPerRadio();
     void startup(bool autoConnect, double watchMHz, bool forceScan);
     // Se ha enchufado una placa ya autorizada (la version web: el navegador lo avisa, webSerialOnPlug): como al
     // abrir, si no esta ya conectada o conectandose
@@ -296,7 +297,7 @@ private:
     QAction *c5FirmwareAct_ = nullptr;  // Ayuda: como instalar el firmware del C5 (solo si hay C5)
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
-    bool askPerRadio_ = false;            // setAskPerRadio
+    const bool askPerRadio_;              // Connect::PerRadio
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
     bool videoFullScreen_ = false;
     Qt::WindowStates beforeFullScreen_;  // la ventana antes de la pantalla completa del video, para volver a ella
