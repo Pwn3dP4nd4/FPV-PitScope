@@ -236,14 +236,14 @@ void survey58() {
     m.reset(fpv::SurveyGrid::kLo, 0, 3);
     m.setMemory(12 * kC5SweepS);
     for (int i = 0; i < 12; ++i) add(m, threeSteps(30));
-    for (int i = 0; i < 12; ++i) add(m, threeSteps(0));
+    for (int i = 0; i < 6; ++i) add(m, threeSteps(0));
     const auto mBins = m.spectrum();  // at() apunta dentro: que siga vivo
     const auto *c = at(mBins, 5665.078125);
-    check(c && c->mean_db > 20, "otro tanto como la memoria sin senal: aun no la borra");
-    for (int i = 0; i < 120; ++i) add(m, threeSteps(0));
+    check(c && c->mean_db > 20, "media memoria sin senal: aun cuenta");
+    for (int i = 0; i < 8; ++i) add(m, threeSteps(0));
     const auto goneBins = m.spectrum();
     const auto *gone = at(goneBins, 5665.078125);
-    check(gone && gone->mean_db < 3, "diez veces la memoria sin senal: olvidada");
+    check(gone && gone->mean_db < 3, "mas que la memoria sin senal: olvidada");
 
     // la captura real, con 5 barridos del C5 por cada uno del analizador
     std::ifstream f(KP_TEST_DATA "/c5_sweep_r1.raw", std::ios::binary);

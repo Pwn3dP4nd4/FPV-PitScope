@@ -76,6 +76,28 @@ double SurveyGrid::floor_db(const std::map<long, double> &gain_khz, double nomin
   return 10 * std::log10(median);
 }
 
+void SurveyGrid::average(Acc &a, const SurveyStep::Bin &b, double t_s) const {
+  if (a.slices[static_cast<size_t>(a.slice)].n > 0 &&
+      t_s - a.slices[static_cast<size_t>(a.slice)].start >= _memory / kSlices) {
+    a.slice = (a.slice + 1) % kSlices;
+    a.slices[static_cast<size_t>(a.slice)] = {};
+  }
+  Slice &now = a.slices[static_cast<size_t>(a.slice)];
+  if (now.n == 0) now.start = t_s;
+  now.mean += b.mean;
+  now.duty += b.duty;
+  now.n++;
+  Slice sum;
+  for (auto &s : a.slices) {
+    if (s.n > 0 && t_s - s.start >= _memory) s = {};
+    sum.mean += s.mean;
+    sum.duty += s.duty;
+    sum.n += s.n;
+  }
+  a.mean = sum.mean / sum.n;
+  a.duty = sum.duty / sum.n;
+}
+
 void SurveyGrid::merge(const SurveyStep &s, double t_s) {
   if (_acc.size() != static_cast<size_t>(_bins)) _acc.assign(static_cast<size_t>(_bins), Acc{});
   const long key = std::lround(s.centre_hz / 1e3);
@@ -88,12 +110,10 @@ void SurveyGrid::merge(const SurveyStep &s, double t_s) {
   for (const auto &b : s.bins) {
     if (b.index < 0 || b.index >= _bins) continue;
     auto &a = _acc[static_cast<size_t>(b.index)];
-    // plain average until it holds memory() seconds, then exponential: a measurement weighs the time since the last
-    const double part = a.n > 0 ? std::clamp((t_s - a.t) / _memory, 0.0, 1.0) : 1;
-    const double w = std::max(1.0 / ++a.n, part);
+    average(a, b, t_s);
+    const double part = a.seen ? std::clamp((t_s - a.t) / _memory, 0.0, 1.0) : 1;
+    a.seen = true;
     a.t = t_s;
-    a.mean += w * (b.mean - a.mean);
-    a.duty += w * (b.duty - a.duty);
     a.peak = std::max(b.peak, a.peak * std::pow(10.0, -kPeakFadeDb * part / 10));
     a.last_peak = b.peak;
     a.step = key;
@@ -105,7 +125,7 @@ std::vector<SurveyBin> SurveyGrid::spectrum() const {
   std::vector<SurveyBin> out;
   for (size_t i = 0; i < _acc.size(); i++) {
     const auto &a = _acc[i];
-    if (a.n == 0) continue;
+    if (!a.seen) continue;
     const auto r = _step_ref.find(a.step);
     if (r == _step_ref.end() || r->second <= 0) continue;
     const double f = r->second;

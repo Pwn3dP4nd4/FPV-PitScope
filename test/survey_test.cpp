@@ -198,6 +198,33 @@ int main() {
         check(std::fabs(m120.first - fast.first) < 0.5 && std::fabs(m120.second - fast.second) < 0.5,
               "Recordar: con barridos el doble de rapidos, media y pico se olvidan en el mismo tiempo");
     }
+    // un VTX cercano (+50 dB) que se apaga: pasado lo que dura Recordar no queda nada de el en la media. Visto con el
+    // adaptador (2026-12-27): se quedaba alta varios minutos (la media exponencial bajaba solo 4,3 dB cada memoria)
+    {
+        const auto left = [&](double cleanS) {
+            SurveyGrid g;
+            g.reset();
+            g.set_memory(60);
+            auto quiet = capture(0, 0);
+            auto vtx = capture(std::sqrt(1e5), 1);
+            double t = 0;
+            g.merge(survey_measure(quiet.data(), quiet.size(), 5700e6, kFs, kReach, 0), t);
+            const double ref = g.reference(5720e6);
+            // el suelo del paso, el de sin VTX (en la radio, un VTX no llena el paso entero)
+            const auto merge = [&](std::vector<cfs> &x) {
+                auto st = survey_measure(x.data(), x.size(), 5720e6, kFs, kReach, ref);
+                st.floor = ref;
+                g.merge(st, t);
+            };
+            for (; t < 120; t += 1.5) merge(vtx);
+            for (; t < 120 + cleanS; t += 1.5) merge(quiet);
+            return level(g.spectrum(), 5712, 5728, &SurveyBin::mean_db);
+        };
+        const double half = left(30), gone = left(63);
+        std::printf("  VTX apagado, Recordar 60 s: a los 30 s %.1f dB, a los 63 s %.1f dB\n", half, gone);
+        check(half > 40, "VTX apagado hace 30 s de 60: aun cuenta en la media");
+        check(gone < 2, "VTX apagado hace mas de 60 s: la media lo ha olvidado");
+    }
     // la ultima pasada (cascada): su pico. Un WiFi a rafagas (10 % del tiempo, +20 dB) llega a sus +20 dB, muy por
     // encima de su media (con beacons, ~1 %, la media ni se mueve); el VTX que se apaga deja de verse en la pasada
     // siguiente, mientras el pico reciente (que se va apagando) aun lo recuerda

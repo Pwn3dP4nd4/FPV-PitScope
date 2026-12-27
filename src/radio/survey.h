@@ -6,10 +6,12 @@
 // and down the band). A signal as wide as a whole step (a 40/80/160 MHz WiFi channel) raises that step's floor
 // suddenly, so it still shows; it would not if each step were measured against its own floor alone.
 //
-// Every bin keeps a sliding average of about the last memory() seconds (set_memory), so what changes in the band
-// (a WiFi that turns on, a pilot that leaves) shows; the strongest burst fades 20 dB over that time. Seconds, not
+// Every bin keeps the average of the last memory() seconds (set_memory), so what changes in the band (a WiFi that
+// turns on, a pilot that leaves) shows; the strongest burst fades 20 dB over that time. A window, not an exponential
+// average: that one lost only 4.3 dB per memory(), so a VTX at 50 dB stayed in it ~12 times as long (measured). Seconds, not
 // sweeps: how long a sweep takes depends on the band, the pilots checked and the receiver.
 #pragma once
+#include <array>
 #include <complex>
 #include <map>
 #include <vector>
@@ -77,15 +79,25 @@ class SurveyGrid {
   double floor_db(const std::map<long, double> &gain_khz = {}, double nominal_db = 0) const;
 
  private:
+  // The window, in slices of memory() / kSlices: one is dropped whole once its start is memory() old
+  static constexpr int kSlices = 10;
+  struct Slice {
+    double start = 0;           // when its first measurement was taken (s)
+    double mean = 0, duty = 0;  // sums of its n measurements
+    int n = 0;                  // 0: empty
+  };
   struct Acc {
-    double mean = 0, peak = 0, duty = 0;
+    std::array<Slice, kSlices> slices;
+    int slice = 0;  // the one being filled
+    double mean = 0, peak = 0, duty = 0;  // mean and duty: over the window
     double last_peak = 0;  // peak of the last merge alone
-    int n = 0;     // merges so far (0: not measured yet)
+    bool seen = false;  // measured at least once
     double t = 0;  // when it was last measured (s)
     long step = 0;  // the step that last saw it (kHz)
     unsigned seq = 0;  // _merges when it was last updated
   };
   void update_refs();
+  void average(Acc &a, const SurveyStep::Bin &b, double t_s) const;  // b into the window
   std::vector<Acc> _acc;
   std::map<long, double> _step_floor;  // by step centre (kHz)
   std::map<long, double> _step_ref;    // _step_floor capped by the neighbours (update_refs)
