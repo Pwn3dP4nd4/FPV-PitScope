@@ -116,6 +116,7 @@ void SurveyGrid::merge(const SurveyStep &s, double t_s) {
     average(a, b, t_s);
     a.seen = true;
     a.last_peak = b.peak;
+    a.last_mean = b.mean;
     a.step = key;
     a.seq = _merges;
   }
@@ -134,6 +135,7 @@ std::vector<SurveyBin> SurveyGrid::spectrum() const {
     b.mean_db = static_cast<float>(10 * std::log10(std::max(a.mean, 1e-30) / f));
     b.peak_db = static_cast<float>(10 * std::log10(std::max(a.peak, 1e-30) / f));
     b.last_peak_db = static_cast<float>(10 * std::log10(std::max(a.last_peak, 1e-30) / f));
+    b.last_mean_db = static_cast<float>(10 * std::log10(std::max(a.last_mean, 1e-30) / f));
     b.duty = static_cast<float>(a.duty);
     b.seq = a.seq;
     out.push_back(b);

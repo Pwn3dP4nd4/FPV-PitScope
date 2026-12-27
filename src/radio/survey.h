@@ -29,6 +29,7 @@ struct SurveyBin {
   float peak_db = 0;   // strongest 0.1 ms slice of the last memory() seconds, dB over the floor
   float duty = 0;      // fraction of 0.1 ms slices more than 6 dB over the floor
   unsigned seq = 0;    // SurveyGrid::merges() when this bin was last measured (which part of the band is fresh)
+  float last_mean_db = 0;  // average power of the last pass alone, dB over the floor: what is there now
 };
 
 // One step of the sweep, measured outside any lock (survey_measure), merged into the grid later
@@ -91,7 +92,7 @@ class SurveyGrid {
     std::array<Slice, kSlices> slices;
     int slice = 0;  // the one being filled
     double mean = 0, peak = 0, duty = 0;  // over the window
-    double last_peak = 0;  // peak of the last merge alone
+    double last_peak = 0, last_mean = 0;  // of the last merge alone
     bool seen = false;  // measured at least once
     long step = 0;  // the step that last saw it (kHz)
     unsigned seq = 0;  // _merges when it was last updated

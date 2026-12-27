@@ -965,6 +965,34 @@ int main(int argc, char **argv) {
               "cursor: con retencion de picos, tambien el maximo visto");
     }
     {
+        // linea de "ahora": la ultima pasada sola, sobre la media. Con la misma media, sube y baja con lo que hay
+        SpectrumView v;
+        v.resize(760, 300);
+        const auto shot = [&v](float nowDb) {
+            SurveyData d;
+            for (double f = 5700.078; f < 5800; f += 0.15625) {
+                SpectrumPoint p{f, 15, 15, 0, 1};
+                p.lastMeanDb = std::abs(f - 5750) < 8 ? nowDb : 15.f;
+                d.bins << p;
+            }
+            v.setData(d, {}, 5700, 5800);
+            return v.grab().toImage();
+        };
+        const QImage same = shot(15);  // la linea, encima de la media
+        const int left = SpectrumView::plotLeft(QFontMetrics(v.font()));
+        const int x = left + (v.width() - SpectrumView::kPlotRightMargin - left) / 2;  // 5750 MHz
+        const auto lineY = [&](float nowDb) {  // la fila mas lejos de la media que cambia en 5750 MHz; -1: ninguna
+            const QImage img = shot(nowDb);
+            int first = -1, last = -1;
+            for (int y = 0; y < img.height(); ++y)
+                if (img.pixel(x, y) != same.pixel(x, y)) last = y, first = first < 0 ? y : first;
+            return nowDb > 15 ? first : last;
+        };
+        const int off = lineY(0), up = lineY(25), top = lineY(35);
+        std::printf("    linea de ahora: 0 dB en y %d, 25 dB en y %d, 35 dB en y %d\n", off, up, top);
+        check(top > 0 && top < up && up < off, "ahora: la linea sigue a la ultima pasada, con la media quieta");
+    }
+    {
         // retencion de picos (boton Max hold): lo mas alto visto en cada MHz se queda aunque ya no este
         FakeBackend b;
         ChannelAnalyzer w(&b);

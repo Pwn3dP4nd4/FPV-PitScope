@@ -472,7 +472,8 @@ void C5Backend::emitSurvey() {
     d.sweeps = survey_.sweeps();
     const auto bins = survey_.spectrum();
     for (const auto &b : bins)
-        d.bins.push_back(SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db});
+        d.bins.push_back(
+            SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db, b.last_mean_db});
     // lo que hay en el aire: los VTX analogicos por la forma de su espectro (sin comprobar su video, c5::findVtx)
     QString air, said;
     for (const auto &v : c5::findVtx(bins)) {

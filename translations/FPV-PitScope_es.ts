@@ -243,6 +243,10 @@
         <translation>Para el seguimiento solo cuando no se ve a ningún piloto fijado durante cerca de minuto y medio (VTX apagados). Un piloto que deja el VTX encendido al aterrizar lo mantiene en marcha.</translation>
     </message>
     <message>
+        <source>Now: the last sweep alone</source>
+        <translation>Ahora: solo el último barrido</translation>
+    </message>
+    <message>
         <source>Max hold: the highest level seen at each frequency</source>
         <translation>Retener máximos: el nivel más alto visto en cada frecuencia</translation>
     </message>

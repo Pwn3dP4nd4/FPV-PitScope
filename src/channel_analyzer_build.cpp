@@ -528,19 +528,20 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
     recH.setAlpha(60);
     const auto fixed = [](Swatch kind, QColor c) { return [kind, c] { return swatch(kind, c); }; };
     add(1, 0, [box] { return swatch(Swatch::Area, box->palette().color(QPalette::Highlight)); });
-    add(2, 0, fixed(Swatch::Line, kPeakColour));
-    add(3, 0, fixed(Swatch::Band, wifi));
-    add(4, 0, [] { return swatch(Swatch::DashedV, badColour()); });
+    add(2, 0, [box] { return swatch(Swatch::Line, box->palette().color(QPalette::Text)); });
+    add(3, 0, fixed(Swatch::Line, kPeakColour));
+    add(4, 0, fixed(Swatch::Band, wifi));
+    add(5, 0, [] { return swatch(Swatch::DashedV, badColour()); });
     add(1, 3, [] { return markSwatch(Mark::Good); }, "swatchClean");
     add(2, 3, [] { return markSwatch(Mark::Warn); }, "swatchSome");
     add(3, 3, [] { return markSwatch(Mark::Bad); }, "swatchBusy");
     add(4, 3, fixed(Swatch::Band, recA));
     add(5, 3, fixed(Swatch::Band, recH));
-    add(5, 0, fixed(Swatch::Wifi, kWifiSeenColour));
+    add(6, 0, fixed(Swatch::Wifi, kWifiSeenColour));
     add(6, 3, fixed(Swatch::Pinned, kAnalogColour));
-    add(6, 0, fixed(Swatch::Sweep, kSweepColour));
-    add(7, 0, fixed(Swatch::Held, kHoldColour));
-    add(8, 0, [] {  // VTX desviado de su canal (drawAir): la zona de desvio y el termometro
+    add(7, 0, fixed(Swatch::Sweep, kSweepColour));
+    add(8, 0, fixed(Swatch::Held, kHoldColour));
+    add(9, 0, [] {  // VTX desviado de su canal (drawAir): la zona de desvio y el termometro
         QPixmap px(22, 12);
         px.fill(Qt::transparent);
         QPainter p(&px);
@@ -801,7 +802,8 @@ void ChannelAnalyzer::retranslate() {
 // los textos de la leyenda, en el orden de buildLegend
 void ChannelAnalyzer::retranslateLegend() {
     const QStringList t{tr("Spectrum"), tr("Channel marks"),
-                        tr("Average level over the noise floor"), tr("Strongest recent burst"),
+                        tr("Average level over the noise floor"), tr("Now: the last sweep alone"),
+                        tr("Strongest recent burst"),
                         tr("Bursty interference (WiFi)"), tr("Pilot already on the air"),
                         tr("Clean"), tr("Some interference"), tr("Busy or noisy"),
                         tr("Recommended analog channel"), tr("Recommended HDZero channel"),

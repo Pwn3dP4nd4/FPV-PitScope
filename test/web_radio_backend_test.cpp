@@ -104,12 +104,13 @@ void surveying() {
     check(r.pilots.isEmpty(), "analizando: la lista de pilotos del video no se toca");
     emit r.port->picture(RadioPort::Picture::Shot, QImage(720, 576, QImage::Format_RGBX8888), 5843, 30);
     emit r.port->event("{\"ev\":\"survey\",\"sweeps\":3,\"floor\":41.5,\"clipped\":[5840],"
-                       "\"bins\":[[5843,20.5,31.5,0.9,7,30.5],[5844,1,2,0,8,1.5]]}");
+                       "\"bins\":[[5843,20.5,31.5,0.9,7,30.5,19.5],[5844,1,2,0,8,1.5,0.5]]}");
     check(r.surveys.size() == 1, "un espectro, una actualizacion");
     const SurveyData d = r.surveys.value(0);
     check(d.sweeps == 3 && d.floorDb == 41.5 && d.clippedMHz == QVector<double>{5840}, "barridos, suelo y saturacion");
     check(d.bins.size() == 2 && d.bins[0].mhz == 5843 && d.bins[0].meanDb == 20.5f && d.bins[0].peakDb == 31.5f &&
-              d.bins[0].duty == 0.9f && d.bins[0].seq == 7 && d.bins[0].lastPeakDb == 30.5f,
+              d.bins[0].duty == 0.9f && d.bins[0].seq == 7 && d.bins[0].lastPeakDb == 30.5f &&
+              d.bins[0].lastMeanDb == 19.5f,
           "cada punto del espectro, con lo suyo");
     check(d.pilots.size() == 1 && d.pilots[0].name == "R6" && d.shots.size() == 1 && d.shots[0].freqMHz == 5843,
           "con los pilotos y sus imagenes");

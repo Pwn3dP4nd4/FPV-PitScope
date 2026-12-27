@@ -16,8 +16,9 @@
 class QTimer;
 class WifiScanner;
 
-// Grafica del analizador: espectro medio y picos (dB sobre el suelo), zonas con rafagas, los canales candidatos
-// coloreados por interferencia, lo que ya hay en el aire y los canales recomendados (los fijados, distintos).
+// Grafica del analizador: espectro medio, picos y la ultima pasada ("ahora"), en dB sobre el suelo; zonas
+// con rafagas, los canales candidatos coloreados por interferencia, lo que ya hay en el aire y los canales
+// recomendados (los fijados, distintos).
 // Arriba, la barra de barrido: que parte del espectro se acaba de medir (SpectrumPoint::seq), brillante al refrescarse
 // y apagandose hasta la siguiente pasada; donde va ahora el barrido, una franja tenue sobre la grafica.
 // Clic derecho sobre una marca de canal: fijarlo o desfijarlo (pinToggled). Con el raton encima, su frecuencia; con
@@ -82,6 +83,7 @@ private:
     void drawAxes(QPainter &p, const Geometry &g) const;
     void drawPicks(QPainter &p, const Geometry &g) const;      // los recomendados (franjas) y los fijados
     void drawSpectrum(QPainter &p, const Geometry &g) const;   // rafagas, picos y media
+    void drawNow(QPainter &p, const Geometry &g) const;        // la ultima pasada sola
     void drawHold(QPainter &p, const Geometry &g) const;       // la retencion de picos
     void drawWifi(QPainter &p, const Geometry &g) const;       // las redes WiFi que recuerda el analisis
     void drawSweepBar(QPainter &p, const Geometry &g) const;   // la barra de barrido

@@ -83,13 +83,14 @@ void SpectrumView::setData(const SurveyData &d, const advisor::Advice &a, double
     // 156 kHz por bin es mas de lo que se ve: de 1 en 1 MHz (media de potencia, pico y rafagas los maximos)
     data_ = d;
     data_.bins.clear();
-    double cell = -1, lin = 0;
+    double cell = -1, lin = 0, linNow = 0;
     SpectrumPoint acc{};
     int n = 0;
     const auto flush = [&] {
         if (n == 0) return;
         acc.mhz = cell + 0.5;
         acc.meanDb = float(10 * std::log10(lin / n));
+        acc.lastMeanDb = float(10 * std::log10(linNow / n));
         data_.bins.push_back(acc);
     };
     for (const auto &b : d.bins) {
@@ -97,12 +98,13 @@ void SpectrumView::setData(const SurveyData &d, const advisor::Advice &a, double
         if (c != cell) {
             flush();
             cell = c;
-            lin = 0;
+            lin = linNow = 0;
             n = 0;
             acc = SpectrumPoint{};
             acc.peakDb = -100;
         }
         lin += std::pow(10.0, b.meanDb / 10.0);
+        linNow += std::pow(10.0, b.lastMeanDb / 10.0);
         acc.peakDb = std::max(acc.peakDb, b.peakDb);
         acc.seq = std::max(acc.seq, b.seq);
         // rafaga: intermitente (pico muy sobre su media); se guarda la parte del tiempo
@@ -173,6 +175,7 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawAxes(p, g);
     drawPicks(p, g);
     drawSpectrum(p, g);
+    drawNow(p, g);
     drawHold(p, g);
     drawWifi(p, g);
     drawSweepBar(p, g);
@@ -331,6 +334,22 @@ void SpectrumView::drawSpectrum(QPainter &p, const Geometry &g) const {
     p.setBrush(fill);
     p.drawPath(mean);
     p.setBrush(Qt::NoBrush);
+}
+
+// "ahora": la ultima pasada sola. Encima de la media si nada cambia; por encima, algo acaba de encenderse; por debajo,
+// se ha apagado y la media aun lo recuerda
+void SpectrumView::drawNow(QPainter &p, const Geometry &g) const {
+    QPainterPath path;
+    double prev = -1;
+    for (const auto &b : data_.bins) {
+        if (b.mhz < lo_ || b.mhz > hi_) continue;
+        const QPointF at(g.x(b.mhz), g.y(b.lastMeanDb));
+        if (prev >= 0 && b.mhz - prev < 1.5) path.lineTo(at);
+        else path.moveTo(at);  // hueco (sin datos): otro tramo
+        prev = b.mhz;
+    }
+    p.setPen(QPen(palette().color(QPalette::Text), 1.2));
+    p.drawPath(path);
 }
 
 // retencion de picos: discontinua por lo mas alto visto en cada MHz (un hueco sin medir corta la linea)
