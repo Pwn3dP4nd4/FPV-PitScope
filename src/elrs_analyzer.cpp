@@ -43,8 +43,7 @@
 namespace {
 // La banda que se barre: lo que el adaptador alcanza a 2,4 GHz (src/scan_plan.h, survey_plan_24)
 constexpr double kSurveyLo = 2402, kSurveyHi = 2482;
-// "En el aire": en vertical caben las cuatro filas de una banda muy ocupada (3 redes WiFi y las emisoras que saltan)
-constexpr int kAirHeight = 180, kAirHeightPortrait = 270;
+constexpr int kAirHeight = 180;  // "En el aire", como poco
 
 // un canal medido, como una marca de 5,8 GHz (color y, para daltonicos, forma); sin medir, gris
 void drawLevel(QPainter &p, const QRectF &cell, elrs::Level l) {
@@ -499,6 +498,8 @@ QLayout *ElrsAnalyzer::buildResults() {
     // y sin el Lua al lado (antes de medir) salia aplastada
     air->setMinimumHeight(kAirHeight);
     detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    // sin esto (activado en las listas), la ultima no baja de 100 px y en un movil se salia
+    detected_->header()->setStretchLastSection(false);
     // la senal y la actividad, en lo que dejan las cifras y partidas en lineas: a todo su ancho, a 1000 px la
     // actividad salia cortada y con barra horizontal (por la fila de las emisoras que saltan, la de nombre mas largo)
     detected_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -509,7 +510,7 @@ QLayout *ElrsAnalyzer::buildResults() {
     // y al cambiar el ancho de una columna, QTreeView no vuelve a pedir el alto de las filas. En cola: no rehacer el
     // reparto dentro del propio cambio de tamano
     connect(detected_->header(), &QHeaderView::sectionResized, detected_, [this] {
-        QMetaObject::invokeMethod(detected_, &QTreeView::doItemsLayout, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, &ElrsAnalyzer::fitAir, Qt::QueuedConnection);
     });
     av->addWidget(detectedTitle_);
     av->addWidget(detected_, 1);
@@ -662,16 +663,32 @@ Collapsible *ElrsAnalyzer::buildLegendBlock() {
 // En un movil: los ajustes, plegados (abiertos llenaban la pantalla y el resultado quedaba debajo). En vertical,
 // ademas, de uno en uno, y lo que hay en el aire debajo del Lua: a lo ancho no caben (pedia ~575 px)
 void ElrsAnalyzer::setShape(ScreenShape shape) {
-    const bool portrait = shape == ScreenShape::Portrait;
+    const bool portrait = portrait_ = shape == ScreenShape::Portrait;
     const auto direction = portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
     settings_->setFoldable(shape != ScreenShape::Desktop);
     for (QBoxLayout *row : settingRows_) row->setDirection(direction);
     results_->setDirection(direction);
-    // sin el Lua al lado que le de altura, la lista se desplazaba por dentro: con el dedo, dentro de una pagina que
-    // tambien se desplaza, es incomodo
-    air_->setMinimumHeight(portrait ? kAirHeightPortrait : kAirHeight);
+    const auto bars = portrait ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded;
+    detected_->setVerticalScrollBarPolicy(bars);
+    detected_->setHorizontalScrollBarPolicy(bars);
+    fitAir();
     placeLegend(portrait);
     placeHeader(shape);
+    updateLua();
+}
+
+// En un movil en vertical, "En el aire" mide lo que sus filas: sin el Lua al lado que le de altura, la lista se
+// desplazaba por dentro, y con el dedo, dentro de una pagina que tambien se desplaza, es incomodo
+void ElrsAnalyzer::fitAir() {
+    detected_->doItemsLayout();  // el alto de cada fila, con el ancho de ahora
+    int rows = 0;
+    if (portrait_)
+        for (int i = 0; i < detected_->topLevelItemCount(); i++)
+            rows += detected_->visualItemRect(detected_->topLevelItem(i)).height();
+    const QMargins m = air_->layout()->contentsMargins();
+    const int around = m.top() + m.bottom() + detectedTitle_->sizeHint().height() + air_->layout()->spacing() +
+                       detected_->header()->sizeHint().height();
+    air_->setMinimumHeight(std::max(kAirHeight, rows > 0 ? around + rows : 0));
 }
 
 // "Parar solo", junto a Empezar; en un movil es un ajuste mas, que al lado del titulo dejaba Empezar fuera. En
@@ -1065,6 +1082,7 @@ void ElrsAnalyzer::updateDetected() {
     if (keys.isEmpty() && run_.report.measured > 0) keys << QStringLiteral("z:none");
     if (keys != run_.shownKeys) setDetectedRows(keys, t);
     showDetectedTexts(keys, t);
+    if (portrait_) fitAir();
 }
 
 void ElrsAnalyzer::setWifiScanner(WifiScanner *s) {
@@ -1209,8 +1227,12 @@ QString ElrsAnalyzer::modeTable() const {
 // Las etiquetas y los valores del menu del Lua no se traducen: en la emisora salen asi
 QString ElrsAnalyzer::luaTable(const elrs::LuaSetup &s) const {
     QString rows;
-    const auto add = [&rows](const QString &name, const QString &value, const QString &note = {}) {
-        rows += QStringLiteral("<tr><td>%1</td><td><b>%2</b></td><td>%3</td></tr>").arg(name, value, note);
+    // la nota, al lado; en vertical, debajo: las tres columnas no bajaban de ~363 px, y en un movil no cabian
+    const QString line = QStringLiteral("<tr><td>%1</td><td><b>%2</b></td>%3</tr>");
+    const auto add = [&](const QString &name, const QString &value, const QString &note = {}) {
+        const QString beside = portrait_ ? QString() : QStringLiteral("<td>%1</td>").arg(note);
+        rows += line.arg(name, value, beside);
+        if (portrait_ && !note.isEmpty()) rows += QStringLiteral("<tr><td colspan='2'>%1</td></tr>").arg(note);
     };
     const QString folder = QStringLiteral("TX Power &gt; ");
     add(QStringLiteral("Packet Rate"), QString::fromStdString(elrs::lua_rate(elrs::mode(s.rate))));

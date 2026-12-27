@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--phone-font")) {
             QFont f = QApplication::font();
             f.setPointSize(12);
-            f.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
+            f.setFamilies({QStringLiteral("DejaVu Sans"), QStringLiteral("Arial")});  // la de la web, si esta
             QApplication::setFont(f);
         }
         else if (a == QLatin1String("--qm") && tr.load(next)) QCoreApplication::installTranslator(&tr);

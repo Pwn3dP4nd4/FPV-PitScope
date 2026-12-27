@@ -148,6 +148,7 @@ private:
     void redrawSwatches();
     void placeLegend(bool narrow);        // en dos filas o, en un movil en vertical, en dos columnas
     void placeHeader(ScreenShape shape);  // el estado y "parar solo"
+    void fitAir();                        // el alto de "En el aire"
     void connectSettings();
     void retranslate();
     void toggle();
@@ -198,6 +199,7 @@ private:
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
     QGridLayout *legendGrid_ = nullptr;
     Collapsible *legend_ = nullptr;  // la leyenda y su nota, plegables (src/collapsible.h)
+    bool portrait_ = false;  // un movil en vertical (setShape)
     QLabel *legendGraph_ = nullptr, *legendElrs_ = nullptr, *legendNote_ = nullptr;
     ElrsView *view_ = nullptr;
     WifiScanner *wifiScan_ = nullptr;

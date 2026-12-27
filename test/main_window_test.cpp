@@ -657,12 +657,12 @@ void touchScroll() {
     check(clicks.presses == 1 && clicks.releases == 1, "tactil: un toque en la grafica es un clic en ella");
 }
 
-// 2402..2482 MHz con una red WiFi ocupada en el canal 6: el analizador de ELRS da su veredicto y lo que poner en el Lua
+// 2402..2482 MHz con redes WiFi ocupadas en 1, 6 y 11: el analizador de ELRS da su veredicto y lo que poner en el Lua
 SurveyData elrsBand(int sweep) {
     SurveyData d;
     d.sweeps = sweep;
     for (double f = 2402.078; f < 2482; f += 0.15625) {
-        const bool wifi = std::abs(f - 2437) < 8.3;
+        const bool wifi = std::min({std::abs(f - 2412), std::abs(f - 2437), std::abs(f - 2462)}) < 8.3;
         d.bins.push_back({f, wifi ? 8.f : 0.5f, wifi ? 28.f : 5.f, wifi ? 0.5f : 0.02f, quint32(sweep + 1)});
     }
     return d;
@@ -672,9 +672,9 @@ SurveyData elrsBand(int sweep) {
 // la pantalla). Como Canales 5,8: todo a lo ancho de la pagina y los ajustes plegados
 void elrsSmallScreen() {
     const QFont before = QApplication::font();
-    QFont phone = before;  // la de smallScreen
+    QFont phone = before;  // la de la web: DejaVu, mas ancha que Arial (con ella la tabla del Lua no cabia)
     phone.setPointSize(12);
-    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
+    phone.setFamilies({QStringLiteral("DejaVu Sans"), QStringLiteral("Arial")});
     QApplication::setFont(phone);
     appSettings().remove("elrs/settings");
     {
@@ -712,6 +712,16 @@ void elrsSmallScreen() {
               "ELRS en un movil: los ajustes, plegados encima del veredicto");
         check(lua->isVisible() && at(air).top() > at(lua).bottom(),
               "ELRS en un movil: lo que hay en el aire, debajo de lo que poner en el Lua");
+        {  // la lista, entera: desplazarla con el dedo dentro de una pagina que tambien se desplaza es incomodo
+            const auto *list = drive::find<QTreeWidget>(&an, "detected");
+            const int n = list->topLevelItemCount();
+            const QRect last = n ? list->visualItemRect(list->topLevelItem(n - 1)) : QRect();
+            check(n > 0 && last.bottom() <= list->viewport()->height() && last.right() <= list->viewport()->width() &&
+                      !list->verticalScrollBar()->isVisible(),
+                  qPrintable(QStringLiteral("ELRS en un movil: en el aire, todas las filas a la vista (%1 de %2 px)")
+                                 .arg(last.bottom())
+                                 .arg(list->viewport()->height())));
+        }
         check(legend->isVisible() && at(legend).right() < page->viewport()->width(), "ELRS en un movil: la leyenda cabe");
         fold->click();
         settle();
