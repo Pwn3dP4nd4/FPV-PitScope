@@ -281,13 +281,6 @@ void MainWindow::boardPlugged() {
     startup(false, 0, false);
 }
 
-void MainWindow::setAskPerRadio() {
-    askPerRadio_ = true;
-    alertC5Btn_->setVisible(true);
-    ignorePageSizes();
-    retranslate();
-}
-
 void MainWindow::showConnecting() {
     opening_ = true;
     connectBtn_->setEnabled(false);
