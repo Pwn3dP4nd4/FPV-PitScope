@@ -331,7 +331,10 @@ that graph; a click on it, or the button again, closes it:
    short WiFi bursts show: when a VTX was switched on, one drifting as it warms up, the rhythm of a WiFi.
    **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
-   or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
+   or start the analysis. **Compare** keeps the average of that moment as a reference (dashed line) and marks what
+   changes by 3 dB or more: filled, what has appeared; hatched, what has gone. The reference stays when you clear the
+   graphs or start another analysis, to see before and after the pilots arrive. **Clear**, next to the analysis
+   button, wipes the graphs and the average and sweeps again
    from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV
    (one row per frequency, in dB over the noise floor) or the graph as a PNG picture. Its **Share
    measurement...** option saves the measurement and what the app detected in one file, without pilot or WiFi names:

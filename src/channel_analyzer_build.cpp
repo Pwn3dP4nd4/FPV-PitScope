@@ -68,6 +68,7 @@ enum class Swatch {
     Pinned,   // canal fijado: franja con bordes y chincheta
     Sweep,    // barra de barrido: recien medido a la derecha, apagandose hacia atras
     Held,     // discontinua horizontal (retencion de picos)
+    Compared, // la referencia (discontinua): lo que aparece, relleno; lo que se va, rayado
 };
 
 // la marca de canal de la leyenda, como en la grafica (drawMark: su color y, para daltonicos, su forma)
@@ -99,6 +100,12 @@ QPixmap swatch(Swatch kind, const QColor &c) {
     case Swatch::Held:
         p.setPen(QPen(c, 1.5, Qt::DashLine));
         p.drawLine(0, 6, 22, 6);
+        break;
+    case Swatch::Compared:
+        p.fillRect(0, 2, 10, 10, withAlpha(c, 170));
+        p.fillRect(12, 2, 10, 10, QBrush(c, Qt::BDiagPattern));
+        p.setPen(QPen(c, 1.5, Qt::DashLine));
+        p.drawLine(0, 1, 22, 1);
         break;
     case Swatch::DashedV:
         p.setPen(QPen(c, 1.5, Qt::DashLine));
@@ -368,7 +375,7 @@ void ChannelAnalyzer::setShape(ScreenShape shape) {
     // encima de las graficas, solo el icono (el texto, en su tooltip): con el texto, en un movil (375 px, 12 pt) los
     // del espectro no caben a lo ancho. Clear, junto al boton del analisis: tampoco cabria con el titulo
     const auto style = on ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    for (QToolButton *b : {holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
+    for (QToolButton *b : {compareBtn_, holdBtn_, exportBtn_, clearBtn_}) b->setToolButtonStyle(style);
     for (const Legend &l : legends_)
         if (l.button) l.button->setToolButtonStyle(style);
     placeHeader(shape);
@@ -549,6 +556,7 @@ QWidget *ChannelAnalyzer::buildSpectrumLegend() {
         p.drawPixmap(10, 0, icons::make(icons::Kind::Heat, warnColour()).pixmap(12, 12));
         return px;
     });
+    add(10, 0, fixed(Swatch::Compared, kReferenceColour));
     lg->setColumnMinimumWidth(2, 24);
     lg->setColumnStretch(5, 1);
     return box;
@@ -812,6 +820,7 @@ void ChannelAnalyzer::retranslateLegend() {
                         tr("Sweep: just measured (bright), fading until the next pass"),
                         tr("Max hold: the highest level seen at each frequency"),
                         tr("VTX off its channel, from the channel to where it is (it may be overheating)"),
+                        tr("Compare: the reference; filled, what has appeared since; hatched, what has gone"),
                         // la de la cascada
                         tr("Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)"),
                         tr("A continuous band is a VTX; scattered dots, a WiFi (in most rows: with traffic)"),
@@ -821,11 +830,16 @@ void ChannelAnalyzer::retranslateLegend() {
     holdBtn_->setText(tr("Max hold"));
     holdBtn_->setToolTip(tr("Keep the highest level seen at each frequency, to catch signals that come and go. "
                             "Click again to stop; turning it on or starting the analysis starts it afresh."));
+    compareBtn_->setText(tr("Compare"));
+    compareBtn_->setToolTip(tr("See what has changed since a moment you choose, for example before and after the pilots "
+                               "arrive. Click now to keep the average as it is; from then on, what appears is filled "
+                               "and what goes is hatched. It stays when you clear the graphs or start another "
+                               "analysis. Click again to stop."));
     exportBtn_->setText(tr("Export..."));
     exportCsvAct_->setText(tr("Data (CSV)"));
     exportPngAct_->setText(tr("Picture of the graph (PNG)"));
     shareAct_->setText(tr("Share measurement..."));
-    updateExportButton();
+    updateGraphButtons();
     clearBtn_->setText(tr("Clear"));
     updateClearButton();
     for (const Legend &l : legends_) {
@@ -895,6 +909,7 @@ void ChannelAnalyzer::placeLegend(const Legend &l) {
 void ChannelAnalyzer::tintIcons() {
     const QColor c = palette().color(QPalette::ButtonText);
     holdBtn_->setIcon(icons::make(icons::Kind::Hold, c, palette().color(QPalette::HighlightedText)));
+    compareBtn_->setIcon(icons::make(icons::Kind::Compare, c, palette().color(QPalette::HighlightedText)));
     exportBtn_->setIcon(icons::make(icons::Kind::Save, c));
     clearBtn_->setIcon(icons::make(icons::Kind::Clear, c));
     editHeats_->setIcon(icons::make(icons::Kind::Edit, c));

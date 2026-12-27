@@ -170,7 +170,7 @@ private:
 #endif
     measurement::Measurement currentMeasurement() const;
     // encendido con algo medido (last_); apagado, el tooltip dice por que
-    void updateExportButton();
+    void updateGraphButtons();  // Export y Compare: solo con algo medido
     // el boton Clear: un barrido limpio sin parar el analisis; en marcha y sin carrera (apagado, el tooltip dice por
     // que)
     void clearGraphs();
@@ -421,6 +421,7 @@ private:
     void tintIcons();  // los iconos de los botones de encima de las graficas y el fondo de las leyendas
     QLabel *spectrumTitle_ = nullptr;
     QToolButton *holdBtn_ = nullptr;  // retencion de picos (SpectrumView::setPeakHold)
+    QToolButton *compareBtn_ = nullptr;  // comparar con una referencia (SpectrumView::setCompare)
     QToolButton *exportBtn_ = nullptr;  // exportar el espectro (exportSpectrum)
     bool compact_ = false;              // setShape: en un movil
     QToolButton *clearBtn_ = nullptr;   // limpiar las graficas (clearGraphs)

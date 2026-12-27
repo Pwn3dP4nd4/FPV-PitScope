@@ -59,6 +59,8 @@ inline const QColor kNeutralColour(0x80, 0x80, 0x80);
 inline const QColor kPeakColour(0xe0, 0x70, 0x30), kBurstColour(255, 140, 0), kWifiSeenColour(0xc0, 0x60, 0x00);
 // retencion de picos (Max hold): discontinua y de otro tono que el pico reciente, para no confundirlas
 inline const QColor kHoldColour(0xc0, 0x40, 0xc0);
+// la referencia (Compare) y lo que ha cambiado desde ella
+inline const QColor kReferenceColour(0x00, 0xa0, 0x90);
 // la barra de barrido (5,8 y 2,4 GHz), siempre azul: el color de resalte del sistema puede ser cualquiera (gris, verde...)
 inline const QColor kSweepColour(0x1e, 0x90, 0xff);
 

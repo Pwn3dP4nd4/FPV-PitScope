@@ -255,6 +255,10 @@
         <translation>VTX fuera de su canal, desde el canal hasta donde está (puede estar demasiado caliente)</translation>
     </message>
     <message>
+        <source>Compare: the reference; filled, what has appeared since; hatched, what has gone</source>
+        <translation>Comparar: la referencia; relleno, lo que ha aparecido desde entonces; rayado, lo que se ha ido</translation>
+    </message>
+    <message>
         <source>Strongest moment of each sweep, newest on top (faint blue the floor, red a nearby VTX)</source>
         <translation>Momento más fuerte de cada barrido, el más reciente arriba (azul muy tenue el suelo, rojo un VTX cerca)</translation>
     </message>
@@ -265,6 +269,14 @@
     <message>
         <source>Dashed: the edges of a pinned channel</source>
         <translation>Discontinua: los bordes de un canal fijado</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Comparar</translation>
+    </message>
+    <message>
+        <source>See what has changed since a moment you choose, for example before and after the pilots arrive. Click now to keep the average as it is; from then on, what appears is filled and what goes is hatched. It stays when you clear the graphs or start another analysis. Click again to stop.</source>
+        <translation>Para ver qué ha cambiado desde un momento que eliges tú, por ejemplo antes y después de que lleguen los pilotos. Pulsa ahora para guardar la media tal como está; desde entonces, lo que aparece sale relleno y lo que se va, rayado. Se conserva al limpiar las gráficas o empezar otro análisis. Otro clic lo quita.</translation>
     </message>
     <message>
         <source>Data (CSV)</source>
@@ -3433,6 +3445,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>Sweeping the band...</source>
         <translation>Barriendo la banda...</translation>
+    </message>
+    <message>
+        <source>reference %1 dB (%2)</source>
+        <translation>referencia %1 dB (%2)</translation>
     </message>
     <message>
         <source>Sweep</source>

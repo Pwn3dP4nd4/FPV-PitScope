@@ -128,6 +128,18 @@ void SpectrumView::setPeakHold(bool on) {
     update();
 }
 
+void SpectrumView::setCompare(bool on) {
+    reference_.clear();
+    if (on)
+        for (const auto &b : data_.bins) reference_.insert(int(std::floor(b.mhz)), b.meanDb);
+    update();
+}
+
+SpectrumView::Change SpectrumView::changeOf(float meanDb, float refDb) {
+    if (std::fabs(meanDb - refDb) < kChangeDb) return Change::None;
+    return meanDb > refDb ? Change::New : Change::Gone;
+}
+
 void SpectrumView::holdPeaks() {
     if (!holdOn_) return;
     for (const auto &b : data_.bins) {
@@ -175,6 +187,7 @@ void SpectrumView::paintEvent(QPaintEvent *) {
     drawAxes(p, g);
     drawPicks(p, g);
     drawSpectrum(p, g);
+    drawReference(p, g);
     drawNow(p, g);
     drawHold(p, g);
     drawWifi(p, g);
@@ -205,11 +218,22 @@ void SpectrumView::drawCursor(QPainter &p, const Geometry &g) const {
     const double mhz = g.mhz(*mouseX_);
     const auto it = held_.find(int(std::floor(mhz)));
     const std::optional<float> held = it != held_.end() ? std::optional<float>(it.value()) : std::nullopt;
-    drawFreqCursor(p, palette(), *mouseX_, g.top, g.plotBottom, g.right, cursorText(mhz, data_.bins, held));
+    const auto was = reference_.find(int(std::floor(mhz)));
+    const std::optional<float> ref = was != reference_.end() ? std::optional<float>(was.value()) : std::nullopt;
+    drawFreqCursor(p, palette(), *mouseX_, g.top, g.plotBottom, g.right, cursorText(mhz, data_.bins, held, ref));
 }
 
-QStringList SpectrumView::cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held) {
-    return freqCursorText(mhz, chnames::resolve(mhz).label(), cells, held);
+QStringList SpectrumView::cursorText(double mhz, const QVector<SpectrumPoint> &cells, std::optional<float> held,
+                                     std::optional<float> ref) {
+    QStringList t = freqCursorText(mhz, chnames::resolve(mhz).label(), cells, held);
+    const auto cell = std::find_if(cells.begin(), cells.end(),
+                                   [mhz](const SpectrumPoint &b) { return std::floor(b.mhz) == std::floor(mhz); });
+    if (ref && cell != cells.end()) {
+        // la diferencia, la de los dos numeros que se leen (avg y reference)
+        const int was = int(std::lround(*ref)), diff = int(std::lround(cell->meanDb)) - was;
+        t << tr("reference %1 dB (%2)").arg(was).arg((diff > 0 ? QStringLiteral("+") : QString()) + QString::number(diff));
+    }
+    return t;
 }
 
 void SpectrumView::drawSpan(QPainter &p, const Geometry &g) const {
@@ -352,12 +376,36 @@ void SpectrumView::drawNow(QPainter &p, const Geometry &g) const {
     p.drawPath(path);
 }
 
-// retencion de picos: discontinua por lo mas alto visto en cada MHz (un hueco sin medir corta la linea)
+// comparar: la referencia, discontinua, y entre ella y la media, lo que ha cambiado: relleno lo que ha aparecido,
+// rayado lo que se ha ido (se distinguen tambien sin el color)
+void SpectrumView::drawReference(QPainter &p, const Geometry &g) const {
+    if (reference_.isEmpty()) return;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, false);  // columnas pegadas: sin costuras
+    for (const auto &b : data_.bins) {
+        const auto ref = reference_.find(int(std::floor(b.mhz)));
+        if (b.mhz < lo_ || b.mhz > hi_ || ref == reference_.end()) continue;
+        const Change c = changeOf(b.meanDb, ref.value());
+        if (c == Change::None) continue;
+        const QRectF col(QPointF(g.x(b.mhz - 0.5), g.y(std::max(b.meanDb, ref.value()))),
+                         QPointF(g.x(b.mhz + 0.5), g.y(std::min(b.meanDb, ref.value()))));
+        p.fillRect(col, c == Change::New ? QBrush(withAlpha(kReferenceColour, 170))
+                                         : QBrush(kReferenceColour, Qt::BDiagPattern));
+    }
+    p.restore();
+    drawCells(p, g, reference_, kReferenceColour);
+}
+
+// retencion de picos: lo mas alto visto en cada MHz
 void SpectrumView::drawHold(QPainter &p, const Geometry &g) const {
-    if (!holdOn_) return;
+    if (holdOn_) drawCells(p, g, held_, kHoldColour);
+}
+
+// una linea discontinua por el valor (dB) de cada MHz; un hueco sin medir la corta
+void SpectrumView::drawCells(QPainter &p, const Geometry &g, const QMap<int, float> &cells, const QColor &c) const {
     QPainterPath path;
     std::optional<int> prev;
-    for (auto it = held_.cbegin(); it != held_.cend(); ++it) {
+    for (auto it = cells.cbegin(); it != cells.cend(); ++it) {
         const double mhz = it.key() + 0.5;
         if (mhz < lo_ || mhz > hi_) continue;
         const QPointF at(g.x(mhz), g.y(it.value()));
@@ -365,7 +413,7 @@ void SpectrumView::drawHold(QPainter &p, const Geometry &g) const {
         else path.moveTo(at);
         prev = it.key();
     }
-    p.setPen(QPen(kHoldColour, 1.5, Qt::DashLine));
+    p.setPen(QPen(c, 1.5, Qt::DashLine));
     p.drawPath(path);
 }
 
