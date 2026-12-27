@@ -54,7 +54,7 @@ target_include_directories(web_halt_test PRIVATE $<TARGET_PROPERTY:wsdrcore,INTE
 target_compile_options(web_halt_test PRIVATE -O2 -Wall -Wextra)
 
 # Las pruebas sin adaptador, con Node: scripts/radio-sim-test.sh build/web-radio/wasm
-foreach(t radio_sim radio_stream_test digital_scan_test hdz_watch_test web_halt_test)
+foreach(t radio_sim radio_stream_test scan_hop_test digital_scan_test hdz_watch_test web_halt_test)
   target_link_options(${t} PRIVATE -sENVIRONMENT=node,worker -sNODERAWFS -sPROXY_TO_PTHREAD -sEXIT_RUNTIME
     -sINITIAL_MEMORY=1GB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB -sPTHREAD_POOL_SIZE=16
     "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/node_env.js")

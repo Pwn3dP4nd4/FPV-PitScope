@@ -11,6 +11,11 @@
 #              banco, parar, enviar, rearmar): el analizador de canales (fpv::Radio::survey) no necesita muestras
 #              contiguas y asi el 8812BU no falla por "deadline" al resintonizar sin parar. A huecos, un cambio
 #              de ganancia reinicia el flujo (receiver.h, live_gain)
+#   scanstep   wifi-sdr Receiver: RxSettings::scan_step, un paso del escaneo o del analizador (fpv::Radio::tune):
+#              cambiar de frecuencia sin la espera de 30 ms, con FastRetune y con 2 ms de vaciado del USB
+#              (test/scan_hop_test.cpp)
+#   hop        lo que "scanstep" usa y el wifi-sdr del escritorio aun no trae: Session::hop y StreamCfg::drain_ms, tal
+#              como estan en el de web/radio. Solo si faltan (cmake/radio.cmake)
 #   linksys    wifi-sdr kUsbAliases (session.h): el Linksys WUSB6300 V2 (13b1:0045) es un RTL8812BU con el ID de
 #              Linksys; sin esto wifi-sdr no lo reconoce como adaptador y no lo abre
 #   simgap     receptor simulado de radio_sim (native/tools/sim_receiver.cpp): con RxSettings::allow_gapped, sus bancos
@@ -100,6 +105,116 @@ _kp_change(gapped third_party/wifi-sdr/src/receiver.h
 ]=]
   [=[    return !_caps.cu && !x.agc && x.rate_sel >= _caps.min_rate_sel && !sweeping &&
            !x.allow_gapped; // [FPV-PitScope, added at build time] gapped runs do not follow it
+]=])
+
+# ---- hop ---------------------------------------------------------------------------------------------------
+# Copiado de wifi-sdr 802ecae. FastRetune escribe solo los registros del cambio: 0,31 ms en vez de 5,7, con el suelo de
+# ruido a menos de 0,12 dB. Los 30 ms de vaciado al arrancar hacen falta tras abrir; entre pasos bastan 2 (medido por
+# wifi-sdr con un 8812BU en Linux, evidence/fast-retune: 1000 pasos a 40 MS/s, 0 fallos).
+_kp_change(hop third_party/wifi-sdr/src/session.h
+  [=[  void tune(int channel, int bw = 20, int offset = 1);
+]=]
+  [=[  void tune(int channel, int bw = 20, int offset = 1);
+  // [FPV-PitScope, added at build time; from wifi-sdr 802ecae] devourer's FastRetune when the width and the primary's
+  // offset stay as last tuned, else tune(). Only between stream runs.
+  void hop(int channel, int bw, int offset);
+]=])
+_kp_change(hop third_party/wifi-sdr/src/session.h
+  [=[  std::string _chip;
+]=]
+  [=[  std::string _chip;
+  int _bw = -1, _offset = -1; // [FPV-PitScope] as last tuned (-1: unknown, after a tune that failed part-way)
+]=])
+_kp_change(hop third_party/wifi-sdr/src/session.cpp
+  [=[  radio()->InitWrite(selected(o.channel, o.bw, o.offset));
+]=]
+  [=[  radio()->InitWrite(selected(o.channel, o.bw, o.offset));
+  _bw = o.bw; // [FPV-PitScope, added at build time] for hop()
+  _offset = o.offset;
+]=])
+_kp_change(hop third_party/wifi-sdr/src/session.cpp
+  [=[void Session::tune(int channel, int bw, int offset) {
+]=]
+  [=[// [FPV-PitScope, added at build time; from wifi-sdr 802ecae]
+void Session::hop(int channel, int bw, int offset) {
+  if (bw != _bw || offset != _offset || !radio()->GetAdapterCaps().fastretune_ok)
+    return tune(channel, bw, offset);
+  _bw = _offset = -1; // (until it has gone through)
+  radio()->FastRetune(static_cast<uint8_t>(channel), true);
+  _bw = bw;
+  _offset = offset;
+}
+
+void Session::tune(int channel, int bw, int offset) {
+  _bw = _offset = -1; // [FPV-PitScope]
+]=])
+_kp_change(hop third_party/wifi-sdr/src/session.cpp
+  [=[(devourer re-latches the 8822B's RF18 on a width change: OpenIPC/devourer#582)
+]=]
+  [=[(devourer re-latches the 8822B's RF18 on a width change: OpenIPC/devourer#582)
+  _bw = bw; // [FPV-PitScope]
+  _offset = offset;
+]=])
+_kp_change(hop third_party/wifi-sdr/src/stream88xx.h
+  [=[  unsigned pkt_timeout_ms = 200;
+]=]
+  [=[  unsigned pkt_timeout_ms = 200;
+  unsigned drain_ms = 30; // [FPV-PitScope, added at build time; from wifi-sdr 802ecae] bulk-IN is drained this long
+                          // before the CPU starts (Stream8822b)
+]=])
+_kp_change(hop third_party/wifi-sdr/src/stream88xx.cpp
+  [=[    rd.drain(30);
+]=]
+  [=[    rd.drain(_c.drain_ms); // [FPV-PitScope, added at build time]
+]=])
+
+# ---- scanstep ----------------------------------------------------------------------------------------------
+# fpv::Radio cambia de frecuencia con set(), no con sweep(): decide cada paso con lo que ve (repetirlo sin huecos, otro
+# centrado en una senal cortada). set() espera 30 ms por si llega otro ajuste, vuelve a sintonizar entero y vacia el USB
+# otros 30: en un barrido de 16 pasos, eso es casi todo el tiempo. Con scan_step hace lo que sweep() en el
+# wifi-sdr nuevo. El vaciado corto, solo si el tramo anterior acabo bien: tras un fallo, abrir o un cambio de canal a
+# medias, el de siempre. Medido con el 8812BU en Windows (2026-12-27): 29 pasos, 3,2 s -> 1,4 s; el analizador de 5640 a
+# 5960, de 4 a 8 vueltas en 12 s; con un VTX en L1 y en R6, lo encuentra igual y con los mismos reinicios por vuelta.
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.h
+  [=[  bool allow_gapped = false; //]=]
+  [=[  bool scan_step = false; // [FPV-PitScope, added at build time] a step of the caller's own scan: retune at once
+                          // (no wait for more setter calls), with FastRetune and a 2 ms drain after a clean run (8822B)
+  bool allow_gapped = false; //]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[        last = _last_change;
+]=]
+  [=[        last = _set.scan_step ? clk::time_point{} : _last_change; // [FPV-PitScope, added at build time]
+]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[  int consecutive_faults = 0;
+]=]
+  [=[  int consecutive_faults = 0;
+  bool clean_end = false; // [FPV-PitScope, added at build time] the last run delivered banks and ended without a fault
+]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[        const Primary p = primary_for(ch, width);
+]=]
+  [=[        const Primary p = primary_for(ch, width);
+        if (cur.scan_step && !_caps.cu) // [FPV-PitScope, added at build time]
+          _s->hop(p.channel, width, p.offset);
+        else
+]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[      _hw_channel = 0; // devourer may have half-programmed]=]
+  [=[      clean_end = false; // [FPV-PitScope, added at build time]
+      _hw_channel = 0; // devourer may have half-programmed]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[    c.gain_retries = &_gain_retries;
+]=]
+  [=[    c.gain_retries = &_gain_retries;
+    if (cur.scan_step && clean_end) // [FPV-PitScope, added at build time]
+      c.drain_ms = 2;
+]=])
+_kp_change(scanstep third_party/wifi-sdr/src/receiver.cpp
+  [=[    if (ss.depth && ss.depth < static_cast<unsigned>(c.depth) && ss.depth != short_depth) {
+]=]
+  [=[    clean_end = clean_start && ss.error.empty(); // [FPV-PitScope, added at build time]
+    if (ss.depth && ss.depth < static_cast<unsigned>(c.depth) && ss.depth != short_depth) {
 ]=])
 
 # ---- linksys -----------------------------------------------------------------------------------------------

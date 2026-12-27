@@ -36,6 +36,7 @@ std::atomic<int> g_break_every{kBreakEvery};
 constexpr int kGoodBanks = 120;            // 40 de espera + 59 del espectro (12 ms) y algunos de la captura
 constexpr int kNoiseBanks = 350;           // ~72 ms sin senal: el reinicio, a ~2 ms de acabar la captura (90 ms)
 constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX esta en 5769
+std::vector<wsdr::RxSettings> g_asked;      // todo lo que ha pedido, en orden (con g_set_m)
 std::atomic<int> g_wide{0};                // flujos pedidos a 40 MS/s seguidos (no a huecos)
 std::atomic<bool> g_close{false};          // un VTX muy cerca: con ganancia fija satura, menos cuanto mas baja
 std::atomic<float> g_gapped_gain{0};       // la ganancia del ultimo flujo a huecos
@@ -71,6 +72,7 @@ void Receiver::set(const RxSettings &s) {
   {
     std::lock_guard<std::mutex> g(g_set_m);
     g_set = s;
+    g_asked.push_back(s);
   }
   std::lock_guard<std::mutex> l(_m);
   _set = s;
@@ -283,6 +285,28 @@ int main(int argc, char **argv) {
     radio.watch(5880e6);
     const std::string st = radio.status_json();
     check(was && has(st, "\"locked\":false") && has(st, "\"fps\":0,"), "otro canal: el estado empieza de cero");
+  }
+
+  {
+    // los pasos del escaneo piden el cambio de frecuencia rapido (RxSettings::scan_step, test/scan_hop_test.cpp); ver
+    // un canal, no: ahi la espera por si llega otro ajuste ahorra reinicios
+    fpv::Radio radio([](const kp::Frame &) {});
+    radio.open(-1);
+    radio.set_scan_plan({5690e6, kMHz * 1e6});
+    {
+      std::lock_guard<std::mutex> l(g_set_m);
+      g_asked.clear();
+    }
+    radio.scan();
+    const bool done = wait_for([&] { return has(radio.status_json(), "\"mode\":\"watch\""); }, 20);
+    wait_for([] {
+      std::lock_guard<std::mutex> l(g_set_m);
+      return !g_asked.empty() && !g_asked.back().scan_step;
+    }, 5);
+    std::lock_guard<std::mutex> l(g_set_m);
+    const auto slow = std::count_if(g_asked.begin(), g_asked.end(), [](const auto &r) { return !r.scan_step; });
+    check(done && g_asked.size() >= 3 && slow == 1, "escaneo: cada paso, con el cambio rapido");
+    check(done && !g_asked.back().scan_step, "al acabar, ver el canal: con el cambio normal");
   }
 
   {
