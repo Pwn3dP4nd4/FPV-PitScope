@@ -298,12 +298,16 @@ void Radio::tune(double hz, int rate_sel, bool hdzero) {
   s.wide = true;
   if (hdzero) {  // never the chip's AGC (kepyur): the fixed gain chosen, or HdzGain's
     std::lock_guard<std::mutex> l(_m);
+    s.scan_step = false;
     s.allow_gapped = false;
     s.agc = false;
     s.gain_db = _hdz_gc ? _hdz_gc->gain() : std::max(_gain_db, 0.0);
     _hdz_gain_db = s.gain_db;
   } else {
     std::lock_guard<std::mutex> l(_m);
+    // a scan retunes nonstop: at once, with the chip's fast hop (cmake/kepyur_patches.cmake, set "scanstep"). A watch
+    // keeps the receiver's wait for more settings
+    s.scan_step = _mode == Mode::Scan;
     // survey: fixed gain for the spectrum; the candidate check (_pass) with the usual gain (AGC): a VTX
     // close by clips at the survey's fixed gain and its video never locks (measured: lock 0.08 vs 0.96)
     const bool gapped = gapped_pass();

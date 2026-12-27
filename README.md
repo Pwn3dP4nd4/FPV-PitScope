@@ -249,8 +249,8 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
 - **Connect adapter / Disconnect** (the chip takes ~5 s to start; if it was on USB 2 it is switched to USB 3
   first). If the adapter is not found at startup, a bar at the top says so: plug it in and press *Connect adapter*.
 - **Scan 5.8 GHz**: sweeps the A/B/E/F/R and L bands, lists the pilots and tunes the strongest one. The gear
-  (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~26 s on Windows) and
-  one band alone is about 4 (~3 s). The choice is remembered.
+  (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~1.5-2 s on Windows) and
+  one band alone is about 4. The choice is remembered.
   Click a pilot to watch it, or pick a fixed channel in the drop-down.
   Several bands have channels almost on the same frequency (R5 5806 / A4 5805 / B5 5809, R7 = F8...) and the
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz

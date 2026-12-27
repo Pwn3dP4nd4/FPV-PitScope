@@ -252,8 +252,8 @@ español, inglés en otro caso).
 - **Conectar adaptador / Desconectar** (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
   Si al abrir no encuentra el adaptador, lo indica un aviso arriba: enchúfalo y pulsa *Conectar adaptador*.
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
-  (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~26 s en Windows) y una
-  sola banda unos 4 (~3 s). La selección se recuerda.
+  (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~1,5-2 s en Windows) y una
+  sola banda unos 4. La selección se recuerda.
   Clic en un piloto para verlo, o elige un canal fijo en el desplegable.
   Varias bandas tienen canales casi en la misma frecuencia (R5 5806 / A4 5805 / B5 5809, R7 = F8...) y la medida se
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
