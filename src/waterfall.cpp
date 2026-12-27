@@ -14,7 +14,6 @@ void History::clear() {
 
 void History::openRow(int sweeps, qint64 nowMs) {
     rows_.push_front(Row{sweeps, nowMs, {}});
-    if (int(rows_.size()) > kRows) rows_.pop_back();
 }
 
 void History::add(const QVector<SpectrumPoint> &bins, int sweeps, qint64 nowMs) {
@@ -50,6 +49,27 @@ void History::add(const QVector<SpectrumPoint> &bins, int sweeps, qint64 nowMs) 
         rows_.front().db[c.mhz] = c.db;
         lastMhz_ = c.mhz;
     }
+    // fuera lo que acabo (empezo la siguiente) hace mas de kKeepMs
+    while (rows_.size() > 1 && nowMs - rows_[rows_.size() - 2].tMs > kKeepMs) rows_.pop_back();
+}
+
+std::vector<float> History::grid(int firstMhz, int cells, int slices, qint64 sliceMs, qint64 nowMs) const {
+    if (cells <= 0 || slices <= 0) return {};
+    std::vector<float> out(size_t(cells) * size_t(slices), kNothing);
+    const qint64 newest = nowMs / sliceMs;
+    qint64 end = nowMs + 1;  // donde acaba la pasada: donde empieza la siguiente
+    for (const Row &row : rows_) {
+        const qint64 from = std::max<qint64>(0, newest - (std::max(end - 1, row.tMs)) / sliceMs);
+        const qint64 to = std::min<qint64>(slices - 1, newest - row.tMs / sliceMs);
+        if (from >= slices) break;
+        end = row.tMs;
+        for (auto it = row.db.lower_bound(firstMhz); it != row.db.end() && it->first < firstMhz + cells; ++it)
+            for (qint64 s = from; s <= to; s++) {
+                float &cell = out[size_t(s) * size_t(cells) + size_t(it->first - firstMhz)];
+                cell = std::max(cell, it->second);
+            }
+    }
+    return out;
 }
 
 }  // namespace waterfall

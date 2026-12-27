@@ -325,9 +325,10 @@ that graph; a click on it, or the button again, closes it:
    interference (5 GHz WiFi), the pilots already on the air (analog and HDZero) and each channel coloured (green
    clean, yellow some interference, red busy or noisy). Below, the **recommended** channels with their interference,
    the share of time with bursts and notes. It follows roughly the last minute of the band: what appears or leaves
-   shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep as a row (newest on
-   top, about the last 3 minutes), so even short WiFi bursts show: when a VTX was switched on, one drifting as it
-   warms up, the rhythm of a WiFi. **Max hold**, above the graph, keeps the highest level seen at each frequency
+   shows quickly. Under the graph, the **waterfall** keeps the strongest moment of each sweep, as tall as
+   the time it took (newest on top, up to the last 6 minutes if the window is tall enough), so even
+   short WiFi bursts show: when a VTX was switched on, one drifting as it warms up, the rhythm of a WiFi.
+   **Max hold**, above the graph, keeps the highest level seen at each frequency
    (dashed line, and *max* under the mouse) to catch signals that come and go; it starts afresh when you turn it on
    or start the analysis. **Clear**, next to the analysis button, wipes the graphs and the average and sweeps again
    from scratch without stopping (not during a race). **Export...** saves what has been measured: the data as CSV

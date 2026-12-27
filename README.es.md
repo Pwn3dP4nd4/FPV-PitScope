@@ -334,8 +334,9 @@ cada color y marca; se cierra con un clic encima o con el mismo botón:
    ráfagas (WiFi de 5 GHz), los pilotos que ya están en el aire (analógicos y HDZero) y cada canal coloreado (verde
    limpio, amarillo con algo de interferencia, rojo ocupado o con ruido). Debajo, los canales **recomendados** con su
    interferencia, el % de tiempo con ráfagas y notas. Sigue más o menos el último minuto de la banda: lo que aparece
-   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido en una
-   fila (el más reciente arriba, unos 3 minutos), así que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
+   o se va se nota enseguida. Bajo la gráfica, la **cascada** guarda el momento más fuerte de cada barrido, con el
+   alto de lo que duró (el más reciente arriba, hasta los últimos 6 minutos si la ventana es lo bastante alta), así
+   que hasta las ráfagas cortas de WiFi se ven: cuándo se encendió
    un VTX, uno que se desplaza al calentarse, el ritmo de un WiFi. **Retener máximos**, encima de la gráfica, guarda
    el nivel más alto visto en cada frecuencia (línea discontinua, y *máx.* bajo el ratón) para pillar las señales que
    van y vienen; empieza de cero al encenderlo o al empezar el análisis. **Limpiar**, junto al botón del análisis,

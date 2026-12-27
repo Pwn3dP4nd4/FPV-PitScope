@@ -99,11 +99,34 @@ int main() {
         h.add(b, 0, 0);
         check(std::fabs(at(h, 0, 5700) - 22) < 0.01f, "un MHz: el pico mas alto de sus bins");
     }
-    // como mucho kRows filas: se olvidan las mas viejas
+    // guarda kKeepMs, dure lo que dure cada barrido (con 120 filas, al barrer el doble de rapido guardaba la mitad)
+    for (const qint64 sweepMs : {3000, 1500}) {
+        waterfall::History h;
+        const int sweeps = int(2 * waterfall::kKeepMs / sweepMs);
+        for (int s = 0; s <= sweeps; s++) h.add(bins(5700, 5710, quint32(s + 1), 5), s, s * sweepMs);
+        const qint64 kept = sweeps * sweepMs - h.rows().back().tMs;
+        std::printf("  barridos de %.1f s: %d filas, %.0f s\n", double(sweepMs) / 1000, int(h.rows().size()),
+                    double(kept) / 1000);
+        check(kept >= waterfall::kKeepMs && kept <= waterfall::kKeepMs + sweepMs, "guarda 6 minutos, no unas filas");
+    }
+    // grid: cada barrido ocupa el tiempo que duro (el ultimo, hasta ahora), en trozos iguales, el mas reciente primero
     {
         waterfall::History h;
-        for (int s = 0; s < waterfall::kRows + 10; s++) h.add(bins(5700, 5710, quint32(s + 1), float(s)), s, s);
-        check(int(h.rows().size()) == waterfall::kRows && h.rows().back().sweep == 10, "como mucho kRows filas");
+        h.add(bins(5700, 5702, 1, 2), 0, 0);      // 3 s
+        h.add(bins(5700, 5702, 2, 25), 1, 3000);  // 1 s
+        h.add(bins(5700, 5702, 3, 4), 2, 4000);   // hasta ahora, 5,5 s
+        h.add(bins(5700, 5702, 3, 4), 2, 5500);
+        const std::vector<float> g = h.grid(5700, 2, 8, 1000, 5500);
+        const auto col = [&](int slice) { return g[size_t(slice) * 2]; };
+        check(col(0) == 4 && col(1) == 4 && col(2) == 25 && col(3) == 2 && col(5) == 2,
+              "grid: cada barrido, lo que duro");
+        check(col(6) == waterfall::kNothing && col(7) == waterfall::kNothing, "grid: antes de empezar, nada");
+        const std::vector<float> wide = h.grid(5700, 2, 2, 3000, 5500);
+        check(wide[0] == 25 && wide[2] == 2, "grid: varios barridos en un trozo, el mas fuerte (ninguno se pierde)");
+    }
+    {
+        waterfall::History h;
+        h.add(bins(5700, 5710, 1, 2), 0, 0);
         h.clear();
         check(h.rows().empty(), "clear: vacia");
         h.add(bins(5700, 5710, 1, 2), 0, 0);
