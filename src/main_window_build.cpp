@@ -691,6 +691,7 @@ void MainWindow::setShape(ScreenShape s) {
     if (s == shape_) return;
     shape_ = s;
     analyzer_->setShape(s);
+    elrs_->setShape(s);
     nav_->setShape(s);
     navRow_->removeWidget(nav_);
     column_->removeWidget(nav_);

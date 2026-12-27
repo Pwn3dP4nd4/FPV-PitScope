@@ -1177,6 +1177,10 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <translation>Parar cuando el resultado no cambie</translation>
     </message>
     <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
         <source>last %1 s</source>
         <translation>últimos %1 s</translation>
     </message>

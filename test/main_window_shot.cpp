@@ -3,7 +3,7 @@
 //   main_window_shot SALIDA.png [SEGUNDOS] [--theme dark|light] [--section video|channels|elrs] [--measure]
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
 //                    [--no-adapter] [--c5-only] [--mosaic N] [--vtx MHZ] [--update VERSION] [--phone-font]
-//                    [--updating VERSION] [--about]
+//                    [--updating VERSION] [--about] [--web]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
 // --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
 // ESP32-C5 (como la version web: solo el analizador de 5,8 GHz); --mosaic N: Ver > Mosaico con N radios de demo (la
@@ -11,6 +11,7 @@
 // se ve el 5769 (a los ~7 s, con 3 MHz o mas, sale el aviso de sintonia); --update: hay una version nueva;
 // --updating: solo la ventana de progreso al actualizarse, a mitad;
 // --about: la ventana Acerca de, en lugar de la app;
+// --web: como la version web (un boton por radio, y se puede estrechar como un movil con --size);
 // --phone-font: la letra de un movil en el navegador (12 pt y ancha; la de offscreen en Windows es estrecha).
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
@@ -44,7 +45,7 @@ int main(int argc, char **argv) {
     QDir(ini).removeRecursively();
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, ini);
     QString section = QStringLiteral("video");
-    bool measure = false, collapsed = false, why = false, about = false, connect = true, c5Only = false;
+    bool measure = false, collapsed = false, why = false, about = false, connect = true, c5Only = false, web = false;
     int mosaic = 1;
     QSize size(1280, 760);
     double vtx = 0;
@@ -61,6 +62,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--no-adapter")) connect = false;
         else if (a == QLatin1String("--c5-only")) c5Only = true;
         else if (a == QLatin1String("--about")) about = true;
+        else if (a == QLatin1String("--web")) web = true;
         else if (a == QLatin1String("--mosaic")) mosaic = qBound(1, next.toInt(), 5);
         else if (a == QLatin1String("--vtx")) vtx = next.toDouble();
         else if (a == QLatin1String("--update")) update = next;
@@ -104,7 +106,8 @@ int main(int argc, char **argv) {
     if (mosaic > 1) appSettings().setValue("video/mosaic", true);
     int rc = 0;
     {
-        MainWindow w(c5Only ? nullptr : backend, c5Only ? QList<Backend *>{backend} : extra);
+        MainWindow w(c5Only ? nullptr : backend, c5Only ? QList<Backend *>{backend} : extra,
+                     web ? MainWindow::Connect::PerRadio : MainWindow::Connect::All);
         w.setWindowState(Qt::WindowNoState);  // en la pantalla de offscreen (800x800) se abre maximizada
         w.resize(size);
         w.show();

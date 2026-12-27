@@ -657,6 +657,84 @@ void touchScroll() {
     check(clicks.presses == 1 && clicks.releases == 1, "tactil: un toque en la grafica es un clic en ella");
 }
 
+// 2402..2482 MHz con una red WiFi ocupada en el canal 6: el analizador de ELRS da su veredicto y lo que poner en el Lua
+SurveyData elrsBand(int sweep) {
+    SurveyData d;
+    d.sweeps = sweep;
+    for (double f = 2402.078; f < 2482; f += 0.15625) {
+        const bool wifi = std::abs(f - 2437) < 8.3;
+        d.bins.push_back({f, wifi ? 8.f : 0.5f, wifi ? 28.f : 5.f, wifi ? 0.5f : 0.02f, quint32(sweep + 1)});
+    }
+    return d;
+}
+
+// ELRS en un movil: se quedaba como en un ordenador (Empezar, fuera por la derecha; en horizontal, los ajustes llenaban
+// la pantalla). Como Canales 5,8: todo a lo ancho de la pagina y los ajustes plegados
+void elrsSmallScreen() {
+    const QFont before = QApplication::font();
+    QFont phone = before;  // la de smallScreen
+    phone.setPointSize(12);
+    phone.setFamilies({QStringLiteral("Arial"), QStringLiteral("DejaVu Sans")});
+    QApplication::setFont(phone);
+    appSettings().remove("elrs/settings");
+    {
+        FakeBackend rtl, c5;
+        MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
+        w.show();
+        w.setWindowState(Qt::WindowNoState);
+        const auto settle = [] { for (int i = 0; i < 3; i++) QCoreApplication::processEvents(); };
+        w.resize(375, 800);
+        go(w, "nav:elrs");
+        rtl.connectAdapter();
+        auto &an = *w.findChild<ElrsAnalyzer *>();
+        drive::start(an);
+        for (int i = 1; i < 4; i++) emit rtl.surveyUpdated(elrsBand(i));
+        settle();
+        QScrollArea *page = nullptr;
+        for (QScrollArea *a : w.findChildren<QScrollArea *>())
+            if (a->widget() == &an) page = a;
+        const auto *start = drive::find<QWidget>(&an, "start"), *use = drive::find<QWidget>(&an, "use");
+        const auto *lua = drive::find<QWidget>(&an, "luaCard"), *air = drive::find<QWidget>(&an, "detected");
+        const auto *autoStop = drive::find<QWidget>(&an, "autoStop");
+        const auto *verdict = drive::find<QWidget>(&an, "verdict");
+        const auto *legend = drive::find<QWidget>(&an, "legend");
+        auto *fold = drive::find<QToolButton>(&an, "elrsSettingsToggle");
+        const auto at = [&an](const QWidget *x) { return QRect(x->mapTo(&an, QPoint()), x->size()); };
+        const auto fits = [&] {
+            return !page->horizontalScrollBar()->isVisible() && an.width() <= page->viewport()->width();
+        };
+        check(fits(), qPrintable(QStringLiteral("ELRS en un movil: cabe a lo ancho (%1 de %2 px)")
+                                     .arg(an.width())
+                                     .arg(page->viewport()->width())));
+        check(start->isVisible() && page->viewport()->rect().contains(at(start)) && at(start).bottom() < at(verdict).top(),
+              "ELRS en un movil: Empezar, entero y arriba");
+        check(fold->isVisible() && !use->isVisible() && !autoStop->isVisible() && at(fold).top() < at(verdict).top(),
+              "ELRS en un movil: los ajustes, plegados encima del veredicto");
+        check(lua->isVisible() && at(air).top() > at(lua).bottom(),
+              "ELRS en un movil: lo que hay en el aire, debajo de lo que poner en el Lua");
+        check(legend->isVisible() && at(legend).right() < page->viewport()->width(), "ELRS en un movil: la leyenda cabe");
+        fold->click();
+        settle();
+        check(use->isVisible() && autoStop->isVisible() && fits(), "ELRS en un movil: al abrir los ajustes, caben");
+        fold->click();
+        w.resize(760, 360);
+        settle();
+        check(fits() && fold->isVisible() && !use->isVisible() &&
+                  at(verdict).bottom() < page->viewport()->height(),
+              "ELRS en horizontal: el veredicto se ve sin bajar, con los ajustes plegados");
+        check(std::abs(at(lua).top() - at(air).top()) < 60 && at(lua).right() < at(air).left(),
+              "ELRS en horizontal: el Lua y lo que hay en el aire, uno al lado del otro");
+        w.resize(1100, 800);
+        settle();
+        check(!fold->isVisible() && use->isVisible() && autoStop->isVisible() &&
+                  std::abs(at(autoStop).center().y() - at(start).center().y()) < 4 && at(lua).right() < at(air).left(),
+              "ELRS a lo ancho: los ajustes, a la vista, y parar solo, junto a Empezar, como siempre");
+        drive::stop(an);
+        settle();
+    }
+    QApplication::setFont(before);
+}
+
 void smallScreen() {
     const QFont before = QApplication::font();
     QFont phone = before;  // Qt for WebAssembly: 12 pt (16 px), mayor que la de offscreen
@@ -1882,6 +1960,7 @@ int main(int argc, char **argv) {
     keyboard();
     broughtToFront();
     smallScreen();
+    elrsSmallScreen();
     touchScroll();
     tuningHint();
     boardPlugged();
