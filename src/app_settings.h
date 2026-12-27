@@ -45,3 +45,7 @@ inline QSettings &appSettings() {
 inline int analyzerMemoryS(const QSettings &s) {
     return s.value("analyzer/memoryS", 3 * s.value("analyzer/memory", 20).toInt()).toInt();
 }
+// Lo mismo para la "Media" del analizador ELRS (elrs/memory), con sus barridos de ~0,5 s: 5 (2,5 s) pasan a 3 s
+inline int elrsMemoryS(const QSettings &s) {
+    return s.value("elrs/memoryS", (s.value("elrs/memory", 20).toInt() + 1) / 2).toInt();
+}

@@ -1148,17 +1148,6 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <source>Average</source>
         <translation>Media</translation>
     </message>
-    <message numerus="yes">
-        <source>last %n sweep(s)</source>
-        <translation>
-            <numerusform>último %n barrido</numerusform>
-            <numerusform>últimos %n barridos</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>How many recent sweeps the graph and the advice average. Fewer: it follows changes sooner; more: it also catches WiFi that only transmits now and then.</source>
-        <translation>Cuántos barridos recientes promedian la gráfica y los consejos. Menos: sigue antes los cambios; más: también pilla las WiFi que solo transmiten de vez en cuando.</translation>
-    </message>
     <message>
         <source>Stop</source>
         <translation>Parar</translation>
@@ -1170,6 +1159,18 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Stop when the result is steady</source>
         <translation>Parar cuando el resultado no cambie</translation>
+    </message>
+    <message>
+        <source>last %1 s</source>
+        <translation>últimos %1 s</translation>
+    </message>
+    <message>
+        <source>How many recent seconds the graph and the advice average. Fewer: it follows changes sooner; more: it also catches WiFi that only transmits now and then.</source>
+        <translation>Cuántos segundos recientes promedian la gráfica y los consejos. Menos: sigue antes los cambios; más: también pilla las WiFi que solo transmiten de vez en cuando.</translation>
+    </message>
+    <message>
+        <source>Stop the analysis by itself once it has run for at least %1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s in any case.</source>
+        <translation>Para el análisis solo cuando ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</translation>
     </message>
     <message>
         <source>On the air</source>
@@ -1460,13 +1461,6 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Why, and more advice</source>
         <translation>Por qué y más consejos</translation>
-    </message>
-    <message numerus="yes">
-        <source>Stop the analysis by itself once the average holds %n sweeps, it has run for at least %1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s in any case.</source>
-        <translation>
-            <numerusform>Para el análisis solo cuando la media ya tiene %n barrido, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
-            <numerusform>Para el análisis solo cuando la media ya tiene %n barridos, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
-        </translation>
     </message>
     <message>
         <source>Not measured yet</source>
