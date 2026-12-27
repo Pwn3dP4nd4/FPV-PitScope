@@ -92,11 +92,11 @@ void opening() {
 
 void surveying() {
     Rig r;
-    r.b.setSurveyMemory(8);
+    r.b.setSurveyMemory(7.5);
     r.b.setSurveyShots({{5830, 5850}});
     check(r.port->sent.isEmpty(), "cerrado: no se le manda nada");
     r.connect();
-    check(r.port->sent.contains("memory 8") && r.port->sent.contains("shots 5830.000 5850.000"),
+    check(r.port->sent.contains("memory 7.5") && r.port->sent.contains("shots 5830.000 5850.000"),
           "al abrir: los ajustes puestos antes");
     r.b.startSurvey(5470, 5950);
     check(r.port->sent.last() == "survey 5470.000 5950.000", "analizar: la banda, a la radio");

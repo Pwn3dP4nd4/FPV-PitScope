@@ -39,3 +39,9 @@ inline QSettings &appSettings() {
     return s;
 #endif
 }
+
+// "Recordar" del analizador de 5,8 GHz: cuantos segundos promedia. Hasta la v0.23 se elegia en barridos, de ~3 s
+// entonces (analyzer/memory: 5, 10, 20 o 40); el ajuste viejo se deja, por si se vuelve a esa version
+inline int analyzerMemoryS(const QSettings &s) {
+    return s.value("analyzer/memoryS", 3 * s.value("analyzer/memory", 20).toInt()).toInt();
+}

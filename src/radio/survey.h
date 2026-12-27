@@ -6,8 +6,9 @@
 // and down the band). A signal as wide as a whole step (a 40/80/160 MHz WiFi channel) raises that step's floor
 // suddenly, so it still shows; it would not if each step were measured against its own floor alone.
 //
-// Every bin keeps a sliding average of about the last memory() sweeps (set_memory), so what changes in the band
-// (a WiFi that turns on, a pilot that leaves) shows; the strongest burst fades 20 dB over that many sweeps.
+// Every bin keeps a sliding average of about the last memory() seconds (set_memory), so what changes in the band
+// (a WiFi that turns on, a pilot that leaves) shows; the strongest burst fades 20 dB over that time. Seconds, not
+// sweeps: how long a sweep takes depends on the band, the pilots checked and the receiver.
 #pragma once
 #include <complex>
 #include <map>
@@ -49,8 +50,8 @@ class SurveyGrid {
  public:
   static constexpr double kLo = 5300e6, kBin = 40e6 / 256;
   static constexpr int kBins = 4480;                    // 5300..6000 MHz
-  static constexpr int kMemory = 20;                    // default sweeps in the sliding average
-  static constexpr double kPeakFadeDb = 20;             // the strongest burst fades this over memory() sweeps
+  static constexpr double kMemoryS = 60;                // default seconds in the sliding average
+  static constexpr double kPeakFadeDb = 20;             // the strongest burst fades this over memory() seconds
   static constexpr double kDutyOver = 4;                // 6 dB over the floor counts as "on"
   static constexpr double kSlopeDbPerMhz = 0.065;       // the chip's floor changes at most this (measured ~0.026)
   static constexpr double kFloorWeight = 0.25;          // sliding average of each step's floor
@@ -58,11 +59,12 @@ class SurveyGrid {
   // lo_hz/bins: the band the grid holds (default 5300..6000 MHz); another band (2.4 GHz) passes its own
   void reset(double lo_hz = kLo, int bins = kBins);
   double lo_hz() const { return _lo; }
-  void set_memory(int sweeps) { _memory = sweeps < 1 ? 1 : sweeps; }
-  int memory() const { return _memory; }
+  void set_memory(double seconds) { _memory = seconds < 1 ? 1 : seconds; }
+  double memory() const { return _memory; }
   // Floor to judge levels by at a step (the step's own, capped by its neighbours'), 0 = not seen yet
   double reference(double centre_hz) const;
-  void merge(const SurveyStep &s);
+  // t_s: when it was measured, on any clock that does not go back until reset()
+  void merge(const SurveyStep &s, double t_s);
   void end_sweep() { _sweeps++; }
   int sweeps() const { return _sweeps; }
   // Steps merged so far (grows by one each merge): a bin's SurveyBin::seq says how recently it was measured
@@ -78,7 +80,8 @@ class SurveyGrid {
   struct Acc {
     double mean = 0, peak = 0, duty = 0;
     double last_peak = 0;  // peak of the last merge alone
-    int n = 0;
+    int n = 0;     // merges so far (0: not measured yet)
+    double t = 0;  // when it was last measured (s)
     long step = 0;  // the step that last saw it (kHz)
     unsigned seq = 0;  // _merges when it was last updated
   };
@@ -88,7 +91,7 @@ class SurveyGrid {
   std::map<long, double> _step_ref;    // _step_floor capped by the neighbours (update_refs)
   int _sweeps = 0;
   unsigned _merges = 0;
-  int _memory = kMemory;
+  double _memory = kMemoryS;
   double _lo = kLo;
   int _bins = kBins;
 };

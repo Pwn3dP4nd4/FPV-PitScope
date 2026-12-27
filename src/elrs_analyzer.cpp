@@ -43,6 +43,8 @@
 namespace {
 // La banda que se barre: lo que el adaptador alcanza a 2,4 GHz (src/scan_plan.h, survey_plan_24)
 constexpr double kSurveyLo = 2402, kSurveyHi = 2482;
+// lo que dura un barrido de 2,4 GHz (medido, src/c5_sweep.h): la media se elige en barridos y se pide en segundos
+constexpr double kSweepS = 0.5;
 
 // un canal medido, como una marca de 5,8 GHz (color y, para daltonicos, forma); sin medir, gris
 void drawLevel(QPainter &p, const QRectF &cell, elrs::Level l) {
@@ -655,7 +657,7 @@ void ElrsAnalyzer::connectSettings() {
     connect(memory_, &QComboBox::currentIndexChanged, this, [this] {
         const int n = memory_->currentData().toInt();
         appSettings().setValue("elrs/memory", n);
-        if (session_.running()) link_->setMemory(n);
+        if (session_.running()) link_->setMemory(n * kSweepS);
         updateAutoStopTip();  // dice cuantos barridos
     });
 
@@ -783,7 +785,7 @@ void ElrsAnalyzer::toggle() {
     state_->setText(tr("Analysing %1-%2 MHz...").arg(kSurveyLo, 0, 'f', 0).arg(kSurveyHi, 0, 'f', 0));
     // primero runningChanged: la ventana principal deja al otro analizador (abandon) antes de pedir este barrido
     emit runningChanged(true);
-    link_->setMemory(memory_->currentData().toInt());
+    link_->setMemory(memory_->currentData().toInt() * kSweepS);
     link_->survey(kSurveyLo, kSurveyHi);
     recompute();
 }

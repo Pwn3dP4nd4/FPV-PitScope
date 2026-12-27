@@ -157,7 +157,7 @@ void survey() {
           "un paso por paso, cada punto en dos casillas de 156,25 kHz");
     fpv::SurveyGrid g;
     g.reset();
-    for (const auto &st : steps) g.merge(st);
+    for (const auto &st : steps) g.merge(st, 0);
     g.end_sweep();
     const auto bins = g.spectrum();
     const auto top = std::max_element(bins.begin(), bins.end(), [](auto &a, auto &b) { return a.mean_db < b.mean_db; });
@@ -175,7 +175,7 @@ void survey() {
     fpv::SurveyGrid real;
     real.reset();
     for (const auto &sw : feedAll(r, raw)) {
-        for (const auto &st : surveySteps(sw, fpv::SurveyGrid::kLo)) real.merge(st);
+        for (const auto &st : surveySteps(sw, fpv::SurveyGrid::kLo)) real.merge(st, 0);
         real.end_sweep();
     }
     const auto rb = real.spectrum();
@@ -201,6 +201,13 @@ const fpv::SurveyBin *at(const std::vector<fpv::SurveyBin> &bins, double mhz) {
     return nullptr;
 }
 
+// los barridos del C5, uno cada 88,6 ms (16 pasos, medido)
+constexpr double kC5SweepS = 0.0886;
+void add(Survey &s, const Sweep &sweep) {
+    static double t = 0;
+    s.add(sweep, t += kC5SweepS);
+}
+
 void survey58() {
     const int k58 = sweepsPerSurvey(5633, 5933), k24 = sweepsPerSurvey(2412, 2472);
     check(std::fabs(k58 * 16 * 5.55 - 3000) < 150, "5,8 GHz: un barrido del analizador dura ~3 s, como el del RTL");
@@ -208,32 +215,35 @@ void survey58() {
 
     Survey s;
     s.reset(fpv::SurveyGrid::kLo, 0, 3);
-    for (int i = 0; i < 5; ++i) s.add(threeSteps(0));
+    for (int i = 0; i < 5; ++i) add(s, threeSteps(0));
     check(s.sweeps() == 1, "3 barridos del C5 por cada uno del analizador: 5 son 1");
-    s.add(threeSteps(0));
+    add(s, threeSteps(0));
     check(s.sweeps() == 2, "y 6 son 2");
 
     // un VTX que se enciende en uno de cada tres barridos del C5: duty 1/3; la cascada ve su pico todo el barrido
     Survey t;
     t.reset(fpv::SurveyGrid::kLo, 0, 3);
-    t.setMemory(4);
-    for (int i = 0; i < 12; ++i) t.add(threeSteps(i % 3 == 0 ? 30.f : 0.f));
+    t.setMemory(12 * kC5SweepS);
+    for (int i = 0; i < 12; ++i) add(t, threeSteps(i % 3 == 0 ? 30.f : 0.f));
     const auto tBins = t.spectrum();  // at() apunta dentro: que siga vivo
     const auto *b = at(tBins, 5665.078125);
     check(b && std::fabs(b->duty - 1.f / 3) < 0.02f, "rafagas: duty de todas las medidas (1 de cada 3)");
     check(b && b->last_peak_db > 29, "la cascada: el pico de todo el barrido, aunque el ultimo del C5 no lo vea");
     check(b && b->mean_db > 20 && b->mean_db < 26, "la media, de todas las medidas (~25 dB)");
 
-    // la memoria dura lo mismo que con el RTL: 2 barridos del analizador son 6 del C5
+    // la memoria va en segundos, no en barridos del C5
     Survey m;
     m.reset(fpv::SurveyGrid::kLo, 0, 3);
-    m.setMemory(2);
-    for (int i = 0; i < 6; ++i) m.add(threeSteps(30));
-    for (int i = 0; i < 6; ++i) m.add(threeSteps(0));
+    m.setMemory(12 * kC5SweepS);
+    for (int i = 0; i < 12; ++i) add(m, threeSteps(30));
+    for (int i = 0; i < 12; ++i) add(m, threeSteps(0));
     const auto mBins = m.spectrum();  // at() apunta dentro: que siga vivo
     const auto *c = at(mBins, 5665.078125);
-    // con la memoria en barridos del C5 (2) quedarian ~12 dB; con la de 6, ~25
-    check(c && c->mean_db > 20, "memoria de 2 barridos del analizador: 6 del C5 sin senal no la borran");
+    check(c && c->mean_db > 20, "otro tanto como la memoria sin senal: aun no la borra");
+    for (int i = 0; i < 120; ++i) add(m, threeSteps(0));
+    const auto goneBins = m.spectrum();
+    const auto *gone = at(goneBins, 5665.078125);
+    check(gone && gone->mean_db < 3, "diez veces la memoria sin senal: olvidada");
 
     // la captura real, con 5 barridos del C5 por cada uno del analizador
     std::ifstream f(KP_TEST_DATA "/c5_sweep_r1.raw", std::ios::binary);
@@ -241,7 +251,7 @@ void survey58() {
     SweepReader r;
     Survey real;
     real.reset(fpv::SurveyGrid::kLo, 0, 5);
-    for (const auto &sw : feedAll(r, raw)) real.add(sw);
+    for (const auto &sw : feedAll(r, raw)) add(real, sw);
     const auto realBins = real.spectrum();  // at() apunta dentro: que siga vivo
     const auto *r1 = at(realBins, 5658.828125);
     check(real.sweeps() == 1 && r1 && r1->mean_db > 30 && r1->duty == 1,
@@ -294,7 +304,7 @@ void vtx() {
     near.reset(fpv::SurveyGrid::kLo, 0, 5);
     std::ifstream fn(KP_TEST_DATA "/c5_sweep_r1_near.raw", std::ios::binary);
     const std::string rawNear((std::istreambuf_iterator<char>(fn)), {});
-    for (const auto &sw : feedAll(rn, rawNear)) near.add(sw);
+    for (const auto &sw : feedAll(rn, rawNear)) add(near, sw);
     const auto nv = findVtx(near.spectrum());
     check(nv.size() == 1 && nv[0].name == "R1" && nv[0].snrDb > 50,
           "captura real con R1 a 54 dB: solo R1, sus bandas laterales no");
@@ -307,7 +317,7 @@ void vtx() {
     const std::string rawFm((std::istreambuf_iterator<char>(ff)), {});
     int fmOk = 0, fmSweeps = 0;
     for (const auto &sw : feedAll(rf, rawFm)) {
-        fm.add(sw);
+        add(fm, sw);
         ++fmSweeps;
         const auto fv = findVtx(fm.spectrum());
         fmOk += fv.size() == 1 && fv[0].name == "R1" && fv[0].snrDb > 45;
@@ -320,7 +330,7 @@ void vtx() {
     SweepReader r;
     Survey real;
     real.reset(fpv::SurveyGrid::kLo, 0, 5);
-    for (const auto &sw : feedAll(r, raw)) real.add(sw);
+    for (const auto &sw : feedAll(r, raw)) add(real, sw);
     const auto rv = findVtx(real.spectrum());
     check(rv.size() == 1 && rv[0].name == "R1" && std::fabs(rv[0].mhz - 5658) < 1.5 && rv[0].snrDb > 35 &&
               rv[0].bwMhz >= kVtxMinBw && rv[0].bwMhz <= kVtxMaxBw,
@@ -345,9 +355,9 @@ std::vector<elrs::Bin> c5Elrs(const std::string &path) {
     const double lo = 2402, hi = 2482;
     SweepReader r;
     Survey s;
-    s.setMemory(5);
+    s.setMemory(2.5);
     s.reset(lo * 1e6, int(std::ceil((hi - lo) * 1e6 / fpv::SurveyGrid::kBin)), sweepsPerSurvey(2412, 2472));
-    for (const auto &sw : feedAll(r, raw)) s.add(sw);
+    for (const auto &sw : feedAll(r, raw)) add(s, sw);
     std::vector<elrs::Bin> out;
     for (const auto &b : s.spectrum()) out.push_back({b.mhz, b.mean_db, b.peak_db, b.duty});
     return out;

@@ -19,6 +19,10 @@ void check(bool ok, const std::string &what) {
     if (!ok) failures++;
 }
 
+// un barrido cada kSweepS, como el RTL8812BU a 5,8 GHz
+constexpr double kSweepS = 3;
+void add(SurveyGrid &g, const SurveyStep &s) { g.merge(s, g.sweeps() * kSweepS); }
+
 constexpr double kFs = 40e6, kReach = 10e6;  // cada paso mide [-10, +10) MHz (src/radio/radio.cpp)
 constexpr size_t kN = 480000;  // 12 ms, como la captura de un paso del escaneo
 std::mt19937 rng(1);
@@ -56,9 +60,9 @@ int main() {
         g.reset();
         for (int sweep = 0; sweep < 3; sweep++) {
             auto a = capture(0, 0);
-            g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, g.reference(5700e6)));
+            add(g, survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, g.reference(5700e6)));
             auto b = capture(std::sqrt(10.0), 1);  // +10 dB en todo el paso
-            g.merge(survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
+            add(g, survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
             g.end_sweep();
         }
         const auto s = g.spectrum();
@@ -72,9 +76,9 @@ int main() {
         SurveyGrid g;
         g.reset();
         auto a = capture(0, 0);
-        g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
+        add(g, survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
         auto b = capture(std::sqrt(100.0), 0.3);  // +20 dB el 30 % del tiempo
-        g.merge(survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
+        add(g, survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
         g.end_sweep();
         const auto s = g.spectrum();
         const double duty = level(s, 5720, 5740, &SurveyBin::duty);
@@ -93,19 +97,19 @@ int main() {
         auto a = capture(0, 0);
         auto b = capture(std::sqrt(100.0), 0.3);
         auto c = capture(0, 0);
-        g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
-        g.merge(survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
+        add(g, survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
+        add(g, survey_measure(b.data(), b.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
         g.end_sweep();
-        for (int sweep = 0; sweep < 3 * SurveyGrid::kMemory; sweep++) {
-            g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, g.reference(5700e6)));
-            g.merge(survey_measure(c.data(), c.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
+        for (int sweep = 0; sweep < int(3 * SurveyGrid::kMemoryS / kSweepS); sweep++) {
+            add(g, survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, g.reference(5700e6)));
+            add(g, survey_measure(c.data(), c.size(), 5730e6, kFs, kReach, g.reference(5730e6)));
             g.end_sweep();
         }
         const auto s = g.spectrum();
         const double mean = level(s, 5720, 5740, &SurveyBin::mean_db);
         const double duty = level(s, 5720, 5740, &SurveyBin::duty);
         std::printf("  tras %d barridos sin rafagas: media %.1f dB, duty %.3f, pico %.1f dB\n",
-                    3 * SurveyGrid::kMemory, mean, duty, level(s, 5720, 5740, &SurveyBin::peak_db));
+                    int(3 * SurveyGrid::kMemoryS / kSweepS), mean, duty, level(s, 5720, 5740, &SurveyBin::peak_db));
         check(mean < 1.5 && duty < 0.02, "una rafaga que se fue deja de contar en ~1 min");
     }
     // suelo propio del chip que sube poco a poco (0.8 dB por paso, como el 8812BU de 5950 a 5640 MHz): plano
@@ -118,7 +122,7 @@ int main() {
                 auto x = capture(0, 0);
                 const float gain = static_cast<float>(std::pow(10.0, 0.8 * (10 - st) / 20));
                 for (auto &v : x) v *= gain;
-                g.merge(survey_measure(x.data(), x.size(), c, kFs, kReach, g.reference(c)));
+                add(g, survey_measure(x.data(), x.size(), c, kFs, kReach, g.reference(c)));
             }
             g.end_sweep();
         }
@@ -136,7 +140,7 @@ int main() {
         SurveyGrid g;
         g.reset();
         auto a = capture(0, 0);
-        g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
+        add(g, survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
         g.end_sweep();
         const auto s = g.spectrum();
         bool dc = false, edge = false;
@@ -170,28 +174,29 @@ int main() {
         check(std::fabs(c.floor / ok.floor - 10) < 1e-6 && std::fabs(c.bins[5].mean / ok.bins[5].mean - 10) < 1e-6,
               "survey_scale: +10 dB = x10 en potencia");
     }
-    // memoria: con 5 barridos una rafaga que se fue se olvida antes que con 40
+    // memoria, en segundos: dure lo que dure un barrido, una rafaga que se fue se olvida en el mismo tiempo
     {
-        auto run = [&](int memory) {
+        auto run = [&](double memoryS, double sweepS) {
             SurveyGrid g;
             g.reset();
-            g.set_memory(memory);
+            g.set_memory(memoryS);
             auto a = capture(0, 0);
             auto b = capture(std::sqrt(100.0), 0.3);
-            g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0));
-            for (int i = 0; i < memory; i++) {  // lleno de rafagas
-                g.merge(survey_measure(b.data(), b.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
-                g.end_sweep();
-            }
-            for (int i = 0; i < 20; i++) {  // 20 barridos limpios
-                g.merge(survey_measure(a.data(), a.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
-                g.end_sweep();
-            }
-            return level(g.spectrum(), 5712, 5728, &SurveyBin::mean_db);
+            double t = 0;
+            g.merge(survey_measure(a.data(), a.size(), 5700e6, kFs, kReach, 0), t);
+            for (; t < memoryS; t += sweepS)  // lleno de rafagas
+                g.merge(survey_measure(b.data(), b.size(), 5720e6, kFs, kReach, g.reference(5720e6)), t);
+            for (const double end = t + 60; t < end; t += sweepS)  // un minuto limpio
+                g.merge(survey_measure(a.data(), a.size(), 5720e6, kFs, kReach, g.reference(5720e6)), t);
+            const auto s = g.spectrum();
+            return std::pair{level(s, 5712, 5728, &SurveyBin::mean_db), level(s, 5712, 5728, &SurveyBin::peak_db)};
         };
-        const double m5 = run(5), m40 = run(40);
-        std::printf("  20 barridos despues: memoria 5 -> %.1f dB, memoria 40 -> %.1f dB\n", m5, m40);
-        check(m5 < 2 && m40 > 6, "Recordar: con 5 barridos olvida antes que con 40");
+        const auto m15 = run(15, 3), m120 = run(120, 3), fast = run(120, 1.5);
+        std::printf("  un minuto despues: 15 s -> %.1f dB, 120 s -> %.1f dB; 120 s con barridos de 1,5 s -> %.1f dB\n",
+                    m15.first, m120.first, fast.first);
+        check(m15.first < 2 && m120.first > 6, "Recordar: con 15 s olvida antes que con 120");
+        check(std::fabs(m120.first - fast.first) < 0.5 && std::fabs(m120.second - fast.second) < 0.5,
+              "Recordar: con barridos el doble de rapidos, media y pico se olvidan en el mismo tiempo");
     }
     // la ultima pasada (cascada): su pico. Un WiFi a rafagas (10 % del tiempo, +20 dB) llega a sus +20 dB, muy por
     // encima de su media (con beacons, ~1 %, la media ni se mueve); el VTX que se apaga deja de verse en la pasada
@@ -202,18 +207,18 @@ int main() {
         auto quiet = capture(0, 0);
         auto vtx = capture(std::sqrt(100.0), 1);       // +20 dB en todo el paso
         auto wifi = capture(std::sqrt(100.0), 0.1);    // +20 dB en 1 rodaja de cada 10
-        g.merge(survey_measure(quiet.data(), quiet.size(), 5700e6, kFs, kReach, 0));
+        add(g, survey_measure(quiet.data(), quiet.size(), 5700e6, kFs, kReach, 0));
         const double floor = level(g.spectrum(), 5692, 5708, &SurveyBin::last_peak_db);
-        g.merge(survey_measure(wifi.data(), wifi.size(), 5740e6, kFs, kReach, g.reference(5740e6)));
+        add(g, survey_measure(wifi.data(), wifi.size(), 5740e6, kFs, kReach, g.reference(5740e6)));
         const auto w = g.spectrum();
         const double wpk = level(w, 5732, 5748, &SurveyBin::last_peak_db);
         const double wmean = level(w, 5732, 5748, &SurveyBin::mean_db);
         for (int i = 0; i < 5; i++) {
-            g.merge(survey_measure(vtx.data(), vtx.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
+            add(g, survey_measure(vtx.data(), vtx.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
             g.end_sweep();
         }
         const double on = level(g.spectrum(), 5712, 5728, &SurveyBin::last_peak_db);
-        g.merge(survey_measure(quiet.data(), quiet.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
+        add(g, survey_measure(quiet.data(), quiet.size(), 5720e6, kFs, kReach, g.reference(5720e6)));
         const auto s = g.spectrum();
         const double off = level(s, 5712, 5728, &SurveyBin::last_peak_db);
         const double pk = level(s, 5712, 5728, &SurveyBin::peak_db);
@@ -233,7 +238,7 @@ int main() {
                 const auto x = capture(amp, 1);
                 SurveyStep st = survey_measure(x.data(), x.size(), c, kFs, kReach, 0);
                 survey_scale(st, scale_db);
-                g.merge(st);
+                add(g, st);
             }
             return g;
         };

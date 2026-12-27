@@ -26,7 +26,7 @@ public slots:
     void stop() override;
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
-    void setSurveyMemory(int sweeps) override { memory_ = sweeps; }
+    void setSurveyMemory(double seconds) override { memory_ = seconds; }
     void setSurveyShots(const QVector<QPair<double, double>> &bands) override { shots_ = bands; }
 
 private:
@@ -40,7 +40,7 @@ private:
     QVector<double> scanMHz_;  // vacio = todos
     QTimer *survey_ = nullptr;  // analizador simulado: un barrido por segundo
     double surveyLo_ = 0, surveyHi_ = 0;
-    int memory_ = 20;  // con menos barridos, las rafagas simuladas se ven antes
+    double memory_ = 60;  // con menos segundos, las rafagas simuladas se ven antes
     int sweeps_ = 0;
     bool race_ = false;
     QVector<QPair<double, double>> shots_;  // setSurveyShots: imagenes de los analogicos de carrera en estas bandas

@@ -76,7 +76,7 @@ double SurveyGrid::floor_db(const std::map<long, double> &gain_khz, double nomin
   return 10 * std::log10(median);
 }
 
-void SurveyGrid::merge(const SurveyStep &s) {
+void SurveyGrid::merge(const SurveyStep &s, double t_s) {
   if (_acc.size() != static_cast<size_t>(_bins)) _acc.assign(static_cast<size_t>(_bins), Acc{});
   const long key = std::lround(s.centre_hz / 1e3);
   if (s.floor <= 0) return;
@@ -85,16 +85,16 @@ void SurveyGrid::merge(const SurveyStep &s) {
   if (f == _step_floor.end()) _step_floor[key] = s.floor;
   else f->second += kFloorWeight * (s.floor - f->second);
   update_refs();
-  const double decay = std::pow(10.0, -kPeakFadeDb / _memory / 10);
   for (const auto &b : s.bins) {
     if (b.index < 0 || b.index >= _bins) continue;
     auto &a = _acc[static_cast<size_t>(b.index)];
-    // plain average for the first memory() updates, then exponential with the same weight
-    a.n = std::min(a.n + 1, _memory);
-    const double w = 1.0 / a.n;
+    // plain average until it holds memory() seconds, then exponential: a measurement weighs the time since the last
+    const double part = a.n > 0 ? std::clamp((t_s - a.t) / _memory, 0.0, 1.0) : 1;
+    const double w = std::max(1.0 / ++a.n, part);
+    a.t = t_s;
     a.mean += w * (b.mean - a.mean);
     a.duty += w * (b.duty - a.duty);
-    a.peak = std::max(b.peak, a.peak * decay);
+    a.peak = std::max(b.peak, a.peak * std::pow(10.0, -kPeakFadeDb * part / 10));
     a.last_peak = b.peak;
     a.step = key;
     a.seq = _merges;

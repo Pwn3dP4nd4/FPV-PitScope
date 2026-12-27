@@ -1,5 +1,6 @@
 #pragma once
 #include "backend.h"
+#include "survey.h"
 
 #include <atomic>
 #include <memory>
@@ -35,7 +36,7 @@ public slots:
     void record(double seconds, const QString &prefix) override;
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
-    void setSurveyMemory(int sweeps) override;
+    void setSurveyMemory(double seconds) override;
     void setSurveyShots(const QVector<QPair<double, double>> &bands) override;
 
 private:
@@ -61,7 +62,7 @@ private:
     qint64 lastRecoverMs_ = 0;
     QString lastFault_;  // ultimo last_fault registrado (cada fallo del flujo, una linea en el log)
     std::vector<double> scanPlan_;  // centros de paso (Hz); vacio = plan completo
-    int surveyMemory_ = 20;            // analizador: barridos en la media (setSurveyMemory)
+    double surveyMemory_ = fpv::SurveyGrid::kMemoryS;  // analizador: segundos en la media (setSurveyMemory)
     std::vector<double> surveyPlan_;  // analizador de canales en marcha: sus pasos; vacio = no
     // analizador de 2,4 GHz (ELRS): la banda (Hz) y solo espectro (sin buscar video ni senales digitales)
     double surveyLoHz_ = 0, surveyHiHz_ = 0;

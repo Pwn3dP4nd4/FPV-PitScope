@@ -148,7 +148,9 @@ void WebRadioBackend::setWatchRate(int rateSel) { keep(rate_, "watchrate " + QBy
 
 void WebRadioBackend::setGain(double db) { keep(gain_, "gain " + number(db)); }
 
-void WebRadioBackend::setSurveyMemory(int sweeps) { keep(memory_, "memory " + QByteArray::number(sweeps)); }
+void WebRadioBackend::setSurveyMemory(double seconds) {
+    keep(memory_, "memory " + QByteArray::number(seconds));
+}
 
 void WebRadioBackend::setSurveyShots(const QVector<QPair<double, double>> &bands) {
     QByteArray c = "shots";

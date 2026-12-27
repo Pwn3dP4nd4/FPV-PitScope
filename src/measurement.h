@@ -25,7 +25,7 @@ struct Measurement {
     receivers::Receiver receiver = receivers::Receiver::None;
     bool demo = false;  // modo demostracion: no es una medida real, y su receptor sale como RTL8812BU
     advisor::Region region = advisor::Region::Eu;
-    int memorySweeps = 0;               // barridos de la media
+    int memoryS = 0;                    // segundos de la media
     SurveyData data;                    // tal cual: con la senal de los mios
     QStringList mine;                   // Pilot::airId de los del usuario
     std::vector<advisor::Candidate> pinned;
@@ -34,8 +34,8 @@ struct Measurement {
 };
 
 // Al cambiar o quitar un campo, subir kFormatVersion (anadir uno no hace falta). La 1 llevaba en when la hora de
-// guardar, y radio
-constexpr int kFormatVersion = 2;
+// guardar, y radio; la 2, memory_sweeps (barridos) en lugar de memory_s
+constexpr int kFormatVersion = 3;
 QByteArray toJson(const Measurement &m);
 // Que version de la app es esta: "windows", "linux" o "web" (un fallo puede ser solo de una)
 QString platformName();

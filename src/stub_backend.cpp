@@ -188,7 +188,8 @@ void StubBackend::surveyTick() {
     // cada bin, la ultima actualizacion que paso por su tercio (0 = aun no); barridos completos, uno cada tres
     const int t = sweeps_;
     d.sweeps = t / 3;
-    const double seen = std::min(1.0, 0.3 + 3.0 * d.sweeps / memory_);  // fraccion de rafagas captadas
+    // fraccion de rafagas captadas (barridos de ~3 s)
+    const double seen = std::min(1.0, 0.3 + 9.0 * d.sweeps / memory_);
     for (double f = surveyLo_ + 0.078; f < surveyHi_; f += 0.15625) {
         SpectrumPoint p{f, 0.4f + float((qHash(qint64(f * 1000)) % 100) / 100.0), 3.f, 0.f};
         const int third = std::clamp(int(3 * (f - surveyLo_) / (surveyHi_ - surveyLo_)), 0, 2);

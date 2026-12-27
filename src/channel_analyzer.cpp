@@ -759,7 +759,7 @@ measurement::Measurement ChannelAnalyzer::currentMeasurement() const {
     m.receiver = link_->receiver();
     m.demo = link_->radio()->name() == QLatin1String("demo");
     m.region = region();
-    m.memorySweeps = memory_->currentData().toInt();
+    m.memoryS = memory_->currentData().toInt();
     m.data = last_;
     m.mine = mineForView();
     m.pinned = pinnedCandidates();
@@ -878,11 +878,8 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
     double lo, hi;
     range(lo, hi);
     state_->setText(d.sweeps == 0 ? tr("Analysing %1-%2 MHz: first sweep...").arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0)
-                                  // barrido dentro de la memoria (vuelve a 1 cada N) y el total, informativo
-                                  : tr("Analysing %1-%2 MHz: sweep %3/%4 (%5 in total).")
-                                        .arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0)
-                                        .arg((d.sweeps - 1) % memory_->currentData().toInt() + 1)
-                                        .arg(memory_->currentData().toInt()).arg(d.sweeps));
+                                  : tr("Analysing %1-%2 MHz: sweep %3.")
+                                        .arg(lo, 0, 'f', 0).arg(hi, 0, 'f', 0).arg(d.sweeps));
     const bool wasArmed = auto_.armed(), wasRace = auto_.running();
     if (auto_.armed()) checkArmed(raceSignals());
     // empezada ahora (auto-inicio): este barrido ya cuenta
@@ -895,7 +892,8 @@ void ChannelAnalyzer::onSurvey(const SurveyData &d) {
             std::vector<advisor::Bin> bins;
             bins.reserve(last_.bins.size());
             for (const auto &x : last_.bins) bins.push_back(advisor::Bin{x.mhz, x.meanDb, x.peakDb, x.duty});
-            race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_));
+            race_.update(bins, memory_->currentData().toInt(), air, wifiMem_.known(surveyT_),
+                         surveyT_);
             logIntruders();
             history_->addSweep(race_.sweeps(), race_.health());
             raceFedT_ = session_.now();

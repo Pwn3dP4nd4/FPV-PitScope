@@ -113,21 +113,21 @@ std::vector<bool> Monitor::own_signals(const std::vector<advisor::Signal> &now, 
     return own;
 }
 
-void Monitor::remember_foreign() {
-    // las ajenas de los ultimos kForeignMemory barridos (una que sale a ratos tambien cuenta para suggest)
+void Monitor::remember_foreign(double t) {
+    // las ajenas de los ultimos kForeignMemoryS (una que sale a ratos tambien cuenta para suggest)
     for (const auto &f : foreign_) {
         bool found = false;
         for (auto &r : recent_)
             if (r.s.digital() == f.digital() && std::fabs(r.s.mhz - f.mhz) < kMatchMhz) {
                 r.s = f;
-                r.sweep = sweeps_;
+                r.t = t;
                 found = true;
                 break;
             }
-        if (!found) recent_.push_back({f, sweeps_});
+        if (!found) recent_.push_back({f, t});
     }
     recent_.erase(std::remove_if(recent_.begin(), recent_.end(),
-                                 [&](const Recent &r) { return sweeps_ - r.sweep >= kForeignMemory; }),
+                                 [&](const Recent &r) { return t - r.t >= kForeignMemoryS; }),
                   recent_.end());
 }
 
@@ -190,8 +190,8 @@ void Monitor::update_health(size_t i, int pilot, const std::vector<advisor::Sign
     if (span > 0) h.quality -= kLostCost * static_cast<float>(h.lost) / static_cast<float>(span);
 }
 
-void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
-                     const std::vector<advisor::Wifi> &wifi) {
+void Monitor::update(const std::vector<advisor::Bin> &bins, double memoryS, const std::vector<advisor::Signal> &now,
+                     const std::vector<advisor::Wifi> &wifi, double t) {
     sweeps_++;
     const std::vector<int> pilot = match_pilots(now);
     const std::vector<bool> own = own_signals(now, pilot);
@@ -202,7 +202,7 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const 
     for (size_t s = 0; s < now.size(); s++)
         if (own[s]) advisor::mask_signal(last_bins_, now[s], now);  // el nivel de alrededor, sin otras senales
     // un fijado que ha dejado de verse (la radio lo deja de listar a los 3 barridos sin video): su senal sigue en la
-    // media del espectro hasta averaged barridos despues. Medido (2026-12-04, R1 tapado): sin quitarla, su canal
+    // media del espectro hasta memoryS despues. Medido (2026-12-04, R1 tapado): sin quitarla, su canal
     // costaba 7,6 dB en el barrido 10 y se recomendaba moverlo a R2 por "interferencia"
     // Se quita con la SNR mas alta que aun puede estar en la media: visto flojo justo antes (medido: SNR 6,7, lock
     // 0,65), el anillo de mask_signal caia en las bandas laterales de cuando estaba a 44 dB y su canal costaba 3 dB
@@ -210,9 +210,9 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const 
         auto &h = held_[i];
         if (pilot[i] >= 0) {
             const advisor::Signal &p = now[pilot[i]];
-            const bool peak = !h || sweeps_ - h->peak_seen >= averaged || p.snr_db >= h->peak;
-            h = peak ? Held{p, sweeps_, p.snr_db, sweeps_} : Held{p, sweeps_, h->peak, h->peak_seen};
-        } else if (h && sweeps_ - h->seen >= averaged) {
+            const bool peak = !h || t - h->peak_seen >= memoryS || p.snr_db >= h->peak;
+            h = peak ? Held{p, t, p.snr_db, t} : Held{p, t, h->peak, h->peak_seen};
+        } else if (h && t - h->seen >= memoryS) {
             h.reset();
         }
         if (!h) continue;
@@ -224,7 +224,7 @@ void Monitor::update(const std::vector<advisor::Bin> &bins, int averaged, const 
     for (size_t s = 0; s < now.size(); s++)
         if (!own[s]) foreign_.push_back(now[s]);
     wifi_ = wifi;
-    remember_foreign();
+    remember_foreign(t);
     for (size_t i = 0; i < health_.size(); i++) update_health(i, pilot[i], now, wifi);
 }
 

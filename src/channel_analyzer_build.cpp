@@ -279,12 +279,12 @@ void ChannelAnalyzer::addPilotsPanel(QVBoxLayout *side) {
     g->addWidget(region_, 3, 1);
     memoryLbl_ = new QLabel;
     memory_ = new QComboBox;
-    for (int n : {5, 10, 20, 40}) memory_->addItem(QString(), n);
-    memory_->setCurrentIndex(qBound(0, memory_->findData(appSettings().value("analyzer/memory", 20).toInt()), 3));
+    for (int s : {15, 30, 60, 120}) memory_->addItem(QString(), s);
+    memory_->setCurrentIndex(qBound(0, memory_->findData(analyzerMemoryS(appSettings())), 3));
     connect(memory_, &QComboBox::currentIndexChanged, this, [this] {
-        const int n = memory_->currentData().toInt();
-        appSettings().setValue("analyzer/memory", n);
-        link_->setMemory(n);
+        const int s = memory_->currentData().toInt();
+        appSettings().setValue("analyzer/memoryS", s);
+        link_->setMemory(s);
     });
 
     side->addLayout(g);
@@ -729,8 +729,8 @@ void ChannelAnalyzer::retranslate() {
                            "be (in Europe, channels 144 and 169-177 do not exist)."));
     memoryLbl_->setText(tr("Remember"));
     for (int i = 0; i < memory_->count(); i++)
-        memory_->setItemText(i, tr("last %n sweep(s)", nullptr, memory_->itemData(i).toInt()));
-    memory_->setToolTip(tr("How many recent sweeps the graph and the advice average. Fewer: it follows changes "
+        memory_->setItemText(i, tr("last %1 s").arg(memory_->itemData(i).toInt()));
+    memory_->setToolTip(tr("How many recent seconds the graph and the advice average. Fewer: it follows changes "
                            "faster but is noisier. More: steadier, slower to forget."));
     narrow_->setToolTip(tr("HDZero in narrow mode takes about 17 MHz instead of 27: more of them fit."));
     airTitle_->setText(tr("On the air (tick yours)"));
@@ -740,10 +740,10 @@ void ChannelAnalyzer::retranslate() {
                         "another one."));
     updateStartButton();
     hint_->setText(tr("Anything on the air is treated as taken, unless it is on a pinned channel or you tick it "
-                      "in the list (only for this analysis). It averages the last sweeps (Remember). No video "
+                      "in the list (only for this analysis). It averages the last seconds (Remember). No video "
                       "while it runs."));
-    state_->setToolTip(tr("Sweep k/N: where it is within the sweeps it remembers. The average slides: it does not "
-                          "start over at N."));
+    state_->setToolTip(tr("How many times it has gone over the band. The graph and the advice average only the last "
+                          "seconds (Remember)."));
     retranslateLegend();
     settings_->setTitle(tr("Bands, pilots and on the air"));
     table_->setHeaderLabels({QString(), tr("System"), tr("Channel"), tr("MHz"), tr("Interference"), tr("Bursts"),

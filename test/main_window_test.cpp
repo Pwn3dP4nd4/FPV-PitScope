@@ -75,7 +75,7 @@ public:
         stops++;
         QMetaObject::invokeMethod(this, [this] { emit surveyStopped(); }, Qt::QueuedConnection);
     }
-    void setSurveyMemory(int sweeps) override { memory = sweeps; }
+    void setSurveyMemory(double seconds) override { memory = seconds; }
     void connectAdapter() {
         RadioStatus s;
         s.open = true;
@@ -90,7 +90,8 @@ public:
     int color = -1;  // lo ultimo de setColorVideo (-1: nada)
     bool asked = false;  // setUserAsked
     void setUserAsked(bool on) override { asked = on; }
-    int opens = 0, stops = 0, memory = 0, memoryAtStart = 0, surveys = 0;
+    int opens = 0, stops = 0, surveys = 0;
+    double memory = 0, memoryAtStart = 0;
     qint64 atMs = 0;
     // viendo un canal durante s segundos, con el VTX off MHz por encima (sin valor: sin imagen enganchada)
     void watching(double mhz, double s, std::optional<double> off) {
@@ -1602,7 +1603,7 @@ int main(int argc, char **argv) {
         b.memory = 5;  // la que ha pedido el de ELRS
         drive::start(*channels);
         check(channels->isRunning() && !elrs->isRunning(), "empezar el de 5,8 para el de ELRS");
-        check(b.memoryAtStart == 20, "el de 5,8 empieza con su media (20), no con la de ELRS");
+        check(b.memoryAtStart == 60, "el de 5,8 empieza con su media (60 s), no con la de ELRS");
         check(drive::find<QToolButton>(&w, "nav:channels")->toolTip().contains(QStringLiteral("measuring")) &&
                   !drive::find<QToolButton>(&w, "nav:elrs")->toolTip().contains(QStringLiteral("measuring")),
               "y la barra marca el de 5,8");
