@@ -950,12 +950,15 @@ void Radio::handle_scan(Bank &b) {
 bool Radio::capture(const Bank &b) {
   // survey: the step taken again streaming, on the same frequency: banks still gapped are from before the change
   if (_pass != SurveyPass::Gapped && b.gapped) return false;
+  // the step taken again with less gain: banks at the old one still come, as many as were queued while the step was
+  // analysed (measured in WebAssembly: ~50, more than kSettleBanks). A gapped stream always restarts for a new gain
+  if (_gain_retune && b.gen == _cap_gen) return false;
   // a new stream run: seq carries on across restarts, only gen tells. Its samples do not follow the ones before
   // and the chip settles again, so the step starts over
   if (b.gen != _cap_gen) {
     _cap_gen = b.gen;
     long_cut();
-    if (_phase != StepPhase::Retuned && !_gain_retune) {  // not the restart of its own retune
+    if (_phase != StepPhase::Retuned) {  // not the restart of its own retune
       _step_restarts++;
       KP_LOGI("scan: %.1f MHz: stream restarted during the step (%d)", _plan[_step] / 1e6, _step_restarts);
     }
@@ -975,7 +978,6 @@ bool Radio::capture(const Bank &b) {
       return false;
     }
     _phase = StepPhase::Spectrum;  // first just enough for the spectrum
-    _gain_retune = false;
     if (_pass == SurveyPass::NarrowRecheck) {  // its spectrum is known: straight to the sync check
       _phase = StepPhase::SyncCheck;
       _humps = {_to_check.back().hump};
