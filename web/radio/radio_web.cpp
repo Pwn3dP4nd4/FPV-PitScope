@@ -55,8 +55,9 @@ std::deque<std::string> g_cmds;
 
 constexpr int kRate = 2;  // 20 MS/s: WebUSB no llega a 40 seguidos (radio.h, set_max_rate)
 std::vector<double> g_scan_plan;  // el de scan (survey pone el suyo); vacio, el completo. Solo del hilo de las ordenes
-// Cada cuantos estados sale el espectro; 0, sin analizador. A 5,8 GHz, cada segundo; a 2,4 un barrido son 3 pasos:
-// siempre (como RadioBackend::poll)
+// Cada cuantos estados (250 ms) sale el espectro; 0, sin analizador. A 2,4 GHz un barrido son 3 pasos: siempre. A 5,8,
+// uno si y otro no, la mitad que en RadioBackend::poll: aqui va en JSON (113 KB; medido en un PC: ~4 ms escribirlo y
+// ~2 leerlo, y un movil es varias veces mas lento)
 std::atomic<int> g_survey_every{0};
 // El video que la pagina aun no ha tomado: con mas, se tira (el ultimo gana, el DSP no espera)
 std::atomic<int> g_in_flight{0};
@@ -176,7 +177,7 @@ std::string run(const std::string &op, std::istringstream &in) {
     g_radio->set_scan_plan(ghz24 ? survey_plan_24(lo, hi) : survey_plan_for(lo, hi));
     if (ghz24) g_radio->survey(lo * 1e6, hi * 1e6, true);
     else g_radio->survey();
-    g_survey_every = ghz24 ? 1 : 4;
+    g_survey_every = ghz24 ? 1 : 2;
     return "surveying";
   }
   if (op == "peaks") {

@@ -165,7 +165,8 @@ public slots:
     // Solo el ESP32-C5: en color, si su firmware lo tiene (VFMCOLOR), o en blanco y negro; por defecto, en color
     virtual void setColorVideo(bool on) { Q_UNUSED(on); }
     virtual void record(double seconds, const QString &prefix) { Q_UNUSED(seconds); Q_UNUSED(prefix); }
-    // Analizador de canales: barrer lo..hi MHz sin parar (sin ver video) hasta stopSurvey(); surveyUpdated() cada s
+    // Analizador de canales: barrer lo..hi MHz sin parar (sin ver video) hasta stopSurvey(); surveyUpdated()
+    // varias veces por segundo, a medio barrido o no
     virtual void startSurvey(double loMHz, double hiMHz) { Q_UNUSED(loMHz); Q_UNUSED(hiMHz); }
     virtual void stopSurvey() {}
     // Analizador: cuantos segundos recuerda (media deslizante); se aplica al momento

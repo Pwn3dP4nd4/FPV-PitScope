@@ -325,10 +325,10 @@ void RadioBackend::poll() {
     logFault(o.value("last_fault").toString(), s.restarts);
     if (handleFailure(s)) return;
     const QVector<Pilot> ps = radio::parsePilots(o);
-    // Analizador: su propia vista (cada segundo); la lista de pilotos de la ventana principal no se toca
+    // Analizador: su propia vista; la lista de pilotos de la ventana principal no se toca. En cada consulta (250 ms,
+    // como el C5): un barrido son ~1,5 s y asi se ve avanzar. Preparar el espectro cuesta ~0,1 ms (medido)
     if (!surveyPlan_.empty() && o.value("survey").toBool()) {
-        // a 2,4 GHz un barrido son 3 pasos (~0.5 s): en cada consulta, para que la barra de barrido se vea avanzar
-        if (surveyOnly_ || polls_ % 4 == 0) emitSurvey(ps);
+        emitSurvey(ps);
         return;
     }
     // Solo se avisa a la GUI si cambia lo que se muestra. "age_s" sube cada segundo: si entrara en la
