@@ -46,6 +46,22 @@ int main(int argc, char **argv) {
     check(s.fileName() == newPath, "appSettings() usa el .ini del nombre nuevo");
     check(s.value("ui/lang").toString() == QStringLiteral("es"), "conserva el idioma del .ini anterior");
     check(s.value("analyzer/memory").toInt() == 20, "conserva los demas ajustes del .ini anterior");
+    check(analyzerMemoryS(s) == 60, "Recordar 20 barridos (hasta la v0.23): 60 s");
+    s.setValue("analyzer/memory", 5);
+    check(analyzerMemoryS(s) == 15, "y 5, 15 s");
+    s.setValue("analyzer/memoryS", 120);
+    check(analyzerMemoryS(s) == 120, "elegido ya en segundos: ese");
+    s.remove("analyzer/memory");
+    s.remove("analyzer/memoryS");
+    check(analyzerMemoryS(s) == 60, "sin elegir: 60 s");
+    // la media de ELRS: sus barridos eran de ~0,5 s
+    check(elrsMemoryS(s) == 10, "ELRS sin elegir: 10 s");
+    s.setValue("elrs/memory", 40);
+    check(elrsMemoryS(s) == 20, "ELRS, 40 barridos: 20 s");
+    s.setValue("elrs/memory", 5);
+    check(elrsMemoryS(s) == 3, "ELRS, 5 barridos (2,5 s): la opcion de 3 s");
+    s.setValue("elrs/memoryS", 20);
+    check(elrsMemoryS(s) == 20, "ELRS, elegido ya en segundos: ese");
     check(QFile::exists(oldPath), "el .ini anterior no se borra (volver a la version vieja)");
 
     // con el .ini nuevo ya escrito, el anterior no lo pisa

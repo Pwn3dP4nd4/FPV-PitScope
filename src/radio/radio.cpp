@@ -355,7 +355,7 @@ void Radio::survey(double lo_hz, double hi_hz, bool spectrum_only) {
   _survey_hi = hi_hz;
   _resume_hz = 0;
   {
-    const int m = _grid.memory();
+    const double m = _grid.memory();
     // a band outside the default grid (5300..6000 MHz) gets a grid of its own, with kSurveyEdgeReach to spare
     if (hi_hz > lo_hz && (lo_hz < SurveyGrid::kLo || hi_hz > SurveyGrid::kLo + SurveyGrid::kBins * SurveyGrid::kBin)) {
       const double glo = std::floor((lo_hz - kSurveyEdgeReach) / 1e6) * 1e6;
@@ -379,9 +379,9 @@ double Radio::survey_gain(double hz) const {
   return it == _survey_gain.end() ? kSurveyGainDb : it->second;
 }
 
-void Radio::set_survey_memory(int sweeps) {
+void Radio::set_survey_memory(double seconds) {
   std::lock_guard<std::mutex> l(_m);
-  _grid.set_memory(sweeps);
+  _grid.set_memory(seconds);
 }
 
 std::vector<SurveyBin> Radio::survey_spectrum(int *sweeps) {
@@ -1125,7 +1125,7 @@ bool Radio::survey_step(const std::vector<cf> &x, double req, const SurveyView &
             sv.gain, _survey_gain[key]);
     return true;
   }
-  if (_survey) _grid.merge(st);
+  if (_survey) _grid.merge(st, static_cast<double>(now_ms()) / 1e3);
   if (!clipped && st.peak_abs < kSurveyRaiseUnder && sv.gain < kSurveyGainDb)
     _survey_gain[key] = std::min(kSurveyGainDb, sv.gain + kSurveyGainStepUp);
   return false;

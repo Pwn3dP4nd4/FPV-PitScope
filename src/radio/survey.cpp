@@ -76,7 +76,29 @@ double SurveyGrid::floor_db(const std::map<long, double> &gain_khz, double nomin
   return 10 * std::log10(median);
 }
 
-void SurveyGrid::merge(const SurveyStep &s) {
+void SurveyGrid::average(Acc &a, const SurveyStep::Bin &b, double t_s) const {
+  if (a.slices[static_cast<size_t>(a.slice)].n > 0 &&
+      t_s - a.slices[static_cast<size_t>(a.slice)].start >= _memory / kSlices) {
+    a.slice = (a.slice + 1) % kSlices;
+    a.slices[static_cast<size_t>(a.slice)] = {};
+  }
+  Slice &now = a.slices[static_cast<size_t>(a.slice)];
+  if (now.n == 0) now.start = t_s;
+  now.mean += b.mean;
+  now.duty += b.duty;
+  now.n++;
+  Slice sum;
+  for (auto &s : a.slices) {
+    if (s.n > 0 && t_s - s.start >= _memory) s = {};
+    sum.mean += s.mean;
+    sum.duty += s.duty;
+    sum.n += s.n;
+  }
+  a.mean = sum.mean / sum.n;
+  a.duty = sum.duty / sum.n;
+}
+
+void SurveyGrid::merge(const SurveyStep &s, double t_s) {
   if (_acc.size() != static_cast<size_t>(_bins)) _acc.assign(static_cast<size_t>(_bins), Acc{});
   const long key = std::lround(s.centre_hz / 1e3);
   if (s.floor <= 0) return;
@@ -85,16 +107,14 @@ void SurveyGrid::merge(const SurveyStep &s) {
   if (f == _step_floor.end()) _step_floor[key] = s.floor;
   else f->second += kFloorWeight * (s.floor - f->second);
   update_refs();
-  const double decay = std::pow(10.0, -kPeakFadeDb / _memory / 10);
   for (const auto &b : s.bins) {
     if (b.index < 0 || b.index >= _bins) continue;
     auto &a = _acc[static_cast<size_t>(b.index)];
-    // plain average for the first memory() updates, then exponential with the same weight
-    a.n = std::min(a.n + 1, _memory);
-    const double w = 1.0 / a.n;
-    a.mean += w * (b.mean - a.mean);
-    a.duty += w * (b.duty - a.duty);
-    a.peak = std::max(b.peak, a.peak * decay);
+    average(a, b, t_s);
+    const double part = a.seen ? std::clamp((t_s - a.t) / _memory, 0.0, 1.0) : 1;
+    a.seen = true;
+    a.t = t_s;
+    a.peak = std::max(b.peak, a.peak * std::pow(10.0, -kPeakFadeDb * part / 10));
     a.last_peak = b.peak;
     a.step = key;
     a.seq = _merges;
@@ -105,7 +125,7 @@ std::vector<SurveyBin> SurveyGrid::spectrum() const {
   std::vector<SurveyBin> out;
   for (size_t i = 0; i < _acc.size(); i++) {
     const auto &a = _acc[i];
-    if (a.n == 0) continue;
+    if (!a.seen) continue;
     const auto r = _step_ref.find(a.step);
     if (r == _step_ref.end() || r->second <= 0) continue;
     const double f = r->second;

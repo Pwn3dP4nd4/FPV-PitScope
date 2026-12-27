@@ -52,16 +52,16 @@ const std::vector<Candidate> kRace{R1, R3, R6, R8};  // reparto tipico de 4 en R
 
 std::vector<Candidate> raceband() { return {R1, R2, R3, R4, R5, R6, R7, R8}; }
 
-// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno. averaged: de
-// cuantos barridos es la media del espectro (el analizador pasa la de los ultimos N: su "Recordar")
+// una carrera de n barridos; scene(sweep, bins, now, wifi) pone lo que hay en el aire en cada uno, cada
+// sweepS segundos. averaged: de cuantos barridos es la media del espectro (el "Recordar" del analizador, en segundos)
 using Scene = std::function<void(int, std::vector<Bin> &, std::vector<Signal> &, std::vector<Wifi> &)>;
-void run(race::Monitor &m, int n, const Scene &scene, int averaged = 1) {
+void run(race::Monitor &m, int n, const Scene &scene, int averaged = 1, double sweepS = 3) {
     for (int sw = 0; sw < n; sw++) {
         auto b = flat();
         std::vector<Signal> now;
         std::vector<Wifi> wifi;
         scene(sw, b, now, wifi);
-        m.update(b, averaged, now, wifi);
+        m.update(b, averaged * sweepS, now, wifi, m.sweeps() * sweepS);
     }
 }
 // los cuatro de kRace volando con esta SNR
@@ -292,6 +292,24 @@ int main() {
         const auto mv = m.suggest(raceband(), {});
         show(mv, m);
         check(!mv, "senal floja con el canal limpio: no recomienda mover");
+    }
+    {
+        // una ajena que se fue: su sitio sigue ocupado kForeignMemoryS, duren lo que duren los barridos. R3 tiene un
+        // intruso todo el rato; otra senal en R4 solo hasta los 60 s
+        const auto r4Free = [&](double sweepS, double goneS) {
+            race::Monitor m;
+            m.start(kRace);
+            run(m, int((60 + goneS) / sweepS), [&](int sw, auto &b, auto &now, auto &) {
+                four(b, now);
+                add_block(b, 5725 - 8, 5725 + 8, 22, 22, 1);
+                now.push_back({5725, 0, VideoSystem::Analog, "", 15});
+                if (sw * sweepS < 60) now.push_back({5769, 0, VideoSystem::Analog, "", 15});
+            }, 1, sweepS);
+            const auto mv = m.suggest({R3, R4}, {});
+            return mv && mv->to.name == "R4";
+        };
+        check(!r4Free(3, 24) && !r4Free(1.5, 24), "ajena que se fue hace 24 s: su canal aun no se propone");
+        check(r4Free(3, 36) && r4Free(1.5, 36), "hace 36 s: ya si, con barridos de 3 s o de 1,5 s");
     }
     {
         // un intruso: desde el barrido 4, alguien enciende un VTX en 5748 (16 MHz por encima de R3, se solapan)

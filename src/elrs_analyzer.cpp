@@ -415,8 +415,9 @@ QLayout *ElrsAnalyzer::buildControls() {
     pilots_->setValue(appSettings().value("elrs/pilots", 0).toInt());
     memoryLbl_ = new WrapLabel;
     memory_ = new QComboBox;
-    for (int n : {5, 10, 20, 40}) memory_->addItem(QString(), n);
-    memory_->setCurrentIndex(qBound(0, memory_->findData(appSettings().value("elrs/memory", 20).toInt()), 3));
+    memory_->setObjectName(QStringLiteral("memory"));  // las pruebas
+    for (int s : {3, 5, 10, 20}) memory_->addItem(QString(), s);
+    memory_->setCurrentIndex(qBound(0, memory_->findData(elrsMemoryS(appSettings())), 3));
     row->addWidget(useLbl_);
     row->addWidget(use_);
     row->addSpacing(12);
@@ -653,10 +654,9 @@ void ElrsAnalyzer::connectSettings() {
     });
     connect(autoStop_, &QCheckBox::toggled, this, [](bool on) { appSettings().setValue("elrs/autoStop", on); });
     connect(memory_, &QComboBox::currentIndexChanged, this, [this] {
-        const int n = memory_->currentData().toInt();
-        appSettings().setValue("elrs/memory", n);
-        if (session_.running()) link_->setMemory(n);
-        updateAutoStopTip();  // dice cuantos barridos
+        const int s = memory_->currentData().toInt();
+        appSettings().setValue("elrs/memoryS", s);
+        if (session_.running()) link_->setMemory(s);
     });
 
 }
@@ -686,12 +686,16 @@ void ElrsAnalyzer::retranslate() {
                            "the channel is busy."));
     memoryLbl_->setText(tr("Average"));
     for (int i = 0; i < memory_->count(); i++)
-        memory_->setItemText(i, tr("last %n sweep(s)", nullptr, memory_->itemData(i).toInt()));
-    memory_->setToolTip(tr("How many recent sweeps the graph and the advice average. Fewer: it follows changes "
+        memory_->setItemText(i, tr("last %1 s").arg(memory_->itemData(i).toInt()));
+    memory_->setToolTip(tr("How many recent seconds the graph and the advice average. Fewer: it follows changes "
                            "sooner; more: it also catches WiFi that only transmits now and then."));
     updateStartButton();
     autoStop_->setText(tr("Stop when the result is steady"));
-    updateAutoStopTip();
+    autoStop_->setToolTip(tr("Stop the analysis by itself once it has run for at least %1 s and the verdict and the "
+                             "suggestions have not changed for %2 s; and after %3 s in any case.")
+                              .arg(int(kMinRunS))
+                              .arg(int(kSteadyS))
+                              .arg(int(kMaxRunS)));
     detectedTitle_->setText(tr("On the air"));
     luaTitle_->setText(tr("In your radio's ExpressLRS Lua script:"));
     why_->setTitle(tr("Why, and more advice"));
@@ -703,16 +707,6 @@ void ElrsAnalyzer::retranslate() {
     if (!session_.running() && session_.adapterOpen()) state_->setText(tr("Ready: press Start analysis."));
     else if (!session_.adapterOpen()) state_->setText(tr("Connect the adapter first."));
     recompute();
-}
-
-void ElrsAnalyzer::updateAutoStopTip() {
-    autoStop_->setToolTip(tr("Stop the analysis by itself once the average holds %n sweeps, it has run for at least "
-                             "%1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s "
-                             "in any case.",
-                             nullptr, memory_->currentData().toInt())
-                              .arg(int(kMinRunS))
-                              .arg(int(kSteadyS))
-                              .arg(int(kMaxRunS)));
 }
 
 void ElrsAnalyzer::buildLegend() {
@@ -949,12 +943,10 @@ void ElrsAnalyzer::noteChange(const QString &from, const QString &to, double t) 
     run_.lastChange = a.verdict != b.verdict ? tr("the verdict") : tr("which suggestions apply");
 }
 
-// parar solo: con la media llena y un minimo de tiempo, si la recomendacion lleva kSteadyS sin cambiar o si ya van
+// parar solo: con un minimo de tiempo, si la recomendacion lleva kSteadyS sin cambiar o si ya van
 // kMaxRunS
 void ElrsAnalyzer::stopIfDone(double t) {
-    // la media ya tiene sus barridos y ha corrido un minimo (un AP callado se pilla a ratos)
-    const int memory = memory_->currentData().toInt();
-    if (run_.sweeps < memory || t < kMinRunS) return;
+    if (t < kMinRunS) return;
     const int sweeps = run_.sweeps;
     if (t - run_.steadySince >= kSteadyS) {
         KP_LOGI("elrs: parado solo a los %.0f s (barrido %d): %.0f s sin cambios", t, sweeps, t - run_.steadySince);

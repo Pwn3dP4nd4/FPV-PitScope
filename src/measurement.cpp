@@ -82,7 +82,7 @@ QByteArray toJson(const Measurement &m) {
                   {"when", m.when.toUTC().toString(Qt::ISODate)},
                   {"receiver", receiverName(m.receiver)},
                   {"wifi_region", m.region == advisor::Region::Us ? "US" : "EU"},
-                  {"memory_sweeps", m.memorySweeps},
+                  {"memory_s", m.memoryS},
                   {"sweeps", m.data.sweeps},
                   {"clipped_mhz", list(m.data.clippedMHz, [](double f) { return f; })},
                   {"pinned", list(m.pinned, channel)},

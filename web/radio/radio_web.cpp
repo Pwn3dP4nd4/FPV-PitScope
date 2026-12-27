@@ -150,9 +150,9 @@ std::string run(const std::string &op, std::istringstream &in) {
     return "set";
   }
   if (op == "memory") {
-    int sweeps = 0;
-    args(sweeps);
-    g_radio->set_survey_memory(sweeps);
+    double seconds = 0;
+    args(seconds);
+    g_radio->set_survey_memory(seconds);
     return "set";
   }
   if (op == "shots") {

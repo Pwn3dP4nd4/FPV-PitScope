@@ -242,19 +242,13 @@ void Survey::reset(double loHz, int bins, int perSurvey) {
     else grid_.reset(), bins = fpv::SurveyGrid::kBins;
     perSurvey_ = std::max(1, perSurvey);
     band24_ = grid_.lo_hz() < 3e9;
-    grid_.set_memory(memory_ * perSurvey_);
     peak_.assign(size_t(bins), 0);
     prevPeak_.assign(size_t(bins), 0);
 }
 
-void Survey::setMemory(int sweeps) {
-    memory_ = std::max(1, sweeps);
-    grid_.set_memory(memory_ * perSurvey_);
-}
-
-void Survey::add(const Sweep &sweep) {
+void Survey::add(const Sweep &sweep, double tS) {
     for (const auto &st : surveySteps(sweep, grid_.lo_hz())) {
-        grid_.merge(st);
+        grid_.merge(st, tS);
         for (const auto &b : st.bins) {
             if (b.index < 0 || size_t(b.index) >= peak_.size()) continue;
             double &p = peak_[size_t(b.index)];

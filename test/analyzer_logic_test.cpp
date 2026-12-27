@@ -1358,7 +1358,7 @@ int main(int argc, char **argv) {
         check(!text.isEmpty() && !text.contains("Ana") && !text.contains("Heat 1"),
               "compartir: sin el nombre del piloto ni el de la manga");
         check(o[QStringLiteral("format")].toString() == QStringLiteral("fpv-pitscope-measurement") &&
-                  o[QStringLiteral("format_version")].toInt() == 2 &&
+                  o[QStringLiteral("format_version")].toInt() == 3 &&
                   o[QStringLiteral("receiver")].toString() == QStringLiteral("RTL8812BU") &&
                   o[QStringLiteral("sweeps")].toInt() == 4 && o[QStringLiteral("floor_db")].toDouble() == 21.5 &&
                   o[QStringLiteral("clipped_mhz")].toArray() == QJsonArray{5740},

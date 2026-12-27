@@ -33,7 +33,7 @@ public slots:
     void setGain(double db) override;
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
-    void setSurveyMemory(int sweeps) override;
+    void setSurveyMemory(double seconds) override;
     void setSurveyShots(const QVector<QPair<double, double>> &bands) override;
 
 private:

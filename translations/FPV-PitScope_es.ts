@@ -103,6 +103,22 @@
         <translation>Traerlo aquí</translation>
     </message>
     <message>
+        <source>last %1 s</source>
+        <translation>últimos %1 s</translation>
+    </message>
+    <message>
+        <source>How many recent seconds the graph and the advice average. Fewer: it follows changes faster but is noisier. More: steadier, slower to forget.</source>
+        <translation>Cuántos segundos recientes promedian la gráfica y la recomendación. Menos: sigue antes los cambios pero se ve más ruidosa. Más: más estable, tarda más en olvidar.</translation>
+    </message>
+    <message>
+        <source>Anything on the air is treated as taken, unless it is on a pinned channel or you tick it in the list (only for this analysis). It averages the last seconds (Remember). No video while it runs.</source>
+        <translation>Todo lo que esté en el aire cuenta como ocupado, salvo si está en un canal fijado o lo marcas en la lista (solo para este análisis). Promedia los últimos segundos (Recordar). No se ve vídeo mientras analiza.</translation>
+    </message>
+    <message>
+        <source>How many times it has gone over the band. The graph and the advice average only the last seconds (Remember).</source>
+        <translation>Cuántas veces ha recorrido la banda. La gráfica y la recomendación solo promedian los últimos segundos (Recordar).</translation>
+    </message>
+    <message>
         <source>Pinned channel (right-click a mark to pin)</source>
         <translation>Canal fijado (clic derecho en una marca para fijar)</translation>
     </message>
@@ -595,6 +611,10 @@
         <translation>JSON (*.json)</translation>
     </message>
     <message>
+        <source>Analysing %1-%2 MHz: sweep %3.</source>
+        <translation>Analizando %1-%2 MHz: barrido %3.</translation>
+    </message>
+    <message>
         <source>The heat sets these channels. Raise the number of pilots flying together to get channels for more.</source>
         <translation>Estos canales los pone la manga. Sube el número de pilotos que vuelan a la vez para ver canales para más.</translation>
     </message>
@@ -887,14 +907,6 @@
         <translation>Parte del tiempo que pisan el canal señales intermitentes (WiFi y similares): van y vienen, mucho más fuertes que la media, que las esconde. 0% = nada intermitente.</translation>
     </message>
     <message>
-        <source>Anything on the air is treated as taken, unless it is on a pinned channel or you tick it in the list (only for this analysis). It averages the last sweeps (Remember). No video while it runs.</source>
-        <translation>Todo lo que esté en el aire cuenta como ocupado, salvo si está en un canal fijado o lo marcas en la lista (solo para este análisis). Promedia los últimos barridos (Recordar). No se ve vídeo mientras analiza.</translation>
-    </message>
-    <message>
-        <source>Sweep k/N: where it is within the sweeps it remembers. The average slides: it does not start over at N.</source>
-        <translation>Barrido k/N: por dónde va dentro de los barridos que recuerda. La media es deslizante: no empieza de cero al llegar a N.</translation>
-    </message>
-    <message>
         <source>HDZero narrow mode</source>
         <translation>HDZero en modo estrecho</translation>
     </message>
@@ -959,17 +971,6 @@
         <translation>Recordar</translation>
     </message>
     <message numerus="yes">
-        <source>last %n sweep(s)</source>
-        <translation>
-            <numerusform>último %n barrido</numerusform>
-            <numerusform>últimos %n barridos</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>How many recent sweeps the graph and the advice average. Fewer: it follows changes faster but is noisier. More: steadier, slower to forget.</source>
-        <translation>Cuántos barridos recientes promedian la gráfica y la recomendación. Menos: sigue antes los cambios pero se ve más ruidosa. Más: más estable, tarda más en olvidar.</translation>
-    </message>
-    <message numerus="yes">
         <source>Stopped after %n sweep(s).</source>
         <translation>
             <numerusform>Parado tras %n barrido.</numerusform>
@@ -979,10 +980,6 @@
     <message>
         <source>Analysing %1-%2 MHz: first sweep...</source>
         <translation>Analizando %1-%2 MHz: primer barrido...</translation>
-    </message>
-    <message>
-        <source>Analysing %1-%2 MHz: sweep %3/%4 (%5 in total).</source>
-        <translation>Analizando %1-%2 MHz: barrido %3/%4 (%5 en total).</translation>
     </message>
     <message>
         <source>already in use (%1)</source>
@@ -1151,17 +1148,6 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <source>Average</source>
         <translation>Media</translation>
     </message>
-    <message numerus="yes">
-        <source>last %n sweep(s)</source>
-        <translation>
-            <numerusform>último %n barrido</numerusform>
-            <numerusform>últimos %n barridos</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>How many recent sweeps the graph and the advice average. Fewer: it follows changes sooner; more: it also catches WiFi that only transmits now and then.</source>
-        <translation>Cuántos barridos recientes promedian la gráfica y los consejos. Menos: sigue antes los cambios; más: también pilla las WiFi que solo transmiten de vez en cuando.</translation>
-    </message>
     <message>
         <source>Stop</source>
         <translation>Parar</translation>
@@ -1173,6 +1159,18 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Stop when the result is steady</source>
         <translation>Parar cuando el resultado no cambie</translation>
+    </message>
+    <message>
+        <source>last %1 s</source>
+        <translation>últimos %1 s</translation>
+    </message>
+    <message>
+        <source>How many recent seconds the graph and the advice average. Fewer: it follows changes sooner; more: it also catches WiFi that only transmits now and then.</source>
+        <translation>Cuántos segundos recientes promedian la gráfica y los consejos. Menos: sigue antes los cambios; más: también pilla las WiFi que solo transmiten de vez en cuando.</translation>
+    </message>
+    <message>
+        <source>Stop the analysis by itself once it has run for at least %1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s in any case.</source>
+        <translation>Para el análisis solo cuando ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</translation>
     </message>
     <message>
         <source>On the air</source>
@@ -1463,13 +1461,6 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Why, and more advice</source>
         <translation>Por qué y más consejos</translation>
-    </message>
-    <message numerus="yes">
-        <source>Stop the analysis by itself once the average holds %n sweeps, it has run for at least %1 s and the verdict and the suggestions have not changed for %2 s; and after %3 s in any case.</source>
-        <translation>
-            <numerusform>Para el análisis solo cuando la media ya tiene %n barrido, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
-            <numerusform>Para el análisis solo cuando la media ya tiene %n barridos, ha medido al menos %1 s y el veredicto y las sugerencias no han cambiado en %2 s; y a los %3 s en cualquier caso.</numerusform>
-        </translation>
     </message>
     <message>
         <source>Not measured yet</source>

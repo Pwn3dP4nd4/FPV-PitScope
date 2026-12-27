@@ -255,7 +255,7 @@ void C5Backend::startScan() {
     // de cada paso se usan +-kStepMhz/2, como en startSurvey
     startSweeps(Job::Scan, kScanLoMHz, kScanHiMHz, kScanSweeps);
     scanned_ = 0;
-    survey_.setMemory(1);
+    survey_.setMemory(fpv::SurveyGrid::kMemoryS);  // de sobra: todos sus barridos cuentan igual
     KP_LOGI("c5: escaneando %.0f-%.0f MHz", kScanLoMHz, kScanHiMHz);
     emitStatus();
     nextSweep();
@@ -345,6 +345,7 @@ void C5Backend::startSweeps(Job job, double loMHz, double hiMHz, int perSurvey) 
     if (job == Job::Survey)
         KP_LOGI("c5: analizador %.0f-%.0f MHz, pasos %d..%d, %d barridos del C5 por barrido", loMHz, hiMHz, f0_, f1_,
                 perSurvey);
+    surveyClock_.start();
     job_ = job;
 }
 
@@ -383,9 +384,9 @@ void C5Backend::stopSurvey() {
     emit surveyStopped();  // siempre responde, como RadioBackend::stopSurvey
 }
 
-void C5Backend::setSurveyMemory(int sweeps) {
-    memory_ = sweeps;
-    if (job_ == Job::Survey) survey_.setMemory(sweeps);
+void C5Backend::setSurveyMemory(double seconds) {
+    memory_ = seconds;
+    if (job_ == Job::Survey) survey_.setMemory(seconds);
 }
 
 void C5Backend::onReadyRead() {
@@ -413,7 +414,7 @@ void C5Backend::sweepsArrived(const QByteArray &data) {
         watchdog_->stop();
         if (job_ != Job::Survey && job_ != Job::Scan) continue;
         if (sw.badSteps) KP_LOGW("c5: %d paso(s) con el CRC mal", sw.badSteps);
-        survey_.add(sw);
+        survey_.add(sw, surveyClock_.nsecsElapsed() / 1e9);
         merged = true;
         if (job_ == Job::Scan) ++scanned_;
     }

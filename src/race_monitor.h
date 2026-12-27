@@ -39,8 +39,8 @@ constexpr float kMoveMinGainDb = 3;
 // "Problema del canal" (src/channel_analyzer.cpp) sale con kMoveMinGainDb atribuibles al canal y no se quita mientras
 // no baje de esto: con la penalizacion rondando kMoveMinGainDb, aparecia y desaparecia (medido con un VTX en R1)
 constexpr float kMoveKeepGainDb = 2;
-// suggest tiene en cuenta las senales ajenas vistas en estos ultimos barridos (una que sale a ratos tambien)
-constexpr int kForeignMemory = 10;
+// suggest tiene en cuenta las senales ajenas vistas en estos ultimos segundos (una que sale a ratos tambien)
+constexpr double kForeignMemoryS = 30;
 // Por debajo de esta SNR (dB) el video de un piloto se tiene por flojo (la tabla de carrera, las fichas de piloto y
 // la prueba visual, src/race_evidence.h). Medido con el adaptador (2026-12-03, NTSC en R1): ~50 con el VTX cerca;
 // con video, 21,6 / 20 / 15,6; a 17,4 ya sin sincronismo. Con 12 no salia nunca un video flojo con su imagen
@@ -172,14 +172,14 @@ class Monitor {
    public:
     // Empieza (o vuelve a empezar) con estos canales fijados; borra lo apuntado
     void start(const std::vector<advisor::Candidate> &pinned);
-    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro), media de los ultimos averaged
-    // barridos: la senal de un fijado que deja de verse se sigue quitando mientras puede estar en esa media (es
+    // Un barrido. bins: el espectro tal cual (con las senales de los pilotos dentro), media de los ultimos memoryS
+    // segundos: la senal de un fijado que deja de verse se sigue quitando mientras puede estar en esa media (es
     // suya, no interferencia de su canal); now: lo que esta en el aire,
     // con su snr_db, fijados y ajenos mezclados (el analizador pasa los vistos hace poco, kRaceHoldS en
     // src/channel_analyzer.cpp: los pilotos se miden menos a menudo que el espectro); wifi: las redes a tener en
-    // cuenta (WifiMemory::known)
-    void update(const std::vector<advisor::Bin> &bins, int averaged, const std::vector<advisor::Signal> &now,
-                const std::vector<advisor::Wifi> &wifi);
+    // cuenta (WifiMemory::known); t: cuando (s, un reloj que no vuelve atras hasta start())
+    void update(const std::vector<advisor::Bin> &bins, double memoryS, const std::vector<advisor::Signal> &now,
+                const std::vector<advisor::Wifi> &wifi, double t);
     // El piloto de health()[i] tiene ahora el canal c (Aplicar con la carrera parada, o el modo estrecho de HDZero):
     // lo suyo vuelve a empezar, lo de los demas sigue
     void moved(int i, const advisor::Candidate &c);
@@ -193,8 +193,8 @@ class Monitor {
     // barridos; para cada uno, su mejor canal nuevo es el que elige advisor::advise con los demas fijados (con los
     // cambios anteriores de esta lista ya aplicados: se pueden aplicar todos a la vez) y candidatos de su sistema,
     // sin el suyo actual ni los que esten a menos de kMatchMhz de el ni a menos de advisor::min_spacing de una senal
-    // ajena; con el ultimo espectro (todos los fijados quitados) y las senales ajenas de los ultimos kForeignMemory
-    // barridos como ocupadas. Sale si la mejora es al menos kMoveMinGainDb.
+    // ajena; con el ultimo espectro (todos los fijados quitados) y las senales ajenas de los ultimos kForeignMemoryS
+    // segundos como ocupadas. Sale si la mejora es al menos kMoveMinGainDb.
     std::vector<Move> suggest_all(const std::vector<advisor::Candidate> &analog,
                                   const std::vector<advisor::Candidate> &hdzero) const;
     // La primera de suggest_all (la del peor video)
@@ -210,17 +210,17 @@ class Monitor {
     std::vector<advisor::Bin> last_bins_;    // ultimo espectro, con los fijados vistos quitados
     struct Held {
         advisor::Signal s;  // la ultima senal de su piloto
-        int seen;           // barrido (sweeps_) en que se vio
+        double seen;        // cuando se vio (t de update)
         float peak;         // la SNR mas alta que puede estar aun en la media (sus bandas laterales llegan mas lejos)
-        int peak_seen;      // barrido en que se midio
+        double peak_seen;   // cuando se midio
     };
     std::vector<std::optional<Held>> held_;  // por fijado: su piloto, para quitarlo de la media si deja de verse
     std::vector<advisor::Signal> foreign_;   // senales ajenas del ultimo barrido
     struct Recent {
         advisor::Signal s;
-        int sweep;  // ultimo barrido (sweeps_) en que se vio
+        double t;  // la ultima vez que se vio (t de update)
     };
-    std::vector<Recent> recent_;             // ajenas de los ultimos kForeignMemory barridos
+    std::vector<Recent> recent_;             // ajenas de los ultimos kForeignMemoryS
     std::vector<advisor::Wifi> wifi_;        // redes del ultimo barrido
     int sweeps_ = 0;
 
@@ -230,7 +230,7 @@ class Monitor {
     std::vector<int> match_pilots(const std::vector<advisor::Signal> &now) const;
     // por senal de now, si es de un piloto propio (la de su fijado)
     static std::vector<bool> own_signals(const std::vector<advisor::Signal> &now, const std::vector<int> &pilot);
-    void remember_foreign();  // foreign_ -> recent_
+    void remember_foreign(double t);  // foreign_ -> recent_
     void update_health(size_t i, int pilot, const std::vector<advisor::Signal> &now,
                        const std::vector<advisor::Wifi> &wifi);
     // ---- suggest_all(), por pasos ----

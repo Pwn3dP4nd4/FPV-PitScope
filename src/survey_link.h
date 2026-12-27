@@ -49,7 +49,7 @@ public:
     const Backend *radio() const { return cur_; }
     void survey(double loMHz, double hiMHz);
     void stop();
-    void setMemory(int sweeps);
+    void setMemory(double seconds);
     void setShots(const QVector<QPair<double, double>> &bands);
 
 signals:

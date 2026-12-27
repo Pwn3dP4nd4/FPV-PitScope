@@ -82,10 +82,10 @@ void SurveyLink::stop() {
     QMetaObject::invokeMethod(b, [b] { b->stopSurvey(); });
 }
 
-void SurveyLink::setMemory(int sweeps) {
+void SurveyLink::setMemory(double seconds) {
     Backend *b = cur_;
     if (!b) return;  // aun sin radio (sin RTL, antes de elegir el C5)
-    QMetaObject::invokeMethod(b, [b, sweeps] { b->setSurveyMemory(sweeps); });
+    QMetaObject::invokeMethod(b, [b, seconds] { b->setSurveyMemory(seconds); });
 }
 
 void SurveyLink::setShots(const QVector<QPair<double, double>> &bands) {

@@ -35,6 +35,8 @@ public:
     void setScanChannels(const QVector<double> &) override {}
     void watch(double) override {}
     void stop() override {}
+    void setSurveyMemory(double seconds) override { memory = seconds; }
+    double memory = 0;
 };
 
 // 2402..2482 MHz con ruido; heavy: WiFi con trafico en 1, 6 y 11; wifiCh: un AP fuerte en ese canal; jitter: cifras
@@ -65,7 +67,8 @@ int main(int argc, char **argv) {
         st.setValue("elrs/use", 0);
         st.setValue("elrs/region", 0);
         st.setValue("elrs/pilots", 0);
-        st.setValue("elrs/memory", 20);
+        st.remove("elrs/memoryS");
+        st.setValue("elrs/memory", 20);  // en barridos: hasta la v0.23
         st.setValue("elrs/autoStop", false);
         st.remove("elrs/why");
         st.remove("elrs/legend");  // la leyenda, como la primera vez (desplegada)
@@ -81,6 +84,16 @@ int main(int argc, char **argv) {
     w.setAdapterOpen(true);
     w.setTimeForTest(0);
     drive::start(w);
+    QCoreApplication::processEvents();
+    check(backend_w.memory == 10, "media: 20 barridos de antes son 10 s");
+    {
+        auto *memory = drive::find<QComboBox>(&w, "memory");
+        const int chosen = memory->currentIndex();
+        memory->setCurrentIndex(memory->findText(QStringLiteral("last 20 s")));
+        QCoreApplication::processEvents();
+        check(backend_w.memory == 20, "media: al elegir 20 s, la radio promedia 20 s");
+        memory->setCurrentIndex(chosen);
+    }
     int sw = 0;
     const auto at = [&](double t, const SurveyData &d) {
         w.setTimeForTest(t);
@@ -246,7 +259,7 @@ int main(int argc, char **argv) {
         check(has("Packet Rate 50Hz(-115dBm)"), "Lua: largo alcance con mucha interferencia: 50Hz");
     }
 
-    // parar solo: banda estable, 20 barridos en la media, al menos 30 s y 15 s sin cambios
+    // parar solo: banda estable, al menos 30 s y 15 s sin cambios
     {
         NullBackend backend_a;
         ElrsAnalyzer a(&backend_a);
@@ -266,6 +279,20 @@ int main(int argc, char **argv) {
             emit backend_a.surveyUpdated(band(k++, false));
         }
         check(!a.isRunning() && t <= 31, "parar solo: banda estable, para a los 30 s");
+
+        // un receptor lento (un barrido cada 2 s): para igual, por tiempo
+        NullBackend backend_s;
+        ElrsAnalyzer s(&backend_s);
+        s.setAdapterOpen(true);
+        drive::setChecked(drive::find<QCheckBox>(&s, "autoStop"), true);
+        s.setTimeForTest(0);
+        drive::start(s);
+        k = 0;
+        for (t = 2; t < 60 && s.isRunning(); t += 2) {
+            s.setTimeForTest(t);
+            emit backend_s.surveyUpdated(band(k++, false));
+        }
+        check(!s.isRunning() && t <= 34, "parar solo: con barridos lentos, tambien a los 30 s");
 
         NullBackend backend_b;
         ElrsAnalyzer b(&backend_b);

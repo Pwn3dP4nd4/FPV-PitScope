@@ -168,8 +168,8 @@ public slots:
     // Analizador de canales: barrer lo..hi MHz sin parar (sin ver video) hasta stopSurvey(); surveyUpdated() cada s
     virtual void startSurvey(double loMHz, double hiMHz) { Q_UNUSED(loMHz); Q_UNUSED(hiMHz); }
     virtual void stopSurvey() {}
-    // Analizador: cuantos barridos recuerda (media deslizante); se aplica al momento
-    virtual void setSurveyMemory(int sweeps) { Q_UNUSED(sweeps); }
+    // Analizador: cuantos segundos recuerda (media deslizante); se aplica al momento
+    virtual void setSurveyMemory(double seconds) { Q_UNUSED(seconds); }
     // Analizador: imagenes (SurveyData::shots) de los pilotos analogicos dentro de estas bandas (MHz, de..a: los
     // canales fijados de la carrera) al comprobar su video; vacio, ninguna. Cuesta algo de CPU y alarga esas
     // comprobaciones (fpv::Radio::set_survey_shots). Las pide el seguimiento de carrera

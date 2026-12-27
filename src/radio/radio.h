@@ -100,8 +100,8 @@ public:
   // lo_hz..hi_hz (0: the 5.8 GHz default grid): the band the spectrum covers; the first and last steps measure out
   // to its edges (up to +-fs/2 of their centre). spectrum_only: no video or digital checks, no pilots (2.4 GHz).
   void survey(double lo_hz = 0, double hi_hz = 0, bool spectrum_only = false);
-  // Survey: sweeps in the sliding average (src/radio/survey.h); applies at once, data kept
-  void set_survey_memory(int sweeps);
+  // Survey: seconds in the sliding average (src/radio/survey.h); applies at once, data kept
+  void set_survey_memory(double seconds);
   std::vector<SurveyBin> survey_spectrum(int *sweeps = nullptr);
   // Survey: is the receiver overloaded? floor_db: SurveyGrid::floor_db over the steps at the survey's gain (0 = not
   // known yet); clipping_mhz: centres of the steps measured with less gain because a strong signal close by clips

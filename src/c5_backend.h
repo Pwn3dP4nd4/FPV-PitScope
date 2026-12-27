@@ -50,7 +50,7 @@ public slots:
     void setColorVideo(bool on) override;  // igual, si cambia lo que se pide (sin VFMCOLOR, siempre sin color)
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
-    void setSurveyMemory(int sweeps) override;
+    void setSurveyMemory(double seconds) override;
 
 private:
     // La apertura: buscar la placa; STOP (lo que quedara de un SWEEP anterior) y lo que llegue, se tira; y una orden
@@ -130,7 +130,8 @@ private:
     QElapsedTimer lastStatus_;
     c5::Survey survey_;
     QElapsedTimer lastEmit_;
-    int memory_ = fpv::SurveyGrid::kMemory;
+    double memory_ = fpv::SurveyGrid::kMemoryS;
+    QElapsedTimer surveyClock_;  // desde startSweeps: cuando llega cada barrido (c5::Survey::add)
     int f0_ = 0, f1_ = 0;      // centros del primer y el ultimo paso (MHz)
     Job job_ = Job::Idle;
     int scanned_ = 0;          // barridos del escaneo en curso

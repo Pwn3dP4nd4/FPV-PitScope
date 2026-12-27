@@ -166,7 +166,6 @@ private:
     // (al cambiar un ajuste, o el primero)
     void settleVerdict(bool immediate);
     void buildLegend();
-    void updateAutoStopTip();  // la ayuda de "parar solo" (dice cuantos barridos de media)
     void checkSteady();  // parar solo (autoStop_) cuando lo que se ve lleva kSteadyS sin cambiar
     void noteChange(const QString &from, const QString &to, double t);  // claves de updateTips
     void stopIfDone(double t);
@@ -203,6 +202,7 @@ private:
     static constexpr double kRenderS = 5;    // las sugerencias (sus cifras) se rehacen como mucho cada esto
     static constexpr double kDimS = 5;       // una fila de "En el aire" sin verse esto: mas tenue
     static constexpr double kMinRunS = 30;   // parar solo: al menos esto midiendo (un AP callado se pilla a ratos)
+                                             // y mas que la media mas larga (20 s): al parar, esta llena
     static constexpr double kSteadyS = 15;   // y el veredicto y las sugerencias no han cambiado en esto
     static constexpr double kMaxRunS = 120;  // y, cambie o no, como mucho esto
     struct Held {                            // una fila de "En el aire"

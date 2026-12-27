@@ -99,8 +99,9 @@ std::vector<fpv::SurveyStep> surveySteps(const Sweep &sweep, double gridLoHz);
 
 // Cuantos barridos del C5 hacen un barrido del analizador: los que duran lo que uno del RTL8812BU en esa banda
 // (5,8 GHz ~3 s, src/channel_analyzer.h; 2,4 GHz ~0,5 s, src/radio_backend.cpp). Medido en el C5: ~5,55 ms por paso
-// (16 pasos en 88,6 ms, 17 en 94,5). Con un barrido del analizador por cada uno del C5, su memoria (en barridos)
-// duraba 2 s en lugar de 60 y la recomendacion cambiaba sin parar. f0/f1: centros del primer y el ultimo paso.
+// (16 pasos en 88,6 ms, 17 en 94,5). Con un barrido del analizador por cada uno del C5, la recomendacion y lo que se
+// cuenta por barridos (race::kMinSweeps...) irian unas 30 veces mas deprisa. f0/f1: centros del primer y el ultimo
+// paso.
 int sweepsPerSurvey(int f0Mhz, int f1Mhz);
 
 // Un VTX analogico visto en el espectro de c5::Survey. El C5 no comprueba el video (el RTL8812BU si: su sincronismo),
@@ -148,7 +149,7 @@ constexpr float kC5NoiseDuty = 0.01f, kDutyToRtl = 2.5f;
 float dutyLikeRtl(float duty);
 
 // El analisis con los barridos del C5: todos entran en la media (fpv::SurveyGrid) segun llegan, pero el analizador
-// ve un barrido cada sweepsPerSurvey (sweeps) y su memoria dura lo mismo que con el RTL8812BU (setMemory). Asi la
+// ve un barrido cada sweepsPerSurvey (sweeps). La memoria va en segundos, como con el RTL8812BU (setMemory). Asi la
 // grafica se refresca con cada barrido, la recomendacion y la cascada van al ritmo de siempre, y el duty (que
 // fraccion de las medidas pasa de 6 dB) sale de todas las medidas. El pico de la ultima pasada (la cascada) es el
 // de todo el barrido del analizador, no solo el del ultimo del C5.
@@ -156,15 +157,15 @@ class Survey {
 public:
     // como fpv::SurveyGrid::reset (bins 0: la rejilla de 5,8 GHz); perSurvey: sweepsPerSurvey
     void reset(double loHz, int bins, int perSurvey);
-    void setMemory(int sweeps);  // en barridos del analizador
-    void add(const Sweep &sweep);
+    void setMemory(double seconds) { grid_.set_memory(seconds); }
+    void add(const Sweep &sweep, double tS);  // tS: cuando se midio (fpv::SurveyGrid::merge)
     int sweeps() const;          // barridos del analizador completos
     double loHz() const { return grid_.lo_hz(); }
     std::vector<fpv::SurveyBin> spectrum() const;
 
 private:
     fpv::SurveyGrid grid_;
-    int perSurvey_ = 1, memory_ = fpv::SurveyGrid::kMemory;
+    int perSurvey_ = 1;
     bool band24_ = false;  // 2,4 GHz: el duty, como el del RTL8812BU (dutyLikeRtl)
     // por casilla, lineal: el pico del barrido del analizador en curso y el del anterior
     std::vector<double> peak_, prevPeak_;
