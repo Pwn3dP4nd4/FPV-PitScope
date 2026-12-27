@@ -239,6 +239,8 @@ jobs:
           EMSDK="$HOME/emsdk" scripts/build-web-radio.sh --tests
           node --experimental-wasm-jspi build/web-radio/wasm/web_halt_test.js
           node --experimental-wasm-jspi build/web-radio/wasm/digital_scan_test.js --write "$RUNNER_TEMP/fm.cs16" fm 5769 20
+          # En wasm la radio va mas despacio y se le juntan bancos en la cola: fallos que en nativo no salen
+          timeout 240 node --experimental-wasm-jspi build/web-radio/wasm/radio_stream_test.js "$RUNNER_TEMP/fm.cs16"
           timeout 240 node scripts/web-radio-test.mjs "$RUNNER_TEMP/fm.cs16"
       - name: Empaquetar (pagina, manifiesto, iconos, service worker)
         run: scripts/package-web.sh

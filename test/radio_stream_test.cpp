@@ -4,6 +4,7 @@
 //   - un reinicio del flujo en mitad de la captura de un paso: wsdr cambia gen y sigue con seq (BankMeta)
 //   - un flujo continuo que se reinicia siempre antes de acabar la captura (8812BU a 40 MS/s en algunos puertos USB 3)
 //   - un VTX que se debilita en mitad del analisis (g_noise)
+//   - los bancos de antes de un cambio que llegan despues de pedirlo (g_late_banks)
 //   radio_stream_test fm.cs16     (digital_scan_test --write fm.cs16 fm 5769 20); sale con 1 si algo falla
 // Para dar la orden justo en el ultimo paso se usa el log: "scan: ... VIDEO" sale en el hilo DSP, sin bloqueos, despues
 // de comprobar la senal y antes de acabar el paso.
@@ -39,7 +40,11 @@ constexpr double kMHz = 5770;              // el centro de la grabacion: el VTX 
 std::vector<wsdr::RxSettings> g_asked;      // todo lo que ha pedido, en orden (con g_set_m)
 std::atomic<int> g_wide{0};                // flujos pedidos a 40 MS/s seguidos (no a huecos)
 std::atomic<bool> g_close{false};          // un VTX muy cerca: con ganancia fija satura, menos cuanto mas baja
+std::atomic<float> g_close_db{0};          // g_close: su nivel, respecto al que solo cabe con 0 dB
 std::atomic<float> g_gapped_gain{0};       // la ganancia del ultimo flujo a huecos
+// Los bancos que el flujo viejo aun da tras un set(). En WebAssembly la radio tarda mas en analizar el paso y se le
+// juntan en la cola los de ese rato: mas que los de la espera (kSettleBanks, 40), y su reinicio contaba como un fallo
+std::atomic<int> g_late_banks{0};
 std::atomic<float> g_noise{3};             // ruido anadido (desviacion); la grabacion trae el suyo, a 20 dB
 }  // namespace
 
@@ -98,12 +103,15 @@ void Receiver::worker() {
   bool broken = false;  // este flujo ya se ha reiniciado
   float gain = 1;       // g_close
   bool half = false;    // a 20 MS/s: una muestra por cada dos de la grabacion
+  int late = 0;         // g_late_banks: los que faltan para atender el set()
   BankMeta m;           // seq no vuelve a cero: cuenta desde start(), como en wsdr
   auto next = std::chrono::steady_clock::now();
   while (_active) {
     {
       std::lock_guard<std::mutex> l(_m);
-      if (_restart.exchange(false) || m.gen == 0) {
+      if (m.gen == 0 || (_restart && late-- <= 0)) {
+        _restart = false;
+        late = g_late_banks;
         m.gen = ++_gen;
         m.fs = rate_of(_set.rate_sel);
         // a 20 MS/s, como el chip: centro en la rejilla de 5 MHz (aqui, el de la grabacion) y lo que falta, en shift
@@ -111,7 +119,7 @@ void Receiver::worker() {
         m.centre_hz = half ? kMHz * 1e6 : _set.freq;
         m.shift_hz = _set.freq - m.centre_hz;
         m.gapped = _set.allow_gapped;
-        gain = g_close && !_set.agc ? std::pow(10.f, static_cast<float>(_set.gain_db) / 20) : 1;
+        gain = g_close && !_set.agc ? std::pow(10.f, (static_cast<float>(_set.gain_db) + g_close_db) / 20) : 1;
         if (m.gapped) g_gapped_gain = static_cast<float>(_set.gain_db);
         else if (!half) g_wide++;
         run_banks = 0;
@@ -384,14 +392,27 @@ int main(int argc, char **argv) {
           "enlace de 20 MS/s: y se ve a 20 desde el principio");
   }
   g_break_every = kBreakEvery;  // a 40 MS/s seguidos no acaba ningun paso
-  for (const bool close : {false, true}) {
+  struct Near {
+    const char *name;
+    bool close;
+    float level_db;   // g_close_db
+    int late_banks;   // g_late_banks
+    float gain_db;    // la ganancia con la que el paso ya no satura
+  };
+  // Los dos ultimos, con bancos de antes del cambio de ganancia aun por llegar. Con pocos mas que los de la espera, el
+  // reinicio del cambio contaba como un fallo del flujo, y al tercero se saltaba el paso; con muchos mas, el espectro
+  // salia de ellos, saturados, y se bajaba la ganancia otra vez sin haber probado la nueva
+  for (const Near &c : {Near{"", false, 0, 0, 30}, Near{", VTX muy cerca", true, 0, 45, 0},
+                        Near{", VTX cerca", true, -20, 100, 20}}) {
     // el escaneo, igual: en Chrome pedia 40 MS/s seguidos y saltaba los pasos con algo que comprobar
-    const std::string what = close ? "enlace de 20 MS/s, escaneo, VTX muy cerca: " : "enlace de 20 MS/s, escaneo: ";
+    const std::string what = std::string("enlace de 20 MS/s, escaneo") + c.name + ": ";
     fpv::Radio radio([](const kp::Frame &) {});
     radio.set_max_rate(2);
     radio.open(-1);
     radio.set_scan_plan({kMHz * 1e6});
-    g_close = close;
+    g_close = c.close;
+    g_close_db = c.level_db;
+    g_late_banks = c.late_banks;
     g_skips = g_wide = 0;
     radio.scan();
     const bool locked = wait_for([&] {
@@ -402,8 +423,9 @@ int main(int argc, char **argv) {
     check(p.size() == 1 && std::fabs(p[0].mhz - 5769) < 1.5, what + "lista el VTX");
     check(locked && has(radio.status_json(), "\"watch_msps\":20"), what + "y acaba viendolo, a 20");
     check(g_skips == 0 && g_wide == 0, what + "sin saltar pasos ni pedir 40 MS/s seguidos");
-    if (close) check(g_gapped_gain < 30, what + "el paso que satura, otra vez con menos ganancia");
+    if (c.close) check(g_gapped_gain == c.gain_db, what + "el paso que satura, otra vez con la ganancia justa");
     g_close = false;
+    g_late_banks = 0;
   }
   g_break_always = false;
   {
