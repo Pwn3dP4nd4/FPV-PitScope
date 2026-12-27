@@ -341,6 +341,8 @@ void SpectrumView::drawSpectrum(QPainter &p, const Geometry &g) const {
         if (b.mhz < lo_ || b.mhz > hi_) continue;
         const double x = g.x(b.mhz);
         if (first || g.x(b.mhz) - g.x(b.mhz - 1.5) < x - lastX) {  // hueco (sin datos): empezar otro tramo
+            // el que acaba, cerrado abajo: si no, su relleno va en diagonal del final al principio
+            if (!first) mean.lineTo(lastX, g.plotBottom);
             peak.moveTo(x, g.y(b.peakDb));
             mean.moveTo(x, g.plotBottom);
         } else {
@@ -350,6 +352,7 @@ void SpectrumView::drawSpectrum(QPainter &p, const Geometry &g) const {
         first = false;
         lastX = x;
     }
+    if (!first) mean.lineTo(lastX, g.plotBottom);
     p.setPen(QPen(kPeakColour, 1));
     p.drawPath(peak);
     QColor fill = pal.color(QPalette::Highlight);

@@ -972,6 +972,41 @@ int main(int argc, char **argv) {
               "cursor: sin medida ahi, sin comparar");
     }
     {
+        // la zona de la media, rellena hasta el eje en toda la banda, tambien junto a un hueco sin medir. Sin cerrar
+        // cada tramo abajo, el relleno acababa en diagonal, del final del tramo a su principio
+        SpectrumView v;
+        v.resize(760, 300);
+        const auto shot = [&v](float db) {
+            SurveyData d;
+            for (double f = 5700.078; f < 5800; f += 0.15625) {
+                if (f > 5740 && f < 5750) continue;  // sin medir
+                SpectrumPoint p{f, db, 35, 0, 1};
+                p.lastMeanDb = 35;
+                d.bins << p;
+            }
+            v.setData(d, {}, 5700, 5800);
+            return v.grab().toImage();
+        };
+        const QImage none = shot(0), full = shot(20);
+        const int left = SpectrumView::plotLeft(QFontMetrics(v.font()));
+        const auto x = [&](double mhz) {
+            return left + int((mhz - 5700) / 100 * (v.width() - SpectrumView::kPlotRightMargin - left));
+        };
+        // filas sin rellenar entre la primera y la ultima que cambian con la media
+        const auto holes = [&](double mhz) {
+            std::vector<bool> changed;
+            for (int y = 0; y < full.height(); ++y) changed.push_back(full.pixel(x(mhz), y) != none.pixel(x(mhz), y));
+            const auto first = std::find(changed.begin(), changed.end(), true);
+            const auto last = std::find(changed.rbegin(), changed.rend(), true).base();
+            return first == changed.end() ? -1 : int(std::count(first, last, false));  // -1: nada pintado
+        };
+        std::printf("    filas sin rellenar: %d (5705), %d (5738), %d (5755), %d (5795); en el hueco %d\n", holes(5705),
+                    holes(5738), holes(5755), holes(5795), holes(5745));
+        check(holes(5705) == 0 && holes(5738) == 0 && holes(5755) == 0 && holes(5795) == 0,
+              "media: rellena hasta el eje en toda la banda");
+        check(holes(5745) == -1, "media: el hueco sin medir, sin rellenar");
+    }
+    {
         // linea de "ahora": la ultima pasada sola, sobre la media. Con la misma media, sube y baja con lo que hay
         SpectrumView v;
         v.resize(760, 300);
