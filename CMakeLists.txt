@@ -161,8 +161,8 @@ target_sources(FPV-PitScope PRIVATE src/web_radio_backend.cpp src/web_radio_back
                src/radio_status.cpp src/radio_status.h)
 
 # ---- Grabacion de video (MP4 H.264): el codificador del sistema -----------------------------------------------
-# Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: FFmpeg (libavcodec/libavformat de
-# la distro, opcional: sin el, el boton de grabar video sale desactivado). Las capturas PNG van siempre.
+# Windows: Media Foundation (viene con Windows, ninguna DLL que copiar). Linux: el programa ffmpeg de la distro, que se
+# busca al grabar (sin el, el boton de grabar video sale desactivado; src/ffmpeg_cli.h). Las capturas PNG van siempre.
 # (KP_VIDEO_SRC / KP_VIDEO_LIBS: los usan la app y test/video_recorder_test.cpp)
 if(WIN32)
   set(KP_VIDEO_SRC src/video_encoder_mf.cpp)
@@ -171,19 +171,8 @@ elseif(EMSCRIPTEN)
   set(KP_VIDEO_SRC src/video_encoder_none.cpp)  # sin video (solo el C5)
   set(KP_VIDEO_LIBS "")
 else()
-  find_package(PkgConfig QUIET)
-  if(PkgConfig_FOUND)
-    pkg_check_modules(LIBAV IMPORTED_TARGET libavformat libavcodec libavutil)
-  endif()
-  if(LIBAV_FOUND)
-    set(KP_VIDEO_SRC src/video_encoder_av.cpp)
-    set(KP_VIDEO_LIBS PkgConfig::LIBAV)
-  else()
-    set(KP_VIDEO_SRC src/video_encoder_none.cpp)
-    set(KP_VIDEO_LIBS "")
-    message(WARNING "FFmpeg (libavformat/libavcodec) no encontrado: sin grabacion de video "
-                    "(Debian/Ubuntu: apt install libavformat-dev libavcodec-dev; Fedora: ffmpeg-free-devel)")
-  endif()
+  set(KP_VIDEO_SRC src/video_encoder_ffmpeg.cpp src/ffmpeg_cli.cpp)  # el programa ffmpeg, no libavcodec
+  set(KP_VIDEO_LIBS "")
 endif()
 target_sources(FPV-PitScope PRIVATE ${KP_VIDEO_SRC})
 target_link_libraries(FPV-PitScope PRIVATE ${KP_VIDEO_LIBS})
@@ -391,6 +380,13 @@ add_executable(video_params_test EXCLUDE_FROM_ALL test/video_params_test.cpp src
 target_include_directories(video_params_test PRIVATE src)
 target_link_libraries(video_params_test PRIVATE Qt6::Core)
 target_compile_options(video_params_test PRIVATE -Wall -Wextra)
+
+# ffmpeg del sistema para grabar en Linux (codificador elegido, argumentos, sin ffmpeg): --target ffmpeg_cli_test
+add_executable(ffmpeg_cli_test EXCLUDE_FROM_ALL test/ffmpeg_cli_test.cpp src/ffmpeg_cli.cpp src/video_params.cpp
+               src/video_encoder_ffmpeg.cpp)
+target_include_directories(ffmpeg_cli_test PRIVATE src)
+target_link_libraries(ffmpeg_cli_test PRIVATE Qt6::Core fpv_dsp ${KP_VIDEO_LIBS})
+target_compile_options(ffmpeg_cli_test PRIVATE -Wall -Wextra)
 
 # Grabacion de video con el codificador del sistema y fotogramas sinteticos: --target video_recorder_test
 add_executable(video_recorder_test EXCLUDE_FROM_ALL test/video_recorder_test.cpp src/video_recorder.cpp

@@ -67,8 +67,8 @@ protected:
 };
 }  // namespace
 
-MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *parent)
-    : QMainWindow(parent), backend_(backend), c5s_(c5s) {
+MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect buttons)
+    : backend_(backend), c5s_(c5s), askPerRadio_(buttons == Connect::PerRadio) {
     setColourBlind(appSettings().value("colourBlind", false).toBool());  // antes de dibujar las leyendas
     setWindowTitle(backend && backend->name() == QLatin1String("demo")
                        ? QStringLiteral("%1 %2 [demo]").arg(kAppName, KP_VERSION)
@@ -92,6 +92,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
+    connect(nav_, &NavBar::radiosAsked, this, &MainWindow::showRadiosMenu);
     showSection(Section::Channels);
 
     videoOn_ = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
@@ -101,6 +102,10 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, QWidget *p
     for (Backend *b : c5s_) connectBackend(b);
     connectRequests();
     if (!backend_) hideRtlOnly();
+    if (askPerRadio_) {
+        alertC5Btn_->show();
+        ignorePageSizes();
+    }
     hidePlatformOnly();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
@@ -281,13 +286,9 @@ QString MainWindow::connectText() const {
     return backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5");
 }
 
-void MainWindow::updateConnectButton() {
-    nav_->setAdapterOpen(open_);
+void MainWindow::updateConnection() {
+    nav_->setAdapterOpen(anyRadio(receivers::RadioState::Open));  // no solo la del video
     updateAlert();
-    connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
-    // sin conectar, conectar esta en el aviso de arriba (en todas las secciones): aqui salia otra vez, con el mismo
-    // texto, justo debajo. Este, para desconectar (y "Conectando...", mientras el aviso se oculta)
-    connectBtn_->setVisible(open_ || opening_);
 }
 
 void MainWindow::updatePlaceholder() {

@@ -44,7 +44,7 @@ Windows 10/11 x64: descarga el `.zip` de la última versión en
 [Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest), descomprímelo y abre
 `FPV-PitScope.exe` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app: *Archivo → Instalar driver del
 adaptador* (ver [Windows 10/11](#windows-1011), paso 3). En Linux hay un binario x64 en el mismo sitio (necesita Qt 6,
-Qt 6 SerialPort, libusb y FFmpeg del sistema; FFmpeg es para grabar vídeo), o compílalo como se explica abajo.
+Qt 6 SerialPort y libusb del sistema, y el programa `ffmpeg`, de cualquier versión, para grabar vídeo), o compílalo como se explica abajo.
 
 Desde entonces la app avisa cuando sale una versión nueva: un aviso arriba de la ventana ofrece **Actualizar** (descarga
 la versión nueva, la comprueba y reinicia la app, con una ventana pequeña que te dice cómo va) y **Novedades**. Espera
@@ -143,7 +143,7 @@ scripts/update-deps.sh --init
 ### Linux (Debian/Ubuntu; Fedora/Arch también vía `--deps`)
 
 ```bash
-scripts/build.sh --deps         # instala Qt6, libusb, FFmpeg (libavcodec), binutils-mipsel-linux-gnu, xxd... y compila
+scripts/build.sh --deps         # instala Qt6, libusb, ffmpeg, binutils-mipsel-linux-gnu, xxd... y compila
 build/release/FPV-PitScope
 sudo cmake --install build/release   # opcional: menú con icono + regla udev en /etc/udev/rules.d (recarga udev)
 ```
@@ -160,9 +160,10 @@ La barra de menú (*Archivo*, *Ver*, *Opciones*...) se dibuja siempre dentro de 
 ventana, también en escritorios con menú global en el panel superior (el *Menú global* de KDE Plasma, como en
 Garuda): ahí Qt la llevaría al panel y la ventana se quedaría sin menú. `KP_GLOBAL_MENU=1` deja el menú global.
 
-La grabación de vídeo (MP4) usa el FFmpeg de la distribución (`libavformat-dev libavcodec-dev`, lo instala
-`--deps`): H.264 con libx264 o libopenh264, o MPEG-4 si la distribución no trae codificador H.264. Sin FFmpeg
-compila igual, con el botón *Grabar vídeo* desactivado. En Windows usa Media Foundation, que viene con Windows:
+La grabación de vídeo (MP4) lanza el programa `ffmpeg` de la distribución (lo instala `--deps`), sea cual sea su
+versión: la app no enlaza FFmpeg, así que sigue abriendo cuando la distribución lo actualiza. H.264 con libx264 o
+libopenh264, o MPEG-4 si la distribución no trae codificador H.264. Sin `ffmpeg`, el botón *Grabar vídeo* sale
+desactivado. En Windows usa Media Foundation, que viene con Windows:
 nada que instalar y ninguna DLL más en el zip (las ediciones "N" de Windows necesitan el *Media Feature Pack* de
 Microsoft).
 
@@ -249,7 +250,8 @@ La interfaz está en **español e inglés**: menú **Idioma** (*Idioma del siste
 momento, sin reiniciar, y se recuerda. Por defecto sigue el idioma del sistema (español en un Windows/Linux en
 español, inglés en otro caso).
 
-- **Conectar adaptador / Desconectar** (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
+- **Conectar adaptador** y el enchufe verde (**Receptores**) de la barra lateral, que conecta o desconecta cada
+  receptor por separado (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
   Si al abrir no encuentra el adaptador, lo indica un aviso arriba: enchúfalo y pulsa *Conectar adaptador*.
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
   (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~1,5-2 s en Windows) y una

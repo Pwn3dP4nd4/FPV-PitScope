@@ -71,10 +71,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
             qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
-            libavformat-dev libavcodec-dev libavutil-dev qt6-serialport-dev
+            ffmpeg qt6-serialport-dev
       - run: scripts/build.sh && scripts/package-linux.sh
-      - name: Comprobar grabacion de video (FFmpeg enlazado)
-        run: ldd build/release/FPV-PitScope | grep -q libavcodec
+      - name: Comprobar que no enlaza FFmpeg (graba con el programa ffmpeg, de cualquier version)
+        run: "! ldd build/release/FPV-PitScope | grep libav"
       - name: Comprobar ESP32-C5 (Qt SerialPort enlazado)
         run: ldd build/release/FPV-PitScope | grep -q libQt6SerialPort
       - name: Tests (senales sinteticas, sin adaptador)
@@ -123,7 +123,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 xxd qt6-base-dev \
             qt6-tools-dev qt6-l10n-tools libusb-1.0-0-dev binutils-mipsel-linux-gnu libgl1-mesa-dev \
-            libavformat-dev libavcodec-dev libavutil-dev qt6-serialport-dev
+            ffmpeg qt6-serialport-dev
       - run: scripts/build.sh --sanitize=${{ matrix.san }}
       # Los avisos, a ficheros en san-logs: radio-sim-test.sh filtra la salida de radio_sim y no mira su codigo de
       # salida, asi que por la consola se perderian. El ultimo paso falla si hay alguno. Las fugas de Qt que no son de

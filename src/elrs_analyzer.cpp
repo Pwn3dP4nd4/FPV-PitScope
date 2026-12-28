@@ -43,6 +43,7 @@
 namespace {
 // La banda que se barre: lo que el adaptador alcanza a 2,4 GHz (src/scan_plan.h, survey_plan_24)
 constexpr double kSurveyLo = 2402, kSurveyHi = 2482;
+constexpr int kAirHeight = 180;  // "En el aire", como poco
 
 // un canal medido, como una marca de 5,8 GHz (color y, para daltonicos, forma); sin medir, gris
 void drawLevel(QPainter &p, const QRectF &cell, elrs::Level l) {
@@ -296,7 +297,9 @@ void ElrsView::drawAxis(QPainter &p, const Geometry &g) const {
     const QPalette pal = palette();
     p.setPen(pal.color(QPalette::Text));
     p.drawLine(QPointF(g.left, g.plotBottom), QPointF(g.right, g.plotBottom));
-    for (int f = 2400; f <= kHi; f += 10) {
+    // en un movil, cada 20 MHz: cada 10 los numeros se tocaban
+    const int step = g.x(kLo + 10) - g.x(kLo) < g.fm.horizontalAdvance(QStringLiteral("2400")) * 1.25 ? 20 : 10;
+    for (int f = 2400; f <= kHi; f += step) {
         p.drawLine(QPointF(g.x(f), g.plotBottom), QPointF(g.x(f), g.plotBottom + 3));
         p.drawText(QRectF(g.x(f) - 30, g.plotBottom + 3, 60, g.fm.height()), Qt::AlignCenter, QString::number(f));
     }
@@ -343,7 +346,10 @@ ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) 
     v->setContentsMargins(12, 12, 12, 12);
     v->setSpacing(10);
     v->addLayout(buildHeader());
-    v->addLayout(buildControls());
+    settings_ = new Collapsible(buildControls(), QStringLiteral("elrsSettings"), QStringLiteral("elrs/settings"),
+                                Collapsible::Initial::Closed);
+    settings_->setFoldable(false);  // solo en un movil (setShape)
+    v->addWidget(settings_);
     v->addWidget(buildVerdict());
     v->addLayout(buildResults());
     view_ = new ElrsView;
@@ -371,8 +377,10 @@ ElrsAnalyzer::ElrsAnalyzer(Backend *backend, QWidget *parent) : QWidget(parent) 
 // arriba: el titulo, parar solo y Empezar; debajo, como va el analisis
 QLayout *ElrsAnalyzer::buildHeader() {
     auto *v = new QVBoxLayout;
+    head_ = v;
     v->setSpacing(4);
     auto *row = new QHBoxLayout;
+    headRow_ = row;
     title_ = makeHeading(kPageTitle);
     startBtn_ = new ActionButton(ActionButton::Action::Start);
     startBtn_->setObjectName(QStringLiteral("start"));
@@ -392,12 +400,22 @@ QLayout *ElrsAnalyzer::buildHeader() {
 }
 
 // los ajustes, en dos filas (en una no cabian en una ventana estrecha): lo que vuelas y dominio; pilotos y media
-QLayout *ElrsAnalyzer::buildControls() {
-    auto *rows = new QVBoxLayout;
+QWidget *ElrsAnalyzer::buildControls() {
+    auto *box = new QWidget;
+    auto *rows = settingsBox_ = new QVBoxLayout(box);
+    rows->setContentsMargins(0, 0, 0, 0);
     auto *row = new QHBoxLayout;
     auto *row2 = new QHBoxLayout;
     rows->addLayout(row);
     rows->addLayout(row2);
+    settingRows_ = {row, row2};
+    // cada ajuste con su nombre al lado: en vertical, las filas pasan a columnas (setShape)
+    const auto add = [](QBoxLayout *to, QWidget *label, QWidget *setting) {
+        auto *pair = new QHBoxLayout;
+        pair->addWidget(label);
+        pair->addWidget(setting);
+        to->addLayout(pair);
+    };
     useLbl_ = new WrapLabel;
     use_ = new QComboBox;
     use_->setObjectName(QStringLiteral("use"));
@@ -418,23 +436,19 @@ QLayout *ElrsAnalyzer::buildControls() {
     memory_->setObjectName(QStringLiteral("memory"));  // las pruebas
     for (int s : {3, 5, 10, 20}) memory_->addItem(QString(), s);
     memory_->setCurrentIndex(qBound(0, memory_->findData(elrsMemoryS(appSettings())), 3));
-    row->addWidget(useLbl_);
-    row->addWidget(use_);
+    add(row, useLbl_, use_);
     row->addSpacing(12);
-    row->addWidget(regionLbl_);
-    row->addWidget(region_);
+    add(row, regionLbl_, region_);
     row->addStretch(1);
-    row2->addWidget(pilotsLbl_);
-    row2->addWidget(pilots_);
+    add(row2, pilotsLbl_, pilots_);
     row2->addSpacing(12);
-    row2->addWidget(memoryLbl_);
-    row2->addWidget(memory_);
+    add(row2, memoryLbl_, memory_);
     row2->addSpacing(12);
     receiver_ = new ReceiverPicker(receivers::Task::Analyzer24, "elrs/receiver");
     receiver_->hide();  // con un C5 enchufado (updateOpen)
     row2->addWidget(receiver_);
     row2->addStretch(1);
-    return rows;
+    return box;
 }
 
 // el veredicto, en grande y con su color, y debajo las cifras
@@ -449,12 +463,18 @@ QWidget *ElrsAnalyzer::buildVerdict() {
     summary_->setWordWrap(true);
     v->addWidget(verdict_);
     v->addWidget(summary_);
+    connectAdapter_ = new QPushButton;
+    connectAdapter_->setObjectName(QStringLiteral("connectAdapter"));
+    connectAdapter_->hide();
+    connect(connectAdapter_, &QPushButton::clicked, this, &ElrsAnalyzer::connectAdapterAsked);
+    v->addWidget(connectAdapter_, 0, Qt::AlignLeft);
     return verdictCard_;
 }
 
 // que poner en el Lua y, al lado, lo que hay en el aire
 QLayout *ElrsAnalyzer::buildResults() {
     auto *row = new QHBoxLayout;
+    results_ = row;
     row->setSpacing(10);
     luaCard_ = new Card(Card::Tone::Accent);
     luaCard_->setObjectName(QStringLiteral("luaCard"));
@@ -469,7 +489,7 @@ QLayout *ElrsAnalyzer::buildResults() {
     lv->addStretch(1);
     row->addWidget(luaCard_, 1);
 
-    auto *air = new Card;
+    auto *air = air_ = new Card;
     auto *av = new QVBoxLayout(air);
     detectedTitle_ = makeHeading(kCardTitle);
     detected_ = new QTreeWidget;
@@ -481,8 +501,10 @@ QLayout *ElrsAnalyzer::buildResults() {
     detected_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     // el minimo, en la tarjeta: con Ignored y textos que se parten en lineas, Qt no tiene en cuenta el de la lista,
     // y sin el Lua al lado (antes de medir) salia aplastada
-    air->setMinimumHeight(180);
+    air->setMinimumHeight(kAirHeight);
     detected_->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    // sin esto (activado en las listas), la ultima no baja de 100 px y en un movil se salia
+    detected_->header()->setStretchLastSection(false);
     // la senal y la actividad, en lo que dejan las cifras y partidas en lineas: a todo su ancho, a 1000 px la
     // actividad salia cortada y con barra horizontal (por la fila de las emisoras que saltan, la de nombre mas largo)
     detected_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -493,7 +515,7 @@ QLayout *ElrsAnalyzer::buildResults() {
     // y al cambiar el ancho de una columna, QTreeView no vuelve a pedir el alto de las filas. En cola: no rehacer el
     // reparto dentro del propio cambio de tamano
     connect(detected_->header(), &QHeaderView::sectionResized, detected_, [this] {
-        QMetaObject::invokeMethod(detected_, &QTreeView::doItemsLayout, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, &ElrsAnalyzer::fitAir, Qt::QueuedConnection);
     });
     av->addWidget(detectedTitle_);
     av->addWidget(detected_, 1);
@@ -521,6 +543,7 @@ QWidget *ElrsAnalyzer::buildWhy() {
 namespace {
 // las muestras de la leyenda de la grafica (22x12)
 enum class GraphKey { Mean, Peaks, Bursts, Wifi, Sweep };
+constexpr int kGraphSwatches = 5;
 
 QPixmap graphSwatch(GraphKey kind, const QPalette &pal) {
     QPixmap px(22, 12);
@@ -571,46 +594,56 @@ QPixmap levelSwatch(elrs::Level l) {
 }
 }  // namespace
 
-// una fila de la leyenda desde la columna 1: cada muestra con su texto al lado (legendText_, en orden); devuelve la
-// columna siguiente. Las muestras se vuelven a dibujar al cambiar los colores (redrawSwatches)
-int ElrsAnalyzer::addLegendRow(QGridLayout *legend, int row, const QVector<Swatch> &swatches) {
-    int col = 1;
+// muestras de la leyenda y su texto (legendText_, en orden); su sitio, en placeLegend. Las muestras se vuelven a
+// dibujar al cambiar los colores (redrawSwatches)
+void ElrsAnalyzer::addSwatches(const QVector<Swatch> &swatches) {
     for (const Swatch &s : swatches) {
         auto *sw = new QLabel;
         if (!s.name.isEmpty()) sw->setObjectName(s.name);  // las pruebas
         sw->setPixmap(s.draw());
         swatches_.push_back({sw, s.draw});
-        auto *tx = new WrapLabel;
-        legendText_ << tx;
-        legend->addWidget(sw, row, col);
-        legend->addWidget(tx, row, col + 1);
-        col += 2;
+        legendText_ << new WrapLabel;
     }
-    return col;
+}
+
+// Las muestras: la grafica en una fila y los canales de ELRS en otra; en un movil en vertical (a ~390 px no cabian ni
+// dos), en dos columnas debajo de su titulo
+void ElrsAnalyzer::placeLegend(bool narrow) {
+    while (QLayoutItem *item = legendGrid_->takeAt(0)) delete item;  // los controles siguen: solo cambian de celda
+    const int perRow = narrow ? 2 : int(swatches_.size());
+    int row = 0, next = 0;
+    const auto block = [&](QLabel *title, int count) {
+        legendGrid_->addWidget(title, row, 0, 1, narrow ? 4 : 1);
+        if (narrow) row++;
+        for (int i = 0; i < count; i++, next++) {
+            const int col = (narrow ? 0 : 1) + 2 * (i % perRow);
+            legendGrid_->addWidget(swatches_[size_t(next)].first, row + i / perRow, col);
+            legendGrid_->addWidget(legendText_[next], row + i / perRow, col + 1);
+        }
+        row += (count + perRow - 1) / perRow;
+    };
+    block(legendGraph_, kGraphSwatches);
+    block(legendElrs_, int(swatches_.size()) - kGraphSwatches);
 }
 
 Collapsible *ElrsAnalyzer::buildLegendBlock() {
-    auto *legend = new QGridLayout;
+    auto *legend = legendGrid_ = new QGridLayout;
     legend->setContentsMargins(4, 2, 4, 0);
     legend->setHorizontalSpacing(6);
     legend->setVerticalSpacing(2);
-    // fila 0: la grafica; fila 1: los canales de ELRS. Cada muestra, su texto al lado (legendText_, en orden)
     legendGraph_ = new QLabel;
     legendElrs_ = new QLabel;
-    legend->addWidget(legendGraph_, 0, 0);
-    legend->addWidget(legendElrs_, 1, 0);
     const auto graph = [this](GraphKey k) { return Swatch{[this, k] { return graphSwatch(k, palette()); }, {}}; };
     const auto level = [](elrs::Level l, const char *name) {
         return Swatch{[l] { return levelSwatch(l); }, QLatin1String(name)};
     };
-    addLegendRow(legend, 0, {graph(GraphKey::Mean), graph(GraphKey::Peaks), graph(GraphKey::Bursts),
-                             graph(GraphKey::Wifi), graph(GraphKey::Sweep)});
+    addSwatches({graph(GraphKey::Mean), graph(GraphKey::Peaks), graph(GraphKey::Bursts), graph(GraphKey::Wifi),
+                 graph(GraphKey::Sweep)});
     // los niveles en el orden limpio..sin medir
-    const int col = addLegendRow(legend, 1, {level(elrs::Level::Clean, "swatchClean"),
-                                             level(elrs::Level::Busy, "swatchSome"),
-                                             level(elrs::Level::Bad, "swatchBusy"),
-                                             level(elrs::Level::Unknown, "")});
-    legend->setColumnStretch(col + 8, 1);
+    addSwatches({level(elrs::Level::Clean, "swatchClean"), level(elrs::Level::Busy, "swatchSome"),
+                 level(elrs::Level::Bad, "swatchBusy"), level(elrs::Level::Unknown, "")});
+    placeLegend(false);
+    legend->setColumnStretch(2 * kGraphSwatches + 1, 1);  // lo que sobra, a la derecha
     auto *legendBox = new QWidget;  // muestras y nota, plegables
     auto *lv = new QVBoxLayout(legendBox);
     lv->setContentsMargins(0, 0, 0, 0);
@@ -630,6 +663,50 @@ Collapsible *ElrsAnalyzer::buildLegendBlock() {
     lv->addWidget(legendNote_);
     legend_ = new Collapsible(legendBox, QStringLiteral("legend"), QStringLiteral("elrs/legend"));
     return legend_;
+}
+
+// En un movil: los ajustes, plegados (abiertos llenaban la pantalla y el resultado quedaba debajo). En vertical,
+// ademas, de uno en uno, y lo que hay en el aire debajo del Lua: a lo ancho no caben (pedia ~575 px)
+void ElrsAnalyzer::setShape(ScreenShape shape) {
+    const bool portrait = portrait_ = shape == ScreenShape::Portrait;
+    const auto direction = portrait ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+    settings_->setFoldable(shape != ScreenShape::Desktop);
+    for (QBoxLayout *row : settingRows_) row->setDirection(direction);
+    results_->setDirection(direction);
+    const auto bars = portrait ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded;
+    detected_->setVerticalScrollBarPolicy(bars);
+    detected_->setHorizontalScrollBarPolicy(bars);
+    fitAir();
+    placeLegend(portrait);
+    placeHeader(shape);
+    updateLua();
+}
+
+// En un movil en vertical, "En el aire" mide lo que sus filas: sin el Lua al lado que le de altura, la lista se
+// desplazaba por dentro, y con el dedo, dentro de una pagina que tambien se desplaza, es incomodo
+void ElrsAnalyzer::fitAir() {
+    detected_->doItemsLayout();  // el alto de cada fila, con el ancho de ahora
+    int rows = 0;
+    if (portrait_)
+        for (int i = 0; i < detected_->topLevelItemCount(); i++)
+            rows += detected_->visualItemRect(detected_->topLevelItem(i)).height();
+    const QMargins m = air_->layout()->contentsMargins();
+    const int around = m.top() + m.bottom() + detectedTitle_->sizeHint().height() + air_->layout()->spacing() +
+                       detected_->header()->sizeHint().height();
+    air_->setMinimumHeight(std::max(kAirHeight, rows > 0 ? around + rows : 0));
+}
+
+// "Parar solo", junto a Empezar; en un movil es un ajuste mas, que al lado del titulo dejaba Empezar fuera. En
+// horizontal, sin titulo (la barra de secciones ya lo dice) y con el estado en su linea, como Canales 5,8
+void ElrsAnalyzer::placeHeader(ScreenShape shape) {
+    const bool landscape = shape == ScreenShape::Landscape;
+    title_->setVisible(!landscape);
+    headRow_->removeWidget(state_);
+    head_->removeWidget(state_);
+    if (landscape) headRow_->insertWidget(0, state_, 1);
+    else head_->addWidget(state_);
+    if (shape == ScreenShape::Desktop) headRow_->insertWidget(1, autoStop_);
+    else settingsBox_->addWidget(autoStop_);
 }
 
 // los ajustes: se guardan y se aplican al momento
@@ -685,6 +762,7 @@ void ElrsAnalyzer::retranslate() {
                            "CE_LBT). The EU build listens before transmitting above 10 mW and skips the packet when "
                            "the channel is busy."));
     memoryLbl_->setText(tr("Average"));
+    settings_->setTitle(tr("Settings"));
     for (int i = 0; i < memory_->count(); i++)
         memory_->setItemText(i, tr("last %1 s").arg(memory_->itemData(i).toInt()));
     memory_->setToolTip(tr("How many recent seconds the graph and the advice average. Fewer: it follows changes "
@@ -741,6 +819,7 @@ void ElrsAnalyzer::addEsp32c5(Backend *c5) {
 
 void ElrsAnalyzer::updateOpen() {
     receiver_->setVisible(link_->canChoose());  // el C5 se enchufa y se desenchufa
+    updateVerdict();                            // y sin el adaptador, lo dice
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
     const bool open = session_.running() ? link_->radioOpen() : link_->canStart();
     bool lostRun;
@@ -845,6 +924,18 @@ void ElrsAnalyzer::recompute() {
 
 void ElrsAnalyzer::updateVerdict() {
     const elrs::Report &r = run_.shownReport;
+    // solo con el C5 (receivers::canDo): el aviso rojo de la ventana no sale, que hay una radio conectada, y "pulsa
+    // Empezar" no se puede
+    const bool onlyC5 = r.measured == 0 && !session_.running() && link_->canChoose() && !link_->canStart();
+    connectAdapter_->setText(tr("Connect adapter"));
+    connectAdapter_->setVisible(onlyC5);
+    if (onlyC5) {
+        verdictCard_->setTone(Card::Tone::Warn);
+        verdict_->setText(tr("Not possible with the ESP32-C5"));
+        summary_->setText(tr("The ESP32-C5 cannot measure 2.4 GHz yet: this analyzer needs the RTL8812BU adapter. "
+                             "Plug it in and connect it here; the ESP32-C5 stays connected."));
+        return;
+    }
     switch (run_.shownVerdict) {
     case elrs::Verdict::Clean: verdictCard_->setTone(Card::Tone::Good); break;
     case elrs::Verdict::Moderate: verdictCard_->setTone(Card::Tone::Warn); break;
@@ -1009,6 +1100,7 @@ void ElrsAnalyzer::updateDetected() {
     if (keys.isEmpty() && run_.report.measured > 0) keys << QStringLiteral("z:none");
     if (keys != run_.shownKeys) setDetectedRows(keys, t);
     showDetectedTexts(keys, t);
+    if (portrait_) fitAir();
 }
 
 void ElrsAnalyzer::setWifiScanner(WifiScanner *s) {
@@ -1153,8 +1245,12 @@ QString ElrsAnalyzer::modeTable() const {
 // Las etiquetas y los valores del menu del Lua no se traducen: en la emisora salen asi
 QString ElrsAnalyzer::luaTable(const elrs::LuaSetup &s) const {
     QString rows;
-    const auto add = [&rows](const QString &name, const QString &value, const QString &note = {}) {
-        rows += QStringLiteral("<tr><td>%1</td><td><b>%2</b></td><td>%3</td></tr>").arg(name, value, note);
+    // la nota, al lado; en vertical, debajo: las tres columnas no bajaban de ~363 px, y en un movil no cabian
+    const QString line = QStringLiteral("<tr><td>%1</td><td><b>%2</b></td>%3</tr>");
+    const auto add = [&](const QString &name, const QString &value, const QString &note = {}) {
+        const QString beside = portrait_ ? QString() : QStringLiteral("<td>%1</td>").arg(note);
+        rows += line.arg(name, value, beside);
+        if (portrait_ && !note.isEmpty()) rows += QStringLiteral("<tr><td colspan='2'>%1</td></tr>").arg(note);
     };
     const QString folder = QStringLiteral("TX Power &gt; ");
     add(QStringLiteral("Packet Rate"), QString::fromStdString(elrs::lua_rate(elrs::mode(s.rate))));

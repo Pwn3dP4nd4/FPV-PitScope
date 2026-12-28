@@ -6,7 +6,6 @@
 
 #include <QButtonGroup>
 #include <QEvent>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QSpacerItem>
@@ -18,7 +17,10 @@
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
 constexpr int kEdge = 6, kRowEdge = 3;  // los margenes; en fila (abajo, en un movil), arriba y abajo
-constexpr QMargins kAdapterMargins(10, 0, 0, 4);  // los de la fila de "Conectado", abajo en la columna
+// a los lados del texto; en fila, el minimo (si sobra ancho se reparte): con el enchufe, "5.8 GHz" no cabia en un movil
+constexpr int kPad = 8, kRowPad = 2;
+constexpr int kGap = 2;       // entre botones; en fila, ninguno
+constexpr int kRowPlug = 32;  // el ancho del enchufe en fila: con el dedo
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -26,7 +28,7 @@ constexpr icons::Kind kIcons[kSections] = {icons::Kind::Bars, icons::Kind::Anten
 
 // con la paleta, como la hoja de los temas propios (src/theme.cpp): vale tambien con el del sistema
 const char kSheet[] = R"(
-QToolButton { border: none; border-radius: %1px; padding: 7px 8px; }
+QToolButton { border: none; border-radius: %1px; padding: 7px %2px; }
 QToolButton:hover { background: palette(midlight); }
 QToolButton:focus { border: 1px solid palette(highlight); }
 QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); }
@@ -37,10 +39,10 @@ QToolButton:checked { background: palette(highlight); color: palette(highlighted
 
 NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("nav"));
-    setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius));
+    setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius).arg(kPad));
     auto *v = layout_ = new QVBoxLayout(this);
     v->setContentsMargins(kEdge, kEdge, kEdge, kEdge);
-    v->setSpacing(2);
+    v->setSpacing(kGap);
     const auto addButton = [this, v](const char *name) {
         auto *b = new QToolButton;
         b->setObjectName(QString::fromLatin1(name));
@@ -77,15 +79,11 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     addSection(Section::Elrs);
     receiveTitle_ = addTitle();
     addSection(Section::Video);
-    stretchAt_ = v->count();  // el hueco entre las secciones y "Conectado" (en fila, ninguno: setShape)
+    stretchAt_ = v->count();  // el hueco entre las secciones y el enchufe (en fila, ninguno: setShape)
     v->addStretch(1);
-    auto *row = adapterRow_ = new QHBoxLayout;
-    row->setContentsMargins(kAdapterMargins);
-    adapterIcon_ = new QLabel;
-    adapterText_ = new QLabel;
-    row->addWidget(adapterIcon_);
-    row->addWidget(adapterText_, 1);
-    v->addLayout(row);
+    radios_ = addButton("nav:radios");
+    connect(radios_, &QToolButton::clicked, this,
+            [this] { emit radiosAsked(radios_->mapToGlobal(QPoint(0, 0))); });
 
     connect(toggle_, &QToolButton::clicked, this, [this] {
         appSettings().setValue(kCollapsedKey, !collapsed_);
@@ -113,14 +111,14 @@ void NavBar::hideSection(Section s) {
 
 void NavBar::setAdapterOpen(bool open) {
     adapterOpen_ = open;
-    adapterIcon_->setVisible(open && desktop());  // en un movil no cabe: lo dice la ventana
-    adapterText_->setVisible(open && !collapsed_ && desktop());
+    radios_->setVisible(open);
 }
 
 void NavBar::setShape(ScreenShape s) {
     if (s == shape_) return;
     shape_ = s;
     const bool row = s == ScreenShape::Portrait;
+    setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius).arg(row ? kRowPad : kPad));
     layout_->setDirection(row ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
     toggle_->setVisible(desktop());
     setMinimumSize(0, 0);
@@ -132,12 +130,13 @@ void NavBar::setShape(ScreenShape s) {
         layout_->setStretchFactor(b, row ? 1 : 0);
     }
     layout_->setStretch(stretchAt_, row ? 0 : 1);
-    // lo que en fila esta vacio no deja hueco: debajo del boton de plegar (oculto) y la fila de "Conectado" (en un
-    // movil no sale). Si no, el boton de la derecha no llegaba al borde
+    radios_->setMinimumWidth(row ? kRowPlug : 0);
+    radios_->setSizePolicy(row ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Fixed);
+    // lo que en fila esta vacio no deja hueco: debajo del boton de plegar (oculto)
     toggleGap_->changeSize(0, desktop() ? 2 * kToggleGap : 0, QSizePolicy::Minimum, QSizePolicy::Fixed);
-    adapterRow_->setContentsMargins(desktop() ? kAdapterMargins : QMargins());
     const int edge = row ? kRowEdge : kEdge;
-    layout_->setContentsMargins(kEdge, edge, kEdge, edge);
+    layout_->setContentsMargins(edge, edge, edge, edge);
+    layout_->setSpacing(row ? 0 : kGap);
     if (row) setFixedHeight(kButtonHeight + 2 * kRowEdge);
     setCollapsed(collapsed_);
 }
@@ -158,6 +157,7 @@ void NavBar::setCollapsed(bool on) {
                    : shape_ == ScreenShape::Portrait ? shortNames_[size_t(i)]
                                                      : names_[size_t(i)]);
     }
+    radios_->setToolButtonStyle(on || !desktop() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
     if (desktop()) setFixedWidth(on ? kNarrow : kWide);
     if (rail) fitRail();
     else
@@ -200,7 +200,7 @@ void NavBar::retranslate() {
     setCollapsed(collapsed_);  // los nombres, en una linea o en dos, y el ancho
 }
 
-// la ayuda de cada boton (plegada, es donde se lee el nombre) y el texto del adaptador
+// la ayuda de cada boton (plegada, es donde se lee el nombre) y la del enchufe
 void NavBar::updateTips() {
     toggle_->setToolTip(collapsed_ ? tr("Expand the sidebar") : tr("Collapse the sidebar"));
     toggle_->setAccessibleName(toggle_->toolTip());
@@ -211,8 +211,9 @@ void NavBar::updateTips() {
         b->setAccessibleName(b->toolTip());
         b->setToolTip(QStringLiteral("%1   %2").arg(b->toolTip(), keys_[size_t(i)]));
     }
-    adapterText_->setText(tr("Connected"));
-    adapterIcon_->setToolTip(adapterText_->text());
+    radios_->setText(tr("Receivers"));
+    radios_->setToolTip(tr("Connect or disconnect each receiver"));
+    radios_->setAccessibleName(radios_->text());
 }
 
 // los iconos, del color del texto de su boton (src/icons.h): se rehacen al cambiar de seccion o de tema
@@ -227,12 +228,12 @@ void NavBar::updateIcons() {
         const QIcon icon = icons::make(kIcons[i], c);
         b->setIcon(measuring_ == Section(i) ? icons::withDot(icon, goodColour()) : icon);
     }
-    adapterIcon_->setPixmap(icons::make(icons::Kind::Plug, goodColour()).pixmap(QSize(kButtonIcon, kButtonIcon)));
+    radios_->setIcon(icons::make(icons::Kind::Plug, goodColour()));  // verde: conectado
 }
 
 void NavBar::changeEvent(QEvent *e) {
     if (e->type() == QEvent::LanguageChange) retranslate();
-    if (e->type() == QEvent::PaletteChange && buttons_.back()) updateIcons();  // cambio de tema
+    if (e->type() == QEvent::PaletteChange && radios_) updateIcons();  // cambio de tema
     QWidget::changeEvent(e);
 }
 

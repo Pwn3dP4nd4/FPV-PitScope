@@ -12,14 +12,17 @@
 #include "video_widget.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QLabel>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStatusBar>
 #include <QToolButton>
 #include <QWidget>
 
+#include <algorithm>
 #include <utility>
 
 // lo que llega de cada radio: de la del video, a la pagina Video; de la otra, sus avisos a la barra de estado
@@ -118,9 +121,17 @@ void MainWindow::radioOpened(Backend *b, bool ok, const QString &err) {
     Radio &r = radio(b);
     r.state = ok ? receivers::RadioState::Open : receivers::RadioState::Closed;
     r.error = err;
-    if (!chooseVideoRadio() && b == videoBackend()) onOpened(ok, err);
+    const bool asked = std::exchange(asked_, b == asked_ ? nullptr : asked_) == b;
+    // en el escritorio, un C5 que no esta no da motivo (se buscan siempre): si lo ha pedido el usuario, si
+    QString why = err;
+    if (!ok && err.isEmpty() && asked && b != backend_)
+        why = QCoreApplication::translate(
+            "C5Backend", "No ESP32-C5 found. Connect it by its native USB port (not the UART bridge).");
+    if (!chooseVideoRadio() && b == videoBackend()) onOpened(ok, why);
+    else if (!why.isEmpty() && asked) showOpenError(why);  // el usuario la ha pedido; el video sigue con otra
     else if (!ok && !err.isEmpty()) statusBar()->showMessage(err, 8000);  // la otra (sin placa C5: sin aviso)
     updateMosaic();
+    updateConnection();
 }
 
 void MainWindow::radioLost(Backend *b, const QString &msg) {
@@ -132,6 +143,7 @@ void MainWindow::radioLost(Backend *b, const QString &msg) {
     else statusBar()->showMessage(msg, 8000);
     chooseVideoRadio();  // si queda otra abierta, el video sigue con ella
     updateMosaic();
+    updateConnection();
 }
 
 // La radio del video que toca (receivers::videoOn). Si es otra: la de antes deja de ver y la pagina pasa a la nueva,
@@ -162,7 +174,7 @@ bool MainWindow::chooseVideoRadio(Backend *wantBoard) {
         opening_ = true;
         open_ = false;
         screen_ = Screen::Connecting;
-        updateConnectButton();
+        updateConnection();
         updatePlaceholder();
     } else {
         onOpened(now.state == RadioState::Open, now.error);
@@ -281,27 +293,22 @@ void MainWindow::boardPlugged() {
     startup(false, 0, false);
 }
 
-void MainWindow::setAskPerRadio() {
-    askPerRadio_ = true;
-    alertC5Btn_->setVisible(true);
-    ignorePageSizes();
-    retranslate();
-}
-
 void MainWindow::showConnecting() {
     opening_ = true;
-    connectBtn_->setEnabled(false);
-    updateConnectButton();
+    updateConnection();
     screen_ = Screen::Connecting;
     updatePlaceholder();
     chooseVideoRadio();  // la elegida, aunque abra despues que la otra
 }
 
 void MainWindow::connectOnly(Backend *b) {
+    if (radio(b).state != receivers::RadioState::Closed) return;  // ya se esta abriendo
     userConnect_ = true;
-    resetRadios(false);  // el boton solo esta con todas cerradas
+    asked_ = b;
+    radio(b) = Radio{};
     radio(b).state = receivers::RadioState::Opening;
-    showConnecting();
+    if (open_) chooseVideoRadio();  // con otra ya abierta (ELRS con el C5): esa sigue
+    else showConnecting();
     QMetaObject::invokeMethod(b, [b] {  // en el navegador, en el acto: el permiso pide que sea dentro del clic
         b->setUserAsked(true);
         b->openDevice();
@@ -316,11 +323,69 @@ void MainWindow::connectAdapter(bool userInitiated) {
     emit requestOpen();  // todas las radios (connectBackend)
 }
 
+bool MainWindow::anyRadio(receivers::RadioState s) const {
+    return std::any_of(radios_.begin(), radios_.end(), [s](const Radio &r) { return r.state == s; });
+}
+
+// Una linea por receptor. En el escritorio hay sitio para varias placas C5 (main.cpp), casi siempre vacio: las
+// conectadas y una linea para conectar otra. Con popup, sin exec(): en el navegador (un hilo) la app se para
+void MainWindow::showRadiosMenu(const QPoint &at) {
+    using receivers::RadioState;
+    auto *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    Backend *freeC5 = nullptr;
+    for (Backend *b : allRadios()) {
+        const RadioState s = radio(b).state;
+        if (s == RadioState::Open) {
+            menu->addAction(tr("Disconnect %1").arg(radioName(b)), this, [this, b] { disconnectRadio(b); });
+        } else if (s == RadioState::Opening) {
+            menu->addAction(tr("Connecting %1...").arg(radioName(b)))->setEnabled(false);
+        } else if (b == backend_) {
+            menu->addAction(tr("Connect %1").arg(radioName(b)), this, [this, b] { connectOnly(b); });
+        } else if (!freeC5) {
+            freeC5 = b;
+        }
+    }
+    if (freeC5)
+        menu->addAction(tr("Connect %1").arg(QStringLiteral("ESP32-C5")), this,
+                        [this, freeC5] { connectOnly(freeC5); });
+    // encima del enchufe (esta abajo en todas las formas), sin taparlo: con un doble toque se pulsaba una linea
+    menu->popup(at - QPoint(0, menu->sizeHint().height()));
+}
+
+// Solo esa: las demas siguen con lo suyo. Si era la ultima, todas (tambien las que intentan volver solas)
+void MainWindow::disconnectRadio(Backend *b) {
+    using receivers::RadioState;
+    const bool video = b == videoBackend();
+    radio(b) = Radio{};
+    if (video) {
+        video_->clear();
+        list_->clear();
+    }
+    if (anyRadio(RadioState::Open) || anyRadio(RadioState::Opening)) {
+        QMetaObject::invokeMethod(b, [b] { b->closeDevice(); });
+        chooseVideoRadio();  // si era la del video, sigue con otra
+    } else {
+        emit requestClose();
+        resetRadios(false);
+        onOpened(false, {});
+    }
+    updateMosaic();
+    updateConnection();
+}
+
+// sin exec(): en el navegador (Qt wasm de un hilo) no se puede bloquear
+void MainWindow::showOpenError(const QString &err) {
+    auto *box = new QMessageBox(QMessageBox::Warning, kAppName, err, QMessageBox::Ok, this);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setTextFormat(Qt::MarkdownText);  // las URL del motivo (como instalar el firmware del C5), como enlaces
+    box->open();
+}
+
 void MainWindow::onOpened(bool ok, const QString &err) {
     opening_ = false;
     open_ = ok;
-    connectBtn_->setEnabled(true);
-    updateConnectButton();
+    updateConnection();
     for (QWidget *w : {static_cast<QWidget *>(scanBtn_), static_cast<QWidget *>(stopBtn_),
                        static_cast<QWidget *>(channels_), static_cast<QWidget *>(list_)})
         w->setEnabled(ok);
@@ -349,20 +414,14 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     openError_ = err;
     screen_ = Screen::Error;
     updatePlaceholder();
-    if (userConnect_) {  // sin exec(): en el navegador (Qt wasm de un hilo) no se puede bloquear
-        auto *box = new QMessageBox(QMessageBox::Warning, kAppName, err, QMessageBox::Ok, this);
-        box->setAttribute(Qt::WA_DeleteOnClose);
-        box->setTextFormat(Qt::MarkdownText);  // las URL del motivo (como instalar el firmware del C5), como enlaces
-        box->open();
-    }
+    if (userConnect_) showOpenError(err);
 }
 
 void MainWindow::onLost(const QString &msg) {
     // El backend sigue intentando reconectar solo; "Conectar adaptador" queda disponible para hacerlo a mano.
     opening_ = false;
     open_ = false;
-    connectBtn_->setEnabled(true);
-    updateConnectButton();
+    updateConnection();
     for (QWidget *w : {static_cast<QWidget *>(scanBtn_), static_cast<QWidget *>(stopBtn_),
                        static_cast<QWidget *>(channels_), static_cast<QWidget *>(list_)})
         w->setEnabled(false);

@@ -1177,6 +1177,10 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <translation>Parar cuando el resultado no cambie</translation>
     </message>
     <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
         <source>last %1 s</source>
         <translation>últimos %1 s</translation>
     </message>
@@ -1285,6 +1289,14 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
             <numerusform>Analizando %1-%2 MHz: %n barrido hasta ahora.</numerusform>
             <numerusform>Analizando %1-%2 MHz: %n barridos hasta ahora.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Connect adapter</source>
+        <translation>Conectar adaptador</translation>
+    </message>
+    <message>
+        <source>Not possible with the ESP32-C5</source>
+        <translation>Con el ESP32-C5 no se puede</translation>
     </message>
     <message>
         <source>%1 of 80 ELRS channels measured: %2 clean, %3 busy at times, %4 busy often. About %5 of the hops land on a busy moment.</source>
@@ -1477,6 +1489,10 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Why, and more advice</source>
         <translation>Por qué y más consejos</translation>
+    </message>
+    <message>
+        <source>The ESP32-C5 cannot measure 2.4 GHz yet: this analyzer needs the RTL8812BU adapter. Plug it in and connect it here; the ESP32-C5 stays connected.</source>
+        <translation>El ESP32-C5 todavía no puede medir 2,4 GHz: este analizador necesita el adaptador RTL8812BU. Enchúfalo y conéctalo aquí; el ESP32-C5 sigue conectado.</translation>
     </message>
     <message>
         <source>Not measured yet</source>
@@ -1725,6 +1741,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
     <message>
         <source>Stop recording the &amp;video</source>
         <translation>Parar la grabación de &amp;vídeo</translation>
+    </message>
+    <message>
+        <source>Cannot record video: install the ffmpeg program (Linux) or Microsoft&apos;s Media Feature Pack (Windows N editions).</source>
+        <translation>No se puede grabar vídeo: instala el programa ffmpeg (Linux) o el Media Feature Pack de Microsoft (ediciones N de Windows).</translation>
     </message>
     <message>
         <source>Start recording the &amp;video</source>
@@ -2053,14 +2073,6 @@ S: captura   R: grabar vídeo</translation>
         <translation>&amp;Acerca de %1</translation>
     </message>
     <message>
-        <source>Connecting...</source>
-        <translation>Conectando...</translation>
-    </message>
-    <message>
-        <source>Disconnect</source>
-        <translation>Desconectar</translation>
-    </message>
-    <message>
         <source>Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog video and HDZero only). In developer mode you can record its raw signal (Record IQ).</source>
         <translation>Señal digital de %1 MHz de ancho: su vídeo no se puede mostrar (este programa solo decodifica vídeo analógico y HDZero). En modo desarrollador se puede grabar su señal (Grabar IQ).</translation>
     </message>
@@ -2242,8 +2254,16 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
         <translation>Graba la imagen en un archivo MP4 (R); pulsa otra vez para parar. Carpeta: %1</translation>
     </message>
     <message>
-        <source>This build cannot record video: it was compiled without FFmpeg (libavcodec).</source>
-        <translation>Esta versión no puede grabar vídeo: se compiló sin FFmpeg (libavcodec).</translation>
+        <source>Disconnect %1</source>
+        <translation>Desconectar %1</translation>
+    </message>
+    <message>
+        <source>Connecting %1...</source>
+        <translation>Conectando %1...</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>Conectar %1</translation>
     </message>
     <message>
         <source>Adapter ready</source>
@@ -2500,8 +2520,12 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>%1 (midiendo)</translation>
     </message>
     <message>
-        <source>Connected</source>
-        <translation>Conectado</translation>
+        <source>Receivers</source>
+        <translation>Receptores</translation>
+    </message>
+    <message>
+        <source>Connect or disconnect each receiver</source>
+        <translation>Conectar o desconectar cada receptor</translation>
     </message>
 </context>
 <context>
