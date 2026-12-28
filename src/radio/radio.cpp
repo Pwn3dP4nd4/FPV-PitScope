@@ -20,20 +20,9 @@
 #include "stream88xx.h"
 #include "digital_scan.h"  // src/kp_ext
 #include "hdz_gain.h"
+#include "boost_thread.h"
 #include "hdz_watch.h"
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <sys/resource.h>
-#include <unistd.h>
-#endif
 
 namespace fpv {
 
@@ -105,19 +94,6 @@ constexpr double kCutReach = 12e6;
 constexpr float kCutMinSnrDb = 10;  // weaker cut signals are left alone (a wide WiFi's skirts, noise)
 constexpr double kSameStep = 1e6;   // two extra steps this close are the same one
 constexpr size_t kMaxCutSteps = 8;  // per scan: a band full of WiFi does not double the scan time
-
-// Raise this thread's priority (the USB stream thread must never miss a chip deadline; the DSP thread
-// must keep up). Best effort: logs what the OS allowed.
-void boost_thread(const char *what) {
-#ifdef _WIN32
-  const int tid = static_cast<int>(GetCurrentThreadId());
-  const int rc = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) ? 0 : -1;  // ~ nice -10
-#else
-  const int tid = static_cast<int>(gettid());
-  const int rc = setpriority(PRIO_PROCESS, tid, -10);
-#endif
-  KP_LOGI("radio: %s thread %d nice -10: %s", what, tid, rc == 0 ? "ok" : "refused");
-}
 
 std::vector<double> scan_plan() {
   std::vector<double> p;

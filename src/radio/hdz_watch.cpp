@@ -6,6 +6,7 @@
 #include <cstring>
 #include <memory>
 
+#include "boost_thread.h"
 #include "band.h"  // fpvDROID native/dsp/hdz
 #include "blocks.h"
 #include "log.h"
@@ -161,6 +162,7 @@ void HdzWatch::to_pictures(Batch &&b) {
 }
 
 void HdzWatch::frontend_loop() {
+  boost_thread("hdzero front end");  // as the analog decoder's: measured, without it a busy CPU drops banks
   std::shared_ptr<hdz::FrontEnd> fe;  // shared with the batches the picture thread still holds
   std::unique_ptr<hdz::Resampler> rs;
   hdz::Samples y;
@@ -232,6 +234,7 @@ void HdzWatch::frontend_loop() {
 }
 
 void HdzWatch::picture_loop() {
+  boost_thread("hdzero pictures");
   using clk = std::chrono::steady_clock;
   std::shared_ptr<hdz::FrontEnd> fe;  // the batch in hand's
   hdz::HideState hidden;              // blocks.h Hide's memory, of the picture in rgbx
