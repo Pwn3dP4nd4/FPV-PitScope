@@ -48,11 +48,10 @@ if(KP_WITH_RADIO)
   endif()
 endif()
 
-set(KEPYUR_RADIO ${KP_WITH_RADIO} CACHE BOOL "" FORCE)
-# EXCLUDE_FROM_ALL: solo se compila lo que enlaza la GUI (los kp_* de escritorio de kepyur no hacen falta).
-if(WSDR_BASE STREQUAL KEPYUR_DIR)
-  add_subdirectory("${KEPYUR_DIR}/native" kepyur_native EXCLUDE_FROM_ALL)
-else()  # native/ enlaza siempre el wifi-sdr de kepyur, y de native/ no se compila nada mas
+# De kepyur solo se usa su wifi-sdr: se anade directamente, sin native/ (desde kepyur 8f5d4e4, native/ parchea su propio
+# fpvDROID con `patch`, que MSYS2 no trae, y pide zlib para su DVR, que Emscripten no encuentra; nada de eso se enlaza).
+# EXCLUDE_FROM_ALL: solo se compila lo que enlaza la GUI.
+if(KP_WITH_RADIO OR NOT WSDR_BASE STREQUAL KEPYUR_DIR)
   add_subdirectory("${WSDR_BASE}/third_party/wifi-sdr" wifi-sdr EXCLUDE_FROM_ALL)
 endif()
 
