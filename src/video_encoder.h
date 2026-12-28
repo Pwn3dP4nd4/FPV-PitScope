@@ -5,7 +5,7 @@
 #include <memory>
 
 // Codificador H.264 + contenedor MP4 del sistema: Media Foundation en Windows (sin DLL extra; usa el
-// codificador por hardware si lo hay), libavcodec/libavformat en Linux (opcional al compilar).
+// codificador por hardware si lo hay), el programa ffmpeg en Linux (src/ffmpeg_cli.h).
 // Una instancia por archivo; todas las llamadas desde el mismo hilo (el del grabador).
 class VideoEncoder {
 public:

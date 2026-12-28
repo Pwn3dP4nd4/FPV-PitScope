@@ -42,7 +42,7 @@ Windows 10/11 x64: download the `.zip` of the latest version from
 [Releases](https://github.com/Pwn3dP4nd4/FPV-PitScope/releases/latest), unzip it and double-click
 `FPV-PitScope.exe`. The first time, install the adapter's WinUSB driver from the app: *File → Install adapter driver* (see
 [Windows 10/11](#windows-1011), step 3). The same page has an x64 Linux binary (it needs the system's Qt 6, Qt 6
-SerialPort, libusb and FFmpeg libraries; FFmpeg is for video recording), or build it as explained below.
+SerialPort and libusb libraries, and the `ffmpeg` program, any version, to record video), or build it as explained below.
 
 From then on the app tells you when a new version is out: a notice at the top of the window offers **Update** (it
 downloads the new version, checks it and restarts the app, with a small window that shows how it is going) and
@@ -142,7 +142,7 @@ scripts/update-deps.sh --init
 ### Linux (Debian/Ubuntu; Fedora/Arch also through `--deps`)
 
 ```bash
-scripts/build.sh --deps         # installs Qt6, libusb, FFmpeg (libavcodec), binutils-mipsel-linux-gnu, xxd... and builds
+scripts/build.sh --deps         # installs Qt6, libusb, ffmpeg, binutils-mipsel-linux-gnu, xxd... and builds
 build/release/FPV-PitScope
 sudo cmake --install build/release   # optional: menu entry with icon + udev rule in /etc/udev/rules.d (reloads udev)
 ```
@@ -159,9 +159,9 @@ The menu bar (*File*, *View*, *Options*...) is always drawn inside the window, a
 with a global menu on the top panel (KDE Plasma's *Global Menu*, as on Garuda): there Qt would otherwise move it to
 the panel and the window would show no menu. `KP_GLOBAL_MENU=1` keeps the global menu.
 
-Video recording (MP4) uses the distribution's FFmpeg (`libavformat-dev libavcodec-dev`, installed by `--deps`):
-H.264 with libx264 or libopenh264, or MPEG-4 if the distribution has no H.264 encoder. Without FFmpeg it still
-builds, with the *Record video* button disabled. On Windows it uses Media Foundation, part of Windows: nothing to
+Video recording (MP4) runs the distribution's `ffmpeg` program (installed by `--deps`), whatever its version: the
+app does not link FFmpeg, so it also opens after the distribution updates FFmpeg. H.264 with libx264 or libopenh264,
+or MPEG-4 if the distribution has no H.264 encoder. Without `ffmpeg` the *Record video* button is disabled. On Windows it uses Media Foundation, part of Windows: nothing to
 install and no extra DLL in the zip (Windows "N" editions need Microsoft's *Media Feature Pack*).
 
 ### Windows 10/11

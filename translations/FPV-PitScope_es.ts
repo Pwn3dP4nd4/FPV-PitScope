@@ -1743,6 +1743,10 @@ Necesita 40 MS/s en un puerto USB 3. Si no sale imagen, aleja el dron o baja su 
         <translation>Parar la grabación de &amp;vídeo</translation>
     </message>
     <message>
+        <source>Cannot record video: install the ffmpeg program (Linux) or Microsoft&apos;s Media Feature Pack (Windows N editions).</source>
+        <translation>No se puede grabar vídeo: instala el programa ffmpeg (Linux) o el Media Feature Pack de Microsoft (ediciones N de Windows).</translation>
+    </message>
+    <message>
         <source>Start recording the &amp;video</source>
         <translation>Empezar a grabar &amp;vídeo</translation>
     </message>
@@ -2248,10 +2252,6 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>Record the picture to an MP4 file (R); press again to stop. Folder: %1</source>
         <translation>Graba la imagen en un archivo MP4 (R); pulsa otra vez para parar. Carpeta: %1</translation>
-    </message>
-    <message>
-        <source>This build cannot record video: it was compiled without FFmpeg (libavcodec).</source>
-        <translation>Esta versión no puede grabar vídeo: se compiló sin FFmpeg (libavcodec).</translation>
     </message>
     <message>
         <source>Disconnect %1</source>
