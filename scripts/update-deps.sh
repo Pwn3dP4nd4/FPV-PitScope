@@ -3,6 +3,7 @@
 # ver cmake/kepyur_patches.cmake, sin tocar el submodulo):
 #   third_party/kepyur                                  -> github.com/gilankpam/kepyur (main)
 #     third_party/libusb, third_party/wifi-sdr          -> las versiones que kepyur tiene fijadas
+#     third_party/fpvDROID                              -> la que kepyur tiene fijada (desde kepyur 8f5d4e4)
 #       external/devourer                               -> la version que wifi-sdr tiene fijada
 #   third_party/fpvdroid                                -> github.com/Auburn/fpvDROID (los decodificadores de video)
 #   web/radio/third_party/wifi-sdr                      -> solo la radio del navegador; lo trae build-web-radio.sh y se
@@ -26,6 +27,11 @@ F=third_party/fpvdroid  # solo se compila su native/dsp y el OSD: sus submodulos
 nested() {
   git -C "$K" submodule sync --quiet
   git -C "$K" submodule update --init third_party/libusb third_party/wifi-sdr
+  # desde kepyur 8f5d4e4 su decodificador analogico es el de fpvDROID, en un submodulo suyo (native/layered/module.cmake
+  # lo pide al configurar); sin sus submodulos: solo usa native/dsp
+  if git config -f "$K/.gitmodules" submodule.third_party/fpvDROID.path >/dev/null; then
+    git -C "$K" submodule update --init third_party/fpvDROID
+  fi
   git -C "$K/third_party/wifi-sdr" submodule sync --quiet
   git -C "$K/third_party/wifi-sdr" submodule update --init external/devourer
 }
