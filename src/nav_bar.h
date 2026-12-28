@@ -7,7 +7,6 @@
 #include "screen_shape.h"
 
 class QBoxLayout;
-class QHBoxLayout;
 class QLabel;
 class QSpacerItem;
 class QToolButton;
@@ -34,6 +33,7 @@ public:
 
 signals:
     void chosen(Section s);
+    void radiosAsked(const QPoint &at);  // el menu de los receptores, en ese punto de la pantalla
 
 protected:
     void changeEvent(QEvent *e) override;
@@ -51,13 +51,15 @@ private:
     QBoxLayout *layout_;
     int stretchAt_ = 0;  // el indice del hueco en layout_
     QSpacerItem *toggleGap_;  // debajo del boton de plegar (la raya)
-    QHBoxLayout *adapterRow_;  // "Conectado"
+    // Los receptores son de todas las secciones: con alguno conectado, el enchufe en verde. Abre un menu (la ventana)
+    // para conectar o desconectar cada uno: en un movil esta al lado de Video y un toque sin querer no corta la medida
+    QToolButton *radios_ = nullptr;
     QToolButton *toggle_;
     std::array<QToolButton *, kSections> buttons_{};
     std::array<QString, kSections> shortNames_;  // en fila, en un movil: los tres enteros en 375 px
     std::array<QString, kSections> names_;  // el de cada seccion, traducido (en los botones, en una o dos lineas)
     std::array<QString, kSections> keys_;  // la tecla de cada seccion (Ctrl+1...), escrita para su ayuda
-    QLabel *analyseTitle_, *receiveTitle_, *adapterIcon_, *adapterText_;
+    QLabel *analyseTitle_, *receiveTitle_;
     std::optional<Section> measuring_;
     bool collapsed_ = false, adapterOpen_ = false;
     ScreenShape shape_ = ScreenShape::Desktop;

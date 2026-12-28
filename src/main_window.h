@@ -130,9 +130,13 @@ private:
     void setupShortcuts();  // los de Video: F / F11 / Esc / O / M / S / R / Av Pag / Re Pag
     void retranslate();  // todos los textos visibles; se llama al crear y al cambiar de idioma
     void updatePlaceholder();
-    void updateConnectButton();
+    void updateConnection();
     QString connectText() const;
     void connectAdapter(bool userInitiated);
+    void showRadiosMenu(const QPoint &at);  // el enchufe de la barra: conectar o desconectar cada receptor
+    void disconnectRadio(Backend *b);
+    bool anyRadio(receivers::RadioState s) const;
+    void showOpenError(const QString &err);
     void showConnecting();
     void connectOnly(Backend *b);  // esa radio, porque el usuario la ha pedido
     void onOpened(bool ok, const QString &err);
@@ -255,7 +259,7 @@ private:
     QList<QAction *> videoShortcuts_;  // los atajos de una tecla: solo en Video
     QWidget *devBox_;  // muestreo y ganancia (solo en modo desarrollador)
     bool devMode_ = false;
-    QPushButton *connectBtn_, *scanBtn_, *stopBtn_, *recBtn_, *snapBtn_, *dvrBtn_;
+    QPushButton *scanBtn_, *stopBtn_, *recBtn_, *snapBtn_, *dvrBtn_;
     QToolButton *scanCfgBtn_;
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
     QComboBox *channels_, *rate_, *gain_;
@@ -297,6 +301,7 @@ private:
     QAction *c5FirmwareAct_ = nullptr;  // Ayuda: como instalar el firmware del C5 (solo si hay C5)
     QActionGroup *langGroup_ = nullptr;
     bool open_ = false, opening_ = false, userConnect_ = false;
+    Backend *asked_ = nullptr;           // la que abre connectOnly, hasta su respuesta
     const bool askPerRadio_;              // Connect::PerRadio
     // el modo de solo el video (F), no el estado de la ventana: en el navegador va siempre a pantalla completa
     bool videoFullScreen_ = false;

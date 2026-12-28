@@ -59,7 +59,7 @@ class FakeBackend : public Backend {
 public:
     QString name() const override { return QStringLiteral("demo"); }
     void openDevice() override { opens++; }
-    void closeDevice() override {}
+    void closeDevice() override { closes++; }
     void startScan() override { scans++; }
     void setScanChannels(const QVector<double> &mhz) override { toScan = mhz; }
     void watch(double mhz) override { watched << mhz; }
@@ -90,7 +90,7 @@ public:
     int color = -1;  // lo ultimo de setColorVideo (-1: nada)
     bool asked = false;  // setUserAsked
     void setUserAsked(bool on) override { asked = on; }
-    int opens = 0, stops = 0, surveys = 0;
+    int opens = 0, closes = 0, stops = 0, surveys = 0;
     double memory = 0, memoryAtStart = 0;
     qint64 atMs = 0;
     // viendo un canal durante s segundos, con el VTX off MHz por encima (sin valor: sin imagen enganchada)
@@ -348,6 +348,167 @@ void rtlAndC5() {
     emit c5.statusChanged(RadioStatus{});
     check(!channels->isRunning() && rtl.surveys == 2 && drive::find<QPushButton>(channels, "start")->isEnabled(),
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
+}
+
+// El menu del enchufe de la barra: lo que ofrece y, con press, pulsa esa linea
+QStringList radiosMenu(MainWindow &w, const char *press = nullptr) {
+    drive::find<QToolButton>(&w, "nav:radios")->click();
+    auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    QStringList lines;
+    if (!menu) return lines;
+    QAction *wanted = nullptr;
+    for (QAction *a : menu->actions()) {
+        lines << (a->isEnabled() ? a->text() : QStringLiteral("(%1)").arg(a->text()));
+        if (press && a->text() == QLatin1String(press)) wanted = a;
+    }
+    menu->close();
+    if (wanted) wanted->trigger();
+    QCoreApplication::processEvents();
+    return lines;
+}
+
+QStringList lines(std::initializer_list<const char *> l) {
+    QStringList out;
+    for (const char *t : l) out << QString::fromLatin1(t);
+    return out;
+}
+
+// Con el enchufe al lado, los nombres de las secciones siguen enteros en el movil mas estrecho (360 px) con la letra de
+// la web, mas ancha que la de Windows (en la CI de Linux "5.8 GHz" no cabia, por 3 px)
+void plugFitsPhone() {
+    const QFont font = QApplication::font();
+    QFont web = font;
+    web.setPointSize(12);
+    web.setFamilies({QStringLiteral("DejaVu Sans"), QStringLiteral("Arial")});
+    QApplication::setFont(web);
+    {
+        FakeBackend rtl, c5;
+        MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
+        w.show();
+        w.setWindowState(Qt::WindowNoState);
+        w.resize(360, 700);
+        c5.connectAdapter();
+        for (int i = 0; i < 3; i++) QCoreApplication::processEvents();
+        const auto *plug = drive::find<QToolButton>(&w, "nav:radios");
+        check(w.width() == 360 && plug->isVisible() && plug->width() >= 32 && plug->width() < 50,
+              qPrintable(QStringLiteral("360 px: el enchufe, facil de tocar (%1 px)").arg(plug->width())));
+        for (const char *section : {"nav:channels", "nav:elrs", "nav:video"}) {
+            const auto *b = drive::find<QToolButton>(&w, section);
+            check(b->sizeHint().width() <= b->width(),
+                  qPrintable(QStringLiteral("360 px, con el enchufe: el nombre de %1, entero (%2 de %3 px)")
+                                 .arg(QString::fromLatin1(section))
+                                 .arg(b->sizeHint().width())
+                                 .arg(b->width())));
+        }
+    }
+    QApplication::setFont(font);
+}
+
+// Con el adaptador y el C5, cada uno se conecta y se desconecta por separado, y el otro sigue con lo suyo
+void radiosApart() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
+    w.show();
+    go(w, "nav:channels");
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    auto *plug = drive::find<QToolButton>(&w, "nav:radios");
+    // en la web, con el adaptador ya puesto no habia como anadir el C5: el aviso rojo solo esta sin ninguno
+    drive::find<QPushButton>(&w, "alertConnect")->click();
+    rtl.connectAdapter();
+    check(radiosMenu(w, "Connect ESP32-C5") == lines({"Disconnect RTL8812BU", "Connect ESP32-C5"}) && c5.opens == 1 &&
+              c5.asked && rtl.closes == 0,
+          "enchufe: con el adaptador, se puede conectar el C5 sin soltarlo");
+    check(plug->isVisible() && radiosMenu(w) == lines({"Disconnect RTL8812BU", "(Connecting ESP32-C5...)"}),
+          "enchufe: mientras se conecta, lo dice");
+    c5.connectAdapter();
+    check(radiosMenu(w) == lines({"Disconnect RTL8812BU", "Disconnect ESP32-C5"}), "enchufe: los dos conectados");
+    // se suelta el C5: el adaptador sigue midiendo
+    drive::start(*channels);
+    check(channels->isRunning() && rtl.surveys == 1, "con los dos, el de 5,8 mide con el adaptador");
+    radiosMenu(w, "Disconnect ESP32-C5");
+    emit c5.statusChanged(RadioStatus{});
+    check(c5.closes == 1 && rtl.closes == 0 && channels->isRunning() && plug->isVisible(),
+          "enchufe: soltar el C5 no para al adaptador, que mide");
+    // se suelta el adaptador (el del video) y queda el C5: el video pasa a el, sin errores
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    radiosMenu(w, "Connect ESP32-C5");
+    c5.connectAdapter();
+    go(w, "nav:video");
+    radiosMenu(w, "Disconnect RTL8812BU");
+    emit rtl.statusChanged(RadioStatus{});
+    check(rtl.closes == 1 && c5.closes == 1 && plug->isVisible() &&
+              !drive::find<QWidget>(&w, "noAdapter")->isVisible() &&
+              w.findChild<VideoWidget *>()->placeholder().contains(QLatin1String("ESP32-C5")) &&
+              w.findChildren<QMessageBox *>().isEmpty(),
+          "enchufe: al soltar el adaptador, el video sigue con el C5 (sin aviso ni error)");
+    radiosMenu(w, "Disconnect ESP32-C5");
+    emit c5.statusChanged(RadioStatus{});
+    check(!plug->isVisible() && drive::find<QWidget>(&w, "noAdapter")->isVisible() &&
+              w.findChildren<QMessageBox *>().isEmpty(),
+          "enchufe: soltado el ultimo, vuelve el aviso de conectar (sin errores)");
+}
+
+// En el escritorio hay sitio para varias placas C5 (main.cpp): solo las conectadas y una linea para conectar otra
+void radiosApartBoards() {
+    FakeBackend rtl, a, b, c;
+    MainWindow w(&rtl, {&a, &b, &c});
+    w.show();
+    drive::find<QPushButton>(&w, "alertConnect")->click();
+    rtl.connectAdapter();
+    for (FakeBackend *x : {&a, &b, &c}) emit x->opened(false, QString());
+    check(radiosMenu(w, "Connect ESP32-C5") == lines({"Disconnect RTL8812BU", "Connect ESP32-C5"}),
+          "enchufe, varias C5: sin ninguna, una sola linea para conectar");
+    emit a.opened(false, QString());  // asi responde sin placa en el escritorio
+    const auto boxes = w.findChildren<QMessageBox *>();
+    check(boxes.size() == 1 && boxes[0]->text().contains(QLatin1String("No ESP32-C5 found")),
+          "enchufe: pedir el C5 sin placa enchufada lo dice");
+    for (QMessageBox *m : boxes) m->close();
+    b.connectAdapter();
+    check(radiosMenu(w, "Disconnect ESP32-C5 2") ==
+              lines({"Disconnect RTL8812BU", "Disconnect ESP32-C5 2", "Connect ESP32-C5"}) &&
+              b.closes == 1 && a.closes + c.closes + rtl.closes == 0,
+          "enchufe, varias C5: cada placa conectada, por su numero");
+}
+
+// ELRS solo con el C5 conectado: no puede medir, y sin el aviso rojo (hay una radio abierta) no quedaba claro. Lo dice
+// donde va el resultado, en lugar de "pulsa Empezar", y que hacer; al conectar el adaptador, se va
+void elrsNeedsAdapter() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.show();
+    go(w, "nav:elrs");
+    auto *elrs = w.findChild<ElrsAnalyzer *>();
+    const auto *verdict = drive::find<QLabel>(elrs, "verdict"), *summary = drive::find<QLabel>(elrs, "summary");
+    const auto *start = drive::find<QPushButton>(elrs, "start");
+    const auto says = [&] { return verdict->text().contains(QLatin1String("ESP32-C5")); };
+    auto *connectIt = drive::find<QPushButton>(elrs, "connectAdapter");
+    check(!says() && !connectIt->isVisible(), "ELRS sin ninguna radio: no habla del C5 (conecta el aviso de arriba)");
+    c5.connectAdapter();
+    check(says() && summary->text().contains(QLatin1String("RTL8812BU")) &&
+              !summary->text().contains(QLatin1String("Start analysis")) && !start->isEnabled(),
+          "ELRS solo con el C5: dice que no puede medir con el y que hace falta el adaptador");
+    // el adaptador se conecta ahi mismo, sin desconectar el C5 (en la web, el aviso rojo solo esta sin ninguna)
+    connectIt->click();
+    check(rtl.opens == 1 && rtl.asked && c5.opens == 0 && c5.closes == 0,
+          "ELRS: Conectar adaptador abre el adaptador y no toca el C5");
+    connectIt->click();
+    check(rtl.opens == 1, "ELRS: mientras se conecta, otra pulsacion no lo abre dos veces");
+    emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
+    const auto boxes = w.findChildren<QMessageBox *>();
+    check(boxes.size() == 1 && boxes[0]->text().contains(QLatin1String("no RTL8812BU")),
+          "ELRS: si el adaptador no abre, dice por que");
+    for (QMessageBox *m : boxes) m->close();
+    check(drive::find<QToolButton>(&w, "nav:radios")->isVisible() && says() && connectIt->isEnabled(),
+          "ELRS: si el adaptador no abre, el C5 sigue conectado y se puede reintentar");
+    connectIt->click();
+    rtl.connectAdapter();
+    check(rtl.opens == 2 && !says() && !connectIt->isVisible() && start->isEnabled(),
+          "ELRS con el adaptador tambien: el aviso se va y se puede empezar");
+    emit rtl.statusChanged(RadioStatus{});
+    check(says(), "ELRS: si se pierde el adaptador y queda el C5, lo dice otra vez");
+    emit c5.statusChanged(RadioStatus{});
+    check(!says(), "ELRS: al quitar el C5, el aviso se va");
 }
 
 // En el navegador cada radio pide su permiso, uno por clic: un boton para cada una
@@ -841,8 +1002,9 @@ void smallScreen() {
         const QRect m(drive::find<QToolButton>(&w, "nav:elrs")->geometry());
         const QRect b(drive::find<QToolButton>(&w, "nav:video")->geometry());
         // y de borde a borde, con el mismo margen a cada lado: quedaban huecos vacios de la columna del ordenador
-        // (debajo del boton de plegar y la fila de "Conectado") y el de la derecha no llegaba al borde
-        const int left = a.left(), right = nav->width() - 1 - b.right();
+        // (debajo del boton de plegar) y el de la derecha no llegaba al borde. El ultimo, con la radio, el enchufe
+        const auto *plug = drive::find<QToolButton>(&w, "nav:radios");
+        const int left = a.left(), right = nav->width() - 1 - (plug->isVisible() ? plug->geometry() : b).right();
         check(left == right && left <= 8,
               qPrintable(QStringLiteral("pantalla pequena: los botones de la barra, de borde a borde (%1 y %2 px)")
                              .arg(left)
@@ -1155,18 +1317,39 @@ void c5Video() {
     drive::find<QToolButton>(&w, "nav:video")->click();
     QCoreApplication::processEvents();
     auto *video = w.findChild<VideoWidget *>();
-    auto *panelConnect = drive::find<QPushButton>(&w, "connect");
+    auto *plug = drive::find<QToolButton>(&w, "nav:radios");
     check(drive::find<QPushButton>(&w, "alertConnect")->text().contains(QLatin1String("ESP32-C5")) &&
               video->placeholder().contains(QLatin1String("ESP32-C5")),
           "C5, Video: sin conectar, pide conectar el ESP32-C5 (no el adaptador)");
-    // conectar, en un solo sitio: el aviso de arriba (en todas las secciones). El boton del panel salia tambien,
-    // con el mismo texto, justo debajo
-    check(drive::find<QWidget>(&w, "noAdapter")->isVisible() && !panelConnect->isVisible(),
-          "C5, Video: sin conectar, Conectar solo en el aviso de arriba");
+    // la radio es de todas las secciones: conectar, en el aviso de arriba, y desconectar, en el enchufe de la barra
+    check(drive::find<QWidget>(&w, "noAdapter")->isVisible() && !plug->isVisible(),
+          "C5: sin conectar, el aviso de arriba conecta y no hay nada que desconectar");
     c5.connectAdapter();
-    check(panelConnect->isVisible() && panelConnect->text() == QLatin1String("Disconnect") &&
+    check(plug->isVisible() && plug->text() == QLatin1String("Receivers") &&
               !drive::find<QWidget>(&w, "noAdapter")->isVisible(),
-          "C5, Video: conectado, el boton del panel desconecta (sin aviso)");
+          "C5: conectado, se puede desconectar (sin aviso)");
+    bool inVideo = false;
+    for (const auto *b : w.findChildren<QPushButton *>())
+        if (b->isVisible() && b->text().contains(QLatin1String("onnect"))) inVideo = true;
+    check(!inVideo, "Video: sin boton de conectar ni desconectar");
+    check(radiosMenu(w) == QStringList{QStringLiteral("Disconnect ESP32-C5")}, "C5: el menu del enchufe, solo con el");
+    check(c5.closes == 0, "abrir el menu del enchufe no desconecta");
+    const QSize before = w.size();
+    for (const QSize size : {QSize(375, 700), QSize(760, 360), before}) {
+        w.resize(size);
+        QCoreApplication::processEvents();
+        plug->click();
+        QWidget *menu = QApplication::activePopupWidget();
+        check(menu && !menu->geometry().intersects(QRect(plug->mapToGlobal(QPoint(0, 0)), plug->size())),
+              qPrintable(QStringLiteral("el menu no tapa el enchufe (un doble toque pulsaria una linea), a %1 x %2")
+                             .arg(size.width())
+                             .arg(size.height())));
+        if (menu) menu->close();
+    }
+    radiosMenu(w, "Disconnect ESP32-C5");
+    check(c5.closes == 1 && !plug->isVisible() && drive::find<QWidget>(&w, "noAdapter")->isVisible(),
+          "Desconectar: cierra el C5 y vuelve el aviso de conectar");
+    c5.connectAdapter();
     check(video->placeholder().contains(QLatin1String("ESP32-C5")), "C5, Video: conectado, el ESP32-C5 esta listo");
     check(video->isVisible(), "C5, Video: se ve la seccion");
     check(!drive::find<QComboBox>(&w, "rate")->isVisible(), "C5, Video: sin la velocidad de muestreo (es del RTL)");
@@ -1971,6 +2154,10 @@ int main(int argc, char **argv) {
     broughtToFront();
     smallScreen();
     elrsSmallScreen();
+    elrsNeedsAdapter();
+    plugFitsPhone();
+    radiosApart();
+    radiosApartBoards();
     touchScroll();
     tuningHint();
     boardPlugged();

@@ -127,6 +127,7 @@ public:
 
 signals:
     void runningChanged(bool running);
+    void connectAdapterAsked();  // con solo el C5: el boton de la tarjeta del resultado
 
 protected:
     void changeEvent(QEvent *e) override;
@@ -191,6 +192,7 @@ private:
     QBoxLayout *results_ = nullptr;                    // el Lua y lo que hay en el aire
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
     QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
+    QPushButton *connectAdapter_ = nullptr;  // solo con el C5 y sin el adaptador (updateVerdict)
     Card *verdictCard_ = nullptr, *luaCard_ = nullptr, *air_ = nullptr;
     QLabel *verdict_ = nullptr, *summary_ = nullptr, *luaTitle_ = nullptr, *lua_ = nullptr;
     Collapsible *why_ = nullptr;  // "Por que y mas consejos": tips_, plegado la primera vez

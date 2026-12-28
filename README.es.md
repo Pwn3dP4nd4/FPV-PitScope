@@ -249,7 +249,8 @@ La interfaz está en **español e inglés**: menú **Idioma** (*Idioma del siste
 momento, sin reiniciar, y se recuerda. Por defecto sigue el idioma del sistema (español en un Windows/Linux en
 español, inglés en otro caso).
 
-- **Conectar adaptador / Desconectar** (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
+- **Conectar adaptador** y el enchufe verde (**Receptores**) de la barra lateral, que conecta o desconecta cada
+  receptor por separado (tarda ~5 s en arrancar el chip; si estaba en USB 2 primero lo pasa a USB 3).
   Si al abrir no encuentra el adaptador, lo indica un aviso arriba: enchúfalo y pulsa *Conectar adaptador*.
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
   (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~1,5-2 s en Windows) y una
