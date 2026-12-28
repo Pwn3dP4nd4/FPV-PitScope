@@ -196,7 +196,8 @@ void MainWindow::updateMediaButtons() {
         dvrBtn_->setToolTip(VideoRecorder::available()
                                 ? tr("Record the picture to an MP4 file (R); press again to stop. Folder: %1")
                                       .arg(QDir::toNativeSeparators(videosDir()))
-                                : tr("This build cannot record video: it was compiled without FFmpeg (libavcodec)."));
+                                : tr("Cannot record video: install the ffmpeg program (Linux) or Microsoft's Media Feature Pack "
+                                     "(Windows N editions)."));
         video_->setRecIndicator(QString());
         dvrAct_->setText(tr("Start recording the &video") + QStringLiteral("\tR"));
     }

@@ -24,7 +24,7 @@ fi
 cat "$notes"
 cat <<NOTES
 
-**English** — **Windows 10/11 x64:** unzip and double-click \`FPV-PitScope.exe\`. The first time, install the adapter's WinUSB driver from the app (File > Install adapter driver; [README](https://github.com/$repo/blob/main/README.md#windows-1011), step 3). **Linux x64:** binary that needs the system's Qt 6, libusb and FFmpeg (libavcodec/libavformat, for video recording), plus the udev rule from the README.
+**English** — **Windows 10/11 x64:** unzip and double-click \`FPV-PitScope.exe\`. The first time, install the adapter's WinUSB driver from the app (File > Install adapter driver; [README](https://github.com/$repo/blob/main/README.md#windows-1011), step 3). **Linux x64:** binary that needs the system's Qt 6 and libusb, and the ffmpeg program to record video (any version), plus the udev rule from the README.
 
-**Español** — **Windows 10/11 x64:** descomprime y abre \`FPV-PitScope.exe\` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app (Archivo > Instalar driver del adaptador; [README](https://github.com/$repo/blob/main/README.es.md#windows-1011), paso 3). **Linux x64:** binario que necesita Qt 6, libusb y FFmpeg (libavcodec/libavformat, para grabar vídeo) del sistema, y la regla udev del README.
+**Español** — **Windows 10/11 x64:** descomprime y abre \`FPV-PitScope.exe\` con doble clic. La primera vez, instala el driver WinUSB del adaptador desde la app (Archivo > Instalar driver del adaptador; [README](https://github.com/$repo/blob/main/README.es.md#windows-1011), paso 3). **Linux x64:** binario que necesita Qt 6 y libusb del sistema, y el programa ffmpeg para grabar vídeo (cualquier versión), y la regla udev del README.
 NOTES
