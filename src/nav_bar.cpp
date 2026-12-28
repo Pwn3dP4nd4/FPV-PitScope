@@ -17,7 +17,10 @@
 namespace {
 constexpr int kWide = 168, kNarrow = 52;
 constexpr int kEdge = 6, kRowEdge = 3;  // los margenes; en fila (abajo, en un movil), arriba y abajo
-constexpr int kPad = 8, kRowPad = 5;  // a los lados del texto; en fila, menos: "5.8 GHz" no cabia en 375 px (3 px)
+// a los lados del texto; en fila, el minimo (si sobra ancho se reparte): con el enchufe, "5.8 GHz" no cabia en un movil
+constexpr int kPad = 8, kRowPad = 2;
+constexpr int kGap = 2;       // entre botones; en fila, ninguno
+constexpr int kRowPlug = 32;  // el ancho del enchufe en fila: con el dedo
 constexpr int kToggleGap = 8;  // entre el boton de plegar, la raya de debajo y las secciones
 const char *const kCollapsedKey = "nav/collapsed";
 const char *const kNames[kSections] = {"nav:channels", "nav:elrs", "nav:video"};
@@ -39,7 +42,7 @@ NavBar::NavBar(QWidget *parent) : QWidget(parent) {
     setStyleSheet(QString::fromLatin1(kSheet).arg(kButtonRadius).arg(kPad));
     auto *v = layout_ = new QVBoxLayout(this);
     v->setContentsMargins(kEdge, kEdge, kEdge, kEdge);
-    v->setSpacing(2);
+    v->setSpacing(kGap);
     const auto addButton = [this, v](const char *name) {
         auto *b = new QToolButton;
         b->setObjectName(QString::fromLatin1(name));
@@ -127,11 +130,13 @@ void NavBar::setShape(ScreenShape s) {
         layout_->setStretchFactor(b, row ? 1 : 0);
     }
     layout_->setStretch(stretchAt_, row ? 0 : 1);
+    radios_->setMinimumWidth(row ? kRowPlug : 0);
     radios_->setSizePolicy(row ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Fixed);
     // lo que en fila esta vacio no deja hueco: debajo del boton de plegar (oculto)
     toggleGap_->changeSize(0, desktop() ? 2 * kToggleGap : 0, QSizePolicy::Minimum, QSizePolicy::Fixed);
     const int edge = row ? kRowEdge : kEdge;
-    layout_->setContentsMargins(kEdge, edge, kEdge, edge);
+    layout_->setContentsMargins(edge, edge, edge, edge);
+    layout_->setSpacing(row ? 0 : kGap);
     if (row) setFixedHeight(kButtonHeight + 2 * kRowEdge);
     setCollapsed(collapsed_);
 }

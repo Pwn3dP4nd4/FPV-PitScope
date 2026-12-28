@@ -373,6 +373,37 @@ QStringList lines(std::initializer_list<const char *> l) {
     return out;
 }
 
+// Con el enchufe al lado, los nombres de las secciones siguen enteros en el movil mas estrecho (360 px) con la letra de
+// la web, mas ancha que la de Windows (en la CI de Linux "5.8 GHz" no cabia, por 3 px)
+void plugFitsPhone() {
+    const QFont font = QApplication::font();
+    QFont web = font;
+    web.setPointSize(12);
+    web.setFamilies({QStringLiteral("DejaVu Sans"), QStringLiteral("Arial")});
+    QApplication::setFont(web);
+    {
+        FakeBackend rtl, c5;
+        MainWindow w(&rtl, {&c5}, MainWindow::Connect::PerRadio);
+        w.show();
+        w.setWindowState(Qt::WindowNoState);
+        w.resize(360, 700);
+        c5.connectAdapter();
+        for (int i = 0; i < 3; i++) QCoreApplication::processEvents();
+        const auto *plug = drive::find<QToolButton>(&w, "nav:radios");
+        check(w.width() == 360 && plug->isVisible() && plug->width() >= 32 && plug->width() < 50,
+              qPrintable(QStringLiteral("360 px: el enchufe, facil de tocar (%1 px)").arg(plug->width())));
+        for (const char *section : {"nav:channels", "nav:elrs", "nav:video"}) {
+            const auto *b = drive::find<QToolButton>(&w, section);
+            check(b->sizeHint().width() <= b->width(),
+                  qPrintable(QStringLiteral("360 px, con el enchufe: el nombre de %1, entero (%2 de %3 px)")
+                                 .arg(QString::fromLatin1(section))
+                                 .arg(b->sizeHint().width())
+                                 .arg(b->width())));
+        }
+    }
+    QApplication::setFont(font);
+}
+
 // Con el adaptador y el C5, cada uno se conecta y se desconecta por separado, y el otro sigue con lo suyo
 void radiosApart() {
     FakeBackend rtl, c5;
@@ -2124,6 +2155,7 @@ int main(int argc, char **argv) {
     smallScreen();
     elrsSmallScreen();
     elrsNeedsAdapter();
+    plugFitsPhone();
     radiosApart();
     radiosApartBoards();
     touchScroll();
