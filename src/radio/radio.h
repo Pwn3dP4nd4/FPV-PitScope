@@ -257,15 +257,14 @@ private:
   // decode thread: watch mode runs demod on the DSP thread and the video decoder here (two cores)
   struct DBlock {
     std::shared_ptr<FrontEnd> fe;
-    std::vector<float> d;
-    uint64_t lost;   // samples of d's kind lost just before it (FrontEnd::lost)
+    kp::Demodulated d;  // with what was lost just before it (Demodulated::cut)
     uint64_t epoch;  // the _mode_epoch it was watched in: its stats are not a later watch's
   };
   std::thread _decoder;
   std::mutex _dqm;
   std::condition_variable _dqcv;
   std::deque<DBlock> _dq;
-  std::vector<std::vector<float>> _dpool;
+  std::vector<kp::Demodulated> _dpool;
   std::atomic<uint64_t> _ddropped{0};
   double _dload = 0;
 

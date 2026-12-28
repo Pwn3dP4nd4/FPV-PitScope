@@ -777,14 +777,14 @@ void Radio::handle_watch(Bank &b) {
     KP_LOGW("radio: stream restarted (gen %u, %s), decoder keeps going", b.gen, why.c_str());
     if (watch_fault(req)) return;
   }
-  uint64_t lost = static_cast<uint64_t>(banks_lost(b) * (b.data.size() / 8) * (_fe->fs_demod() / b.fs));
+  const StreamCut cut{static_cast<uint64_t>(banks_lost(b) * (b.data.size() / 8) * (kDecoderFs / b.fs))};
   unpack(b, _iq);
   measure_snr(_iq, b.fs);
   record_bank(b);
   // The chip takes a running mean off its samples, which leaves stripes and trails in the picture of a strong signal
   // tuned this near its centre. On a weak one, or while the chip's own gain steps, it leaves the samples as they are.
   if (std::fabs(b.shift_hz) < kp::DcRestore::kNearHz) _dc.run(_iq.data(), _iq.size());
-  std::vector<float> d;
+  Demodulated d;
   {
     std::lock_guard<std::mutex> l(_dqm);
     if (!_dpool.empty()) {
@@ -792,13 +792,13 @@ void Radio::handle_watch(Bank &b) {
       _dpool.pop_back();
     }
   }
-  _fe->demod(_iq.data(), _iq.size(), d);
+  _fe->demod(_iq.data(), _iq.size(), d, cut);
   {
     std::lock_guard<std::mutex> l(_dqm);
-    _dq.push_back(DBlock{_fe, std::move(d), lost, _epoch_seen});
+    _dq.push_back(DBlock{_fe, std::move(d), _epoch_seen});
     if (_dq.size() > 128) {  // ~26 ms behind: drop the oldest (the decoder is told, and runs on over it)
       DBlock &oldest = _dq.front(), &next = _dq[1];
-      if (oldest.fe == next.fe) next.lost += oldest.lost + oldest.d.size();
+      if (oldest.fe == next.fe) next.d.cut.lose(oldest.d.cut, oldest.d.d.size());
       _dpool.push_back(std::move(oldest.d));
       _dq.pop_front();
       _ddropped++;
@@ -900,8 +900,6 @@ void Radio::decode_loop() {
       _frames_at_last = 0;
       _fps_t0_ms = now_ms();
     }
-    // (over a longer hole the decoder finds the lines again by itself)
-    if (blk.lost && blk.lost <= FrontEnd::kLostMostS * cur->fs_demod()) cur->lost(blk.lost);
     cur->decode(blk.d);
     busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - ta).count();
     {
@@ -1199,7 +1197,7 @@ void Radio::add_pinned_humps(const std::vector<float> &psd_db, double req) {
       return std::fabs(h.offset_hz - off) < (hi - lo) / 2 * 1e6;
     });
     if (seen || std::fabs(off) > kEdge) continue;
-    _humps.push_back(Hump{off, 0, 0, level_at(psd_db, off, 3e6)});
+    _humps.push_back(Hump{off, 0, level_at(psd_db, off, 3e6)});
   }
 }
 
