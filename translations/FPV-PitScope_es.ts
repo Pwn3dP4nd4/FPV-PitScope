@@ -2057,14 +2057,6 @@ S: captura   R: grabar vídeo</translation>
         <translation>&amp;Acerca de %1</translation>
     </message>
     <message>
-        <source>Connecting...</source>
-        <translation>Conectando...</translation>
-    </message>
-    <message>
-        <source>Disconnect</source>
-        <translation>Desconectar</translation>
-    </message>
-    <message>
         <source>Digital signal, %1 MHz wide: its video cannot be shown (this program decodes analog video and HDZero only). In developer mode you can record its raw signal (Record IQ).</source>
         <translation>Señal digital de %1 MHz de ancho: su vídeo no se puede mostrar (este programa solo decodifica vídeo analógico y HDZero). En modo desarrollador se puede grabar su señal (Grabar IQ).</translation>
     </message>
@@ -2248,6 +2240,18 @@ Lo grabado hasta entonces se ha guardado en %2</translation>
     <message>
         <source>This build cannot record video: it was compiled without FFmpeg (libavcodec).</source>
         <translation>Esta versión no puede grabar vídeo: se compiló sin FFmpeg (libavcodec).</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>Desconectar %1</translation>
+    </message>
+    <message>
+        <source>Connecting %1...</source>
+        <translation>Conectando %1...</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>Conectar %1</translation>
     </message>
     <message>
         <source>Adapter ready</source>
@@ -2504,8 +2508,12 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>%1 (midiendo)</translation>
     </message>
     <message>
-        <source>Connected</source>
-        <translation>Conectado</translation>
+        <source>Receivers</source>
+        <translation>Receptores</translation>
+    </message>
+    <message>
+        <source>Connect or disconnect each receiver</source>
+        <translation>Conectar o desconectar cada receptor</translation>
     </message>
 </context>
 <context>

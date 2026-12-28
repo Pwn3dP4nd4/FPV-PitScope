@@ -92,6 +92,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect bu
     buildMenus();
     setupShortcuts();
     connect(nav_, &NavBar::chosen, this, &MainWindow::showSection);
+    connect(nav_, &NavBar::radiosAsked, this, &MainWindow::showRadiosMenu);
     showSection(Section::Channels);
 
     videoOn_ = receivers::videoOn(rtlState(), c5State(), videoPick_->prefer());
@@ -285,13 +286,9 @@ QString MainWindow::connectText() const {
     return backend_ ? tr("Connect adapter") : tr("Connect ESP32-C5");
 }
 
-void MainWindow::updateConnectButton() {
-    nav_->setAdapterOpen(open_);
+void MainWindow::updateConnection() {
+    nav_->setAdapterOpen(anyRadio(receivers::RadioState::Open));  // no solo la del video
     updateAlert();
-    connectBtn_->setText(opening_ ? tr("Connecting...") : open_ ? tr("Disconnect") : connectText());
-    // sin conectar, conectar esta en el aviso de arriba (en todas las secciones): aqui salia otra vez, con el mismo
-    // texto, justo debajo. Este, para desconectar (y "Conectando...", mientras el aviso se oculta)
-    connectBtn_->setVisible(open_ || opening_);
 }
 
 void MainWindow::updatePlaceholder() {

@@ -246,8 +246,9 @@ The interface is available in **English and Spanish**: **Language** menu (*Syste
 *Español*). It changes at once, without restarting, and is remembered. By default it follows the system
 language (Spanish on a Spanish Windows/Linux, English otherwise).
 
-- **Connect adapter / Disconnect** (the chip takes ~5 s to start; if it was on USB 2 it is switched to USB 3
-  first). If the adapter is not found at startup, a bar at the top says so: plug it in and press *Connect adapter*.
+- **Connect adapter**, and the green plug (**Receivers**) in the sidebar, which connects or disconnects
+  each receiver on its own (the chip takes ~5 s to start; if it was on USB 2 it is switched to USB 3 first). If the
+  adapter is not found at startup, a bar at the top says so: plug it in and press *Connect adapter*.
 - **Scan 5.8 GHz**: sweeps the A/B/E/F/R and L bands, lists the pilots and tunes the strongest one. The gear
   (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~1.5-2 s on Windows) and
   one band alone is about 4. The choice is remembered.

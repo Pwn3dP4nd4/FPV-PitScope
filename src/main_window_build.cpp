@@ -231,8 +231,6 @@ QWidget *MainWindow::buildSide() {
     auto *left = new QVBoxLayout(side_);
     left->setContentsMargins(0, 0, 0, 0);
 
-    connectBtn_ = new QPushButton;
-    connectBtn_->setObjectName(QStringLiteral("connect"));
     scanBtn_ = new QPushButton;
     stopBtn_ = new QPushButton;
     recBtn_ = new QPushButton;
@@ -240,7 +238,6 @@ QWidget *MainWindow::buildSide() {
     dvrBtn_ = new QPushButton;
     scanBtn_->setObjectName(QStringLiteral("scan"));
     scanBtn_->setProperty("primary", true);  // la accion principal: resaltada en los temas propios (src/theme.cpp)
-    left->addWidget(connectBtn_);
     videoPick_ = new ReceiverPicker(receivers::Task::Video, "video/receiver");
     videoPick_->setObjectName(QStringLiteral("videoReceiver"));
     videoPick_->hide();  // con el RTL y un C5 abiertos (chooseVideoRadio)
@@ -379,20 +376,6 @@ QWidget *MainWindow::buildDevBox() {
 
 // los botones y la lista de pilotos
 void MainWindow::connectControls() {
-    connect(connectBtn_, &QPushButton::clicked, this, [this] {
-        if (opening_) return;
-        if (open_) {
-            emit requestClose();
-            resetRadios(false);
-            updateMosaic();
-            open_ = false;
-            video_->clear();
-            list_->clear();
-            onOpened(false, {});
-            return;
-        }
-        connectAdapter(true);
-    });
     connect(scanBtn_, &QPushButton::clicked, this, [this] {
         list_->clear();
         emit requestScan();
@@ -736,7 +719,7 @@ void MainWindow::retranslate() {
     stopBtn_->setText(tr("Stop"));
     updateRecordButton();
     updateMediaButtons();
-    updateConnectButton();
+    updateConnection();
     pilotsLabel_->setText(tr("Pilots found (click to watch):"));
     channels_->setItemText(0, tr("Manual channel..."));
     rate_->setItemText(0, tr("40 MS/s (USB 3)"));
@@ -833,9 +816,8 @@ void MainWindow::changeEvent(QEvent *e) {
 
 // iconos de los botones, del color de su texto (src/icons.h): se rehacen al cambiar el tema
 void MainWindow::updateIcons() {
-    if (!connectBtn_ || !dvr_) return;  // StyleChange antes de construir el panel y el video
+    if (!scanBtn_ || !dvr_) return;  // StyleChange antes de construir el panel y el video
     const QColor c = palette().color(QPalette::ButtonText);
-    connectBtn_->setIcon(icons::make(icons::Kind::Plug, c));
     // Scan, resaltado en los temas propios (fondo del color de seleccion): su icono, del color del texto encima
     const bool accent = theme::setting() != theme::Theme::System;
     scanBtn_->setIcon(icons::make(icons::Kind::Scan, accent ? palette().color(QPalette::HighlightedText) : c));
