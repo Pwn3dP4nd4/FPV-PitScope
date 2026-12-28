@@ -440,6 +440,46 @@ void radiosApartBoards() {
           "enchufe, varias C5: cada placa conectada, por su numero");
 }
 
+// ELRS solo con el C5 conectado: no puede medir, y sin el aviso rojo (hay una radio abierta) no quedaba claro. Lo dice
+// donde va el resultado, en lugar de "pulsa Empezar", y que hacer; al conectar el adaptador, se va
+void elrsNeedsAdapter() {
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.show();
+    go(w, "nav:elrs");
+    auto *elrs = w.findChild<ElrsAnalyzer *>();
+    const auto *verdict = drive::find<QLabel>(elrs, "verdict"), *summary = drive::find<QLabel>(elrs, "summary");
+    const auto *start = drive::find<QPushButton>(elrs, "start");
+    const auto says = [&] { return verdict->text().contains(QLatin1String("ESP32-C5")); };
+    auto *connectIt = drive::find<QPushButton>(elrs, "connectAdapter");
+    check(!says() && !connectIt->isVisible(), "ELRS sin ninguna radio: no habla del C5 (conecta el aviso de arriba)");
+    c5.connectAdapter();
+    check(says() && summary->text().contains(QLatin1String("RTL8812BU")) &&
+              !summary->text().contains(QLatin1String("Start analysis")) && !start->isEnabled(),
+          "ELRS solo con el C5: dice que no puede medir con el y que hace falta el adaptador");
+    // el adaptador se conecta ahi mismo, sin desconectar el C5 (en la web, el aviso rojo solo esta sin ninguna)
+    connectIt->click();
+    check(rtl.opens == 1 && rtl.asked && c5.opens == 0 && c5.closes == 0,
+          "ELRS: Conectar adaptador abre el adaptador y no toca el C5");
+    connectIt->click();
+    check(rtl.opens == 1, "ELRS: mientras se conecta, otra pulsacion no lo abre dos veces");
+    emit rtl.opened(false, QStringLiteral("no RTL8812BU"));
+    const auto boxes = w.findChildren<QMessageBox *>();
+    check(boxes.size() == 1 && boxes[0]->text().contains(QLatin1String("no RTL8812BU")),
+          "ELRS: si el adaptador no abre, dice por que");
+    for (QMessageBox *m : boxes) m->close();
+    check(drive::find<QToolButton>(&w, "nav:radios")->isVisible() && says() && connectIt->isEnabled(),
+          "ELRS: si el adaptador no abre, el C5 sigue conectado y se puede reintentar");
+    connectIt->click();
+    rtl.connectAdapter();
+    check(rtl.opens == 2 && !says() && !connectIt->isVisible() && start->isEnabled(),
+          "ELRS con el adaptador tambien: el aviso se va y se puede empezar");
+    emit rtl.statusChanged(RadioStatus{});
+    check(says(), "ELRS: si se pierde el adaptador y queda el C5, lo dice otra vez");
+    emit c5.statusChanged(RadioStatus{});
+    check(!says(), "ELRS: al quitar el C5, el aviso se va");
+}
+
 // En el navegador cada radio pide su permiso, uno por clic: un boton para cada una
 void connectOneByOne() {
     FakeBackend rtl, c5;
@@ -2083,6 +2123,7 @@ int main(int argc, char **argv) {
     broughtToFront();
     smallScreen();
     elrsSmallScreen();
+    elrsNeedsAdapter();
     radiosApart();
     radiosApartBoards();
     touchScroll();

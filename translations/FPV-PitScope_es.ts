@@ -1291,6 +1291,14 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         </translation>
     </message>
     <message>
+        <source>Connect adapter</source>
+        <translation>Conectar adaptador</translation>
+    </message>
+    <message>
+        <source>Not possible with the ESP32-C5</source>
+        <translation>Con el ESP32-C5 no se puede</translation>
+    </message>
+    <message>
         <source>%1 of 80 ELRS channels measured: %2 clean, %3 busy at times, %4 busy often. About %5 of the hops land on a busy moment.</source>
         <translation>%1 de 80 canales de ELRS medidos: %2 limpios, %3 ocupados a ratos, %4 ocupados a menudo. Más o menos el %5 de los saltos cae en un momento ocupado.</translation>
     </message>
@@ -1481,6 +1489,10 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     <message>
         <source>Why, and more advice</source>
         <translation>Por qué y más consejos</translation>
+    </message>
+    <message>
+        <source>The ESP32-C5 cannot measure 2.4 GHz yet: this analyzer needs the RTL8812BU adapter. Plug it in and connect it here; the ESP32-C5 stays connected.</source>
+        <translation>El ESP32-C5 todavía no puede medir 2,4 GHz: este analizador necesita el adaptador RTL8812BU. Enchúfalo y conéctalo aquí; el ESP32-C5 sigue conectado.</translation>
     </message>
     <message>
         <source>Not measured yet</source>

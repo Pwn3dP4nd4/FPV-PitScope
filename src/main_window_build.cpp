@@ -136,6 +136,7 @@ void MainWindow::buildPages() {
     connect(analyzer_, &ChannelAnalyzer::racingChanged, update_, &UpdateBanner::setRacing);
     connect(update_, &UpdateBanner::updateRequested, this, &MainWindow::updateRequested);
     connect(elrs_, &ElrsAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(elrs_, on); });
+    connect(elrs_, &ElrsAnalyzer::connectAdapterAsked, this, [this] { connectOnly(backend_); });
     analyzer_->setRunningElsewhere([this] { return runningBesides(analyzer_); });
     elrs_->setRunningElsewhere([this] { return runningBesides(elrs_); });
     for (Backend *c5 : c5s_) {

@@ -463,6 +463,11 @@ QWidget *ElrsAnalyzer::buildVerdict() {
     summary_->setWordWrap(true);
     v->addWidget(verdict_);
     v->addWidget(summary_);
+    connectAdapter_ = new QPushButton;
+    connectAdapter_->setObjectName(QStringLiteral("connectAdapter"));
+    connectAdapter_->hide();
+    connect(connectAdapter_, &QPushButton::clicked, this, &ElrsAnalyzer::connectAdapterAsked);
+    v->addWidget(connectAdapter_, 0, Qt::AlignLeft);
     return verdictCard_;
 }
 
@@ -814,6 +819,7 @@ void ElrsAnalyzer::addEsp32c5(Backend *c5) {
 
 void ElrsAnalyzer::updateOpen() {
     receiver_->setVisible(link_->canChoose());  // el C5 se enchufa y se desenchufa
+    updateVerdict();                            // y sin el adaptador, lo dice
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
     const bool open = session_.running() ? link_->radioOpen() : link_->canStart();
     bool lostRun;
@@ -918,6 +924,18 @@ void ElrsAnalyzer::recompute() {
 
 void ElrsAnalyzer::updateVerdict() {
     const elrs::Report &r = run_.shownReport;
+    // solo con el C5 (receivers::canDo): el aviso rojo de la ventana no sale, que hay una radio conectada, y "pulsa
+    // Empezar" no se puede
+    const bool onlyC5 = r.measured == 0 && !session_.running() && link_->canChoose() && !link_->canStart();
+    connectAdapter_->setText(tr("Connect adapter"));
+    connectAdapter_->setVisible(onlyC5);
+    if (onlyC5) {
+        verdictCard_->setTone(Card::Tone::Warn);
+        verdict_->setText(tr("Not possible with the ESP32-C5"));
+        summary_->setText(tr("The ESP32-C5 cannot measure 2.4 GHz yet: this analyzer needs the RTL8812BU adapter. "
+                             "Plug it in and connect it here; the ESP32-C5 stays connected."));
+        return;
+    }
     switch (run_.shownVerdict) {
     case elrs::Verdict::Clean: verdictCard_->setTone(Card::Tone::Good); break;
     case elrs::Verdict::Moderate: verdictCard_->setTone(Card::Tone::Warn); break;
