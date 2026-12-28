@@ -16,6 +16,7 @@
 #include "analyzer_style.h"  // SpanMeter
 #include "backend.h"
 #include "elrs_advisor.h"
+#include "screen_shape.h"
 #include "survey_link.h"
 #include "survey_session.h"
 
@@ -25,6 +26,7 @@ class Collapsible;
 class ReceiverPicker;
 class QCheckBox;
 class QComboBox;
+class QBoxLayout;
 class QGridLayout;
 class QHBoxLayout;
 class QLayout;
@@ -116,6 +118,8 @@ public:
     // el otro analizador se ha puesto en marcha (el barrido ya es suyo): parar sin pedirselo al backend
     void abandon(const QString &why);
     void stop();  // si esta en marcha (tambien desde la seccion de video)
+    // como se coloca segun la pantalla: en un movil, los ajustes plegados y todo a lo ancho de la pagina
+    void setShape(ScreenShape shape);
     // otros colores de estado (Ver > Colores para daltonicos, src/analyzer_style.h): la leyenda y la grafica
     void refreshColours();
     // el reloj del analisis (s; < 0: el real); lo demas, por sus controles (test/analyzer_driver.h)
@@ -131,7 +135,7 @@ private:
     // ---- el constructor, por bloques de la ventana ----
     // ---- de mas a menos importante: titulo y Empezar, ajustes, veredicto, Lua y en el aire, grafica y el porque
     QLayout *buildHeader();
-    QLayout *buildControls();
+    QWidget *buildControls();
     QWidget *buildVerdict();
     QLayout *buildResults();
     QWidget *buildWhy();
@@ -140,8 +144,11 @@ private:
         std::function<QPixmap()> draw;
         QString name;  // objectName, para las pruebas (vacio: sin el)
     };
-    int addLegendRow(QGridLayout *legend, int row, const QVector<Swatch> &swatches);
+    void addSwatches(const QVector<Swatch> &swatches);
     void redrawSwatches();
+    void placeLegend(bool narrow);        // en dos filas o, en un movil en vertical, en dos columnas
+    void placeHeader(ScreenShape shape);  // el estado y "parar solo"
+    void fitAir();                        // el alto de "En el aire"
     void connectSettings();
     void retranslate();
     void toggle();
@@ -177,15 +184,22 @@ private:
     QLabel *useLbl_ = nullptr, *regionLbl_ = nullptr, *memoryLbl_ = nullptr, *pilotsLbl_ = nullptr;
     ActionButton *startBtn_ = nullptr;
     QString startKey_;  // la tecla de startBtn_ (kStartStopKey), escrita para su ayuda
+    QBoxLayout *head_ = nullptr, *headRow_ = nullptr;  // la cabecera y su primera linea
+    Collapsible *settings_ = nullptr;                  // los ajustes, plegables en un movil
+    QBoxLayout *settingsBox_ = nullptr;
+    std::vector<QBoxLayout *> settingRows_;            // sus dos filas: en vertical, un ajuste por linea
+    QBoxLayout *results_ = nullptr;                    // el Lua y lo que hay en el aire
     QCheckBox *autoStop_ = nullptr;  // parar solo cuando el resultado ya no cambia
     QLabel *title_ = nullptr, *state_ = nullptr, *detectedTitle_ = nullptr;
-    Card *verdictCard_ = nullptr, *luaCard_ = nullptr;
+    Card *verdictCard_ = nullptr, *luaCard_ = nullptr, *air_ = nullptr;
     QLabel *verdict_ = nullptr, *summary_ = nullptr, *luaTitle_ = nullptr, *lua_ = nullptr;
     Collapsible *why_ = nullptr;  // "Por que y mas consejos": tips_, plegado la primera vez
     // leyenda: muestras de color con su texto (dos filas) y una nota debajo
     QVector<QLabel *> legendText_;
     std::vector<std::pair<QLabel *, std::function<QPixmap()>>> swatches_;  // las muestras de la leyenda y su dibujo
+    QGridLayout *legendGrid_ = nullptr;
     Collapsible *legend_ = nullptr;  // la leyenda y su nota, plegables (src/collapsible.h)
+    bool portrait_ = false;  // un movil en vertical (setShape)
     QLabel *legendGraph_ = nullptr, *legendElrs_ = nullptr, *legendNote_ = nullptr;
     ElrsView *view_ = nullptr;
     WifiScanner *wifiScan_ = nullptr;
