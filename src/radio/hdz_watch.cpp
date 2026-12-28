@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "hdz_watch.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <memory>
 
 #include "band.h"  // fpvDROID native/dsp/hdz
@@ -23,6 +25,62 @@ std::unique_ptr<hdz::Decoder> make_decoder(double offset_hz, hdz::Band band) {
   o.dc_corner_hz = hdz::kDcCornerHz;
   return std::make_unique<hdz::Decoder>(o);
 }
+
+// fpvDROID draws the OSD as a layer of the goggles' 1280 x 720 screen (osd_draw.h) for a GPU to stretch over the
+// picture. The pictures here are shown as they come, so the layer goes into them: as tall as the picture, squeezed to
+// its width, each pixel of the picture taking the layer's pixel under its middle where that one is not clear (as
+// fpvDROID's OsdPainter::draw did before 84bc675).
+class OsdOnPicture {
+ public:
+  void draw(const kp::OsdPainter &painter, const hdz::Osd &osd, uint8_t *rgbx, int w, int h) {
+    const std::shared_ptr<const kp::PictureLayer> layer = _layer.update(painter, osd);
+    if (!layer || w <= 0 || h <= 0) return;
+    follow(layer);
+    if (_cols.size() != size_t(w)) {
+      _cols.resize(w);
+      for (int x = 0; x < w; x++) _cols[x] = std::min(_lw - 1, int((x + 0.5f) * _lw / w));
+    }
+    for (int y = 0; y < h; y++) {
+      const int ly = std::min(_lh - 1, int((y + 0.5f) * _lh / h));
+      if (!_inked[ly]) continue;
+      const uint8_t *src = &_px[size_t(ly) * _lw * 4];
+      uint8_t *dst = rgbx + size_t(y) * w * 4;
+      for (int x = 0; x < w; x++) {
+        const uint8_t *p = src + size_t(_cols[x]) * 4;
+        if (p[3]) std::memcpy(dst + size_t(x) * 4, p, 4);  // (each pixel of the layer is clear or opaque)
+      }
+    }
+  }
+
+ private:
+  // _px brought up to the layer's lines that changed
+  void follow(const std::shared_ptr<const kp::PictureLayer> &layer) {
+    if (layer != _seen_layer) {  // another layer (another grid or font): all of it
+      _seen_layer = layer;
+      _seen = 0;
+      _lw = layer->width, _lh = layer->height;
+      _px.assign(size_t(_lw) * _lh * 4, 0);
+      _inked.assign(_lh, 0);
+      _cols.clear();
+    }
+    const size_t line = size_t(_lw) * 4;
+    layer->changes(_seen, [&](int lo, int hi, const uint8_t *px) {
+      std::memcpy(&_px[lo * line], px, (hi - lo) * line);
+      for (int y = lo; y < hi; y++) {
+        const uint8_t *l = &_px[y * line];
+        _inked[y] = std::any_of(l, l + line, [](uint8_t b) { return b != 0; });
+      }
+    });
+  }
+
+  kp::OsdLayer _layer;
+  std::shared_ptr<const kp::PictureLayer> _seen_layer;
+  uint64_t _seen = 0;
+  int _lw = 0, _lh = 0;
+  std::vector<uint8_t> _px;     // the layer's pixels
+  std::vector<uint8_t> _inked;  // the layer's lines with anything on them: the others are left out
+  std::vector<int> _cols;       // the layer's column under each column of the picture
+};
 }  // namespace
 
 HdzWatch::HdzWatch(kp::FrameSink frames, const kp::OsdPainter &osd)
@@ -90,12 +148,13 @@ void HdzWatch::loop() {
   hdz::Band band = hdz::Band::Wide;
   hdz::BandProbe probe;
   std::vector<uint8_t> shown;  // the picture with its OSD: the decoder goes on from its own, without it
+  OsdOnPicture osd;
   uint64_t run = ~0ull, frames = 0, frames_at_t0 = 0;
   auto t0 = clk::now();
   const hdz::Decoder::FrameFn on_frame = [&](const uint8_t *rgbx, const hdz::Mode &mode) {
     frames++;
     shown.assign(rgbx, rgbx + size_t(mode.w) * mode.h * 4);
-    _osd.draw(dec->osd(), shown.data(), mode.w, mode.h);
+    osd.draw(_osd, dec->osd(), shown.data(), mode.w, mode.h);
     _frames(kp::Frame{shown.data(), mode.w, mode.h, 0, mode.h});
   };
   std::unique_lock<std::mutex> l(_m);

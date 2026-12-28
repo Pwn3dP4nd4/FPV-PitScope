@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-#include "osd_draw.h"  // kp::OsdPainter (fpvDROID native/radio)
+#include "osd_draw.h"  // kp::OsdPainter (fpvDROID native/dsp/hdz)
 #include "video.h"  // kp::Frame, kp::FrameSink
 
 namespace fpv {

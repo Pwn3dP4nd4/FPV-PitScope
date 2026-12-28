@@ -102,7 +102,7 @@ endif()
 
 # ---- decodificadores de video: fpvDROID (git submodule third_party/fpvdroid, sin modificar) ---------------------
 # github.com/Auburn/fpvDROID (GPL-2.0), derivado de kepyur: native/dsp es su decodificador analogico y HDZero. De
-# fpvDROID solo se compila eso y el dibujo del OSD (native/radio/osd_draw); sus submodulos no hacen falta. Sustituye a
+# fpvDROID solo se compila eso, con el dibujo del OSD (native/dsp/hdz/osd_draw); sus submodulos no hacen falta. Sustituye a
 # native/dsp de kepyur, del que solo queda wifi-sdr: definen los mismos simbolos (kp::, hdz::), no enlazar los dos.
 set(FPVDROID_DIR "${FPV_ROOT}/third_party/fpvdroid" CACHE PATH "Arbol de fpvDROID (submodulo)")
 if(NOT EXISTS "${FPVDROID_DIR}/native/dsp/video.cpp")
@@ -130,13 +130,9 @@ endforeach()
 add_library(fpv_dsp STATIC EXCLUDE_FROM_ALL ${_dsp_src})
 target_include_directories(fpv_dsp PUBLIC "${_dsp_out}/native/dsp")
 target_compile_options(fpv_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)  # como las compila fpvDROID
-# osd_draw va en una copia: su carpeta (native/radio) tiene otro radio.h y otro hdz_watch.h
-set(_osd_out "${CMAKE_BINARY_DIR}/fpvdroid_osd")
-foreach(_f osd_draw.h osd_draw.cpp)
-  configure_file("${FPVDROID_DIR}/native/radio/${_f}" "${_osd_out}/${_f}" COPYONLY)
-endforeach()
-add_library(fpv_hdz_dsp STATIC EXCLUDE_FROM_ALL ${_hdz_src} "${_osd_out}/osd_draw.cpp")
-target_include_directories(fpv_hdz_dsp PUBLIC "${_dsp_out}/native/dsp/hdz" "${_osd_out}")
+# (el dibujo del OSD, osd_draw, esta en native/dsp/hdz desde fpvDROID 84bc675: entra con el resto de hdz/)
+add_library(fpv_hdz_dsp STATIC EXCLUDE_FROM_ALL ${_hdz_src})
+target_include_directories(fpv_hdz_dsp PUBLIC "${_dsp_out}/native/dsp/hdz")
 target_link_libraries(fpv_hdz_dsp PUBLIC fpv_dsp)
 target_compile_options(fpv_hdz_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)
 
