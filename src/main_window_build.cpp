@@ -675,6 +675,7 @@ void MainWindow::setShape(ScreenShape s) {
     analyzer_->setShape(s);
     elrs_->setShape(s);
     nav_->setShape(s);
+    picker_->setCompact(s != ScreenShape::Desktop);
     navRow_->removeWidget(nav_);
     column_->removeWidget(nav_);
     if (s == ScreenShape::Portrait) column_->addWidget(nav_);

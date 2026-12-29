@@ -1117,6 +1117,11 @@ void smallScreen() {
     check(pilotList->verticalScrollBar()->isVisible() && !pilotList->horizontalScrollBar()->isVisible() &&
               card.width() <= pilotList->viewport()->width(),
           "pantalla pequena, Video: las tarjetas caben a lo ancho, sin barra horizontal");
+    // el canal manual, mas bajo que en un ordenador (sin los MHz en cada canal): si no, de la lista se veia un piloto
+    check(pilotList->viewport()->height() >= 2 * card.height(),
+          qPrintable(QStringLiteral("pantalla pequena, Video: se ven dos pilotos con el canal manual (%1 de %2 px)")
+                         .arg(pilotList->viewport()->height())
+                         .arg(2 * card.height())));
     // en un movil se desplaza con el dedo: la barra, fina, solo dice por donde se va
     check(pilotList->verticalScrollBar()->width() <= 6 && scroll->verticalScrollBar()->sizeHint().width() <= 6,
           qPrintable(QStringLiteral("pantalla pequena: la barra de desplazamiento, fina (%1 px)")
@@ -1766,7 +1771,7 @@ void manualChannel() {
             const QAbstractButton *c = button(qPrintable(name));
             all = all && c->isVisible() && c->isEnabled();
         }
-    check(all, "canal manual: las 6 bandas y sus 8 canales, a la vista");
+    check(all && !button("manualBand:R")->isVisible(), "canal manual: las 6 bandas y sus 8 canales, a la vista");
     check(button("manual:R1")->toolTip().contains(QLatin1String("5658")), "canal manual: su MHz, en el canal");
     check(button("manualAnalog")->isChecked() && !button("manualHdzero")->isChecked(), "canal manual: analogico");
     button("manual:F4")->click();
@@ -1808,6 +1813,35 @@ void manualChannel() {
     check(button("manual:R4")->isChecked() && button("manual:A6")->isChecked() && button("manual:B3")->isChecked() &&
               !button("manual:R1")->isChecked(),
           "canal manual: entre R4, A6 y B3, los tres marcados");
+}
+
+// En un movil (la web, en vertical), el canal manual mas bajo: las bandas como pestanas, en la del canal que se ve, y
+// debajo los 8 canales de la elegida
+void manualChannelOnPhone() {
+    FakeBackend rtl;
+    MainWindow w(&rtl, {}, MainWindow::Connect::PerRadio);
+    w.show();
+    w.setWindowState(Qt::WindowNoState);
+    w.resize(375, 800);
+    drive::find<QPushButton>(&w, "alertConnect")->click();
+    rtl.connectAdapter();
+    go(w, "nav:video");
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+    const auto button = [&w](const char *name) { return drive::find<QAbstractButton>(&w, name); };
+    RadioStatus s;
+    s.open = true;
+    s.mode = RadioMode::Watch;
+    s.watchMHz = 5769;  // R4, A6 o B3
+    emit rtl.statusChanged(s);
+    check(button("manualBand:R")->isVisible() && button("manualBand:R")->isChecked() &&
+              button("manual:R4")->isVisible() && button("manual:R4")->isChecked() && !button("manual:F1")->isVisible(),
+          "canal manual en un movil: las bandas como pestanas, en R (R4/A6/B3)");
+    button("manualBand:F")->click();
+    check(button("manual:F1")->isVisible() && !button("manual:R1")->isVisible(),
+          "canal manual en un movil: la pestana F");
+    button("manual:F2")->click();
+    check(rtl.watched.value(rtl.watched.size() - 1) == 5760.0, "canal manual en un movil: F2, se ve en 5760");
 }
 
 int main(int argc, char **argv) {
@@ -2228,6 +2262,7 @@ int main(int argc, char **argv) {
     updateProgress();
     checkUpdatesOption();
     manualChannel();
+    manualChannelOnPhone();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

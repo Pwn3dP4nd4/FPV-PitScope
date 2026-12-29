@@ -255,7 +255,8 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   Click a pilot to watch it, or pick a channel under **Channel**: one row per band (R, F, A, B, E, L) with its
   8 channels (hover one for its MHz), and **Analog** or **HDZero** above them. With HDZero only its channels can be
   picked (R, L, E1, F1, F2, F4); switching type while watching a channel watches the same channel with the other one.
-  The channel being watched is highlighted (all the possible ones while it is not known which).
+  The channel being watched is highlighted in the colour of its type, blue analog and purple HDZero (all the
+  possible ones while it is not known which). On a phone the bands are tabs, with the chosen band's channels below.
   Several bands have channels almost on the same frequency (R5 5806 / A4 5805 / B5 5809, R7 = F8...) and the
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in

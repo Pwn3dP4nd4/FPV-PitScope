@@ -259,7 +259,8 @@ español, inglés en otro caso).
   Clic en un piloto para verlo, o elige un canal en **Canal**: una fila por banda (R, F, A, B, E, L) con sus 8
   canales (al pasar por encima, sus MHz), y encima **Analógico** o **HDZero**. Con HDZero solo se pueden elegir sus
   canales (R, L, E1, F1, F2, F4); cambiar de tipo viendo un canal lo ve en el mismo canal con el otro.
-  El canal que se ve queda resaltado (todos los posibles mientras no se sepa cuál es).
+  El canal que se ve queda resaltado con el color de su tipo, azul analógico y morado HDZero (todos los posibles
+  mientras no se sepa cuál es). En un móvil las bandas son pestañas, con los canales de la elegida debajo.
   Varias bandas tienen canales casi en la misma frecuencia (R5 5806 / A4 5805 / B5 5809, R7 = F8...) y la medida se
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero

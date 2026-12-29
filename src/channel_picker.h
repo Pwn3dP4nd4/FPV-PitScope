@@ -9,6 +9,7 @@
 #include <QString>
 #include <QWidget>
 
+class QAbstractButton;
 class QLabel;
 class QPushButton;
 
@@ -20,18 +21,32 @@ public:
     // lo que ve la radio (0: nada): se marca su canal, si es uno de la lista sin dudas, y su tipo. Solo cuando cambia:
     // la radio lo repite varias veces por segundo y no debe deshacer lo que el usuario acaba de tocar
     void setWatching(double mhz, bool hdzero);
+    // En un movil, mas bajo: las bandas como pestanas ("manualBand:R"...) y debajo solo los canales de la elegida,
+    // cada uno con su numero (sus MHz, debajo al elegirlo). Con la rejilla entera, de la lista de pilotos de encima se
+    // veia uno
+    void setCompact(bool on);
 
 signals:
     void chosen(const QString &name, double mhz, bool hdzero);
 
+protected:
+    void paintEvent(QPaintEvent *e) override;  // una tarjeta, como las de los pilotos (src/pilot_delegate.cpp)
+
 private:
     void setHdzero(bool on);  // el tipo: marca su boton y apaga los canales que HDZero no usa
     void mark(const QString &name);
+    void showText(const QString &channels, double mhz);  // debajo: "F4  5800 MHz  HDZero", o que hacer
     void typeClicked(bool hdzero);
+    void showBand(QChar band);  // en un movil, la pestana de esa banda y sus canales
 
     QLabel *title_, *text_;  // "Canal manual" y el canal marcado con sus MHz ("F4  5800 MHz")
     QPushButton *analog_, *hdzero_;
-    QHash<QString, QPushButton *> channels_;  // por nombre ("R1")
+    QHash<QString, QAbstractButton *> channels_;  // por nombre ("R1")
+    QHash<QChar, QPushButton *> bands_;           // las pestanas de un movil
+    QList<QLabel *> bandLabels_;                  // la letra de cada fila, en un ordenador
+    QWidget *bandTabs_;
+    QChar band_ = QLatin1Char('R');               // la pestana elegida
+    bool compact_ = false;
     QString marked_;                          // el canal marcado ("" ninguno)
     double watchingMHz_ = -1;
     bool watchingHdz_ = false;
