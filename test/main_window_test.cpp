@@ -1748,6 +1748,68 @@ void checkUpdatesOption() {
     if (act) act->trigger();
 }
 
+// El canal manual de Video: las bandas y sus canales a la vista, y si es analogico o HDZero. Un clic en un canal lo
+// ve; con HDZero, con su decodificador, y solo en los canales que usa HDZero
+void manualChannel() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    const auto button = [&w](const char *name) { return drive::find<QAbstractButton>(&w, name); };
+    check(!button("manual:R1")->isEnabled(), "canal manual: sin adaptador, apagado");
+    b.connectAdapter();
+    go(w, "nav:video");
+    w.grab();  // coloca la ventana
+    bool all = true;
+    for (const char *band : {"R", "F", "E", "A", "B", "L"})
+        for (int i = 1; i <= 8; i++) {
+            const QString name = QStringLiteral("manual:%1%2").arg(QLatin1String(band)).arg(i);
+            const QAbstractButton *c = button(qPrintable(name));
+            all = all && c->isVisible() && c->isEnabled();
+        }
+    check(all, "canal manual: las 6 bandas y sus 8 canales, a la vista");
+    check(button("manual:R1")->toolTip().contains(QLatin1String("5658")), "canal manual: su MHz, en el canal");
+    check(button("manualAnalog")->isChecked() && !button("manualHdzero")->isChecked(), "canal manual: analogico");
+    button("manual:F4")->click();
+    check(b.watched == QVector<double>{5800.0} && b.watchedHdz.isEmpty(), "canal manual: clic en F4, se ve en 5800");
+    // la radio dice que lo ve: el canal queda marcado
+    RadioStatus s;
+    s.open = true;
+    s.mode = RadioMode::Watch;
+    s.watchMHz = 5800;
+    emit b.statusChanged(s);
+    check(button("manual:F4")->isChecked() && !button("manual:R1")->isChecked(), "canal manual: F4, marcado");
+    // HDZero: lo que se ve pasa a HDZero en el mismo canal; los canales que HDZero no usa, apagados
+    button("manualHdzero")->click();
+    check(b.watchedHdz == QVector<double>{5800.0}, "canal manual: HDZero, el mismo canal (F4) con su decodificador");
+    check(!button("manual:A1")->isEnabled() && !button("manual:F3")->isEnabled() &&
+              button("manual:R3")->isEnabled() && button("manual:L1")->isEnabled() && button("manual:E1")->isEnabled(),
+          "canal manual: con HDZero, solo sus canales (R, L, E1, F1, F2, F4)");
+    button("manual:R1")->click();
+    check(b.watchedHdz == (QVector<double>{5800.0, 5658.0}) && b.watched.size() == 1,
+          "canal manual: HDZero en R1, en 5658");
+    // sin piloto en la lista (no se ha escaneado): busca la imagen de HDZero, y lo dice
+    s.watchMHz = 5658;
+    s.msps = 40;
+    s.hdzero = true;
+    emit b.statusChanged(s);
+    const QString wait = w.findChild<VideoWidget *>()->placeholder();
+    check(wait.contains(QLatin1String("HDZero")) && wait.contains(QLatin1String("R1")),
+          qPrintable(QStringLiteral("canal manual: HDZero sin escanear, busca su imagen (%1)").arg(wait)));
+    check(button("manual:R1")->isChecked() && button("manualHdzero")->isChecked(), "canal manual: R1 HDZero, marcado");
+    // y otra vez analogico, en el mismo canal
+    button("manualAnalog")->click();
+    check(b.watched == (QVector<double>{5800.0, 5658.0}), "canal manual: analogico otra vez, en R1");
+    s.hdzero = false;
+    emit b.statusChanged(s);
+    check(button("manualAnalog")->isChecked() && button("manual:A1")->isEnabled(), "canal manual: analogico, todos");
+    // viendo un piloto entre varios canales (5769: R4, A6 o B3): marcados los tres, como "R4/A6/B3" en la lista
+    s.watchMHz = 5769;
+    emit b.statusChanged(s);
+    check(button("manual:R4")->isChecked() && button("manual:A6")->isChecked() && button("manual:B3")->isChecked() &&
+              !button("manual:R1")->isChecked(),
+          "canal manual: entre R4, A6 y B3, los tres marcados");
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -2165,6 +2227,7 @@ int main(int argc, char **argv) {
     updateBanner();
     updateProgress();
     checkUpdatesOption();
+    manualChannel();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

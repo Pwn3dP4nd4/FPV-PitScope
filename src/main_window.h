@@ -40,6 +40,7 @@ class VideoRecorder;
 class ReceiverPicker;
 class VideoMosaic;
 class UpdateBanner;
+class ChannelPicker;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -110,7 +111,7 @@ private:
     void forgetTuning();  // los 5 s del aviso de sintonia empiezan otra vez
     void buildPages();
     QWidget *buildSide();
-    QComboBox *buildChannelPicker();
+    ChannelPicker *buildChannelPicker();
     QWidget *buildDevBox();
     void setupVideo();
     void connectBackend(Backend *backend);
@@ -147,14 +148,14 @@ private:
     static constexpr int NameRole = Qt::UserRole + 20;  // despues de los de PilotDelegate
     static void setPilotSnr(QListWidgetItem *it, double snrDb);
     void showLiveSnr(const RadioStatus &s);
-    // Que pilotos se listan: los analogicos y HDZero siempre; las demas digitales (DJI, HDZero estrecho...), sin imagen
-    // y sin probar con equipos reales, solo en el modo experimental
+    // Que pilotos se listan: los analogicos y HDZero (ancho o estrecho) siempre; las demas digitales (DJI...), sin
+    // imagen y sin probar con equipos reales, solo en el modo experimental
     bool listed(const Pilot &p) const;
     const Pilot *digitalPilotAt(double mhz) const;  // la digital listada en esa frecuencia, si la hay
     void watchPilot(double mhz);  // clic en un piloto: HDZero con su decodificador, si no watch()
     void stepPilot(int step);     // Av Pag / Re Pag en Video: ve el piloto siguiente / anterior de la lista
     void rewatch();               // otra vez lo que se ve (tras cambiar tasa o ganancia): HDZero o analogico
-    void watchChannelFromCombo();
+    void watchChannel(const QString &name, double mhz, bool hdzero);  // el canal manual (src/channel_picker.h)
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
     void choosePilotChannel(double mhz, const QPoint &globalPos);
     void pilotChannelChosen(const QString &was, const QString &now);
@@ -262,7 +263,8 @@ private:
     QPushButton *scanBtn_, *stopBtn_, *recBtn_, *snapBtn_, *dvrBtn_;
     QToolButton *scanCfgBtn_;
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
-    QComboBox *channels_, *rate_, *gain_;
+    ChannelPicker *picker_;
+    QComboBox *rate_, *gain_;
     QListWidget *list_;
     QList<QScrollBar *> thinBars_;  // las de la lista de pilotos y las paginas: finas en un movil (setShape)
     QLabel *info_, *pilotsLabel_, *rateLabel_, *gainLabel_;

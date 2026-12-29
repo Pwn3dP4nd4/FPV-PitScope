@@ -16,6 +16,7 @@ public:
     QStringList selected() const;  // vacia = todos
 
     static QVector<double> frequencies(const QStringList &names);  // MHz de cada canal conocido
+    static QString bandTitle(QChar band);  // "R  Raceband" (tambien el canal manual de Video, src/channel_picker.h)
 
 private:
     struct Band {

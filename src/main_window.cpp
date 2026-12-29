@@ -6,6 +6,7 @@
 #include "app_settings.h"
 #include "channel_analyzer.h"
 #include "channel_names.h"
+#include "channel_picker.h"
 #include "driver_install.h"
 #include "elrs_analyzer.h"
 #include "icons.h"
@@ -13,7 +14,6 @@
 #include "pilot_delegate.h"
 #include "receiver_picker.h"
 #include "scan_channels_dialog.h"
-#include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "status_text.h"
 #include "update_banner.h"
 #include "video_mosaic.h"
@@ -416,16 +416,12 @@ void MainWindow::installDriver() {
 
 void MainWindow::setRate(int rateSel) { rate_->setCurrentIndex(rateSel == 1 ? 0 : 1); }
 
-void MainWindow::watchChannelFromCombo() {
-    const double mhz = channels_->currentData().toDouble();
-    if (mhz <= 0) return;
+void MainWindow::watchChannel(const QString &name, double mhz, bool hdzero) {
     // Elegir un canal a mano dice cual es el tuyo: entre los que se confunden con el (R7 = F8...) sale ese
-    const int i = channels_->currentIndex() - 1;  // la 0 es "Canal manual..."
-    if (i >= 0 && i < int(kp::fpv_channels().size())) {
-        chnames::choose(QString::fromLatin1(kp::fpv_channels()[size_t(i)].name));
-        onPilots(QVector<Pilot>(pilots_));
-    }
-    emit requestWatch(mhz);
+    chnames::choose(name);
+    onPilots(QVector<Pilot>(pilots_));
+    if (hdzero) emit requestWatchHdzero(mhz);
+    else emit requestWatch(mhz);
 }
 
 QString MainWindow::channelTag(double mhz) const {
@@ -571,6 +567,12 @@ void MainWindow::onStatus(const RadioStatus &s) {
     // Viendo una senal digital de la lista: sin imagen (no se decodifica), con un aviso en su lugar. Si el
     // decodificador analogico engancha, ahora hay video analogico en ese canal (la lista es de un escaneo anterior).
     const Pilot *dp = watching_ > 0 && !s.locked ? digitalPilotAt(watching_) : nullptr;
+    // HDZero elegido a mano, sin escanear: como si fuera de la lista (busca su imagen, y lo dice)
+    Pilot manualHdz;
+    if (!dp && watching_ > 0 && !s.locked && s.hdzero) {
+        manualHdz = chnames::hdzeroPilot(watching_);
+        dp = &manualHdz;
+    }
     if (bool(dp) != digitalWatch_ || (dp && qAbs(dp->freqMHz - digitalPilot_.freqMHz) > 0.5)) {
         digitalWatch_ = dp != nullptr;
         if (dp) {
@@ -590,6 +592,7 @@ void MainWindow::onStatus(const RadioStatus &s) {
         appSettings().setValue("lastMHz", watching_);
     }
     showLiveSnr(s);
+    picker_->setWatching(watching_, s.hdzero);
     video_->setOsd(statustext::osd(s, digitalWatch_ ? &digitalPilot_ : nullptr));
     info_->setText(statustext::info(s, devMode_));
     vtxMHz_ = tuning_.update({s.atMs, watching_, s.offMHz});

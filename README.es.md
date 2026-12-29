@@ -256,11 +256,14 @@ español, inglés en otro caso).
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
   (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~1,5-2 s en Windows) y una
   sola banda unos 4. La selección se recuerda.
-  Clic en un piloto para verlo, o elige un canal fijo en el desplegable.
+  Clic en un piloto para verlo, o elige un canal en **Canal**: una fila por banda (R, F, A, B, E, L) con sus 8
+  canales (al pasar por encima, sus MHz), y encima **Analógico** o **HDZero**. Con HDZero solo se pueden elegir sus
+  canales (R, L, E1, F1, F2, F4); cambiar de tipo viendo un canal lo ve en el mismo canal con el otro.
+  El canal que se ve queda resaltado (todos los posibles mientras no se sepa cuál es).
   Varias bandas tienen canales casi en la misma frecuencia (R5 5806 / A4 5805 / B5 5809, R7 = F8...) y la medida se
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero
-  y el analizador). Elegir un canal en el desplegable cuenta igual.
+  y el analizador). Elegir un canal en **Canal** cuenta igual.
   Si la imagen analógica sigue enganchada 5 s con el VTX a **3 MHz o más** de la frecuencia sintonizada (F4 y R5,
   por ejemplo, están a 6 MHz y uno puede engancharse en el otro), un aviso encima del vídeo dice dónde parece
   estar. Un termómetro recuerda que un VTX también puede desviarse tanto si se calienta demasiado.
@@ -528,7 +531,8 @@ recuerda). Lo que hace:
    señal de 27 MHz casi nunca cabe en uno: si un paso la ve cortada por un borde y el anterior por el otro, se
    unen (un DJI de 40 MHz puede ocupar tres pasos, todos con su trama). Al terminar el escaneo se sintoniza el
    piloto **analógico** más fuerte, nunca uno digital.
-2. **Muestra su vídeo**: clic en un piloto *HDZero*. Se sintoniza en la frecuencia de su canal, siempre a **40 MS/s**
+2. **Muestra su vídeo**: clic en un piloto *HDZero*, o elige **HDZero** y su canal en **Canal** (sin escanear).
+   Se sintoniza en la frecuencia de su canal, siempre a **40 MS/s**
    (sus 27 MHz no caben en 20: necesita un puerto USB 3), solo con la antena A. El modo del VTX se reconoce solo:
    720p60 y 960x720p60 (960 × 720 a 60 imágenes/s), 540p90, 540p90 crop y 540p60, el estrecho (720 × 536), y 1080p30
    (1440 × 1080). En un modo que no sabe decodificar (720p50, 720p30, 1080p24) lo dice, en vez de mostrar ruido. El

@@ -6,6 +6,7 @@
 #include "app_settings.h"
 #include "c5_firmware.h"
 #include "channel_analyzer.h"
+#include "channel_picker.h"
 #include "elrs_analyzer.h"
 #include "i18n.h"
 #include "icons.h"
@@ -13,7 +14,6 @@
 #include "pilot_delegate.h"
 #include "receiver_picker.h"
 #include "screen_shape.h"
-#include "spectrum.h"  // kp::fpv_channels(): la tabla de canales de kepyur
 #include "theme.h"
 #include "update_banner.h"
 #include "video_mosaic.h"
@@ -290,13 +290,11 @@ QWidget *MainWindow::buildSide() {
     return side_;
 }
 
-// canal manual: "Canal manual..." (retranslate) y los canales de kepyur con sus MHz
-QComboBox *MainWindow::buildChannelPicker() {
-    channels_ = new QComboBox;
-    channels_->addItem(QString(), 0.0);  // "Canal manual..." (retranslate)
-    for (const auto &c : kp::fpv_channels())
-        channels_->addItem(QStringLiteral("%1  %2 MHz").arg(c.name).arg(c.mhz, 0, 'f', 0), c.mhz);
-    return channels_;
+// canal manual: las bandas y sus canales, analogico o HDZero (src/channel_picker.h)
+ChannelPicker *MainWindow::buildChannelPicker() {
+    picker_ = new ChannelPicker;
+    picker_->setObjectName(QStringLiteral("manualChannel"));
+    return picker_;
 }
 
 // Un boton redondo encima de la imagen (casi siempre oscura): claro sobre un circulo translucido, se ve en cualquier
@@ -395,7 +393,7 @@ void MainWindow::connectControls() {
         if (QListWidgetItem *it = list_->itemAt(pos)) choosePilotChannel(it->data(Qt::UserRole).toDouble(),
                                                                             list_->viewport()->mapToGlobal(pos));
     });
-    connect(channels_, &QComboBox::activated, this, [this] { watchChannelFromCombo(); });
+    connect(picker_, &ChannelPicker::chosen, this, &MainWindow::watchChannel);
     connect(rate_, &QComboBox::activated, this, [this] {
         appSettings().setValue("rateIndex", rate_->currentIndex());
         emit requestWatchRate(rate_->currentData().toInt());
@@ -722,7 +720,7 @@ void MainWindow::retranslate() {
     updateMediaButtons();
     updateConnection();
     pilotsLabel_->setText(tr("Pilots found (click to watch):"));
-    channels_->setItemText(0, tr("Manual channel..."));
+    picker_->retranslate();
     rate_->setItemText(0, tr("40 MS/s (USB 3)"));
     rate_->setToolTip(tr("Sample rate while watching a channel. 20 MS/s gives the same picture; "
                          "40 MS/s needs USB 3 and a fast host."));

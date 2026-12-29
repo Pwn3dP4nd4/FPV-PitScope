@@ -72,7 +72,7 @@ set(KP_GUI_SRC
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
   src/scan_plan.cpp src/scan_plan.h
-  src/scan_channels_dialog.cpp src/scan_channels_dialog.h
+  src/scan_channels_dialog.cpp src/scan_channels_dialog.h src/channel_picker.cpp src/channel_picker.h
   ${KP_ANALYZER_SRC} src/channel_advisor.cpp src/channel_advisor.h
   src/waterfall.cpp src/waterfall.h src/waterfall_view.cpp src/waterfall_view.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
