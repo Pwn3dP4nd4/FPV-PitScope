@@ -1882,7 +1882,13 @@ void pinnedChannels() {
         auto *mime = new QMimeData;
         mime->setData(QLatin1String(ChannelPicker::kMime), QByteArrayLiteral("F4"));
         const QPointF at = list->viewport()->rect().center();
+        // con QPointF: el Qt 6.12 de Arch ya lo tiene (y avisa de que el de QPoint queda obsoleto); el de la CI
+        // (Ubuntu, mas viejo) solo tiene el de QPoint
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
         QDragEnterEvent enter(at, Qt::CopyAction, mime, Qt::LeftButton, Qt::NoModifier);
+#else
+        QDragEnterEvent enter(at.toPoint(), Qt::CopyAction, mime, Qt::LeftButton, Qt::NoModifier);
+#endif
         QApplication::sendEvent(list->viewport(), &enter);
         QDropEvent drop(at, Qt::CopyAction, mime, Qt::LeftButton, Qt::NoModifier);
         QApplication::sendEvent(list->viewport(), &drop);
