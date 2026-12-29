@@ -141,7 +141,8 @@ target_compile_options(fpv_hdz_dsp PRIVATE -O3 -ffast-math -Wall -Wextra)
 if(KP_WITH_RADIO)
   # HDZero: src/radio/hdz_watch (decodificador de fpvDROID, fpv_hdz_dsp) y su ganancia (src/radio/hdz_gain, propia)
   set(_fpv_radio_src radio/radio.cpp radio/radio.h radio/survey.cpp radio/survey.h kp_ext/digital_scan.cpp
-    kp_ext/digital_scan.h radio/hdz_watch.cpp radio/hdz_watch.h radio/hdz_gain.cpp radio/hdz_gain.h)
+    kp_ext/digital_scan.h radio/hdz_watch.cpp radio/hdz_watch.h radio/hdz_gain.cpp radio/hdz_gain.h
+    radio/boost_thread.cpp radio/boost_thread.h)
   list(TRANSFORM _fpv_radio_src PREPEND "${FPV_ROOT}/src/")
   add_library(fpv_radio STATIC ${_fpv_radio_src})
   target_include_directories(fpv_radio PUBLIC ${FPV_ROOT}/src/radio PRIVATE ${FPV_ROOT}/src/kp_ext)
@@ -195,7 +196,7 @@ endif()
 # HDZero sintetico (native/tools/hdz_tx.h): no necesita wifi-sdr
 find_package(Threads REQUIRED)
 add_executable(hdz_watch_test EXCLUDE_FROM_ALL ${FPV_ROOT}/test/hdz_watch_test.cpp
-  ${FPV_ROOT}/src/radio/hdz_watch.cpp ${FPV_ROOT}/src/radio/hdz_watch.h)
+  ${FPV_ROOT}/src/radio/hdz_watch.cpp ${FPV_ROOT}/src/radio/hdz_watch.h ${FPV_ROOT}/src/radio/boost_thread.cpp)
 target_include_directories(hdz_watch_test PRIVATE ${FPV_ROOT}/src/radio "${FPVDROID_DIR}/native/tools")
 target_link_libraries(hdz_watch_test PRIVATE fpv_hdz_dsp fpv_dsp Threads::Threads)
 target_compile_options(hdz_watch_test PRIVATE -O2 -Wall -Wextra)
