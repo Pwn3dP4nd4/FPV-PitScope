@@ -44,7 +44,13 @@ void StubBackend::startScan() {
 void StubBackend::watch(double f) {
     ensureTimer();
     watching_ = f;
+    watchingHdz_ = false;
     timer_->start(16);
+}
+
+void StubBackend::watchHdzero(double f) {
+    watch(f);
+    watchingHdz_ = true;
 }
 
 void StubBackend::stop() {
@@ -224,8 +230,9 @@ void StubBackend::surveyTick() {
 
 void StubBackend::tick() {
     // R5 (5806 MHz) simula un canal sin senal: no llegan fotogramas, como al apagarse un VTX. R2 (5695 MHz) es
-    // HDZero: tampoco hay fotogramas (no se decodifica), pero si senal.
-    const bool hdzero = qAbs(watching_ - 5695) < 1;
+    // HDZero: tampoco hay fotogramas (no se decodifica), pero si senal. Visto con watchHdzero, cualquier canal: la
+    // radio dice que busca su imagen (hdzero)
+    const bool hdzero = watchingHdz_ || qAbs(watching_ - 5695) < 1;
     const bool noSignal = hdzero || qAbs(watching_ - 5806) < 1;
     if (noSignal) {
         if (++n_ % 15 == 0) {
@@ -238,6 +245,7 @@ void StubBackend::tick() {
             s.msps = hdzero ? 40 : 20;
             s.snrDb = hdzero ? 14 : 2;
             s.videoStd = hdzero ? QString() : QStringLiteral("PAL");
+            s.hdzero = watchingHdz_;
             emit statusChanged(s);
         }
         return;
