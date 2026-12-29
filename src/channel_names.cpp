@@ -15,24 +15,31 @@ namespace chnames {
 
 namespace {
 const char kKey[] = "channelChoices";
-const char kOrder[] = "RFABEL";  // como kepyur: Raceband primero, es con mucho la mas usada
-
 QStringList &choices() {
     static QStringList c = appSettings().value(kKey).toStringList();
     return c;
 }
 
 int bandRank(const char *name) {
-    const char *p = std::strchr(kOrder, name[0]);
-    return p ? int(p - kOrder) : int(sizeof kOrder);
+    const char *p = std::strchr(kBandOrder, name[0]);
+    return p ? int(p - kBandOrder) : int(sizeof kBandOrder);
 }
+}  // namespace
 
-bool hdzeroChannel(const char *name) {
-    const QString n = QString::fromLatin1(name);
+bool hdzeroChannel(const QString &n) {
+    if (n.isEmpty()) return false;
     return n[0] == QLatin1Char('R') || n[0] == QLatin1Char('L') || n == QLatin1String("E1") ||
            n == QLatin1String("F1") || n == QLatin1String("F2") || n == QLatin1String("F4");
 }
-}  // namespace
+
+Pilot hdzeroPilot(double mhz) {
+    Pilot p;
+    p.freqMHz = mhz;
+    p.digital = QStringLiteral("hdzero");
+    p.bwMHz = 27;
+    apply(p);
+    return p;
+}
 
 double channelMHz(const QString &name) {
     for (const auto &c : kp::fpv_channels())
@@ -69,7 +76,7 @@ Resolved resolve(double mhz, VideoSystem system) {
         double bd = 3.0;
         for (const auto &c : kp::fpv_channels()) {
             const double d = std::fabs(c.mhz - mhz);
-            if (hdzeroChannel(c.name) && d < bd) {
+            if (hdzeroChannel(QString::fromLatin1(c.name)) && d < bd) {
                 bd = d;
                 best = &c;
             }

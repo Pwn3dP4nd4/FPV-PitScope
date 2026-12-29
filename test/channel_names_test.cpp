@@ -51,8 +51,8 @@ int main(int argc, char **argv) {
     expectLabel(5804.5, "dji", "");
     expectLabel(5695, "digital", "");
 
-    // que HDZero se puede ver y en que frecuencia: la del canal (el decodificador la necesita a 1-2 MHz), solo el
-    // ancho normal (el estrecho no se ha probado) y solo con canal
+    // que HDZero se puede ver y en que frecuencia: la del canal (el decodificador la necesita a 1-2 MHz), en los dos
+    // anchos y solo con canal
     const auto watchable = [](const char *kind, double mhz, const char *name) {
         Pilot p;
         p.digital = QString::fromLatin1(kind);
@@ -65,6 +65,14 @@ int main(int argc, char **argv) {
     check(watchable("hdzero_narrow", 5740.8, "F1") == 5740, "HDZero estrecho en F1: 5740");
     check(watchable("hdzero", 5780, "") == 0, "HDZero sin canal: no");
     check(watchable("dji", 5768.5, "") == 0 && watchable("", 5769, "R4") == 0, "DJI y analogico: no");
+    // los canales de HDZero (el canal manual de Video solo deja elegir esos): R, L, E1, F1, F2 y F4
+    check(chnames::hdzeroChannel(QStringLiteral("R1")) && chnames::hdzeroChannel(QStringLiteral("L8")) &&
+              chnames::hdzeroChannel(QStringLiteral("E1")) && chnames::hdzeroChannel(QStringLiteral("F4")),
+          "canales de HDZero: R, L, E1, F4");
+    check(!chnames::hdzeroChannel(QStringLiteral("E2")) && !chnames::hdzeroChannel(QStringLiteral("F3")) &&
+              !chnames::hdzeroChannel(QStringLiteral("A1")) && !chnames::hdzeroChannel(QStringLiteral("B8")) &&
+              !chnames::hdzeroChannel(QString()),
+          "canales de HDZero: ni E2, ni F3, ni A ni B");
 
     // desviado de su canal: el VTX puede haberse calentado (mas de kDriftMHz del elegido o del mas cercano)
     const auto drift = [](double mhz, const char *digital = "") {
