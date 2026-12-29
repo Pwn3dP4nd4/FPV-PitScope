@@ -259,6 +259,7 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   possible ones while it is not known which). On a phone the bands are tabs, with the chosen band's channels below.
   **Right-click a channel → Pin** (or drag it onto the pilot list) to keep it at the top of the list, with its type
   (analog or HDZero as chosen): one click watches it. It is remembered; right-click its card to unpin it.
+  The card of what is being watched is highlighted (border and ▶), whether it was clicked or tuned under **Channel**.
   Several bands have channels almost on the same frequency (R5 5806 / A4 5805 / B5 5809, R7 = F8...) and the
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in

@@ -263,6 +263,7 @@ español, inglés en otro caso).
   mientras no se sepa cuál es). En un móvil las bandas son pestañas, con los canales de la elegida debajo.
   **Clic derecho en un canal → Fijar** (o arrastrarlo a la lista de pilotos) lo deja arriba de la lista, con su tipo
   (analógico o HDZero, el elegido): un clic lo ve. Se recuerda; clic derecho en su tarjeta para quitarlo.
+  La tarjeta de lo que se ve queda resaltada (borde y ▶), venga de un clic o de elegirlo en **Canal**.
   Varias bandas tienen canales casi en la misma frecuencia (R5 5806 / A4 5805 / B5 5809, R7 = F8...) y la medida se
   desvía 1-3 MHz, así que la frecuencia sola no dice cuál es: si hay varios a ±4 MHz salen todos (*R5/A4/B5*).
   **Clic derecho** en el piloto para decir cuál es el tuyo; se recuerda (también en el OSD, los nombres de fichero

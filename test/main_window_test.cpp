@@ -1917,6 +1917,47 @@ void pinnedChannels() {
     appSettings().remove("video/pinnedChannels");
 }
 
+// La tarjeta de lo que se ve, resaltada (y solo esa), venga de un clic en la lista o del canal manual; al parar, ninguna
+void watchedCard() {
+    appSettings().setValue("video/pinnedChannels", QStringList{QStringLiteral("F4")});
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    Pilot fm;
+    fm.freqMHz = 5769.4;
+    fm.snrDb = 25;
+    emit b.pilotsChanged({fm});
+    auto *list = drive::find<QListWidget>(&w, "pilots");
+    const auto watched = [list] {
+        QStringList out;
+        for (int i = 0; i < list->count(); i++)
+            if (list->item(i)->data(PilotDelegate::WatchingRole).toBool())
+                out << list->item(i)->data(PilotDelegate::TitleRole).toString();
+        return out.join(QLatin1Char(','));
+    };
+    check(watched().isEmpty(), "resaltado: sin ver nada, ninguna tarjeta");
+    RadioStatus s;
+    s.open = true;
+    s.mode = RadioMode::Watch;
+    s.watchMHz = 5769.4;
+    emit b.statusChanged(s);
+    check(watched() == QLatin1String("R4/B3"),
+          qPrintable(QStringLiteral("resaltado: el piloto que se ve (%1)").arg(watched())));
+    s.watchMHz = 5800;  // F4, fijado, desde el canal manual
+    emit b.statusChanged(s);
+    check(watched() == QLatin1String("F4"), qPrintable(QStringLiteral("resaltado: F4 fijado, solo el (%1)")
+                                                           .arg(watched())));
+    emit b.pilotsChanged({fm});  // un escaneo nuevo rehace la lista
+    check(watched() == QLatin1String("F4"), "resaltado: sigue al rehacerse la lista");
+    s.mode = RadioMode::Idle;
+    s.watchMHz = 0;
+    emit b.statusChanged(s);
+    check(watched().isEmpty(), "resaltado: al parar, ninguna");
+    appSettings().remove("video/pinnedChannels");
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -2337,6 +2378,7 @@ int main(int argc, char **argv) {
     manualChannel();
     manualChannelOnPhone();
     pinnedChannels();
+    watchedCard();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

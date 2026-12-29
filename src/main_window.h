@@ -148,7 +148,7 @@ private:
     // la fila de un piloto: su texto sin la SNR (NameRole) y la SNR, de su escaneo o, si se ve, la de ahora
     static constexpr int NameRole = Qt::UserRole + 20;  // despues de los de PilotDelegate
     static void setPilotSnr(QListWidgetItem *it, double snrDb);
-    void showLiveSnr(const RadioStatus &s);
+    void showWatching(const RadioStatus &s);  // la tarjeta de lo que se ve: resaltada y con la SNR de ahora
     // Que pilotos se listan: los analogicos y HDZero (ancho o estrecho) siempre; las demas digitales (DJI...), sin
     // imagen y sin probar con equipos reales, solo en el modo experimental
     bool listed(const Pilot &p) const;
