@@ -4,6 +4,7 @@
 //                    [--collapsed] [--qm TRADUCCION.qm] [--size ANCHOxALTO] [--why]
 //                    [--no-adapter] [--c5-only] [--mosaic N] [--vtx MHZ] [--update VERSION] [--phone-font]
 //                    [--updating VERSION] [--about] [--web] [--click NOMBRE[,NOMBRE...]]
+//                    [--pinned CLAVE[,CLAVE...]]
 // --measure: empieza el analisis de esa seccion (con video, el de ELRS); --collapsed: la barra plegada;
 // --why: el porque de ELRS, desplegado; --no-adapter: sin conectar; --c5-only: sin RTL8812BU, la demo hace de
 // ESP32-C5 (como la version web: solo el analizador de 5,8 GHz); --mosaic N: Ver > Mosaico con N radios de demo (la
@@ -13,6 +14,7 @@
 // --about: la ventana Acerca de, en lugar de la app;
 // --web: como la version web (un boton por radio, y se puede estrechar como un movil con --size);
 // --phone-font: la letra de un movil en el navegador (12 pt y ancha; la de offscreen en Windows es estrecha).
+// --pinned: canales fijados en la lista de pilotos ("hdz:R1,F4", src/pinned_channels.h).
 // --click: ya conectado, un clic en esos botones (objectName), en orden: "manualHdzero,manual:R1" ve R1 en HDZero.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
@@ -70,6 +72,7 @@ int main(int argc, char **argv) {
         else if (a == QLatin1String("--update")) update = next;
         else if (a == QLatin1String("--updating")) updating = next;
         else if (a == QLatin1String("--click")) clicks = next.split(QLatin1Char(','));
+        else if (a == QLatin1String("--pinned")) appSettings().setValue("video/pinnedChannels", next.split(','));
         else if (a == QLatin1String("--phone-font")) {
             QFont f = QApplication::font();
             f.setPointSize(12);

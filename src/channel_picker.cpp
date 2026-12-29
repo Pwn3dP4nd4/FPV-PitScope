@@ -1,6 +1,11 @@
 #include "channel_picker.h"
 
 #include <QAbstractButton>
+#include <QApplication>
+#include <QDrag>
+#include <QMenu>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -8,6 +13,8 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QVBoxLayout>
+
+#include <functional>
 
 #include "analyzer_style.h"  // kAnalogColour, kHdzColour, withAlpha
 #include "channel_names.h"
@@ -25,8 +32,10 @@ QColor typeColour(bool hdzero) { return hdzero ? kHdzColour : kAnalogColour; }
 
 // Un canal: su numero y, debajo y mas pequeno, sus MHz. Pintado a mano: un QPushButton no lleva dos tamanos de letra,
 // y 8 por fila no caben con su ancho minimo (Fusion, unos 80 px) ni con el relleno de la hoja del tema (src/theme.cpp)
+// Arrastrandolo, lleva su clave (mimeKey, que da el picker: depende del tipo elegido) a la lista de pilotos.
 class ChannelCell : public QAbstractButton {
 public:
+    std::function<QString()> mimeKey;
     ChannelCell(const QString &number, double mhz) : mhz_(QString::number(mhz, 'f', 0)) {
         setText(number);
         setCheckable(true);
@@ -51,6 +60,26 @@ public:
     QSize minimumSizeHint() const override { return QSize(18, sizeHint().height()); }
 
 protected:
+    void mousePressEvent(QMouseEvent *e) override {
+        pressAt_ = e->position().toPoint();
+        QAbstractButton::mousePressEvent(e);
+    }
+    // arrastrar mas alla de la distancia del sistema: el canal sale con el raton y no se pulsa
+    void mouseMoveEvent(QMouseEvent *e) override {
+        if (!(e->buttons() & Qt::LeftButton) || !mimeKey ||
+            (e->position().toPoint() - pressAt_).manhattanLength() < QApplication::startDragDistance()) {
+            QAbstractButton::mouseMoveEvent(e);
+            return;
+        }
+        setDown(false);
+        auto *drag = new QDrag(this);
+        auto *mime = new QMimeData;
+        mime->setData(QLatin1String(ChannelPicker::kMime), mimeKey().toUtf8());
+        drag->setMimeData(mime);
+        drag->setPixmap(grab());
+        drag->setHotSpot(pressAt_);
+        drag->exec(Qt::CopyAction);
+    }
     void paintEvent(QPaintEvent *) override {
         const QPalette &pal = palette();
         QPainter p(this);
@@ -96,6 +125,7 @@ private:
         return f;
     }
     QString mhz_;
+    QPoint pressAt_;
     bool compact_ = false;
     QColor accent_ = kAnalogColour;
 };
@@ -193,6 +223,10 @@ ChannelPicker::ChannelPicker(QWidget *parent) : QWidget(parent) {
                 mark(name);
                 emit chosen(name, mhz, hdzero_->isChecked());
             });
+            c->mimeKey = [this, name] { return pinned::Channel{name, hdzero_->isChecked()}.key(); };
+            c->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(c, &QWidget::customContextMenuRequested, this,
+                    [this, c, name](const QPoint &pos) { showMenu(name, c->mapToGlobal(pos)); });
             channels_.insert(name, c);
             grid->addWidget(c, row, i);
         }
@@ -292,6 +326,18 @@ void ChannelPicker::showText(const QString &channels, double mhz) {
                        .arg(channels)
                        .arg(mhz, 0, 'f', 0)
                        .arg(typeColour(hdz).name(), hdz ? QStringLiteral("HDZero") : tr("Analog")));
+}
+
+void ChannelPicker::showMenu(const QString &name, const QPoint &globalPos) {
+    const pinned::Channel ch{name, hdzero_->isChecked()};
+    const QString what = ch.hdzero ? name + QStringLiteral(" HDZero") : name;
+    auto *menu = new QMenu(this);  // popup() y no exec(): en la web (Qt wasm de un hilo) exec() para la app
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction *a = menu->addAction(pinned::contains(pinned_, ch) ? tr("Unpin %1 from the list").arg(what)
+                                                              : tr("Pin %1 to the list").arg(what));
+    a->setObjectName(QStringLiteral("pinChannel"));
+    connect(a, &QAction::triggered, this, [this, ch] { emit pinToggled(ch); });
+    menu->popup(globalPos);
 }
 
 // otro tipo: viendo un canal que lo admite, se ve otra vez en el mismo canal con ese tipo

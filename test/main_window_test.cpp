@@ -11,6 +11,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMimeData>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QScreen>
@@ -37,6 +38,7 @@
 #include <vector>
 
 #include "analyzer_driver.h"
+#include "channel_picker.h"  // ChannelPicker::kMime: lo que lleva un canal al arrastrarlo
 #include "app_settings.h"
 #include "elrs_analyzer.h"
 #include "main_window.h"
@@ -1844,6 +1846,71 @@ void manualChannelOnPhone() {
     check(rtl.watched.value(rtl.watched.size() - 1) == 5760.0, "canal manual en un movil: F2, se ve en 5760");
 }
 
+// Fijar canales en la lista de pilotos: clic derecho en un canal (o arrastrarlo a la lista), y salen arriba, con su
+// tipo, antes de los del escaneo. Un clic lo ve; se recuerdan; clic derecho en su tarjeta, se quitan
+void pinnedChannels() {
+    appSettings().remove("video/pinnedChannels");
+    Pilot fm;
+    fm.freqMHz = 5769.4;
+    fm.snrDb = 25;
+    const auto title = [](QListWidget *l, int i) { return l->item(i)->data(PilotDelegate::TitleRole).toString(); };
+    const auto detail = [](QListWidget *l, int i) { return l->item(i)->data(PilotDelegate::DetailRole).toString(); };
+    {
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        b.connectAdapter();
+        go(w, "nav:video");
+        w.grab();
+        const auto button = [&w](const char *name) { return drive::find<QAbstractButton>(&w, name); };
+        auto *list = drive::find<QListWidget>(&w, "pilots");
+        check(list->count() == 0, "fijar: al principio, nada en la lista");
+        button("manualHdzero")->click();
+        QMenu *m = drive::contextMenu(button("manual:R1"), QPoint(5, 5));
+        QAction *pin = m ? m->findChild<QAction *>(QStringLiteral("pinChannel")) : nullptr;
+        check(pin && pin->text().contains(QLatin1String("R1")), "fijar: clic derecho en R1, Fijar en la lista");
+        if (pin) drive::pick(m, pin);
+        check(list->count() == 1 && title(list, 0) == QLatin1String("R1") &&
+                  detail(list, 0).contains(QLatin1String("HDZero")) && detail(list, 0).contains(QLatin1String("5658")),
+              "fijar: R1 HDZero, en la lista");
+        emit b.pilotsChanged({fm});
+        check(list->count() == 2 && title(list, 0) == QLatin1String("R1"),
+              "fijar: los fijados, antes que los del escaneo");
+        emit list->itemClicked(list->item(0));
+        check(b.watchedHdz.value(b.watchedHdz.size() - 1) == 5658, "fijar: clic en R1 fijado, lo ve con HDZero");
+        // arrastrar F4 (analogico) a la lista
+        auto *mime = new QMimeData;
+        mime->setData(QLatin1String(ChannelPicker::kMime), QByteArrayLiteral("F4"));
+        const QPointF at = list->viewport()->rect().center();
+        QDragEnterEvent enter(at, Qt::CopyAction, mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(list->viewport(), &enter);
+        QDropEvent drop(at, Qt::CopyAction, mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(list->viewport(), &drop);
+        delete mime;
+        check(enter.isAccepted() && list->count() == 3 && title(list, 1) == QLatin1String("F4") &&
+                  !detail(list, 1).contains(QLatin1String("HDZero")),
+              "fijar: F4 arrastrado a la lista, analogico, detras de R1");
+    }
+    {
+        // se recuerdan; clic derecho en su tarjeta: quitarlo
+        FakeBackend b;
+        MainWindow w(&b);
+        w.show();
+        b.connectAdapter();
+        go(w, "nav:video");
+        w.grab();
+        auto *list = drive::find<QListWidget>(&w, "pilots");
+        check(list->count() == 2 && title(list, 0) == QLatin1String("R1") && title(list, 1) == QLatin1String("F4"),
+              "fijar: al volver a abrir, siguen");
+        QMenu *m = drive::contextMenu(list->viewport(), list->visualItemRect(list->item(0)).center());
+        QAction *unpin = m ? m->findChild<QAction *>(QStringLiteral("unpinChannel")) : nullptr;
+        check(unpin != nullptr, "fijar: clic derecho en su tarjeta, Quitar de la lista");
+        if (unpin) drive::pick(m, unpin);
+        check(list->count() == 1 && title(list, 0) == QLatin1String("F4"), "fijar: R1 quitado");
+    }
+    appSettings().remove("video/pinnedChannels");
+}
+
 int main(int argc, char **argv) {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -2263,6 +2330,7 @@ int main(int argc, char **argv) {
     checkUpdatesOption();
     manualChannel();
     manualChannelOnPhone();
+    pinnedChannels();
     std::printf("\n%s\n", failures ? "FALLAN algunos casos" : "OK");
     return failures ? 1 : 0;
 }

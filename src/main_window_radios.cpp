@@ -361,7 +361,7 @@ void MainWindow::disconnectRadio(Backend *b) {
     radio(b) = Radio{};
     if (video) {
         video_->clear();
-        list_->clear();
+        clearPilots();
     }
     if (anyRadio(RadioState::Open) || anyRadio(RadioState::Opening)) {
         QMetaObject::invokeMethod(b, [b] { b->closeDevice(); });
@@ -430,7 +430,7 @@ void MainWindow::onLost(const QString &msg) {
     updateMediaButtons();
     forgetTuning();
     video_->clear();
-    list_->clear();
+    clearPilots();
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();

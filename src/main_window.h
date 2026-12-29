@@ -1,6 +1,7 @@
 #pragma once
 #include "backend.h"
 #include "nav_bar.h"
+#include "pinned_channels.h"
 #include "receivers.h"
 #include "survey_link.h"
 #include "tuning_hint.h"
@@ -156,6 +157,11 @@ private:
     void stepPilot(int step);     // Av Pag / Re Pag en Video: ve el piloto siguiente / anterior de la lista
     void rewatch();               // otra vez lo que se ve (tras cambiar tasa o ganancia): HDZero o analogico
     void watchChannel(const QString &name, double mhz, bool hdzero);  // el canal manual (src/channel_picker.h)
+    // Los canales fijados (src/pinned_channels.h): arriba de la lista de pilotos, antes de los del escaneo
+    static constexpr int PinKeyRole = Qt::UserRole + 21;  // su clave ("hdz:R1"); vacia en un piloto
+    void clearPilots();  // la lista sin pilotos: solo los fijados
+    void togglePin(const pinned::Channel &c);
+    void showPinnedMenu(const pinned::Channel &c, const QPoint &globalPos);  // clic derecho en uno: quitarlo
     // Clic derecho en un piloto que puede ser varios canales estandar: elegir cual (src/channel_names.h)
     void choosePilotChannel(double mhz, const QPoint &globalPos);
     void pilotChannelChosen(const QString &was, const QString &now);
@@ -264,6 +270,7 @@ private:
     QToolButton *scanCfgBtn_;
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
     ChannelPicker *picker_;
+    QVector<pinned::Channel> pinned_;
     QComboBox *rate_, *gain_;
     QListWidget *list_;
     QList<QScrollBar *> thinBars_;  // las de la lista de pilotos y las paginas: finas en un movil (setShape)

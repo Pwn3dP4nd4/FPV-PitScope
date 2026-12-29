@@ -35,6 +35,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMimeData>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QPushButton>
@@ -77,6 +78,30 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 // La rueda desplaza la pagina. Un desplegable o un numero sin el foco no la usa (Qt la usa siempre): al pasar por
 // encima cambiaba un ajuste sin querer. Con event->ignore() sigue hasta el area de desplazamiento.
+// Un canal arrastrado desde el canal manual (ChannelPicker::kMime) a la lista de pilotos: fijarlo
+class DropToPin : public QObject {
+public:
+    DropToPin(QWidget *target, std::function<void(const pinned::Channel &)> pin)
+        : QObject(target), pin_(std::move(pin)) {
+        target->setAcceptDrops(true);
+        target->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject *, QEvent *e) override {
+        if (e->type() != QEvent::DragEnter && e->type() != QEvent::DragMove && e->type() != QEvent::Drop) return false;
+        auto *d = static_cast<QDropEvent *>(e);
+        const auto c = pinned::parse(QString::fromUtf8(d->mimeData()->data(QLatin1String(ChannelPicker::kMime))));
+        if (!c) return false;
+        d->acceptProposedAction();
+        if (e->type() == QEvent::Drop) pin_(*c);
+        return true;
+    }
+
+private:
+    std::function<void(const pinned::Channel &)> pin_;
+};
+
 class WheelToPage : public QObject {
 public:
     using QObject::QObject;
@@ -269,8 +294,14 @@ QWidget *MainWindow::buildSide() {
     QScroller::grabGesture(list_->viewport(), QScroller::TouchGesture);
     thinBars_ << list_->verticalScrollBar();
     left->addWidget(list_, 1);
+    new DropToPin(list_->viewport(), [this](const pinned::Channel &c) {
+        if (!pinned::contains(pinned_, c)) togglePin(c);
+    });
 
     left->addWidget(buildChannelPicker());
+    pinned_ = pinned::load();
+    picker_->setPinned(pinned_);
+    clearPilots();
 
     left->addWidget(buildDevBox());
 
@@ -376,7 +407,7 @@ QWidget *MainWindow::buildDevBox() {
 // los botones y la lista de pilotos
 void MainWindow::connectControls() {
     connect(scanBtn_, &QPushButton::clicked, this, [this] {
-        list_->clear();
+        clearPilots();  // los fijados se quedan
         emit requestScan();
     });
     connect(scanCfgBtn_, &QToolButton::clicked, this, &MainWindow::chooseScanChannels);
@@ -385,15 +416,20 @@ void MainWindow::connectControls() {
         video_->clear();
     });
     connect(list_, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) {
-        watchPilot(it->data(Qt::UserRole).toDouble());
+        if (const auto c = pinned::parse(it->data(PinKeyRole).toString())) watchChannel(c->name, c->mhz(), c->hdzero);
+        else watchPilot(it->data(Qt::UserRole).toDouble());
     });
     // Clic derecho en un piloto entre varios canales estandar: decir cual es (src/channel_names.h)
     list_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(list_, &QListWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
-        if (QListWidgetItem *it = list_->itemAt(pos)) choosePilotChannel(it->data(Qt::UserRole).toDouble(),
-                                                                            list_->viewport()->mapToGlobal(pos));
+        QListWidgetItem *it = list_->itemAt(pos);
+        if (!it) return;
+        const QPoint at = list_->viewport()->mapToGlobal(pos);
+        if (const auto c = pinned::parse(it->data(PinKeyRole).toString())) showPinnedMenu(*c, at);
+        else choosePilotChannel(it->data(Qt::UserRole).toDouble(), at);
     });
     connect(picker_, &ChannelPicker::chosen, this, &MainWindow::watchChannel);
+    connect(picker_, &ChannelPicker::pinToggled, this, &MainWindow::togglePin);
     connect(rate_, &QComboBox::activated, this, [this] {
         appSettings().setValue("rateIndex", rate_->currentIndex());
         emit requestWatchRate(rate_->currentData().toInt());

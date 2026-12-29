@@ -1128,6 +1128,14 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
         <source>Pick a band and channel</source>
         <translation>Elige banda y canal</translation>
     </message>
+    <message>
+        <source>Unpin %1 from the list</source>
+        <translation>Quitar %1 de la lista</translation>
+    </message>
+    <message>
+        <source>Pin %1 to the list</source>
+        <translation>Fijar %1 en la lista</translation>
+    </message>
 </context>
 <context>
     <name>ElrsAnalyzer</name>
@@ -2402,6 +2410,26 @@ Plug it in and press &quot;%2&quot;.</source>
 %1
 
 Conéctalo y pulsa &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Analog</source>
+        <translation>Analógico</translation>
+    </message>
+    <message>
+        <source>Pinned channel: click to watch it. Right-click to unpin it.</source>
+        <translation>Canal fijado: clic para verlo. Clic derecho para quitarlo.</translation>
+    </message>
+    <message>
+        <source>%1 unpinned from the list</source>
+        <translation>%1 quitado de la lista</translation>
+    </message>
+    <message>
+        <source>%1 pinned to the list</source>
+        <translation>%1 fijado en la lista</translation>
+    </message>
+    <message>
+        <source>Unpin %1 from the list</source>
+        <translation>Quitar %1 de la lista</translation>
     </message>
     <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>

@@ -424,6 +424,45 @@ void MainWindow::watchChannel(const QString &name, double mhz, bool hdzero) {
     else emit requestWatch(mhz);
 }
 
+void MainWindow::clearPilots() {
+    list_->clear();
+    for (const pinned::Channel &c : std::as_const(pinned_)) {
+        const QString type = c.hdzero ? QStringLiteral("HDZero") : tr("Analog");
+        auto *it = new QListWidgetItem;
+        it->setData(Qt::UserRole, c.mhz());
+        it->setData(PinKeyRole, c.key());
+        it->setData(NameRole, QStringLiteral("%1  %2 MHz  %3").arg(c.name).arg(c.mhz(), 0, 'f', 0).arg(type));
+        it->setText(it->data(NameRole).toString());
+        it->setData(PilotDelegate::PinnedRole, true);
+        it->setData(PilotDelegate::DigitalRole, c.hdzero);
+        it->setData(PilotDelegate::TitleRole, c.name);
+        it->setData(PilotDelegate::DetailRole, QStringLiteral("%1 MHz \u00b7 %2").arg(c.mhz(), 0, 'f', 0).arg(type));
+        it->setToolTip(tr("Pinned channel: click to watch it. Right-click to unpin it."));
+        list_->addItem(it);
+    }
+}
+
+void MainWindow::togglePin(const pinned::Channel &c) {
+    const bool was = pinned::contains(pinned_, c);
+    pinned_ = pinned::toggled(pinned_, c);
+    pinned::save(pinned_);
+    picker_->setPinned(pinned_);
+    onPilots(QVector<Pilot>(pilots_));
+    const QString what = c.hdzero ? c.name + QStringLiteral(" HDZero") : c.name;
+    statusBar()->showMessage(was ? tr("%1 unpinned from the list").arg(what) : tr("%1 pinned to the list").arg(what),
+                             5000);
+}
+
+void MainWindow::showPinnedMenu(const pinned::Channel &c, const QPoint &at) {
+    auto *menu = new QMenu(this);  // popup() y no exec(), como choosePilotChannel
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction *a = menu->addAction(tr("Unpin %1 from the list").arg(c.hdzero ? c.name + QStringLiteral(" HDZero")
+                                                                           : c.name));
+    a->setObjectName(QStringLiteral("unpinChannel"));
+    connect(a, &QAction::triggered, this, [this, c] { togglePin(c); });
+    menu->popup(at);
+}
+
 QString MainWindow::channelTag(double mhz) const {
     // para nombres de fichero: el canal, o todos los posibles si no se sabe cual ("R5-A4-F4")
     const chnames::Resolved r = chnames::resolve(mhz);
@@ -469,7 +508,7 @@ void MainWindow::onPilots(const QVector<Pilot> &pilots) {
     pilots_ = pilots;
     for (Pilot &p : pilots_) chnames::apply(p);  // canales que se confunden: todos, o el que eligio el usuario
     const double sel = list_->currentItem() ? list_->currentItem()->data(Qt::UserRole).toDouble() : 0;
-    list_->clear();
+    clearPilots();
     for (const Pilot &p : pilots_) {
         if (!listed(p)) continue;
         const chnames::Resolved ch = chnames::resolved(p);
@@ -524,13 +563,20 @@ void MainWindow::setPilotSnr(QListWidgetItem *it, double snrDb) {
 
 // Viendo un piloto de la lista, su tarjeta sigue la SNR de la radio; si no, se quedaria con la del escaneo.
 // La misma tolerancia que digitalPilotAt: HDZero se ve en la frecuencia de su canal, no en la medida (5658 / 5657,2).
+// Un canal fijado no tiene SNR de escaneo: solo la de ahora mientras se ve, y al dejar de verlo, ninguna.
 void MainWindow::showLiveSnr(const RadioStatus &s) {
-    if (watching_ <= 0 || s.snrDb < 0) return;
     QListWidgetItem *best = nullptr;
     double bestOff = 4;
-    for (int i = 0; i < list_->count(); i++) {
+    for (int i = 0; watching_ > 0 && s.snrDb >= 0 && i < list_->count(); i++) {
         const double off = qAbs(list_->item(i)->data(Qt::UserRole).toDouble() - watching_);
         if (off < bestOff) best = list_->item(i), bestOff = off;
+    }
+    for (int i = 0; i < list_->count(); i++) {
+        QListWidgetItem *it = list_->item(i);
+        if (it != best && it->data(PilotDelegate::PinnedRole).toBool() && it->data(PilotDelegate::SnrRole).isValid()) {
+            it->setData(PilotDelegate::SnrRole, QVariant());
+            it->setText(it->data(NameRole).toString());
+        }
     }
     if (best) setPilotSnr(best, s.snrDb);
 }

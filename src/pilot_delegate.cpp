@@ -37,6 +37,15 @@ void drawSnrBar(QPainter *p, const QRectF &bar, double snrDb, const QPalette &pa
     p->setBrush(snrColour(snrDb));
     p->drawRoundedRect(fill, kBar / 2.0, kBar / 2.0);
 }
+
+// una chincheta pequena: la cabeza redonda y la punta hacia abajo a la izquierda
+void drawPin(QPainter *p, const QPointF &head, const QColor &c) {
+    p->setPen(QPen(c, 1.6, Qt::SolidLine, Qt::RoundCap));
+    p->drawLine(head, head + QPointF(-5, 6));
+    p->setPen(Qt::NoPen);
+    p->setBrush(c);
+    p->drawEllipse(head, 3.5, 3.5);
+}
 }  // namespace
 
 void PilotDelegate::paint(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &index) const {
@@ -45,6 +54,11 @@ void PilotDelegate::paint(QPainter *p, const QStyleOptionViewItem &opt, const QM
     const QPalette &pal = opt.palette;
     const QRectF card = QRectF(opt.rect).adjusted(kGap, kGap, -kGap, -kGap);
     drawCard(p, card, opt);
+    if (index.data(PinnedRole).toBool()) {
+        paintPinned(p, opt, index, card);
+        p->restore();
+        return;
+    }
 
     const bool digital = index.data(DigitalRole).toBool();
     const double snr = index.data(SnrRole).toDouble();
@@ -75,9 +89,48 @@ void PilotDelegate::paint(QPainter *p, const QStyleOptionViewItem &opt, const QM
     p->restore();
 }
 
-QSize PilotDelegate::sizeHint(const QStyleOptionViewItem &opt, const QModelIndex &) const {
+// Un canal fijado: franja del color de su tipo a la izquierda, canal y MHz con el tipo, y a la derecha la SNR si se
+// esta viendo o la chincheta
+void PilotDelegate::paintPinned(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &index,
+                                const QRectF &card) const {
+    const QPalette &pal = opt.palette;
+    const bool hdzero = index.data(DigitalRole).toBool();
+    const QColor type = hdzero ? kHdzColour : kAnalogColour;
+    p->setPen(Qt::NoPen);
+    p->setBrush(type);
+    p->drawRoundedRect(QRectF(card.left() + 3, card.top() + 5, 3, card.height() - 10), 1.5, 1.5);
+    const QRectF in = card.adjusted(kPad + 4, kPad - 2, -kPad, -kPad + 2);
     QFont title = opt.font;
     title.setBold(true);
-    const int h = QFontMetrics(title).height() + QFontMetrics(opt.font).height() + kBar + 4 + 2 * kPad + 2 * kGap;
+    const QFontMetrics tm(title), dm(opt.font);
+    QRectF line(in.left(), in.top(), in.width(), tm.height());
+    const QVariant snr = index.data(SnrRole);
+    QString right;
+    if (snr.isValid()) {  // viendolo: la SNR de ahora, como un piloto
+        right = QStringLiteral("%1 dB").arg(snr.toDouble(), 0, 'f', 1);
+        p->setFont(title);
+        p->setPen(hdzero ? pal.color(QPalette::PlaceholderText) : snrColour(snr.toDouble()));
+        p->drawText(line, Qt::AlignRight | Qt::AlignVCenter, right);
+    } else {
+        drawPin(p, QPointF(line.right() - 4, line.center().y() + 1), pal.color(QPalette::PlaceholderText));
+        right = QStringLiteral("00");
+    }
+    p->setFont(title);
+    p->setPen(pal.color(QPalette::Text));
+    p->drawText(line.adjusted(0, 0, -tm.horizontalAdvance(right) - kPad, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                index.data(TitleRole).toString());
+    line.translate(0, tm.height());
+    line.setHeight(dm.height());
+    p->setFont(opt.font);
+    p->setPen(pal.color(QPalette::PlaceholderText));
+    p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
+                dm.elidedText(index.data(DetailRole).toString(), Qt::ElideRight, int(line.width())));
+}
+
+QSize PilotDelegate::sizeHint(const QStyleOptionViewItem &opt, const QModelIndex &index) const {
+    QFont title = opt.font;
+    title.setBold(true);
+    const int bar = index.data(PinnedRole).toBool() ? 0 : kBar + 4;  // un fijado no tiene barra de SNR
+    const int h = QFontMetrics(title).height() + QFontMetrics(opt.font).height() + bar + 2 * kPad + 2 * kGap;
     return {opt.rect.width(), h};
 }
