@@ -15,7 +15,10 @@
 
 namespace {
 constexpr int kPad = 8;     // dentro de la tarjeta, como las de los pilotos
-constexpr int kRadius = 6;  // las esquinas de la tarjeta; las de cada canal, algo menos
+constexpr int kRadius = 6;  // las esquinas de la tarjeta, como las de los pilotos (src/pilot_delegate.cpp)
+// las de todo lo de dentro (canales, Analogico | HDZero, pestanas), las de los botones del tema (src/theme.cpp):
+// una sola forma, sin mezclar pastillas con cuadrados
+constexpr int kCorner = 5;
 
 // el color del tipo, como en el analizador: analogico azul, HDZero morado
 QColor typeColour(bool hdzero) { return hdzero ? kHdzColour : kAnalogColour; }
@@ -67,7 +70,7 @@ protected:
         }
         p.setPen(QPen(edge, 1));
         p.setBrush(fill);
-        p.drawRoundedRect(box, 4, 4);
+        p.drawRoundedRect(box, kCorner, kCorner);
         const QFont nf = numberFont(), mf = mhzFont();
         const int nh = QFontMetrics(nf).height(), mh = QFontMetrics(mf).height();
         const bool withMhz = isEnabled() && !compact_;
@@ -97,24 +100,24 @@ private:
     QColor accent_ = kAnalogColour;
 };
 
-// Analogico | HDZero: una pastilla partida en dos, el lado elegido con el color de su tipo
+// Analogico | HDZero: un control partido en dos, el lado elegido con el color de su tipo
 QString segmentSheet() {
     const auto side = [](const char *name, bool hdzero, const char *corners) {
         return QStringLiteral("QPushButton#%1 { %2 } QPushButton#%1:checked { background: %3; color: white;"
                               " border-color: %3; }")
-            .arg(QLatin1String(name), QLatin1String(corners), typeColour(hdzero).name());
+            .arg(QLatin1String(name), QString::fromLatin1(corners).arg(kCorner), typeColour(hdzero).name());
     };
     return QStringLiteral("QPushButton { padding: 2px 10px; min-width: 0px; background: palette(base);"
                           " border: 1px solid palette(mid); }"
                           "QPushButton:hover:!checked { border-color: palette(highlight); }") +
-           side("manualAnalog", false, "border-top-left-radius: 9px; border-bottom-left-radius: 9px;"
+           side("manualAnalog", false, "border-top-left-radius: %1px; border-bottom-left-radius: %1px;"
                                        " border-right: none;") +
-           side("manualHdzero", true, "border-top-right-radius: 9px; border-bottom-right-radius: 9px;");
+           side("manualHdzero", true, "border-top-right-radius: %1px; border-bottom-right-radius: %1px;");
 }
 
-// las pestanas de las bandas (un movil): pastillas pequenas, la elegida con el color de seleccion
+// las pestanas de las bandas (un movil): la elegida con el color de seleccion
 const char kTabSheet[] = "QPushButton { padding: 2px 0px; min-width: 0px; background: transparent; border: none;"
-                         " border-radius: 9px; font-weight: bold; }"
+                         " border-radius: %1px; font-weight: bold; }"
                          "QPushButton:checked { background: palette(highlight); color: palette(highlighted-text); }";
 
 QPushButton *segment(const QString &name) {
@@ -158,7 +161,7 @@ ChannelPicker::ChannelPicker(QWidget *parent) : QWidget(parent) {
         QPushButton *t = segment(QStringLiteral("manualBand:") + b);
         t->setText(QString(b));
         t->setToolTip(ScanChannelsDialog::bandTitle(b));
-        t->setStyleSheet(QLatin1String(kTabSheet));
+        t->setStyleSheet(QString::fromLatin1(kTabSheet).arg(kCorner));
         t->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         connect(t, &QPushButton::clicked, this, [this, b] { showBand(b); });
         bands_.insert(b, t);
