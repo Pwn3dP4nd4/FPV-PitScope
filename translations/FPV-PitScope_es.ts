@@ -3507,6 +3507,14 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Ninguno</translation>
     </message>
     <message>
+        <source>On the channels in %1purple&lt;/span&gt; both analog and HDZero are looked for.</source>
+        <translation>En los canales en %1morado&lt;/span&gt; se buscan el analógico y HDZero.</translation>
+    </message>
+    <message>
+        <source>Only analog. Tick it and the channels HDZero can be on turn %1purple&lt;/span&gt;.</source>
+        <translation>Solo analógico. Al marcarla, los canales donde puede haber HDZero se ponen en %1morado&lt;/span&gt;.</translation>
+    </message>
+    <message>
         <source>%1: analog and HDZero</source>
         <translation>%1: analógico y HDZero</translation>
     </message>

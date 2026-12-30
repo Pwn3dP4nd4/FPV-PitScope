@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMimeData>
+#include <QRegularExpression>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QScreen>
@@ -625,6 +626,10 @@ void scanChannelsHdzero() {
     const auto both = [&](const QString &ch) { return box(d, ch)->toolTip().contains(QLatin1String("HDZero")); };
     check(both("R1") && both("F4") && both("E1") && !both("E2") && !both("A1"),
           "HDZero a escanear: sus canales (R1, F4, E1) marcados, los demas (E2, A1) no");
+    // sin pasar el raton: una leyenda a la vista dice que significa el color
+    auto *hint = drive::find<QLabel>(d, "scanHdzeroHint");
+    check(hint->isVisible() && hint->text().contains(QLatin1String("analog and HDZero")),
+          "HDZero a escanear: la leyenda dice que en los morados se busca analogico y HDZero");
     for (QCheckBox *c : d->findChildren<QCheckBox *>())
         if (const QVariant ch = c->property("channel"); ch.isValid())
             c->setChecked(ch == QStringLiteral("R4") || ch == QStringLiteral("R1") || ch == QStringLiteral("A1"));
@@ -640,6 +645,10 @@ void scanChannelsHdzero() {
     if (!hdz) return;
     hdz->click();
     check(!both("R1"), "HDZero a escanear: sin buscarlo, R1 ya no se marca");
+    hint = drive::find<QLabel>(d, "scanHdzeroHint");
+    const QString shown = QString(hint->text()).remove(QRegularExpression(QStringLiteral("<[^>]*>")));  // sin el color
+    check(hint->isVisible() && shown.contains(QLatin1String("turn purple")),
+          "HDZero a escanear: sin buscarlo, la leyenda dice que al marcarla sus canales se pondran morados");
     d->accept();
     QCoreApplication::processEvents();
     check(b.toScan.size() == 3 && b.toScanHdz.isEmpty(), "HDZero a escanear: sin buscarlo, ninguno en su lista");

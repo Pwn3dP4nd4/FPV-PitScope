@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
@@ -122,7 +123,15 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, bool hdzero,
                            "analog and HDZero are looked for, with a scan step centred on each channel so its 27 MHz "
                            "signal is seen whole."));
     connect(hdzero_, &QCheckBox::toggled, this, &ScanChannelsDialog::refresh);
-    v->addWidget(hdzero_);
+    hint_ = new QLabel;  // que significa el morado, sin tener que pasar el raton
+    hint_->setObjectName(QStringLiteral("scanHdzeroHint"));
+    hint_->setWordWrap(true);
+    hint_->setTextFormat(Qt::RichText);
+    auto *row = new QHBoxLayout;
+    row->addWidget(hdzero_);
+    row->addSpacing(8);
+    row->addWidget(hint_, 1);
+    v->addLayout(row);
 
     auto *grid = new QGridLayout;
     grid->setHorizontalSpacing(10);
@@ -179,8 +188,12 @@ void ScanChannelsDialog::addBand(QGridLayout *grid, const QStringList &names, co
     bands_.push_back(b);
 }
 
-// buscando HDZero, sus canales de su color: en ellos se busca analogico y HDZero
+// buscando HDZero, sus canales de su color: en ellos se busca analogico y HDZero. La leyenda lo dice
 void ScanChannelsDialog::markHdzero() {
+    const QString purple = QStringLiteral("<span style=\"color:%1\">").arg(kHdzColour.name());
+    hint_->setText(hdzero_->isChecked()
+                       ? tr("On the channels in %1purple</span> both analog and HDZero are looked for.").arg(purple)
+                       : tr("Only analog. Tick it and the channels HDZero can be on turn %1purple</span>.").arg(purple));
     for (auto &b : bands_)
         for (auto *ch : b.channels) {
             const QString name = ch->property("channel").toString();

@@ -34,6 +34,7 @@ private:
     void refresh();
     QVector<Band> bands_;
     QCheckBox *hdzero_;
+    QLabel *hint_;
     QLabel *summary_;
     QPushButton *ok_;
 };
