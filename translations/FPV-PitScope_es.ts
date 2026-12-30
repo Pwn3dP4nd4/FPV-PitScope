@@ -3491,8 +3491,12 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
         <translation>Escanea solo los canales en los que puede estar tu VTX: cada paso de 20 MHz que se omite ahorra alrededor de un segundo. Con todos los canales marcados se barre el rango completo, incluidas las frecuencias no estándar.</translation>
     </message>
     <message>
-        <source>HDZero digital video: each chosen channel gets a scan step centred on it, so its 27 MHz signal is seen whole. Analog video on the same channel is found too.</source>
-        <translation>Vídeo digital HDZero: cada canal elegido lleva un paso del escaneo centrado en él, para ver entera su señal de 27 MHz. También encuentra el vídeo analógico en ese canal.</translation>
+        <source>Also look for HDZero</source>
+        <translation>Buscar también HDZero</translation>
+    </message>
+    <message>
+        <source>HDZero can only be on the channels in this colour (R, L, E1, F1, F2, F4): on those both analog and HDZero are looked for, with a scan step centred on each channel so its 27 MHz signal is seen whole.</source>
+        <translation>HDZero solo puede estar en los canales de este color (R, L, E1, F1, F2, F4): en ellos se buscan el analógico y HDZero, con un paso del escaneo centrado en cada canal para ver entera su señal de 27 MHz.</translation>
     </message>
     <message>
         <source>All</source>
@@ -3501,6 +3505,10 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     <message>
         <source>None</source>
         <translation>Ninguno</translation>
+    </message>
+    <message>
+        <source>%1: analog and HDZero</source>
+        <translation>%1: analógico y HDZero</translation>
     </message>
     <message>
         <source>All %1 channels: full sweep, %2 steps.</source>

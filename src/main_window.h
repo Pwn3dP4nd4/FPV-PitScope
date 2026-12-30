@@ -167,9 +167,9 @@ private:
     void pilotChannelChosen(const QString &was, const QString &now);
     QString channelTag(double mhz) const;  // para nombres de fichero: "R4", o "R5-A4-F4" si no se sabe cual
     void chooseScanChannels();
-    void scanChannelsChosen(const QStringList &names);
+    void scanChannelsChosen(const QStringList &names, bool hdzero);
     void updateScanButton();
-    int scanChannelCount() const;
+    void sendScanChannels();  // la seleccion (y si se busca HDZero), al backend
     void showAbout();
 #ifdef _WIN32
     void installDriver();  // lanza scripts/windows-driver.ps1 como administrador
@@ -270,6 +270,7 @@ private:
     QPushButton *scanBtn_, *stopBtn_, *recBtn_, *snapBtn_, *dvrBtn_;
     QToolButton *scanCfgBtn_;
     QStringList scanChannels_;  // nombres ("R4"); vacia = todos
+    bool scanHdzero_ = true;    // buscar tambien HDZero en sus canales elegidos
     ChannelPicker *picker_;
     QVector<pinned::Channel> pinned_;
     QComboBox *rate_, *gain_;
