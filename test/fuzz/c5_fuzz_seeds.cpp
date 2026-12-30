@@ -1,4 +1,4 @@
-// Semillas para c5_video_fuzz: unas tramas VFL, VFC y VFZ bien hechas (test/c5_vfl.h), cada una en su fichero y con
+// Semillas para c5_video_fuzz: unas tramas VFL, VFC, VFZ y VFJ bien hechas (test/c5_vfl.h), cada una en su fichero y con
 // el byte del tamano de los trozos delante (fuzz::inChunks). Uso: c5_fuzz_seeds <carpeta>
 #include <cstdio>
 #include <fstream>
@@ -30,6 +30,7 @@ int main(int argc, char **argv) {
     write(dir, "vfl_ntsc", 7, vfl::frame(1, {{20, 32, 120}, {21, 32, 90}}, 7));
     write(dir, "vfc", 31, vfl::colorFrame(1, {{23, 0, 20, -10}, {24, 4, 0, 0}}) + vfl::frame(2, {{23, 0, 150}}));
     write(dir, "vfz", 63, vfl::zFrame(1, {{23, 0, ramp, 1, 0}, {24, 0, ramp, 3, 2}}) + vfl::frame(2, {{1, 0, 64}}));
+    write(dir, "vfj", 63, vfl::jpegFrame(1, std::string(40, char(0x5a)), 240, 256, 6) + vfl::frame(2, {{1, 0, 64}}));
     write(dir, "err", 255, std::string("ERR busy\n") + vfl::frame(1, {{23, 0, 64}}));
     return 0;
 }

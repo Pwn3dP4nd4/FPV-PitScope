@@ -4,6 +4,7 @@
 // ventana: sus signals y lo que se le manda a la placa.
 //   c5_backend_test        todos los casos; sale con 1 si alguno falla
 #include <QCoreApplication>
+#include <QBuffer>
 #include <QElapsedTimer>
 #include <QTimer>
 
@@ -38,6 +39,18 @@ QList<QByteArray> recordedSweeps(const char *file) {
         out.push_back(raw.mid(pos, end - pos));
     }
     return out;
+}
+
+// n imagenes NTSC en JPEG, como las del puente ESP32-P4: dos campos de 256 x 240 de un nivel cada una, y uno mas
+QByteArray jpegPictures(int n, int level) {
+    QImage field(256, 240, QImage::Format_Grayscale8);
+    field.fill(level);
+    QBuffer jpeg;
+    jpeg.open(QIODevice::WriteOnly);
+    field.save(&jpeg, "JPG", 90);
+    std::string out;
+    for (int i = 0; i < 2 * n + 1; ++i) out += vfl::jpegFrame(i, jpeg.data().toStdString(), 240, 256, i % 2 ? 6 : 4);
+    return QByteArray::fromStdString(out);
 }
 
 // Un ESP32-C5 con ESPsoup en el otro lado del cable. Lo que contesta va llegando como por un puerto de verdad: despues,
@@ -75,6 +88,10 @@ public:
     QByteArray video = QByteArray::fromStdString(vfl::palPictures(3, 213));
     // tras "VFMZ 1" (firmware pitscope-c5, CAPS VFMZ): las mismas imagenes, comprimidas
     QByteArray zvideo = QByteArray::fromStdString(vfl::zPalPictures(3, 213));
+
+    QByteArray bridge;  // la respuesta a P4? de un puente ESP32-P4 delante del C5 (vacia: no hay puente)
+    QByteArray jvideo = jpegPictures(3, 213);
+    bool noMemory = false;  // el C5 no puede con 256 px
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
@@ -143,6 +160,11 @@ private:
         else if (line.startsWith("SWEEP ") && !sweepsMuted) ++sweepsStarted, reply(sweeps[next_++ % sweeps.size()]);
         else if (line.startsWith("FREQ ")) reply("OK\n");
         else if (line == "VFMZ 1") compressed_ = true, reply("OK\n");
+        else if (line == "VFMZ 0") compressed_ = false, reply("OK\n");
+        else if (line == "P4?" && !bridge.isEmpty()) reply(bridge + '\n');
+        else if (line.startsWith("P4JPEG ")) reply("OK\n");
+        else if (line.startsWith("VFM 2 2 256 ") && noMemory) reply("ERR vfm_memory 9000\n");
+        else if (line.startsWith("VFM 2 2 256 ")) reply("OK VFM 20000000 2 256 0 0 1 0 8192\n" + jvideo);
         else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + (compressed_ ? zvideo : video));
     }
 
@@ -711,6 +733,58 @@ void watchesFast() {
           "con VFMBS: fluido a 96 px");
 }
 
+const char kSdioCaps[] = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ VFMBS VFM256";
+
+// La placa con ESP32-P4 (WTDKP4C5-S1): el C5 manda las lineas de 256 px y el P4 las comprime en JPEG (P4JPEG)
+void watchesJpeg() {
+    auto *link = new FakeC5;
+    link->caps = kSdioCaps;
+    link->bridge = "P4 0.3.0 usb jtag caps P4JPEG link_khz 40000";
+    C5Backend b(link);
+    Seen seen(b);
+    check(openOk(b, seen) && count(link->sent, "P4?") == 1, "puente P4: se le pregunta al abrir");
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "VFMZ 0", "P4JPEG 800", "VFM 2 2 256 0 0 1 0 16 0 2"}),
+          "puente P4, nitido: 256 px sin comprimir hasta el P4, y JPEG");
+    check(spinUntil([&] { return seen.frames >= 3; }, 3000), "puente P4: llegan las imagenes");
+    check(seen.frame.size() == QSize(720, 484) && qGray(seen.frame.pixel(360, 240)) >= 250 &&
+              qGray(seen.frame.pixel(360, 0)) >= 250,
+          "puente P4: 720 x 484 y lo que manda (blanco), tambien arriba del todo");
+    check(seen.status.locked && seen.status.videoStd == QLatin1String("NTSC") && seen.status.offMHz.has_value(),
+          "puente P4: enganchado, NTSC y cuanto se aparta el VTX");
+    b.setSharpVideo(false);
+    check(spinUntil([&] { return link->sent.back() == "VFM 2 2 96 0 0 1 900 16 0 2"; }, 1000) &&
+              link->sent.at(link->sent.size() - 2) == "VFMZ 1",
+          "puente P4, fluido: como sin puente");
+}
+
+void bridgeWithoutJpeg() {
+    auto *link = new FakeC5;
+    link->caps = kSdioCaps;
+    link->bridge = "P4 0.1.1 usb jtag link_khz 40000";
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.watch(5658);
+    check(count(link->sent, "P4JPEG") == 0 && link->sent.back() == "VFM 2 2 128 0 0 1 900 16 0 2",
+          "un puente sin P4JPEG: el video comprimido por el C5");
+}
+
+void jpegThatDoesNotStart() {
+    auto *link = new FakeC5;
+    link->caps = kSdioCaps;
+    link->bridge = "P4 0.3.0 usb jtag caps P4JPEG link_khz 40000";
+    link->noMemory = true;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.watch(5658);
+    check(spinUntil([&] { return seen.frames >= 3; }, 3000) && link->sent.back() == "VFM 2 2 128 0 0 1 900 16 0 2" &&
+              count(link->sent, "VFM 2 2 256") == 1,
+          "el C5 no puede con 256 px: se ve comprimido por el C5, sin insistir");
+}
+
 // Sin VFMCOLOR, pedir color no cambia nada: el video sigue en blanco y negro, sin volver a pedirlo
 void colorWithoutVfmColor() {
     auto *link = new FakeC5;
@@ -785,6 +859,9 @@ int main(int argc, char **argv) {
     colorWithoutVfmColor();
     watchesCompressed();
     watchesFast();
+    watchesJpeg();
+    bridgeWithoutJpeg();
+    jpegThatDoesNotStart();
     noVideoFirmware();
     unpluggedWatching();
     std::printf(failures ? "\n%d FALLO(S)\n" : "\nTODO OK\n", failures);

@@ -17,6 +17,7 @@ constexpr size_t kRecord = 8;       // bytes de cada linea antes de sus pixeles
 constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
 constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
 constexpr size_t kZRecord = 7;            // bytes de cada linea comprimida antes de los suyos (len, el ultimo)
+constexpr size_t kMaxJpeg = 65536;        // lo que cabe en el puente (OUT_SIZE en su jpeg_enc.c)
 constexpr size_t kZMaxLen = 255;          // len es un byte
 constexpr unsigned kZMaxK = 9, kZEscape = 20, kZEscapeBits = 10;
 // Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
@@ -146,6 +147,12 @@ std::string videoCommand(bool color, bool sharp, bool fast) {
     return s;
 }
 
+std::string jpegVideoCommand(bool color) {
+    std::string s = "VFM 2 2 " + std::to_string(kMaxPx) + " 0 0 1 0";
+    if (color) s += " " + std::to_string(kColorSeg) + " 0 2";
+    return s;
+}
+
 int videoLoMhz(double carrierMhz) { return int(std::floor(carrierMhz)) - kVideoLoBelowMhz; }
 
 double carrierOffsetMhz(int tipKhz, int blankKhz, double carrierMhz) {
@@ -184,7 +191,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
             const auto *p = reinterpret_cast<const uint8_t *>(buf_.data() + pos);
             pos += need_;
             wantPayload_ = false;
-            VideoFrame f{st_, tip_, blank_, {}, {}};
+            VideoFrame f{st_, tip_, blank_, {}, {}, {}};
             const bool ok = kind_ == Kind::Compressed ? checksumOk(frameSum(p, need_), crc_) && unpack(p, f)
                                                       : checksumOk(crc32(p, need_), crc_);
             if (!ok) {
@@ -202,7 +209,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(fromKey(l, {"VFL ", "VFC ", "VFZ ", "ERR "}));
+        line(fromKey(l, {"VFL ", "VFC ", "VFZ ", "VFJ ", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<VideoFrame> out;
@@ -210,9 +217,14 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
     return out;
 }
 
-// Las lineas de una trama ya comprobada (su CRC): de brillo (VFL) o de color (VFC)
+// Lo de una trama ya comprobada (su CRC): las lineas de brillo (VFL) o de color (VFC), o un campo en JPEG (VFJ)
 VideoFrame VideoReader::payload(const uint8_t *p) const {
-    VideoFrame f{st_, tip_, blank_, {}, {}};
+    VideoFrame f{st_, tip_, blank_, {}, {}, {}};
+    if (kind_ == Kind::Jpeg) {
+        f.field = field_;
+        f.field.jpeg.assign(p, p + need_);
+        return f;
+    }
     for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
         const int number = p[0] | p[1] << 8;
         const uint8_t *data = p + kRecord;
@@ -236,6 +248,25 @@ bool VideoReader::unpack(const uint8_t *p, VideoFrame &f) const {
         off += kZRecord + r[6];
     }
     return off == need_;
+}
+
+void VideoReader::jpegHeader(const std::string &l) {
+    unsigned seq = 0, us = 0, rows = 0, px = 0, missing = 0, crc = 0, quality = 0, count = 0, state = 0, bytes = 0;
+    int tip = 0, blank = 0;
+    if (std::sscanf(l.c_str(), "VFJ %u %u %u %u %u %x %u %u %u %d %d %u", &seq, &us, &rows, &px, &missing, &crc, &quality,
+                    &count, &state, &tip, &blank, &bytes) != 12 ||
+        px == 0 || px > kMaxPx || bytes == 0 || bytes > kMaxJpeg || rows != ((state & 4) ? 240u : 288u)) {
+        bad_++;
+        return;
+    }
+    wantPayload_ = true;
+    kind_ = Kind::Jpeg;
+    field_ = JpegField{int(px), int(rows), bool(state & 2), bool(state & 4), {}};
+    need_ = bytes;
+    crc_ = crc;
+    st_ = kVideoLocked | kVideoVLocked | (field_.ntsc ? kVideoNtsc : 0);  // sin enganche no manda campos
+    tip_ = tip;
+    blank_ = blank;
 }
 
 void VideoReader::line(const std::string &l) {
@@ -288,9 +319,29 @@ void VideoReader::line(const std::string &l) {
         } else {
             bad_++;
         }
+    } else if (l.rfind("VFJ ", 0) == 0) {
+        jpegHeader(l);
     } else if (l.rfind("ERR ", 0) == 0) {
         error_ = l.substr(4);
     }
+}
+
+std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels) {
+    std::vector<VideoLine> out;
+    if (f.width <= 0 || f.height <= 0 || levels.size() != size_t(f.width) * f.height) return out;
+    const Fields &all = f.ntsc ? kNtsc : kPal;
+    const int first = f.second ? all.first2 : all.first1;
+    // la linea de la fila 0: en NTSC el puente manda 240 filas (multiplo de 8) desde la 22 y la 285, y aqui hay 242
+    const int row0 = f.ntsc ? (f.second ? 285 : 22) : first;
+    for (int line = first; line < first + all.rows / 2; ++line) {
+        const int row = std::clamp(line - row0, 0, f.height - 1);  // las de los bordes, como su vecina
+        const auto src = levels.begin() + ptrdiff_t(row) * f.width;
+        VideoLine l{line, f.ntsc ? kLineNtsc : uint8_t(0), {src, src + f.width}};
+        // el puente ya deshizo la vuelta del blanco: un nivel bajo es negro que el JPEG hundio (luma)
+        for (uint8_t &v : l.px) v = std::max(v, uint8_t(kWrapped));
+        out.push_back(std::move(l));
+    }
+    return out;
 }
 
 void Picture::start(int width, bool ntsc) {

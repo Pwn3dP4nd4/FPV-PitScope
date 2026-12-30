@@ -14,6 +14,9 @@
 // <sum hex> <tip_khz> <blank_khz> <st> <bytes>\n" y bytes. Cada linea: u16 numero, u8 flags, u8 campo, u16 t16, u8 len
 // y len bytes: u8 q, u8 k y los px niveles, cada uno predicho del anterior en pasos de q con un codigo Rice de k bits
 // (docs/espsoup-c5.md del firmware). sum: una suma de palabras de 32 bits, no el CRC32 (al C5 le cuesta menos).
+// En JPEG (placa WTDKP4C5-S1: un ESP32-P4 entre el C5 y el USB, firmware p4/ de pitscope-c5), en lugar de VFL: "VFJ
+// <seq> <t_us> <filas> <px> <filas que faltan> <crc32 hex> <calidad> <campo> <estado> <tip_khz> <blank_khz> <bytes>\n" y
+// un JPEG gris con un campo entero (estado: 2 segundo campo, 4 NTSC). Solo llega enganchado.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -49,6 +52,12 @@ std::string videoCommand(bool color, bool sharp, bool fast = false);
 // VFMZ y el discriminador de la CPU, igual (la CPU del C5 no da para mas: q 1 y el USB a medias); con VFMZ y el del
 // BitScrambler (pitscope-c5, VFMBS), 13 800-13 900, q 6-7, casi todas seguidas: en nitido llegan tantas como en fluido
 constexpr char kCompressedVideo[] = "VFMZ 1";
+// Con el puente ESP32-P4 (P4? dice P4JPEG), en nitido: el C5 manda al P4 las lineas de 256 px sin comprimir y sin
+// limite, y el P4 las comprime en JPEG. Medido con la placa y un VTX NTSC en R6, sin color: 59,7 campos/s con todas
+// sus lineas, a 0,81 MB/s con 850. 800, para dejar sitio al color (~40 kB/s)
+constexpr char kUncompressedVideo[] = "VFMZ 0";
+constexpr char kBridgeJpeg[] = "P4JPEG 800";
+std::string jpegVideoCommand(bool color);
 // "FREQ 5656" para ver la portadora de 5658 MHz: el LO, en los MHz enteros del canal menos kVideoLoBelowMhz
 int videoLoMhz(double carrierMhz);
 std::string tuneCommand(double carrierMhz);
@@ -74,11 +83,19 @@ struct ColorLine {
     int burst = 0;           // amplitud de la rafaga, en pasos de luma (la nominal, 0,15 V: ~32)
     std::vector<int8_t> uv;  // U, V, U, V... (cseg pares)
 };
+struct JpegField {
+    int width = 0, height = 0;
+    bool second = false, ntsc = false;
+    std::vector<uint8_t> jpeg;
+};
+// Las lineas de un campo ya descomprimido (width x height niveles, como los de VFL), con su numero
+std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels);
 struct VideoFrame {
     unsigned st = 0;
     int tipKhz = 0, blankKhz = 0;  // los niveles del sincronismo y del negro (VFL/VFZ; en VFC, los de la anterior)
     std::vector<VideoLine> lines;
     std::vector<ColorLine> color;  // una trama VFC: solo color, sin lineas
+    JpegField field;               // una trama VFJ: un campo sin descomprimir, sin lineas (jpeg vacio: no es VFJ)
 };
 
 // Lee lo que llega del puerto, a trozos de cualquier tamano. Lo que no es VFL se salta; con el CRC mal, se tira.
@@ -90,14 +107,16 @@ public:
 
 private:
     void line(const std::string &l);
+    void jpegHeader(const std::string &l);
     std::string buf_;
     std::vector<VideoFrame> done_;
     std::string error_;
     int bad_ = 0;
     // la cabecera leida, esperando sus datos (need_ bytes)
-    enum class Kind { Luma, Color, Compressed };  // VFL, VFC, VFZ
+    enum class Kind { Luma, Color, Compressed, Jpeg };  // VFL, VFC, VFZ, VFJ
     VideoFrame payload(const uint8_t *p) const;
     bool unpack(const uint8_t *p, VideoFrame &f) const;  // VFZ: false si algun registro esta roto
+    JpegField field_;  // la cabecera de un VFJ, sin sus datos
     bool wantPayload_ = false;
     Kind kind_ = Kind::Luma;
     size_t need_ = 0;
