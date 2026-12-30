@@ -76,6 +76,10 @@ public:
     void setRunningElsewhere(std::function<SurveyLink::Others()> f) { link_->setRunning(std::move(f)); }
     receivers::Receiver measuringOn() const { return isRunning() ? link_->receiver() : receivers::Receiver::None; }
     const Backend *measuringWith() const { return isRunning() ? link_->radio() : nullptr; }  // la radio (placa)
+    // no se puede empezar porque la radio elegida (Receptor) no esta conectada, pero hay otra: la ventana lo dice en su
+    // barra roja y ofrece ponerlo en Auto
+    bool receiverMissing() const { return !isRunning() && link_->onlyPreferMissing(); }
+    void useAutoReceiver();
     // los nombres de las redes WiFi que ve la tarjeta del equipo, mientras se analiza (sin esto, solo su canal)
     void setWifiScanner(WifiScanner *s);
     bool isRunning() const { return session_.running(); }
@@ -95,6 +99,7 @@ signals:
     // empieza (o se arma: esperando a los pilotos) o acaba una carrera. La version web lo pasa a la pagina: el aviso
     // de version nueva espera, porque actualizar recarga la pagina y cortaria la carrera
     void racingChanged(bool racing);
+    void receiverMissingChanged();  // receiverMissing() puede haber cambiado
 
 protected:
     void changeEvent(QEvent *e) override;

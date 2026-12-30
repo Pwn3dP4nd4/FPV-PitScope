@@ -61,6 +61,11 @@ Backend *SurveyLink::pickC5(const std::vector<const Backend *> &busy) const {
 
 bool SurveyLink::canStart() const { return receivers::startOn(connected(), request(), {}) != Receiver::None; }
 
+bool SurveyLink::onlyPreferMissing() const {
+    const receivers::Request any{task_, receivers::Prefer::Auto, Receiver::None};
+    return !canStart() && receivers::startOn(connected(), any, {}) != Receiver::None;
+}
+
 SurveyLink::Receiver SurveyLink::choose() {
     const Others others = running_ ? running_() : Others{};
     const Receiver r = receivers::startOn(connected(), request(), others.requests);

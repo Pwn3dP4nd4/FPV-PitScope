@@ -102,10 +102,7 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect bu
     for (Backend *b : c5s_) connectBackend(b);
     connectRequests();
     if (!backend_) hideRtlOnly();
-    if (askPerRadio_) {
-        alertC5Btn_->show();
-        ignorePageSizes();
-    }
+    if (askPerRadio_) ignorePageSizes();
     hidePlatformOnly();
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
@@ -128,7 +125,21 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect bu
 }
 
 // conectando (~5 s) aun no se sabe si falta; en pantalla completa, solo el video (que ya dice que se ha perdido)
-void MainWindow::updateAlert() { alert_->setVisible(!open_ && !opening_ && !videoFullScreen_); }
+void MainWindow::updateAlert() {
+    const bool noRadio = !open_ && !opening_;
+    // hay radio, pero no la que el analizador de 5,8 tiene elegida (y no se esta abriendo): solo en su seccion
+    const bool chosenMissing = !noRadio && rtlState() != receivers::RadioState::Opening &&
+                               pages_->currentIndex() == static_cast<int>(Section::Channels) &&
+                               analyzer_->receiverMissing();
+    alertText_->setText(chosenMissing  ? tr("The analyzer is set to the RTL8812BU, which is not connected")
+                        : askPerRadio_ ? tr("Connect your receiver:")
+                        : backend_     ? tr("No adapter connected")
+                                       : tr("No ESP32-C5 connected"));
+    alertBtn_->setVisible(!chosenMissing);
+    alertC5Btn_->setVisible(!chosenMissing && askPerRadio_);
+    alertAutoBtn_->setVisible(chosenMissing);
+    alert_->setVisible((noRadio || chosenMissing) && !videoFullScreen_);
+}
 
 void MainWindow::setWifiScanner(WifiScanner *s) {
     analyzer_->setWifiScanner(s);
@@ -159,6 +170,7 @@ void MainWindow::showSection(Section s) {
     for (QAction *a : videoShortcuts_) a->setEnabled(s == Section::Video);
     pages_->currentWidget()->setFocus();  // si no, va al primer boton de la barra y parece el elegido
     startPendingVideo();
+    updateAlert();
 }
 
 // lo que quedo pendiente al arrancar (startup), una sola vez: con el adaptador conectado y Video a la vista

@@ -188,6 +188,7 @@ ChannelAnalyzer::ChannelAnalyzer(Backend *backend, QWidget *parent) : QWidget(pa
     connect(link_, &SurveyLink::surveyUpdated, this, &ChannelAnalyzer::onSurvey);
     connect(link_, &SurveyLink::surveyStopped, this, &ChannelAnalyzer::onStopped);
     connect(link_, &SurveyLink::openChanged, this, &ChannelAnalyzer::updateOpen);
+    connect(link_, &SurveyLink::openChanged, this, &ChannelAnalyzer::receiverMissingChanged);  // tras updateOpen
     connect(receiver_, &ReceiverPicker::changed, link_, &SurveyLink::setPrefer);
 
     retranslate();
@@ -238,7 +239,10 @@ void ChannelAnalyzer::updateOpen() {
     // en marcha, su radio; parado, si hay alguna que pueda (con la preferencia del usuario)
     const bool open = session_.running() ? link_->radioOpen() : link_->canStart();
     bool lostRun;
-    if (!session_.setAdapterOpen(open, &lostRun)) return;
+    if (!session_.setAdapterOpen(open, &lostRun)) {
+        if (!open && !session_.running()) state_->setText(connectFirst());  // puede faltar ya otra cosa
+        return;
+    }
     if (lostRun) {
         showStopped(QString(), link_->receiver() == receivers::Receiver::Rtl8812bu
                                        ? tr("The adapter was disconnected")
@@ -252,8 +256,11 @@ void ChannelAnalyzer::updateOpen() {
                              : connectFirst());
 }
 
+void ChannelAnalyzer::useAutoReceiver() { receiver_->setPrefer(receivers::Prefer::Auto); }
+
 // lo que hay que conectar: cualquiera de las radios que puede haber
 QString ChannelAnalyzer::connectFirst() const {
+    if (link_->onlyPreferMissing()) return tr("The chosen receiver, RTL8812BU, is not connected.");
     if (link_->hasRtl() && link_->hasC5()) return tr("Connect the adapter or an ESP32-C5 first.");
     return link_->hasRtl() ? tr("Connect the adapter first.") : tr("Connect the ESP32-C5 first.");
 }
