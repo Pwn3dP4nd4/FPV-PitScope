@@ -446,6 +446,10 @@ add_executable(pinned_channels_test EXCLUDE_FROM_ALL test/pinned_channels_test.c
 target_include_directories(pinned_channels_test PRIVATE src)
 target_link_libraries(pinned_channels_test PRIVATE Qt6::Gui fpv_dsp)
 
+# Plan del escaneo para una seleccion de canales (analogicos y HDZero): --target scan_plan_test
+add_executable(scan_plan_test EXCLUDE_FROM_ALL test/scan_plan_test.cpp src/scan_plan.cpp src/scan_plan.h)
+target_include_directories(scan_plan_test PRIVATE src)
+
 # Filas de la cascada del analizador (una por pasada del barrido): --target waterfall_test
 add_executable(waterfall_test EXCLUDE_FROM_ALL test/waterfall_test.cpp src/waterfall.cpp src/waterfall.h src/backend.h)
 target_include_directories(waterfall_test PRIVATE src)
