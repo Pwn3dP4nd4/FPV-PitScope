@@ -41,6 +41,8 @@ public:
     bool radioOpen() const { return cur_ && open_.value(cur_); }  // la de la ultima medida
     // hay una radio que puede hacer esta tarea con la preferencia del usuario (aunque pare a otro)
     bool canStart() const;
+    // no puede empezar solo por la preferencia: la radio elegida no esta conectada, y con Auto mediria otra
+    bool onlyPreferMissing() const;
 
     // Empezar: elige la radio y desde ahora le habla a ella; None si no hay (no cambia nada)
     Receiver choose();

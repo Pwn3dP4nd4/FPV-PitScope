@@ -547,6 +547,10 @@
         <translation>Se ha desconectado el adaptador</translation>
     </message>
     <message>
+        <source>The chosen receiver, RTL8812BU, is not connected.</source>
+        <translation>El receptor elegido, RTL8812BU, no está conectado.</translation>
+    </message>
+    <message>
         <source>Connect the adapter or an ESP32-C5 first.</source>
         <translation>Conecta primero el adaptador o un ESP32-C5.</translation>
     </message>
@@ -1806,6 +1810,10 @@ Toca para controlarla</translation>
         <translation>El VTX parece estar a unos %1 MHz, pero están sintonizados %2 MHz: la imagen puede verse peor.</translation>
     </message>
     <message>
+        <source>The analyzer is set to the RTL8812BU, which is not connected</source>
+        <translation>El analizador tiene elegido el RTL8812BU, que no está conectado</translation>
+    </message>
+    <message>
         <source>It may be set to a nearby channel, or drifting because it is overheating.</source>
         <translation>Puede estar en un canal cercano, o desviándose porque se ha calentado demasiado.</translation>
     </message>
@@ -2028,6 +2036,10 @@ Toca para controlarla</translation>
     <message>
         <source>An analyzer is using the ESP32-C5 to measure: there is no video until it stops.</source>
         <translation>Un analizador está usando el ESP32-C5 para medir: no hay vídeo hasta que pare.</translation>
+    </message>
+    <message>
+        <source>Use Auto</source>
+        <translation>Usar Automático</translation>
     </message>
     <message>
         <source>Connect your receiver:</source>

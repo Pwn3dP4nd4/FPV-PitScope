@@ -356,6 +356,46 @@ void rtlAndC5() {
           "C5 desenchufado midiendo: se para, sin pasar al RTL, y se puede empezar con el");
 }
 
+// Elegido el RTL8812BU sin tenerlo conectado, con un C5 que si puede medir: la barra roja (la de "sin adaptador") lo
+// dice en la seccion de 5,8 y su boton pone Automatico. Antes, Empezar salia apagado sin decir por que
+void chosenReceiverMissing() {
+    appSettings().setValue("analyzer/receiver", int(receivers::Prefer::Rtl8812bu));
+    FakeBackend rtl, c5;
+    MainWindow w(&rtl, {&c5});
+    w.show();
+    go(w, "nav:channels");
+    auto *channels = w.findChild<ChannelAnalyzer *>();
+    const auto *start = drive::find<QPushButton>(channels, "start");
+    const auto *bar = drive::find<QWidget>(&w, "noAdapter");
+    const auto *connectBtn = drive::find<QPushButton>(&w, "alertConnect");
+    auto *useAuto = drive::find<QPushButton>(&w, "alertAuto");
+    const auto offers = [&] { return bar->isVisible() && useAuto->isVisible() && !connectBtn->isVisible(); };
+    check(bar->isVisible() && connectBtn->isVisible() && !useAuto->isVisible(), "sin ninguna radio: conectar");
+    w.startup(false, 0, false);
+    c5.connectAdapter();
+    check(!bar->isVisible(), "el RTL elegido aun se esta abriendo (tarda mas que el C5): sin barra");
+    emit rtl.opened(false, QString());
+    check(offers() && !start->isEnabled(), "elegido el RTL y solo hay un C5: la barra ofrece Automatico");
+    go(w, "nav:video");
+    check(!bar->isVisible(), "en Video no: el video sale con el C5");
+    go(w, "nav:channels");
+    check(offers(), "de vuelta en 5,8: otra vez");
+    rtl.connectAdapter();
+    check(!bar->isVisible() && start->isEnabled(), "se conecta el RTL elegido: sin barra");
+    drive::start(*channels);
+    emit rtl.statusChanged(RadioStatus{});
+    check(!channels->isRunning() && offers(), "se desconecta midiendo: se para y la barra lo ofrece");
+    useAuto->click();
+    check(!bar->isVisible() && start->isEnabled() &&
+              appSettings().value("analyzer/receiver").toInt() == int(receivers::Prefer::Auto),
+          "el boton pone Automatico: se guarda y se puede empezar");
+    drive::start(*channels);
+    check(channels->isRunning() && c5.surveys == 1, "y mide con el C5");
+    drive::stop(*channels);
+    QCoreApplication::processEvents();
+    appSettings().remove("analyzer/receiver");
+}
+
 // El menu del enchufe de la barra: lo que ofrece y, con press, pulsa esa linea
 QStringList radiosMenu(MainWindow &w, const char *press = nullptr) {
     drive::find<QToolButton>(&w, "nav:radios")->click();
@@ -2412,6 +2452,7 @@ int main(int argc, char **argv) {
         check(snr(0) == 12, "viendo un piloto: la SNR sigue a la radio");
     }
     rtlAndC5();
+    chosenReceiverMissing();
     connectOneByOne();
     videoWithoutBlocking();
     scanChannelsOnPhone();

@@ -249,6 +249,7 @@ private:
     UpdateBanner *update_;  // version nueva, debajo
     QLabel *alertText_;
     QPushButton *alertBtn_, *alertC5Btn_;  // el del C5, solo con askPerRadio_
+    QPushButton *alertAutoBtn_;            // el receptor elegido en el analizador no esta: ponerlo en Auto
     NavBar *nav_;
     QStackedWidget *pages_;  // una por seccion, en el orden de Section
     QWidget *side_;

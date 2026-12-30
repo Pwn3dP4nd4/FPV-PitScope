@@ -142,11 +142,14 @@ QWidget *MainWindow::buildAlert() {
     });
     alertC5Btn_ = new QPushButton;
     alertC5Btn_->setObjectName(QStringLiteral("alertConnectC5"));
-    alertC5Btn_->hide();
     connect(alertC5Btn_, &QPushButton::clicked, this, [this] { connectOnly(c5s_.value(0)); });
     row->addWidget(alertText_, 1);
     row->addWidget(alertBtn_);
     row->addWidget(alertC5Btn_);
+    alertAutoBtn_ = new QPushButton;
+    alertAutoBtn_->setObjectName(QStringLiteral("alertAuto"));
+    connect(alertAutoBtn_, &QPushButton::clicked, this, [this] { analyzer_->useAutoReceiver(); });
+    row->addWidget(alertAutoBtn_);
     return alert_;
 }
 
@@ -157,6 +160,7 @@ void MainWindow::buildPages() {
     analyzer_ = new ChannelAnalyzer(backend_);
     elrs_ = new ElrsAnalyzer(backend_);
     connect(analyzer_, &ChannelAnalyzer::runningChanged, this, [this](bool on) { analyzerRunning(analyzer_, on); });
+    connect(analyzer_, &ChannelAnalyzer::receiverMissingChanged, this, &MainWindow::updateAlert);
     connect(analyzer_, &ChannelAnalyzer::racingChanged, this, &MainWindow::racingChanged);
     connect(analyzer_, &ChannelAnalyzer::racingChanged, update_, &UpdateBanner::setRacing);
     connect(update_, &UpdateBanner::updateRequested, this, &MainWindow::updateRequested);
@@ -830,9 +834,8 @@ void MainWindow::retranslate() {
         rtlVideo() ? tr("An analyzer is using the adapter to measure: there is no video until it stops.")
                  : tr("An analyzer is using the ESP32-C5 to measure: there is no video until it stops."));
     busyStopBtn_->setText(tr("Stop the analysis"));
-    alertText_->setText(askPerRadio_ ? tr("Connect your receiver:")
-                        : backend_   ? tr("No adapter connected")
-                                     : tr("No ESP32-C5 connected"));
+    alertAutoBtn_->setText(tr("Use Auto"));
+    updateAlert();
     alertBtn_->setText(connectText());
     alertC5Btn_->setText(QStringLiteral("ESP32-C5"));  // corto: los dos caben en un movil (375 px)
     helpMenu_->setTitle(tr("&Help"));
