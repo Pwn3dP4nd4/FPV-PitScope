@@ -19,6 +19,8 @@
 #include "spectrum.h"  // kp::fpv_channels()
 
 namespace {
+constexpr int kGap = 12;  // entre los bloques: la explicacion, HDZero, los canales y el resumen
+
 // En un movil, los canales de una banda no caben en una fila (~930 px): su nombre encima y ellos debajo, de tantos en
 // tantos. 0: un ordenador, la banda entera en su fila
 // Una casilla con el texto de otro color. El estilo pinta la casilla y ella el texto: Kvantum (el del usuario) pinta
@@ -110,6 +112,7 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, bool hdzero,
                                 "including non-standard frequencies."));
     intro->setWordWrap(true);
     v->addWidget(intro);
+    v->addSpacing(kGap);
 
     auto *hdz = new ColourBox(tr("Also look for HDZero"));
     hdzero_ = hdz;
@@ -127,14 +130,20 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, bool hdzero,
     hint_->setObjectName(QStringLiteral("scanHdzeroHint"));
     hint_->setWordWrap(true);
     hint_->setTextFormat(Qt::RichText);
-    auto *row = new QHBoxLayout;
-    row->addWidget(hdzero_);
-    row->addSpacing(8);
-    row->addWidget(hint_, 1);
-    v->addLayout(row);
+    auto *block = new QVBoxLayout;  // la casilla y su leyenda, juntas
+    block->setSpacing(2);
+    block->addWidget(hdzero_);
+    // debajo de la casilla, alineada con su texto
+    QStyleOptionButton opt;
+    opt.initFrom(hdzero_);
+    hint_->setContentsMargins(style()->subElementRect(QStyle::SE_CheckBoxContents, &opt, hdzero_).left(), 0, 0, 0);
+    block->addWidget(hint_);
+    v->addLayout(block);
+    v->addSpacing(kGap);
 
     auto *grid = new QGridLayout;
-    grid->setHorizontalSpacing(10);
+    grid->setHorizontalSpacing(14);
+    grid->setVerticalSpacing(6);
     QVector<QStringList> bands;
     for (const auto &c : kp::fpv_channels()) {
         const QString name = QString::fromLatin1(c.name);
@@ -146,6 +155,7 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, bool hdzero,
 
     summary_ = new QLabel;
     summary_->setWordWrap(perRow > 0);
+    outer->addSpacing(kGap / 2);
     outer->addWidget(summary_);
 
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -191,9 +201,14 @@ void ScanChannelsDialog::addBand(QGridLayout *grid, const QStringList &names, co
 // buscando HDZero, sus canales de su color: en ellos se busca analogico y HDZero. La leyenda lo dice
 void ScanChannelsDialog::markHdzero() {
     const QString purple = QStringLiteral("<span style=\"color:%1\">").arg(kHdzColour.name());
-    hint_->setText(hdzero_->isChecked()
-                       ? tr("On the channels in %1purple</span> both analog and HDZero are looked for.").arg(purple)
-                       : tr("Only analog. Tick it and the channels HDZero can be on turn %1purple</span>.").arg(purple));
+    // en gris, que se lea como nota de la casilla (por el texto: Kvantum no hace caso de la paleta)
+    const QString text = hdzero_->isChecked()
+                             ? tr("On the channels in %1purple</span> both analog and HDZero are looked for.")
+                             : tr("Only analog. Tick it and the channels HDZero can be on turn %1purple</span>.");
+    const QColor fg = palette().color(QPalette::WindowText), bg = palette().color(QPalette::Window);
+    const QColor grey((fg.red() * 6 + bg.red() * 4) / 10, (fg.green() * 6 + bg.green() * 4) / 10,
+                      (fg.blue() * 6 + bg.blue() * 4) / 10);  // entre el texto y el fondo, en claro y en oscuro
+    hint_->setText(QStringLiteral("<span style=\"color:%1\">%2</span>").arg(grey.name(), text.arg(purple)));
     for (auto &b : bands_)
         for (auto *ch : b.channels) {
             const QString name = ch->property("channel").toString();
