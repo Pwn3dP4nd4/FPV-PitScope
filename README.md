@@ -252,11 +252,18 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
 - **Scan 5.8 GHz**: sweeps the A/B/E/F/R and L bands, lists the pilots and tunes the strongest one. The gear
   (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~1.5-2 s on Windows) and
   one band alone is about 4. The choice is remembered.
-  Click a pilot to watch it, or pick a fixed channel in the drop-down.
+  Click a pilot to watch it, or pick a channel under **Channel**: one row per band (R, F, A, B, E, L) with its
+  8 channels (hover one for its MHz), and **Analog** or **HDZero** above them. With HDZero only its channels can be
+  picked (R, L, E1, F1, F2, F4); switching type while watching a channel watches the same channel with the other one.
+  The channel being watched is highlighted in the colour of its type, blue analog and purple HDZero (all the
+  possible ones while it is not known which). On a phone the bands are tabs, with the chosen band's channels below.
+  **Right-click a channel → Pin** (or drag it onto the pilot list) to keep it at the top of the list, with its type
+  (analog or HDZero as chosen): one click watches it. It is remembered; right-click its card to unpin it.
+  The card of what is being watched is highlighted (border and ▶), whether it was clicked or tuned under **Channel**.
   Several bands have channels almost on the same frequency (R5 5806 / A4 5805 / B5 5809, R7 = F8...) and the
   measurement is off by 1-3 MHz, so the frequency alone can't tell which one it is: when several are within ±4 MHz
   all of them are shown (*R5/A4/B5*). **Right-click** the pilot to say which one is yours; it is remembered (also in
-  the OSD, file names and the analyzer). Picking a channel in the drop-down counts too.
+  the OSD, file names and the analyzer). Picking a channel under **Channel** counts too.
   If the analog picture stays locked for 5 s with the VTX **3 MHz or more** away from the tuned frequency (F4 and
   R5, say, are 6 MHz apart and one can lock on the other), a notice over the video says where it seems to be.
   A thermometer reminds you that a VTX can also drift that far when it overheats. **Tune** goes there; **Ignore**
@@ -516,7 +523,8 @@ The **scan** and the **5.8 GHz analyzer** always look for digital signals. HDZer
    so a 27 MHz signal hardly ever fits in one: when a step sees it cut by one edge and the previous step by the
    other, the two are joined (a 40 MHz DJI may take three steps, all of them with its frame). After a scan the
    strongest **analog** pilot is tuned, never a digital one.
-2. **Shows its video**: click an *HDZero* pilot. It is tuned on its channel's frequency, always at **40 MS/s** (its
+2. **Shows its video**: click an *HDZero* pilot, or pick **HDZero** and its channel under **Channel** (no scan
+   needed). It is tuned on its channel's frequency, always at **40 MS/s** (its
    27 MHz do not fit in 20, so it needs a USB 3 port), with antenna A only. The VTX's mode is found by itself:
    720p60 and 960x720p60 (960 × 720 at 60 frames/s), 540p90, 540p90 crop and 540p60, the narrow one (720 × 536), and
    1080p30 (1440 × 1080). In a mode it cannot decode (720p50, 720p30, 1080p24) it says so instead of showing noise.

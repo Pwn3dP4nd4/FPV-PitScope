@@ -1,5 +1,6 @@
 // MainWindow: los receptores (RTL8812BU y ESP32-C5): conectarlos, cual da el video y el mosaico
 #include "main_window.h"
+#include "channel_picker.h"
 #include "app_name.h"
 #include "app_settings.h"
 #include "channel_analyzer.h"
@@ -360,7 +361,7 @@ void MainWindow::disconnectRadio(Backend *b) {
     radio(b) = Radio{};
     if (video) {
         video_->clear();
-        list_->clear();
+        clearPilots();
     }
     if (anyRadio(RadioState::Open) || anyRadio(RadioState::Opening)) {
         QMetaObject::invokeMethod(b, [b] { b->closeDevice(); });
@@ -387,7 +388,7 @@ void MainWindow::onOpened(bool ok, const QString &err) {
     open_ = ok;
     updateConnection();
     for (QWidget *w : {static_cast<QWidget *>(scanBtn_), static_cast<QWidget *>(stopBtn_),
-                       static_cast<QWidget *>(channels_), static_cast<QWidget *>(list_)})
+                       static_cast<QWidget *>(picker_), static_cast<QWidget *>(list_)})
         w->setEnabled(ok);
     updateRecordButton();
     updateMediaButtons();
@@ -423,13 +424,13 @@ void MainWindow::onLost(const QString &msg) {
     open_ = false;
     updateConnection();
     for (QWidget *w : {static_cast<QWidget *>(scanBtn_), static_cast<QWidget *>(stopBtn_),
-                       static_cast<QWidget *>(channels_), static_cast<QWidget *>(list_)})
+                       static_cast<QWidget *>(picker_), static_cast<QWidget *>(list_)})
         w->setEnabled(false);
     updateRecordButton();
     updateMediaButtons();
     forgetTuning();
     video_->clear();
-    list_->clear();
+    clearPilots();
     openError_ = msg;
     screen_ = Screen::Lost;
     updatePlaceholder();

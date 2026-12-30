@@ -13,6 +13,8 @@ struct Pilot;
 
 namespace chnames {
 
+// el orden de las bandas: como kepyur, Raceband primero (es con mucho la mas usada)
+constexpr char kBandOrder[] = "RFABEL";
 constexpr double kWindowMHz = 4;  // canales estandar a esta distancia de la portadora: todos posibles
 // y el elegido por el usuario, hasta esto mas lejos: la portadora medida baila (un VTX en 5843 con B7 elegido, medido
 // el 20/12/2026: 5842,6-5843,3) y en el borde de kWindowMHz el nombre cambiaba de un barrido a otro
@@ -50,8 +52,12 @@ Drift drift(const Pilot &p);
 inline bool maybeHot(const Drift &d) {
     return !d.channel.isEmpty() && (d.mhz > advisor::kDriftMHz || d.mhz < -advisor::kDriftMHz);
 }
-// Donde ver un piloto HDZero (fpv::VideoKind::Hdzero): la frecuencia de su canal, que el decodificador necesita a
-// 1-2 MHz (la medida se desvia). 0 si no se puede: el modo estrecho (sin probar), otra digital, o sin canal de HDZero
+// Donde ver un piloto HDZero (fpv::VideoKind::Hdzero), ancho o estrecho: la frecuencia de su canal, que el
+// decodificador necesita a 1-2 MHz (la medida se desvia). 0 si no se puede: otra digital, o sin canal de HDZero
 double hdzeroWatchMHz(const Pilot &p);
+// Los canales que usa HDZero ("R1"): R1-R8, L1-L8, E1, F1, F2 y F4
+bool hdzeroChannel(const QString &name);
+// Un HDZero en esa frecuencia, sin escanear (el canal manual de Video): como si el escaneo lo hubiera encontrado
+Pilot hdzeroPilot(double mhz);
 
 }  // namespace chnames

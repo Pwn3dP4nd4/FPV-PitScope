@@ -72,7 +72,7 @@ set(KP_GUI_SRC
   src/backend.h
   src/stub_backend.cpp src/stub_backend.h
   src/scan_plan.cpp src/scan_plan.h
-  src/scan_channels_dialog.cpp src/scan_channels_dialog.h
+  src/scan_channels_dialog.cpp src/scan_channels_dialog.h src/channel_picker.cpp src/channel_picker.h
   ${KP_ANALYZER_SRC} src/channel_advisor.cpp src/channel_advisor.h
   src/waterfall.cpp src/waterfall.h src/waterfall_view.cpp src/waterfall_view.h
   src/collapsible.cpp src/collapsible.h src/card.cpp src/card.h
@@ -83,7 +83,8 @@ set(KP_GUI_SRC
   src/heats.cpp src/heats.h src/heats_dialog.cpp src/heats_dialog.h src/pilot_log.cpp src/pilot_log.h
   src/pilot_history.cpp src/pilot_history.h src/rotorhazard.cpp src/rotorhazard.h
   src/race_report.cpp src/race_report.h src/race_chart.cpp src/race_chart.h src/paper.cpp src/paper.h
-  src/channel_names.cpp src/channel_names.h src/status_text.cpp src/status_text.h
+  src/channel_names.cpp src/channel_names.h src/pinned_channels.cpp src/pinned_channels.h
+  src/status_text.cpp src/status_text.h
   src/driver_install.cpp src/driver_install.h
   src/tuning_hint.cpp src/tuning_hint.h src/update_banner.cpp src/update_banner.h
   src/update_progress.cpp src/update_progress.h
@@ -438,6 +439,12 @@ add_executable(channel_names_test EXCLUDE_FROM_ALL test/channel_names_test.cpp s
                src/channel_names.h src/backend.h)
 target_include_directories(channel_names_test PRIVATE src)
 target_link_libraries(channel_names_test PRIVATE Qt6::Gui fpv_dsp)
+
+# Canales fijados en la lista de pilotos de Video (como se guardan en el .ini): --target pinned_channels_test
+add_executable(pinned_channels_test EXCLUDE_FROM_ALL test/pinned_channels_test.cpp src/pinned_channels.cpp
+               src/pinned_channels.h src/channel_names.cpp src/channel_names.h src/backend.h)
+target_include_directories(pinned_channels_test PRIVATE src)
+target_link_libraries(pinned_channels_test PRIVATE Qt6::Gui fpv_dsp)
 
 # Filas de la cascada del analizador (una por pasada del barrido): --target waterfall_test
 add_executable(waterfall_test EXCLUDE_FROM_ALL test/waterfall_test.cpp src/waterfall.cpp src/waterfall.h src/backend.h)

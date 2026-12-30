@@ -1107,6 +1107,37 @@ Publicar abre un formulario en GitHub, medio relleno: arrastra ahí el archivo y
     </message>
 </context>
 <context>
+    <name>ChannelPicker</name>
+    <message>
+        <source>Channel</source>
+        <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Analog</source>
+        <translation>Analógico</translation>
+    </message>
+    <message>
+        <source>Analog video: every channel</source>
+        <translation>Vídeo analógico: todos los canales</translation>
+    </message>
+    <message>
+        <source>HDZero digital video: its channels only (R, L, E1, F1, F2, F4). It needs 40 MS/s on a USB 3 port.</source>
+        <translation>Vídeo digital HDZero: solo sus canales (R, L, E1, F1, F2, F4). Necesita 40 MS/s en un puerto USB 3.</translation>
+    </message>
+    <message>
+        <source>Pick a band and channel</source>
+        <translation>Elige banda y canal</translation>
+    </message>
+    <message>
+        <source>Unpin %1 from the list</source>
+        <translation>Quitar %1 de la lista</translation>
+    </message>
+    <message>
+        <source>Pin %1 to the list</source>
+        <translation>Fijar %1 en la lista</translation>
+    </message>
+</context>
+<context>
     <name>ElrsAnalyzer</name>
     <message>
         <source>Connect the adapter first.</source>
@@ -1799,10 +1830,6 @@ Toca para controlarla</translation>
         <translation>Elegir qué canales escanear</translation>
     </message>
     <message>
-        <source>Manual channel...</source>
-        <translation>Canal manual...</translation>
-    </message>
-    <message>
         <source>40 MS/s (USB 3)</source>
         <translation>40 MS/s (USB 3)</translation>
     </message>
@@ -2383,6 +2410,26 @@ Plug it in and press &quot;%2&quot;.</source>
 %1
 
 Conéctalo y pulsa &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>Analog</source>
+        <translation>Analógico</translation>
+    </message>
+    <message>
+        <source>Pinned channel: click to watch it. Right-click to unpin it.</source>
+        <translation>Canal fijado: clic para verlo. Clic derecho para quitarlo.</translation>
+    </message>
+    <message>
+        <source>%1 unpinned from the list</source>
+        <translation>%1 quitado de la lista</translation>
+    </message>
+    <message>
+        <source>%1 pinned to the list</source>
+        <translation>%1 fijado en la lista</translation>
+    </message>
+    <message>
+        <source>Unpin %1 from the list</source>
+        <translation>Quitar %1 de la lista</translation>
     </message>
     <message>
         <source>%1 MHz is between several standard channels (%2): from the frequency alone it is not possible to tell which one. Right-click to say which one is yours.</source>

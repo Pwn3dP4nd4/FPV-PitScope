@@ -23,6 +23,8 @@ public slots:
     void startScan() override;
     void setScanChannels(const QVector<double> &mhz) override { scanMHz_ = mhz; }
     void watch(double freqMHz) override;
+    // HDZero: como la radio, en la frecuencia de su canal y a 40 MS/s; la demo no tiene su imagen (sin fotogramas)
+    void watchHdzero(double freqMHz) override;
     void stop() override;
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
@@ -36,6 +38,7 @@ private:
     QTimer *timer_ = nullptr;
     int n_ = 0;
     double watching_ = 0;
+    bool watchingHdz_ = false;  // watchHdzero
     double vtxMHz_ = 0;
     QVector<double> scanMHz_;  // vacio = todos
     QTimer *survey_ = nullptr;  // analizador simulado: un barrido por segundo

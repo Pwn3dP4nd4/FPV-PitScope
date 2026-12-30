@@ -24,8 +24,9 @@ int channelsPerRow(const QWidget *parent) {
     }
     return 0;
 }
+}  // namespace
 
-QString bandTitle(QChar b) {
+QString ScanChannelsDialog::bandTitle(QChar b) {
     switch (b.toLatin1()) {
         case 'A': return QStringLiteral("A  Boscam A");
         case 'B': return QStringLiteral("B  Boscam B");
@@ -36,7 +37,6 @@ QString bandTitle(QChar b) {
         default: return QString(b);
     }
 }
-}  // namespace
 
 QVector<double> ScanChannelsDialog::frequencies(const QStringList &names) {
     QVector<double> out;
