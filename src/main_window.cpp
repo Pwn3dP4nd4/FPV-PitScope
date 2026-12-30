@@ -110,8 +110,9 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect bu
     connectControls();
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
     scanChannels_ = appSettings().value("scanChannels").toStringList();
-    if (ScanChannelsDialog::frequencies(scanChannels_).isEmpty()) scanChannels_.clear();
-    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
+    if (scanChannelCount() == 0) scanChannels_.clear();
+    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_),
+                             ScanChannelsDialog::hdzeroFrequencies(scanChannels_));
     expMode_ = expModeAct_->isChecked();
 
     applyDeveloperMode(devModeAct_->isChecked());
@@ -269,12 +270,19 @@ void MainWindow::scanChannelsChosen(const QStringList &names) {
     scanChannels_ = names;
     if (scanChannels_.isEmpty()) appSettings().remove("scanChannels");
     else appSettings().setValue("scanChannels", scanChannels_);
-    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
+    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_),
+                             ScanChannelsDialog::hdzeroFrequencies(scanChannels_));
     updateScanButton();
 }
 
+// los canales elegidos que existen (analogicos y HDZero); 0 = todos
+int MainWindow::scanChannelCount() const {
+    return int(ScanChannelsDialog::frequencies(scanChannels_).size() +
+               ScanChannelsDialog::hdzeroFrequencies(scanChannels_).size());
+}
+
 void MainWindow::updateScanButton() {
-    const int n = int(ScanChannelsDialog::frequencies(scanChannels_).size());
+    const int n = scanChannelCount();
     scanBtn_->setText(n == 0 ? tr("Scan 5.8 GHz") : n == 1 ? tr("Scan 1 channel") : tr("Scan %1 channels").arg(n));
     scanBtn_->setToolTip(n == 0 ? tr("Sweep the whole 5.3-5.9 GHz range") : scanChannels_.join(QStringLiteral(", ")));
     scanCfgBtn_->setToolTip(tr("Choose which channels to scan"));

@@ -21,7 +21,9 @@ public slots:
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
-    void setScanChannels(const QVector<double> &mhz) override { scanMHz_ = mhz; }
+    void setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) override {
+        scanMHz_ = mhz + hdzeroMHz;
+    }
     void watch(double freqMHz) override;
     // HDZero: como la radio, en la frecuencia de su canal y a 40 MS/s; la demo no tiene su imagen (sin fotogramas)
     void watchHdzero(double freqMHz) override;

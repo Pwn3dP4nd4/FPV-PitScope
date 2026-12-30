@@ -83,7 +83,7 @@ signals:
     void requestOpen();
     void requestClose();
     void requestScan();
-    void requestScanChannels(const QVector<double> &mhz);
+    void requestScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz);
     void requestWatch(double freqMHz);
     void requestWatchHdzero(double freqMHz);
     void requestStop();
@@ -169,6 +169,7 @@ private:
     void chooseScanChannels();
     void scanChannelsChosen(const QStringList &names);
     void updateScanButton();
+    int scanChannelCount() const;
     void showAbout();
 #ifdef _WIN32
     void installDriver();  // lanza scripts/windows-driver.ps1 como administrador

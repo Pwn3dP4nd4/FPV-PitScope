@@ -63,7 +63,10 @@ public:
     void openDevice() override { opens++; }
     void closeDevice() override { closes++; }
     void startScan() override { scans++; }
-    void setScanChannels(const QVector<double> &mhz) override { toScan = mhz; }
+    void setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) override {
+        toScan = mhz;
+        toScanHdz = hdzeroMHz;
+    }
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
@@ -85,7 +88,7 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    QVector<double> watched, watchedHdz, toScan;
+    QVector<double> watched, watchedHdz, toScan, toScanHdz;
     int scans = 0;
     int videoStops = 0;
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
@@ -592,6 +595,50 @@ void videoWithoutBlocking() {
             break;
         }
     check(list->item(0)->text().startsWith(QStringLiteral("A4 ")), "que canal es: la lista, con el elegido");
+}
+
+// HDZero en los canales a escanear: su fila, aparte de los analogicos (R1 analogico y HDZero R1 son dos casillas).
+// Lo elegido llega al backend en su lista (un paso centrado en cada canal, scan_plan_for) y se recuerda
+void scanChannelsHdzero() {
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    auto *gear = drive::find<QToolButton>(&w, "scanChannels");
+    const auto open = [&] {
+        gear->click();
+        return qobject_cast<QDialog *>(QApplication::activeModalWidget());
+    };
+    QDialog *d = open();
+    check(d, "HDZero a escanear: la ventana");
+    if (!d) return;
+    QStringList hdz;
+    for (QCheckBox *c : d->findChildren<QCheckBox *>())
+        if (const QString ch = c->property("channel").toString(); ch.startsWith(QLatin1String("hdz:"))) hdz << ch;
+    check(hdz.size() == 20 && hdz.contains(QStringLiteral("hdz:F4")) && !hdz.contains(QStringLiteral("hdz:E2")),
+          qPrintable(QStringLiteral("HDZero a escanear: sus 20 canales (%1)").arg(hdz.size())));
+    for (QCheckBox *c : d->findChildren<QCheckBox *>())
+        if (const QVariant ch = c->property("channel"); ch.isValid())
+            c->setChecked(ch == QStringLiteral("R4") || ch == QStringLiteral("hdz:R1"));
+    d->accept();
+    QCoreApplication::processEvents();
+    const auto *scan = drive::find<QPushButton>(&w, "scan");
+    check(b.toScan == QVector<double>{5769} && b.toScanHdz == QVector<double>{5658},
+          "HDZero a escanear: R4 analogico y R1 HDZero, cada uno en su lista");
+    check(scan->text() == QStringLiteral("Scan 2 channels"), qPrintable(QStringLiteral("HDZero a escanear: %1")
+                                                                            .arg(scan->text())));
+    d = open();
+    bool kept = false, analogR1 = true;
+    for (QCheckBox *c : d ? d->findChildren<QCheckBox *>() : QList<QCheckBox *>()) {
+        if (c->property("channel") == QStringLiteral("hdz:R1")) kept = c->isChecked();
+        if (c->property("channel") == QStringLiteral("R1")) analogR1 = c->isChecked();
+    }
+    check(kept && !analogR1, "HDZero a escanear: al volver a abrirla, HDZero R1 sigue (y R1 analogico no)");
+    if (d) d->reject();
+    MainWindow again(&b);
+    check(b.toScanHdz == QVector<double>{5658}, "HDZero a escanear: se recuerda al abrir otra ventana");
+    appSettings().remove("scanChannels");
 }
 
 // En un movil, los canales a escanear a pantalla completa y sin salirse: la fila de 8 canales media ~930 px y Aceptar
@@ -2351,6 +2398,7 @@ int main(int argc, char **argv) {
     connectOneByOne();
     videoWithoutBlocking();
     scanChannelsOnPhone();
+    scanChannelsHdzero();
     fullScreenKeepsState();
     c5Only();
     c5Video();

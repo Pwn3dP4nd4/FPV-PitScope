@@ -154,7 +154,8 @@ public slots:
     virtual void openDevice() = 0;            // abrir el adaptador (bloqueante)
     virtual void closeDevice() = 0;
     virtual void startScan() = 0;             // barrer 5.8 GHz; al terminar sintoniza el piloto mas fuerte
-    virtual void setScanChannels(const QVector<double> &mhz) = 0;  // canales a escanear; vacio = todos
+    // canales a escanear (MHz): analogicos y donde buscar HDZero (scan_plan_for); los dos vacios = todos
+    virtual void setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) = 0;
     virtual void watch(double freqMHz) = 0;   // decodificar un piloto
     // decodificar HDZero en la frecuencia de su canal (chnames::hdzeroWatchMHz). Sin radio (demo):
     // como watch()

@@ -199,9 +199,11 @@ void RadioBackend::startScan() {
     if (radio_ && radio_->is_open()) radio_->scan();
 }
 
-void RadioBackend::setScanChannels(const QVector<double> &mhz) {
-    scanPlan_ = scan_plan_for(std::vector<double>(mhz.begin(), mhz.end()));
-    KP_LOGI("escaneo: %d canal(es) -> %d paso(s)%s", int(mhz.size()), int(scanPlan_.size()),
+void RadioBackend::setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) {
+    scanPlan_ = scan_plan_for(std::vector<double>(mhz.begin(), mhz.end()),
+                              std::vector<double>(hdzeroMHz.begin(), hdzeroMHz.end()));
+    KP_LOGI("escaneo: %d canal(es) y %d HDZero -> %d paso(s)%s", int(mhz.size()), int(hdzeroMHz.size()),
+            int(scanPlan_.size()),
             scanPlan_.empty() ? " (plan completo)" : "");
     // fpv::Radio lo guarda para los siguientes scan(), tambien tras reabrir (recover/reconexion)
     if (radio_) radio_->set_scan_plan(scanPlan_);

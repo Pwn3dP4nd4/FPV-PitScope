@@ -138,9 +138,11 @@ void WebRadioBackend::stop() {
     order("idle");
 }
 
-void WebRadioBackend::setScanChannels(const QVector<double> &mhz) {
+void WebRadioBackend::setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) {
     QByteArray c = "channels";
     for (double f : mhz) c += ' ' + number(f);
+    if (!hdzeroMHz.isEmpty()) c += " hdz";
+    for (double f : hdzeroMHz) c += ' ' + number(f);
     keep(channels_, c);
 }
 

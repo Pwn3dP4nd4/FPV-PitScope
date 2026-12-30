@@ -9,11 +9,16 @@
 #include <QScroller>
 #include <QVBoxLayout>
 
+#include "analyzer_style.h"  // kHdzColour
+#include "channel_names.h"
+#include "pinned_channels.h"  // el formato "hdz:R1"
 #include "scan_plan.h"
 #include "screen_shape.h"
 #include "spectrum.h"  // kp::fpv_channels()
 
 namespace {
+const QString kHdzPrefix = QStringLiteral("hdz:");
+
 // En un movil, los canales de una banda no caben en una fila (~930 px): su nombre encima y ellos debajo, de tantos en
 // tantos. 0: un ordenador, la banda entera en su fila
 int channelsPerRow(const QWidget *parent) {
@@ -36,6 +41,13 @@ QString ScanChannelsDialog::bandTitle(QChar b) {
         case 'L': return ScanChannelsDialog::tr("L  Low band");
         default: return QString(b);
     }
+}
+
+QVector<double> ScanChannelsDialog::hdzeroFrequencies(const QStringList &names) {
+    QVector<double> out;
+    for (const QString &n : names)
+        if (const auto c = pinned::parse(n); c && c->hdzero) out.push_back(c->mhz());
+    return out;
 }
 
 QVector<double> ScanChannelsDialog::frequencies(const QStringList &names) {
@@ -69,35 +81,19 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, QWidget *par
 
     auto *grid = new QGridLayout;
     grid->setHorizontalSpacing(10);
-    QChar cur;
+    QVector<QStringList> bands, hdzero(3);  // HDZero: R, L y el resto (E1, F1, F2, F4), una fila cada uno
     for (const auto &c : kp::fpv_channels()) {
         const QString name = QString::fromLatin1(c.name);
-        if (name.at(0) != cur) {
-            cur = name.at(0);
-            Band b;
-            b.box = new QCheckBox(bandTitle(cur));
-            b.box->setStyleSheet(QStringLiteral("QCheckBox{font-weight:bold;}"));
-            const int band = bands_.size();
-            connect(b.box, &QCheckBox::clicked, this, [this, band] {
-                bool all = true;
-                for (auto *ch : bands_[band].channels) all = all && ch->isChecked();
-                for (auto *ch : bands_[band].channels) ch->setChecked(!all);
-                refresh();
-            });
-            if (perRow) grid->addWidget(b.box, grid->rowCount(), 0, 1, perRow);
-            else grid->addWidget(b.box, band, 0);
-            bands_.push_back(b);
-        }
-        auto *ch = new QCheckBox(QStringLiteral("%1 %2").arg(name).arg(c.mhz, 0, 'f', 0));
-        ch->setProperty("channel", name);
-        ch->setChecked(selected.isEmpty() || selected.contains(name));
-        connect(ch, &QCheckBox::toggled, this, &ScanChannelsDialog::refresh);
-        Band &b = bands_.last();
-        const int k = int(b.channels.size());
-        if (perRow) grid->addWidget(ch, k % perRow ? grid->rowCount() - 1 : grid->rowCount(), k % perRow);
-        else grid->addWidget(ch, bands_.size() - 1, 1 + k);
-        b.channels.push_back(ch);
+        if (bands.isEmpty() || bands.last().first().at(0) != name.at(0)) bands.push_back({});
+        bands.last() << name;
+        if (chnames::hdzeroChannel(name))
+            hdzero[name.at(0) == QLatin1Char('R') ? 0 : name.at(0) == QLatin1Char('L') ? 1 : 2] << kHdzPrefix + name;
     }
+    for (const QStringList &b : bands) addBand(grid, bandTitle(b.first().at(0)), {b}, selected, perRow);
+    QCheckBox *hdz = addBand(grid, QStringLiteral("HDZero"), hdzero, selected, perRow);
+    hdz->setStyleSheet(QStringLiteral("QCheckBox{font-weight:bold;color:%1;}").arg(kHdzColour.name()));
+    hdz->setToolTip(tr("HDZero digital video: each chosen channel gets a scan step centred on it, so its 27 MHz "
+                       "signal is seen whole. Analog video on the same channel is found too."));
     v->addLayout(grid);
 
     summary_ = new QLabel;
@@ -113,6 +109,39 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, QWidget *par
     outer->addWidget(box);
     refresh();
     if (perRow) placeDialog(this, parent, sizeHint());  // a pantalla completa
+}
+
+// Una banda: su casilla (marca o quita todas) y la de cada canal, en filas (rows) de hasta 8; en un movil, de perRow
+// en perRow bajo su nombre. Las entradas son nombres de canal, "R1" o "hdz:R1"
+QCheckBox *ScanChannelsDialog::addBand(QGridLayout *grid, const QString &title, const QVector<QStringList> &rows,
+                                       const QStringList &selected, int perRow) {
+    Band b;
+    b.box = new QCheckBox(title);
+    b.box->setStyleSheet(QStringLiteral("QCheckBox{font-weight:bold;}"));
+    const int index = int(bands_.size());
+    connect(b.box, &QCheckBox::clicked, this, [this, index] {
+        bool all = true;
+        for (auto *ch : bands_[index].channels) all = all && ch->isChecked();
+        for (auto *ch : bands_[index].channels) ch->setChecked(!all);
+        refresh();
+    });
+    const int top = grid->rowCount();
+    if (perRow) grid->addWidget(b.box, top, 0, 1, perRow);
+    else grid->addWidget(b.box, top, 0);
+    int k = 0;
+    for (int r = 0; r < rows.size(); r++)
+        for (int i = 0; i < rows[r].size(); i++, k++) {
+            const QString key = rows[r][i], name = key.mid(key.startsWith(kHdzPrefix) ? kHdzPrefix.size() : 0);
+            auto *ch = new QCheckBox(QStringLiteral("%1 %2").arg(name).arg(chnames::channelMHz(name), 0, 'f', 0));
+            ch->setProperty("channel", key);
+            ch->setChecked(selected.isEmpty() || selected.contains(key));
+            connect(ch, &QCheckBox::toggled, this, &ScanChannelsDialog::refresh);
+            if (perRow) grid->addWidget(ch, top + 1 + k / perRow, k % perRow);
+            else grid->addWidget(ch, top + r, 1 + i);
+            b.channels.push_back(ch);
+        }
+    bands_.push_back(b);
+    return b.box;
 }
 
 void ScanChannelsDialog::setAll(bool on) {
@@ -133,8 +162,11 @@ void ScanChannelsDialog::refresh() {
         total += b.channels.size();
         on += n;
     }
-    const QVector<double> mhz = frequencies(selected());
-    const int steps = on == total ? full_scan_steps() : int(scan_plan_for(std::vector<double>(mhz.begin(), mhz.end())).size());
+    const QVector<double> mhz = frequencies(selected()), hdz = hdzeroFrequencies(selected());
+    const int steps = on == total ? full_scan_steps()
+                                  : int(scan_plan_for(std::vector<double>(mhz.begin(), mhz.end()),
+                                                      std::vector<double>(hdz.begin(), hdz.end()))
+                                            .size());
     summary_->setText(on == total ? tr("All %1 channels: full sweep, %2 steps.").arg(total).arg(steps)
                                   : tr("%1 of %2 channels: %3 of %4 steps.").arg(on).arg(total).arg(steps).arg(full_scan_steps()));
     ok_->setEnabled(on > 0);

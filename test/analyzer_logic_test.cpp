@@ -67,7 +67,7 @@ public:
     void openDevice() override {}
     void closeDevice() override {}
     void startScan() override {}
-    void setScanChannels(const QVector<double> &) override {}
+    void setScanChannels(const QVector<double> &, const QVector<double> &) override {}
     void watch(double) override {}
     void stop() override {}
     void startSurvey(double, double) override { starts++; }

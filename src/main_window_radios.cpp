@@ -62,8 +62,8 @@ void MainWindow::toVideo(const std::function<void(Backend *)> &order) {
 // las ordenes del video, a la radio del video (puede cambiar: chooseVideoRadio)
 void MainWindow::connectRequests() {
     connect(this, &MainWindow::requestScan, this, [this] { toVideo([](Backend *b) { b->startScan(); }); });
-    connect(this, &MainWindow::requestScanChannels, this, [this](const QVector<double> &mhz) {
-        toVideo([mhz](Backend *b) { b->setScanChannels(mhz); });
+    connect(this, &MainWindow::requestScanChannels, this, [this](const QVector<double> &mhz, const QVector<double> &hdz) {
+        toVideo([mhz, hdz](Backend *b) { b->setScanChannels(mhz, hdz); });
     });
     connect(this, &MainWindow::requestWatch, this, [this](double mhz) {
         // a que radio va: en la prueba de la PR 119 (20/12) el C5 no recibio el 5847 del canal manual

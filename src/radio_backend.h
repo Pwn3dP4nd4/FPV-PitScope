@@ -27,7 +27,7 @@ public slots:
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
-    void setScanChannels(const QVector<double> &mhz) override;
+    void setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) override;
     void watch(double freqMHz) override;
     void watchHdzero(double freqMHz) override;
     void stop() override;
