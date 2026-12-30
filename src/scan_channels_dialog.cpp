@@ -7,6 +7,8 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScroller>
+#include <QStyleOptionButton>
+#include <QStylePainter>
 #include <QVBoxLayout>
 
 #include "analyzer_style.h"  // kHdzColour
@@ -18,14 +20,36 @@
 namespace {
 // En un movil, los canales de una banda no caben en una fila (~930 px): su nombre encima y ellos debajo, de tantos en
 // tantos. 0: un ordenador, la banda entera en su fila
-// el texto de una casilla de otro color, por la paleta: con una hoja de estilo la casilla se pintaba distinta (mas
-// clara) que las de al lado
-void setTextColour(QCheckBox *box, const QColor &c) {
-    QPalette p = box->palette();
-    p.setColor(QPalette::WindowText, c);
-    p.setColor(QPalette::ButtonText, c);
-    box->setPalette(p);
-}
+// Una casilla con el texto de otro color. El estilo pinta la casilla y ella el texto: Kvantum (el del usuario) pinta
+// los textos con los colores de su tema y no hace caso ni de la paleta ni de una hoja de estilo; con hoja de estilo,
+// ademas, en Fusion la casilla salia mas clara que las de al lado
+class ColourBox : public QCheckBox {
+public:
+    using QCheckBox::QCheckBox;
+    void setTextColour(const QColor &c) {
+        if (c == colour_) return;
+        colour_ = c;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *e) override {
+        if (!colour_.isValid()) return QCheckBox::paintEvent(e);
+        QStylePainter p(this);
+        QStyleOptionButton opt;
+        initStyleOption(&opt);
+        const QString text = opt.text;
+        opt.text.clear();
+        p.drawControl(QStyle::CE_CheckBox, opt);
+        opt.text = text;
+        p.setPen(colour_);
+        p.drawText(style()->subElementRect(QStyle::SE_CheckBoxContents, &opt, this),
+                   Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic, text);
+    }
+
+private:
+    QColor colour_;
+};
 
 int channelsPerRow(const QWidget *parent) {
     switch (parent ? screenShape(pageOf(parent)) : ScreenShape::Desktop) {
@@ -86,13 +110,14 @@ ScanChannelsDialog::ScanChannelsDialog(const QStringList &selected, bool hdzero,
     intro->setWordWrap(true);
     v->addWidget(intro);
 
-    hdzero_ = new QCheckBox(tr("Also look for HDZero"));
+    auto *hdz = new ColourBox(tr("Also look for HDZero"));
+    hdzero_ = hdz;
     hdzero_->setObjectName(QStringLiteral("scanHdzero"));
     hdzero_->setChecked(hdzero);
     QFont bold = hdzero_->font();
     bold.setBold(true);
     hdzero_->setFont(bold);
-    setTextColour(hdzero_, kHdzColour);
+    hdz->setTextColour(kHdzColour);
     hdzero_->setToolTip(tr("HDZero can only be on the channels in this colour (R, L, E1, F1, F2, F4): on those both "
                            "analog and HDZero are looked for, with a scan step centred on each channel so its 27 MHz "
                            "signal is seen whole."));
@@ -143,7 +168,7 @@ void ScanChannelsDialog::addBand(QGridLayout *grid, const QStringList &names, co
     if (perRow) grid->addWidget(b.box, top, 0, 1, perRow);
     else grid->addWidget(b.box, top, 0);
     for (int k = 0; k < names.size(); k++) {
-        auto *ch = new QCheckBox(QStringLiteral("%1 %2").arg(names[k]).arg(chnames::channelMHz(names[k]), 0, 'f', 0));
+        auto *ch = new ColourBox(QStringLiteral("%1 %2").arg(names[k]).arg(chnames::channelMHz(names[k]), 0, 'f', 0));
         ch->setProperty("channel", names[k]);
         ch->setChecked(selected.isEmpty() || selected.contains(names[k]));
         connect(ch, &QCheckBox::toggled, this, &ScanChannelsDialog::refresh);
@@ -162,7 +187,7 @@ void ScanChannelsDialog::markHdzero() {
             const bool both = hdzero_->isChecked() && chnames::hdzeroChannel(name);
             if (ch->property("both").toBool() == both && ch->property("both").isValid()) continue;
             ch->setProperty("both", both);
-            setTextColour(ch, both ? kHdzColour : palette().color(QPalette::WindowText));
+            static_cast<ColourBox *>(ch)->setTextColour(both ? kHdzColour : QColor());
             ch->setToolTip(both ? tr("%1: analog and HDZero").arg(name) : QString());
         }
 }
