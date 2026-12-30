@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMimeData>
+#include <QRegularExpression>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QScreen>
@@ -63,7 +64,10 @@ public:
     void openDevice() override { opens++; }
     void closeDevice() override { closes++; }
     void startScan() override { scans++; }
-    void setScanChannels(const QVector<double> &mhz) override { toScan = mhz; }
+    void setScanChannels(const QVector<double> &mhz, const QVector<double> &hdzeroMHz) override {
+        toScan = mhz;
+        toScanHdz = hdzeroMHz;
+    }
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
@@ -85,7 +89,7 @@ public:
         emit opened(true, QString());
         emit statusChanged(s);
     }
-    QVector<double> watched, watchedHdz, toScan;
+    QVector<double> watched, watchedHdz, toScan, toScanHdz;
     int scans = 0;
     int videoStops = 0;
     int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
@@ -594,6 +598,66 @@ void videoWithoutBlocking() {
     check(list->item(0)->text().startsWith(QStringLiteral("A4 ")), "que canal es: la lista, con el elegido");
 }
 
+// HDZero en los canales a escanear: una casilla para buscarlo tambien, y los canales donde puede estar, de su color
+// (en ellos se busca analogico y HDZero). Los elegidos de esos llegan al backend en su lista (un paso centrado en cada
+// canal, scan_plan_for) y la casilla se recuerda
+void scanChannelsHdzero() {
+    appSettings().remove("scanHdzero");
+    FakeBackend b;
+    MainWindow w(&b);
+    w.show();
+    b.connectAdapter();
+    go(w, "nav:video");
+    auto *gear = drive::find<QToolButton>(&w, "scanChannels");
+    const auto open = [&] {
+        gear->click();
+        return qobject_cast<QDialog *>(QApplication::activeModalWidget());
+    };
+    const auto box = [](QDialog *d, const QString &channel) {
+        for (QCheckBox *c : d->findChildren<QCheckBox *>())
+            if (c->property("channel") == channel) return c;
+        return static_cast<QCheckBox *>(nullptr);
+    };
+    QDialog *d = open();
+    check(d, "HDZero a escanear: la ventana");
+    if (!d) return;
+    auto *hdz = drive::find<QCheckBox>(d, "scanHdzero");
+    check(hdz->isChecked(), "HDZero a escanear: buscarlo, de entrada si");
+    const auto both = [&](const QString &ch) { return box(d, ch)->toolTip().contains(QLatin1String("HDZero")); };
+    check(both("R1") && both("F4") && both("E1") && !both("E2") && !both("A1"),
+          "HDZero a escanear: sus canales (R1, F4, E1) marcados, los demas (E2, A1) no");
+    // sin pasar el raton: una leyenda a la vista dice que significa el color
+    auto *hint = drive::find<QLabel>(d, "scanHdzeroHint");
+    check(hint->isVisible() && hint->text().contains(QLatin1String("analog and HDZero")),
+          "HDZero a escanear: la leyenda dice que en los morados se busca analogico y HDZero");
+    for (QCheckBox *c : d->findChildren<QCheckBox *>())
+        if (const QVariant ch = c->property("channel"); ch.isValid())
+            c->setChecked(ch == QStringLiteral("R4") || ch == QStringLiteral("R1") || ch == QStringLiteral("A1"));
+    d->accept();
+    QCoreApplication::processEvents();
+    const auto *scan = drive::find<QPushButton>(&w, "scan");
+    check(b.toScan == QVector<double>({5865, 5658, 5769}) && b.toScanHdz == QVector<double>({5658, 5769}),
+          "HDZero a escanear: A1, R1 y R4; HDZero en R1 y R4 (A1 no es suyo)");
+    check(scan->text() == QStringLiteral("Scan 3 channels"), qPrintable(QStringLiteral("HDZero a escanear: %1")
+                                                                            .arg(scan->text())));
+    d = open();
+    hdz = d ? drive::find<QCheckBox>(d, "scanHdzero") : nullptr;
+    if (!hdz) return;
+    hdz->click();
+    check(!both("R1"), "HDZero a escanear: sin buscarlo, R1 ya no se marca");
+    hint = drive::find<QLabel>(d, "scanHdzeroHint");
+    const QString shown = QString(hint->text()).remove(QRegularExpression(QStringLiteral("<[^>]*>")));  // sin el color
+    check(hint->isVisible() && shown.contains(QLatin1String("turn purple")),
+          "HDZero a escanear: sin buscarlo, la leyenda dice que al marcarla sus canales se pondran morados");
+    d->accept();
+    QCoreApplication::processEvents();
+    check(b.toScan.size() == 3 && b.toScanHdz.isEmpty(), "HDZero a escanear: sin buscarlo, ninguno en su lista");
+    MainWindow again(&b);
+    check(b.toScanHdz.isEmpty(), "HDZero a escanear: no buscarlo se recuerda al abrir otra ventana");
+    appSettings().remove("scanChannels");
+    appSettings().remove("scanHdzero");
+}
+
 // En un movil, los canales a escanear a pantalla completa y sin salirse: la fila de 8 canales media ~930 px y Aceptar
 // quedaba fuera (visto en Chrome, a 375 px)
 void scanChannelsOnPhone() {
@@ -605,7 +669,7 @@ void scanChannelsOnPhone() {
     for (const QSize page : {QSize(375, 700), QSize(780, 360)}) {
         QWidget parent;
         parent.resize(page);
-        ScanChannelsDialog d({}, &parent);
+        ScanChannelsDialog d({}, true, &parent);
         const bool full = d.windowState() & Qt::WindowFullScreen;
         d.setWindowState(Qt::WindowNoState);  // la pantalla de offscreen es otra
         d.resize(page);
@@ -2351,6 +2415,7 @@ int main(int argc, char **argv) {
     connectOneByOne();
     videoWithoutBlocking();
     scanChannelsOnPhone();
+    scanChannelsHdzero();
     fullScreenKeepsState();
     c5Only();
     c5Video();

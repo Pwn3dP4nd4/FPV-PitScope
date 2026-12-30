@@ -43,7 +43,7 @@ public slots:
     void openDevice() override;
     void closeDevice() override;
     void startScan() override;
-    void setScanChannels(const QVector<double> &) override {}
+    void setScanChannels(const QVector<double> &, const QVector<double> &) override {}
     void watch(double freqMHz) override;
     void stop() override;
     void setSharpVideo(bool on) override;  // viendo, se vuelve a pedir el video

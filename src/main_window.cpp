@@ -111,7 +111,8 @@ MainWindow::MainWindow(Backend *backend, const QList<Backend *> &c5s, Connect bu
     // seleccion guardada (sin clave = todos); llega al backend antes de cualquier escaneo (cola del hilo)
     scanChannels_ = appSettings().value("scanChannels").toStringList();
     if (ScanChannelsDialog::frequencies(scanChannels_).isEmpty()) scanChannels_.clear();
-    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
+    scanHdzero_ = appSettings().value("scanHdzero", true).toBool();
+    sendScanChannels();
     expMode_ = expModeAct_->isChecked();
 
     applyDeveloperMode(devModeAct_->isChecked());
@@ -259,18 +260,25 @@ void MainWindow::analyzerRunning(QObject *who, bool on) {
 }
 
 void MainWindow::chooseScanChannels() {
-    auto *d = new ScanChannelsDialog(scanChannels_, this);  // sin exec(): en la web (un hilo) pararia la app
+    auto *d = new ScanChannelsDialog(scanChannels_, scanHdzero_, this);  // sin exec(): en la web (un hilo) pararia la app
     d->setAttribute(Qt::WA_DeleteOnClose);
-    connect(d, &QDialog::accepted, this, [this, d] { scanChannelsChosen(d->selected()); });
+    connect(d, &QDialog::accepted, this, [this, d] { scanChannelsChosen(d->selected(), d->hdzero()); });
     d->open();
 }
 
-void MainWindow::scanChannelsChosen(const QStringList &names) {
+void MainWindow::scanChannelsChosen(const QStringList &names, bool hdzero) {
     scanChannels_ = names;
+    scanHdzero_ = hdzero;
     if (scanChannels_.isEmpty()) appSettings().remove("scanChannels");
     else appSettings().setValue("scanChannels", scanChannels_);
-    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_));
+    appSettings().setValue("scanHdzero", scanHdzero_);
+    sendScanChannels();
     updateScanButton();
+}
+
+void MainWindow::sendScanChannels() {
+    emit requestScanChannels(ScanChannelsDialog::frequencies(scanChannels_),
+                             ScanChannelsDialog::hdzeroFrequencies(scanChannels_, scanHdzero_));
 }
 
 void MainWindow::updateScanButton() {

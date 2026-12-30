@@ -1,14 +1,21 @@
 #include "scan_plan.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 constexpr double kReachMHz = 10;  // portadora a cubrir: |f - centro| <= 10 MHz
 }
 
-std::vector<double> scan_plan_for(std::vector<double> mhz) {
+std::vector<double> scan_plan_for(std::vector<double> analog, std::vector<double> hdzero) {
+    std::sort(hdzero.begin(), hdzero.end());
+    hdzero.erase(std::unique(hdzero.begin(), hdzero.end()), hdzero.end());
+    std::vector<double> plan, mhz;
+    for (double f : hdzero) plan.push_back(f * 1e6);
+    for (double f : analog)
+        if (std::none_of(hdzero.begin(), hdzero.end(), [f](double h) { return std::fabs(f - h) <= kReachMHz; }))
+            mhz.push_back(f);
     std::sort(mhz.begin(), mhz.end());
-    std::vector<double> plan;
     // Voraz: el canal mas bajo sin cubrir abre un paso que cubre hasta 20 MHz por encima de el. El paso va en
     // medio de los canales que cubre (no a +10 MHz fijos): con un solo canal queda centrado en el, y una senal
     // digital de 27 MHz (HDZero) cabe entera en los +-16.5 MHz del paso (src/kp_ext/digital_scan.h).
@@ -21,6 +28,7 @@ std::vector<double> scan_plan_for(std::vector<double> mhz) {
         i = j + 1;
     }
     // Como upstream: primero las bandas comunes (>= 5645 MHz), luego la baja (L).
+    std::sort(plan.begin(), plan.end());
     std::stable_partition(plan.begin(), plan.end(), [](double hz) { return hz >= 5640e6; });
     return plan;
 }

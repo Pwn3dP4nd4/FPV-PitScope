@@ -16,6 +16,7 @@
 // --phone-font: la letra de un movil en el navegador (12 pt y ancha; la de offscreen en Windows es estrecha).
 // --pinned: canales fijados en la lista de pilotos ("hdz:R1,F4", src/pinned_channels.h).
 // --click: ya conectado, un clic en esos botones (objectName), en orden: "manualHdzero,manual:R1" ve R1 en HDZero.
+//          Si abre una ventana ("scanChannels", los canales a escanear), la captura es de ella.
 // (QT_QPA_PLATFORM=offscreen: sin pantalla). Usa su propio .ini (en la carpeta temporal), no el del usuario.
 #include <QApplication>
 #include <QDir>
@@ -146,6 +147,8 @@ int main(int argc, char **argv) {
                 shown = drive::find<QDialog>(&w, "about");
                 if (shown->isFullScreen()) shown->resize(size);  // la pantalla de offscreen es otra
             }
+            for (QDialog *d : w.findChildren<QDialog *>())  // la que haya abierto --click (scanChannels...)
+                if (!about && d->isVisible()) shown = d;
             if (!shown->grab().save(out)) rc = 1;
             w.close();
             app.quit();

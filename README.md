@@ -251,7 +251,9 @@ language (Spanish on a Spanish Windows/Linux, English otherwise).
   adapter is not found at startup, a bar at the top says so: plug it in and press *Connect adapter*.
 - **Scan 5.8 GHz**: sweeps the A/B/E/F/R and L bands, lists the pilots and tunes the strongest one. The gear
   (⚙) next to it chooses which channels to scan: the full sweep is 29 steps of 20 MHz (~1.5-2 s on Windows) and
-  one band alone is about 4. The choice is remembered.
+  one band alone is about 4. With **Also look for HDZero** (on by default), the channels where HDZero can be
+  (R1-R8, L1-L8, E1, F1, F2, F4) turn purple: on those both are looked for, with a step centred on each one so the
+  27 MHz HDZero signal is seen whole. The choice is remembered.
   Click a pilot to watch it, or pick a channel under **Channel**: one row per band (R, F, A, B, E, L) with its
   8 channels (hover one for its MHz), and **Analog** or **HDZero** above them. With HDZero only its channels can be
   picked (R, L, E1, F1, F2, F4); switching type while watching a channel watches the same channel with the other one.

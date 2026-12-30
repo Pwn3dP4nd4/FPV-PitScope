@@ -255,7 +255,9 @@ español, inglés en otro caso).
   Si al abrir no encuentra el adaptador, lo indica un aviso arriba: enchúfalo y pulsa *Conectar adaptador*.
 - **Escanear 5.8 GHz**: barre las bandas A/B/E/F/R y L, lista los pilotos y sintoniza el más fuerte. El engranaje
   (⚙) de al lado elige qué canales escanear: el barrido completo son 29 pasos de 20 MHz (~1,5-2 s en Windows) y una
-  sola banda unos 4. La selección se recuerda.
+  sola banda unos 4. Con **Buscar también HDZero** (marcada de entrada), los canales donde puede haber HDZero
+  (R1-R8, L1-L8, E1, F1, F2, F4) se ven en morado: en ellos se buscan los dos, con un paso centrado en cada uno para
+  ver entera la señal de 27 MHz de HDZero. La selección se recuerda.
   Clic en un piloto para verlo, o elige un canal en **Canal**: una fila por banda (R, F, A, B, E, L) con sus 8
   canales (al pasar por encima, sus MHz), y encima **Analógico** o **HDZero**. Con HDZero solo se pueden elegir sus
   canales (R, L, E1, F1, F2, F4); cambiar de tipo viendo un canal lo ve en el mismo canal con el otro.

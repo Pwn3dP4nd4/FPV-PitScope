@@ -9,7 +9,8 @@
 //   open              abrirlo (~5 s); text "USB 3" o "USB 2"
 //   close | idle
 //   scan              escanear 5,8 GHz (tambien senales digitales); al acabar, ve el piloto mas fuerte
-//   channels [MHZ...] los canales de los siguientes scan; ninguno, toda la banda
+//   channels [MHZ...] [hdz MHZ...] los canales de los siguientes scan (tras hdz, donde buscar HDZero); ninguno, toda
+//                     la banda
 //   survey LO HI      el analizador (5,8 o 2,4 GHz): barrer LO..HI MHz sin parar
 //   memory N          del analizador: los barridos en la media
 //   shots [LO HI...]  del analizador: imagenes de los pilotos de estas bandas (MHz)
@@ -147,7 +148,16 @@ std::string run(const std::string &op, std::istringstream &in) {
     return "scanning";
   }
   if (op == "channels") {
-    g_scan_plan = scan_plan_for(rest(in));
+    std::vector<double> analog;
+    for (double x; in >> x;) analog.push_back(x);  // hasta "hdz" o el final
+    std::vector<double> hdzero;
+    if (!in.eof()) {
+      in.clear();
+      std::string word;
+      if (!(in >> word) || word != "hdz") throw std::runtime_error("bad arguments");
+      hdzero = rest(in);
+    }
+    g_scan_plan = scan_plan_for(analog, hdzero);
     return "set";
   }
   if (op == "memory") {
