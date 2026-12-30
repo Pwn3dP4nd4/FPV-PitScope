@@ -54,9 +54,10 @@ public slots:
 
 private:
     // La apertura: buscar la placa; STOP (lo que quedara de un SWEEP anterior) y lo que llegue, se tira; y una orden
-    // cada vez, hasta su respuesta o su plazo: INFO, CAPS, FWOPT? y GAIN. Ready: abierta y lista para barrer
+    // cada vez, hasta su respuesta o su plazo: INFO, CAPS, P4? (solo si
+    // el C5 va por SDIO: Bridge), FWOPT? y GAIN. Ready: abierta y lista para barrer
     // Booting: sin respuesta a INFO, se reinicio por el USB y arranca (lo que imprime se tira)
-    enum class Step { Closed, Finding, Draining, Booting, Info, Caps, FwOpt, Gain, Ready };
+    enum class Step { Closed, Finding, Draining, Booting, Info, Caps, Bridge, FwOpt, Gain, Ready };
     struct Connection {
         Step step = Step::Closed;
         std::string buf;  // lo llegado desde la ultima orden
@@ -102,6 +103,8 @@ private:
     void sweepsArrived(const QByteArray &data);
     void finishScan();
     void videoArrived(const QByteArray &data);
+    bool jpegVideo() const { return jpeg_ && sharp_; }
+    void unpackField(c5::VideoFrame &f);  // un campo en JPEG, a sus lineas
     void showPicture(const c5::Image &g);
     void emitStatus();
     void emitSurvey();
@@ -120,6 +123,7 @@ private:
     bool color_ = false;          // y VFMCOLOR: el video en color (ESPsoup 0.7.1)
     bool compressed_ = false;     // y VFMZ: las lineas comprimidas (pitscope-c5)
     bool fast_ = false;           // y ademas VFMBS: mas pixeles por linea (c5::videoCommand)
+    bool jpeg_ = false;           // delante hay un puente ESP32-P4 con P4JPEG: en nitido, 256 px en JPEG
     bool sharp_ = true;           // setSharpVideo
     bool colorWanted_ = true;     // setColorVideo
     bool colorVideo() const { return color_ && colorWanted_; }  // lo que se pide en el VFM

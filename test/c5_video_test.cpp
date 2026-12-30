@@ -47,6 +47,8 @@ void commands() {
     check(videoCommand(true, true, true) == "VFM 2 2 128 0 0 1 900 16 0 2", "pitscope-c5, nitido con color: 128 px");
     check(videoCommand(false, false, true) == "VFM 2 2 96 0 0 1 900", "pitscope-c5, fluido: 96 px");
     check(videoCommand(true, false, true) == "VFM 2 2 96 0 0 1 900 16 0 2", "pitscope-c5, fluido con color: 96 px");
+    check(jpegVideoCommand(true) == "VFM 2 2 256 0 0 1 0 16 0 2" && jpegVideoCommand(false) == "VFM 2 2 256 0 0 1 0",
+          "puente ESP32-P4: 256 px y sin limite (el USB lo cuida el puente)");
     check(tuneCommand(5658) == "FREQ 5656", "el LO, 2 MHz por debajo de la portadora");
     check(tuneCommand(5658.4) == "FREQ 5656", "a MHz enteros");
 }
@@ -313,11 +315,42 @@ void offset() {
     check(std::fabs(c5::carrierOffsetMhz(-395, 1145, 5843.3)) < 0.01, "desplazamiento: canal con decimales, 0");
 }
 
+// Un campo en JPEG del puente ESP32-P4 (VFJ): se da sin descomprimir, y fieldLines pone cada fila en su linea
+void jpegFields() {
+    const std::string data("\xff\xd8\nVFL 1 2\n\xff\xd9", 13);  // con algo como una cabecera dentro
+    const std::string bytes = vfl::jpegFrame(0, data, 240, 256, 6) + vfl::jpegFrame(1, data, 240, 256, 4, false) +
+                              vfl::colorFrame(2, {{23, 0, 40, -20}}) + vfl::jpegFrame(2, data, 288, 256);
+    VideoReader r;
+    const auto f = feedAll(r, bytes, 7);
+    check(f.size() == 3 && r.badFrames() == 1, "VFJ: los campos con el CRC bien (2 de 3) y el color de entre medias");
+    if (f.size() != 3) return;
+    check(std::string(f[0].field.jpeg.begin(), f[0].field.jpeg.end()) == data && f[0].field.width == 256 &&
+              f[0].field.height == 240 && f[0].field.second && f[0].field.ntsc,
+          "VFJ: el JPEG tal cual, su tamano, segundo campo y NTSC");
+    check(f[0].st == 7 && f[0].tipKhz == -2100 && f[0].blankKhz == 350 && f[2].st == 3 && !f[2].field.second,
+          "VFJ: enganchado, la norma y los niveles");
+    VideoReader broken;
+    const std::string huge = "VFJ 1 2 240 256 0 00000000 80 1 0 0 0 99999999\n" + vfl::frame(1, {{23, 0, 64}});
+    check(feedAll(broken, huge, 64).size() == 1 && broken.badFrames() == 1, "VFJ de un tamano absurdo: se salta");
+
+    std::vector<uint8_t> px;
+    for (int row = 0; row < 240; ++row) px.insert(px.end(), 4, uint8_t(row == 239 ? 10 : 100 + row % 50));
+    const auto odd = fieldLines({4, 240, true, true, {}}, px);
+    check(odd.size() == 242 && odd.front().line == 283 && odd.back().line == 524 && odd[2].line == 285 &&
+              odd[2].px[0] == 100 && odd[3].px[0] == 101 && odd[2].flags == c5::kLineNtsc,
+          "NTSC: la fila 0 es la linea 285, con su numero");
+    check(odd[0].px == odd[2].px && odd[1].px == odd[2].px, "NTSC: las dos primeras lineas, que el puente no manda, como la 285");
+    check(odd[241].px[0] == 40, "un nivel que el JPEG dejo muy bajo es negro, no el blanco que da la vuelta");
+    const auto pal = fieldLines({4, 288, false, false, {}}, std::vector<uint8_t>(4 * 288, 213));
+    check(pal.size() == 288 && pal.front().line == 23 && pal.back().line == 310, "PAL: lineas 23 a 310");
+}
+
 int main() {
     commands();
     reader();
     offset();
     compressed();
+    jpegFields();
     picture();
     color();
     missingRows();

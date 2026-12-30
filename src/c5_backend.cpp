@@ -133,6 +133,12 @@ void C5Backend::answered(const QString &reply) {
         return ask(Step::Caps);
     case Step::Caps:
         conn_.caps = reply;
+        jpeg_ = false;
+        // VFM256: el C5 habla por SDIO, asi que delante hay un puente. A otro C5 no se le pregunta: no contestaria
+        return ask(reply.split(' ').contains(QStringLiteral("VFM256")) ? Step::Bridge : Step::FwOpt);
+    case Step::Bridge:
+        jpeg_ = reply.split(' ').contains(QStringLiteral("P4JPEG"));
+        KP_LOGI("c5: puente ESP32-P4: %s", reply.isEmpty() ? "no contesta" : qPrintable(reply));
         return ask(Step::FwOpt);
     case Step::FwOpt:
         firmware_ = reply.mid(6);
@@ -197,6 +203,7 @@ QByteArray C5Backend::command(Step step) {
     switch (step) {
     case Step::Info: return "INFO";
     case Step::Caps: return "CAPS";
+    case Step::Bridge: return "P4?";
     case Step::FwOpt: return "FWOPT?";
     case Step::Gain: return QByteArray("GAIN MANUAL ") + QByteArray::number(kGainDb);
     default: return {};
@@ -207,6 +214,7 @@ std::string C5Backend::replyKey(Step step) {
     switch (step) {
     case Step::Info: return "C5SDR";
     case Step::Caps: return "CAPS";
+    case Step::Bridge: return "P4";
     case Step::FwOpt: return "FWOPT";
     case Step::Gain: return "OK";
     default: return {};
@@ -289,8 +297,14 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
-    if (compressed_) send(QByteArray(c5::kCompressedVideo) + '\n');
-    send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), sharp_, fast_)) + '\n');
+    if (jpegVideo()) {
+        send(QByteArray(c5::kUncompressedVideo) + '\n');
+        send(QByteArray(c5::kBridgeJpeg) + '\n');
+        send(QByteArray::fromStdString(c5::jpegVideoCommand(colorVideo())) + '\n');
+    } else {
+        if (compressed_) send(QByteArray(c5::kCompressedVideo) + '\n');
+        send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), sharp_, fast_)) + '\n');
+    }
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
 }
@@ -425,12 +439,18 @@ void C5Backend::sweepsArrived(const QByteArray &data) {
 
 void C5Backend::videoArrived(const QByteArray &data) {
     const int bad = videoReader_.badFrames();
-    const auto frames = videoReader_.feed(data.constData(), size_t(data.size()));
+    auto frames = videoReader_.feed(data.constData(), size_t(data.size()));
     if (videoReader_.badFrames() > bad)
         KP_LOGW("c5: %d trama(s) de video con el CRC mal", videoReader_.badFrames() - bad);
+    if (job_ == Job::Video && jpegVideo() && videoReader_.error().rfind("vfm_", 0) == 0) {
+        KP_LOGW("c5: el video de 256 px no arranca (%s): sin JPEG hasta volver a conectar", videoReader_.error().c_str());
+        jpeg_ = false;
+        return watch(watch_.mhz);
+    }
     if (job_ != Job::Video || frames.empty()) return;  // nada, o lo que llega tras un STOP
     const unsigned st = watch_.st;
-    for (const auto &f : frames) {
+    for (auto &f : frames) {
+        if (!f.field.jpeg.empty()) unpackField(f);
         watch_.st = f.st;
         if (f.st & c5::kVideoLocked) {
             watch_.offMHz = c5::carrierOffsetMhz(f.tipKhz, f.blankKhz, watch_.mhz);
@@ -445,6 +465,19 @@ void C5Backend::videoArrived(const QByteArray &data) {
     }
     watchdog_->start(kVideoQuietMs);
     if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
+}
+
+void C5Backend::unpackField(c5::VideoFrame &f) {
+    const QImage img = QImage::fromData(f.field.jpeg.data(), int(f.field.jpeg.size()), "JPG")
+                           .convertToFormat(QImage::Format_Grayscale8);
+    if (img.width() != f.field.width || img.height() != f.field.height) {
+        KP_LOGW("c5: un campo en JPEG que no se abre (%d bytes)", int(f.field.jpeg.size()));
+        return;
+    }
+    std::vector<uint8_t> levels;
+    levels.reserve(size_t(img.width()) * img.height());
+    for (int y = 0; y < img.height(); ++y) levels.insert(levels.end(), img.scanLine(y), img.scanLine(y) + img.width());
+    f.lines = c5::fieldLines(f.field, levels);
 }
 
 // En el formato de las del RTL8812BU (Backend::frameReady): 720 de ancho, RGBX8888; en color si llega

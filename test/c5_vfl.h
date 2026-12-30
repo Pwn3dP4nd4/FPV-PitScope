@@ -178,4 +178,15 @@ inline std::string zPalPictures(int n, uint8_t level, unsigned st = 3) {
     return out;
 }
 
+// Un campo en JPEG (VFJ, puente ESP32-P4 de pitscope-c5, orden P4JPEG): "VFJ seq t_us filas px faltan crc calidad campo
+// estado tip blank bytes" y sus bytes
+inline std::string jpegFrame(int seq, const std::string &jpeg, int rows, int px, unsigned state = 0, bool goodCrc = true) {
+    uint32_t crc = c5::crc32(reinterpret_cast<const uint8_t *>(jpeg.data()), jpeg.size());
+    if (!goodCrc) crc ^= 1;
+    char head[128];
+    std::snprintf(head, sizeof head, "VFJ %d 123456 %d %d 0 %08x 80 %d %u -2100 350 %zu\n", seq, rows, px, crc, seq & 255,
+                  state, jpeg.size());
+    return head + jpeg;
+}
+
 }  // namespace vfl
