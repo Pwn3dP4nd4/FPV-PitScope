@@ -41,6 +41,9 @@ void rgbxToNv12(const QImage &img, int w, int h, uint8_t *out) {
     }
 }
 
+// Mas rato sin imagenes es que no hay senal. El C5 en Detallada da una cada ~70 ms
+constexpr qint64 kNoSignalNs = 500000000;
+
 }  // namespace
 
 VideoRecorder::VideoRecorder(QObject *parent) : QObject(parent) { qRegisterMetaType<VideoRecorder::Result>(); }
@@ -139,8 +142,9 @@ void VideoRecorder::finish(Result res, const Stats &st, const VideoEncoder::Para
     res.ok = res.error.isEmpty() && !res.noPicture;
     if (!res.ok && res.frames == 0) QFile::remove(path_);
     KP_LOGI("video: %s %d fotogramas, %.1f s, %d perdidos por cola llena, %lld huecos sin senal saltados, "
-            "convertir+codificar media %.2f ms max %.1f ms%s%s",
+            "%lld repetidos, convertir+codificar media %.2f ms max %.1f ms%s%s",
             path_.toUtf8().constData(), res.frames, res.seconds, res.dropped, static_cast<long long>(st.gaps),
+            static_cast<long long>(st.repeated),
             res.frames ? st.encSum / res.frames : 0.0, st.encMax, res.ok ? "" : ", error: ",
             res.error.toUtf8().constData());
     QMetaObject::invokeMethod(this, [this, res] {
@@ -150,6 +154,17 @@ void VideoRecorder::finish(Result res, const Stats &st, const VideoEncoder::Para
     }, Qt::QueuedConnection);
 }
 
+int64_t VideoRecorder::repeatsBefore(qint64 ns, Timeline &t, Stats &st, const VideoEncoder::Params &p) {
+    const int64_t next = st.lastPts + 1;
+    const bool gap = next > 0 && ns - t.prevNs > kNoSignalNs;
+    if (gap) ++st.gaps;
+    if (next == 0 || gap) t.startNs = ns, t.startPts = next;  // el rato sin senal no cuenta
+    t.prevNs = ns;
+    // desde el comienzo del tramo, no desde la imagen anterior: asi una llegada irregular no se va sumando
+    const int64_t due = t.startPts + std::llround(double(ns - t.startNs) * p.fpsNum / (double(p.fpsDen) * 1e9));
+    return std::max<int64_t>(0, due - next);
+}
+
 void VideoRecorder::run() {
     Result res;
     res.path = path_;
@@ -157,7 +172,7 @@ void VideoRecorder::run() {
     VideoEncoder::Params p;
     std::vector<uint8_t> nv12;
     Stats st;
-    qint64 prevNs = 0;
+    Timeline clock;
     Item it;
     while (nextItem(it)) {
         const auto c0 = std::chrono::steady_clock::now();
@@ -173,18 +188,19 @@ void VideoRecorder::run() {
             }
             nv12.resize(size_t(p.width) * p.height * 3 / 2);
         }
+        // pts consecutivos: el tiempo del MP4 es siempre el numero de fotograma, que es lo que alinea los fotogramas
+        // clave con los trozos del MP4 fragmentado (video_encoder_mf.cpp). Por eso, si llegan menos imagenes que
+        // fotogramas tiene el video, se repite la anterior; un rato sin senal se salta en vez de quedar congelado.
+        const int64_t repeats = repeatsBefore(it.ns, clock, st, p);
+        bool written = true;
+        for (int64_t i = 0; written && i < repeats; ++i) written = enc->write(nv12.data(), ++st.lastPts, &res.error);
+        st.repeated += repeats;
         rgbxToNv12(fitFrame(it.img, p), p.width, p.height, nv12.data());
-        // pts consecutivos: un rato sin senal (el decodificador no entrega fotogramas) se salta en vez de quedar
-        // congelado. Asi el tiempo del MP4 es siempre el numero de fotograma, que es lo que alinea los fotogramas
-        // clave con los trozos del MP4 fragmentado (video_encoder_mf.cpp). Los huecos solo se cuentan para el log.
-        if (st.lastPts >= 0 && double(it.ns - prevNs) * p.fpsNum / (double(p.fpsDen) * 1e9) > 1.5) ++st.gaps;
-        prevNs = it.ns;
-        const int64_t pts = st.lastPts + 1;
-        if (!enc->write(nv12.data(), pts, &res.error)) {
+        if (!written || !enc->write(nv12.data(), st.lastPts + 1, &res.error)) {
             abortRecording();
             break;
         }
-        st.lastPts = pts;
+        st.lastPts++;
         res.frames++;
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
         st.encSum += ms;
