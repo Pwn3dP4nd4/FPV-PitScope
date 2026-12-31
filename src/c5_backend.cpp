@@ -273,7 +273,7 @@ void C5Backend::startScan() {
 }
 
 void C5Backend::finishScan() {
-    const auto vtx = c5::findVtx(survey_.spectrum());  // el mas fuerte, primero
+    const auto vtx = survey_.vtx();  // el mas fuerte, primero
     QVector<Pilot> pilots;
     for (const auto &v : vtx) {
         Pilot p;
@@ -542,9 +542,9 @@ void C5Backend::emitSurvey() {
     for (const auto &b : bins)
         d.bins.push_back(
             SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db, b.last_mean_db});
-    // lo que hay en el aire: los VTX analogicos por la forma de su espectro (sin comprobar su video, c5::findVtx)
+    // lo que hay en el aire: los VTX analogicos por la forma de su espectro (sin comprobar su video, c5::Survey::vtx)
     QString air, said;
-    for (const auto &v : c5::findVtx(bins)) {
+    for (const auto &v : survey_.vtx()) {
         Pilot p;
         p.freqMHz = v.mhz;
         p.snrDb = v.snrDb;
