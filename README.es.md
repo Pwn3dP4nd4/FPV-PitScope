@@ -443,8 +443,10 @@ YouTube) elige **Nítida** (por defecto: 96 píxeles por línea, se lee el OSD, 
 cada una se renueva una imagen de cada dos) o **Fluida** (todas las líneas, de 40-48 píxeles), y **Color** (por defecto) o **Blanco y negro**. Con el
 [firmware pitscope-c5](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (el fork de ESPsoup de esta app) las
 líneas llegan comprimidas y la placa da para más píxeles: Fluida tiene 96 píxeles por línea y casi todas las
-líneas, Nítida 128 y unas cuatro quintas partes de ellas. En una placa con un ESP32-P4 junto al
-C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips), Nítida tiene 256 píxeles, y hay una tercera opción,
+líneas, Nítida 128 y unas cuatro quintas partes de ellas. **Experimental:** en una placa con un ESP32-P4 junto al
+C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips; para esta placa aún no hay versión publicada y hay que
+[compilarlo](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Nítida tiene 256
+píxeles, y hay una tercera opción,
 **Detallada**: el propio P4 decodifica el vídeo, a 526 píxeles por línea, a todo color y con todas las líneas, pero por
 el USB de la placa solo caben unas 15 imágenes por segundo (unas 19 en Windows, donde llegan en H.264). Basta para
 reconocer
