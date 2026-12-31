@@ -19,6 +19,8 @@
 // un JPEG gris con un campo entero (estado: 2 segundo campo, 4 NTSC). Solo llega enganchado.
 // En color (la misma placa, ordenes P4RAW y VFMRAW: el C5 manda al P4 la fase de la senal y el P4 la decodifica), VFJ con
 // 8 mas en el estado: un JPEG en color de 544 px, ya con el negro en 0 y el blanco en 255. Los campos, por parejas.
+// En H.264 (puente 0.7.0, orden P4H264), VFH: como el VFJ en color, con el QP en lugar de la calidad y 16 mas en
+// el estado si es una imagen entera. Los primeros campos son un flujo y los segundos otro, cada uno predicho del suyo.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -65,6 +67,10 @@ std::string jpegVideoCommand(bool color);
 // 850 kB/s se quita en campos. Medido con la placa y un VTX NTSC en R6: 30 campos/s (15 imagenes) con el 99,7 % de las
 // lineas, a 0,81 MB/s. 102: donde toma el JPEG del P4 el Y, el U y el V (medido con barras de color)
 constexpr char kBridgeColor[] = "P4RAW 850 60 102", kBridgeColorOff[] = "P4RAW 0 0", kRawVideo[] = "VFMRAW";
+// Lo mismo en H.264, si el puente tiene P4H264 y aqui hay con que descomprimirlo (H264Decoder): la mitad de datos.
+// Medido igual: 38 campos/s con el 99,4 % de las lineas, a 0,41 MB/s, y el JPEG de esos datos sale a bloques. 40: el QP
+// que no pasa
+constexpr char kBridgeH264[] = "P4H264 400 40 102";
 // "FREQ 5656" para ver la portadora de 5658 MHz: el LO, en los MHz enteros del canal menos kVideoLoBelowMhz
 int videoLoMhz(double carrierMhz);
 std::string tuneCommand(double carrierMhz);
@@ -90,23 +96,37 @@ struct ColorLine {
     int burst = 0;           // amplitud de la rafaga, en pasos de luma (la nominal, 0,15 V: ~32)
     std::vector<int8_t> uv;  // U, V, U, V... (cseg pares)
 };
-struct JpegField {
+struct CodedField {
     int width = 0, height = 0;
     bool second = false, ntsc = false, colour = false;
-    std::vector<uint8_t> jpeg;
+    std::vector<uint8_t> data;  // en JPEG o en H.264
+    bool h264 = false, key = false;  // key: una imagen entera, que no se predice de otra
+    unsigned seq = 0;
 };
+// Que campos en H.264 se pueden descomprimir. Uno se predice del anterior de su flujo: si se pierde alguno, los dos
+// flujos esperan a su siguiente imagen entera (hay una cada 15; el puente, si no pudo mandar uno, empieza por ella)
+class H264Gate {
+public:
+    bool pass(const CodedField &f);
+
+private:
+    unsigned next_ = 0;
+    bool ready_[2] = {};
+};
+// NV12 (el Y y, a la mitad, los U V) a R G B, con el negro en 0 y el blanco en 255 (BT.601): lo que manda el puente
+std::vector<uint8_t> nv12ToRgb(const std::vector<uint8_t> &nv12, int width, int height);
 // Las lineas de un campo ya descomprimido (width x height niveles, como los de VFL), con su numero
-std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels);
+std::vector<VideoLine> fieldLines(const CodedField &f, const std::vector<uint8_t> &levels);
 struct Image;
 // Entrelaza los campos en color del puente, ya descomprimidos (R G B, width x height x 3), sin los margenes negros de los
 // lados. La imagen sale con el segundo campo; si otro primero llega antes (una camara que no entrelaza), la de ese campo
 // solo, con cada fila repetida
 class FieldPair {
 public:
-    std::optional<Image> add(const JpegField &f, std::vector<uint8_t> rgb);
+    std::optional<Image> add(const CodedField &f, std::vector<uint8_t> rgb);
 
 private:
-    JpegField head_;  // el primer campo, esperando al segundo (rgb_ vacio: ninguno)
+    CodedField head_;  // el primer campo, esperando al segundo (rgb_ vacio: ninguno)
     std::vector<uint8_t> rgb_;
 };
 struct VideoFrame {
@@ -114,7 +134,7 @@ struct VideoFrame {
     int tipKhz = 0, blankKhz = 0;  // los niveles del sincronismo y del negro (VFL/VFZ; en VFC, los de la anterior)
     std::vector<VideoLine> lines;
     std::vector<ColorLine> color;  // una trama VFC: solo color, sin lineas
-    JpegField field;               // una trama VFJ: un campo sin descomprimir, sin lineas (jpeg vacio: no es VFJ)
+    CodedField field;               // una trama VFJ o VFH: un campo sin descomprimir, sin lineas (vacio: otra)
 };
 
 // Lee lo que llega del puerto, a trozos de cualquier tamano. Lo que no es VFL se salta; con el CRC mal, se tira.
@@ -126,16 +146,16 @@ public:
 
 private:
     void line(const std::string &l);
-    void jpegHeader(const std::string &l);
+    void codedHeader(const std::string &l);
     std::string buf_;
     std::vector<VideoFrame> done_;
     std::string error_;
     int bad_ = 0;
     // la cabecera leida, esperando sus datos (need_ bytes)
-    enum class Kind { Luma, Color, Compressed, Jpeg };  // VFL, VFC, VFZ, VFJ
+    enum class Kind { Luma, Color, Compressed, Field };  // VFL, VFC, VFZ, VFJ o VFH
     VideoFrame payload(const uint8_t *p) const;
     bool unpack(const uint8_t *p, VideoFrame &f) const;  // VFZ: false si algun registro esta roto
-    JpegField field_;  // la cabecera de un VFJ, sin sus datos
+    CodedField field_;  // la cabecera de un VFJ o un VFH, sin sus datos
     bool wantPayload_ = false;
     Kind kind_ = Kind::Luma;
     size_t need_ = 0;

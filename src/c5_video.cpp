@@ -18,7 +18,7 @@ constexpr size_t kRecord = 8;       // bytes de cada linea antes de sus pixeles
 constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
 constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
 constexpr size_t kZRecord = 7;            // bytes de cada linea comprimida antes de los suyos (len, el ultimo)
-constexpr size_t kMaxJpeg = 98304;        // lo que cabe en el puente (JPEG_SIZE en su raw_video.c)
+constexpr size_t kMaxJpeg = 98304;        // lo que cabe en el puente (CODED_SIZE en su raw_video.c)
 constexpr size_t kZMaxLen = 255;          // len es un byte
 constexpr unsigned kZMaxK = 9, kZEscape = 20, kZEscapeBits = 10;
 // Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
@@ -212,7 +212,7 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
         std::string l = buf_.substr(pos, nl - pos);
         if (!l.empty() && l.back() == '\r') l.pop_back();
         pos = nl + 1;
-        line(fromKey(l, {"VFL ", "VFC ", "VFZ ", "VFJ ", "ERR "}));
+        line(fromKey(l, {"VFL ", "VFC ", "VFZ ", "VFJ ", "VFH ", "ERR "}));
     }
     buf_.erase(0, pos);
     std::vector<VideoFrame> out;
@@ -220,12 +220,12 @@ std::vector<VideoFrame> VideoReader::feed(const char *data, size_t n) {
     return out;
 }
 
-// Lo de una trama ya comprobada (su CRC): las lineas de brillo (VFL) o de color (VFC), o un campo en JPEG (VFJ)
+// Lo de una trama ya comprobada (su CRC): las lineas de brillo (VFL) o de color (VFC), o un campo comprimido (VFJ, VFH)
 VideoFrame VideoReader::payload(const uint8_t *p) const {
     VideoFrame f{st_, tip_, blank_, {}, {}, {}};
-    if (kind_ == Kind::Jpeg) {
+    if (kind_ == Kind::Field) {
         f.field = field_;
-        f.field.jpeg.assign(p, p + need_);
+        f.field.data.assign(p, p + need_);
         return f;
     }
     for (size_t i = 0; i < lines_; ++i, p += kRecord + px_) {
@@ -253,19 +253,22 @@ bool VideoReader::unpack(const uint8_t *p, VideoFrame &f) const {
     return off == need_;
 }
 
-void VideoReader::jpegHeader(const std::string &l) {
+void VideoReader::codedHeader(const std::string &l) {
     unsigned seq = 0, us = 0, rows = 0, px = 0, missing = 0, crc = 0, quality = 0, count = 0, state = 0, bytes = 0;
     int tip = 0, blank = 0;
-    if (std::sscanf(l.c_str(), "VFJ %u %u %u %u %u %x %u %u %u %d %d %u", &seq, &us, &rows, &px, &missing, &crc, &quality,
-                    &count, &state, &tip, &blank, &bytes) != 12 ||
+    char kind = 0;
+    if (std::sscanf(l.c_str(), "VF%c %u %u %u %u %u %x %u %u %u %d %d %u", &kind, &seq, &us, &rows, &px, &missing, &crc,
+                    &quality, &count, &state, &tip, &blank, &bytes) != 13 ||
+        (kind == 'H' && !(state & 8)) ||  // en H.264 solo los hay en color
         px == 0 || px > ((state & 8) ? kMaxColorPx : kMaxPx) || bytes == 0 || bytes > kMaxJpeg ||
         rows != ((state & 4) ? 240u : 288u)) {
         bad_++;
         return;
     }
     wantPayload_ = true;
-    kind_ = Kind::Jpeg;
-    field_ = JpegField{int(px), int(rows), bool(state & 2), bool(state & 4), bool(state & 8), {}};
+    kind_ = Kind::Field;
+    field_ = CodedField{int(px), int(rows), bool(state & 2), bool(state & 4), bool(state & 8), {},
+                        kind == 'H', bool(state & 16), seq};
     need_ = bytes;
     crc_ = crc;
     st_ = kVideoLocked | kVideoVLocked | (field_.ntsc ? kVideoNtsc : 0);  // sin enganche no manda campos
@@ -323,8 +326,8 @@ void VideoReader::line(const std::string &l) {
         } else {
             bad_++;
         }
-    } else if (l.rfind("VFJ ", 0) == 0) {
-        jpegHeader(l);
+    } else if (l.rfind("VFJ ", 0) == 0 || l.rfind("VFH ", 0) == 0) {
+        codedHeader(l);
     } else if (l.rfind("ERR ", 0) == 0) {
         error_ = l.substr(4);
     }
@@ -334,20 +337,20 @@ namespace {
 
 // La primera linea activa de un campo, y la fila del campo del puente para una linea: en NTSC manda 240 filas (multiplo
 // de 8) desde la 22 y la 285, y aqui hay 242; las de los bordes, como su vecina
-int firstLine(const JpegField &f) {
+int firstLine(const CodedField &f) {
     const Fields &all = f.ntsc ? kNtsc : kPal;
     return f.second ? all.first2 : all.first1;
 }
-int fieldRow(const JpegField &f, int line) {
+int fieldRow(const CodedField &f, int line) {
     const int row0 = f.ntsc ? (f.second ? 285 : 22) : firstLine(f);
     return std::clamp(line - row0, 0, f.height - 1);
 }
 
 // Las columnas con imagen de un campo en color: 0,1 us por pixel, y una linea activa dura 52 us (PAL) o 52,6 (NTSC)
-int activePx(const JpegField &f) { return std::min(f.width, f.ntsc ? 526 : 520); }
+int activePx(const CodedField &f) { return std::min(f.width, f.ntsc ? 526 : 520); }
 
 // Las filas de un campo, en las suyas de la imagen (offset 0: las pares; 1: las impares)
-void putRows(Image &g, const JpegField &f, const std::vector<uint8_t> &rgb, int offset) {
+void putRows(Image &g, const CodedField &f, const std::vector<uint8_t> &rgb, int offset) {
     const int left = (f.width - g.width) / 2;
     for (int row = offset; row < g.height; row += 2) {
         const auto src = rgb.begin() + (ptrdiff_t(fieldRow(f, firstLine(f) + row / 2)) * f.width + left) * 3;
@@ -357,7 +360,33 @@ void putRows(Image &g, const JpegField &f, const std::vector<uint8_t> &rgb, int 
 
 }  // namespace
 
-std::optional<Image> FieldPair::add(const JpegField &f, std::vector<uint8_t> rgb) {
+bool H264Gate::pass(const CodedField &f) {
+    if (f.seq != next_) ready_[0] = ready_[1] = false;
+    next_ = f.seq + 1;
+    bool &ready = ready_[f.second];
+    ready = ready || f.key;
+    return ready;
+}
+
+std::vector<uint8_t> nv12ToRgb(const std::vector<uint8_t> &nv12, int width, int height) {
+    const size_t w = size_t(width), h = size_t(height);
+    if (width <= 0 || height <= 0 || width % 2 || height % 2 || nv12.size() != w * h * 3 / 2) return {};
+    std::vector<uint8_t> rgb(w * h * 3);
+    const auto level = [](float v) { return uint8_t(std::clamp(v + 0.5f, 0.0f, 255.0f)); };
+    uint8_t *to = rgb.data();
+    for (size_t y = 0; y < h; ++y) {
+        const uint8_t *luma = nv12.data() + y * w, *uv = nv12.data() + (h + y / 2) * w;
+        for (size_t x = 0; x < w; ++x, to += 3) {
+            const float l = luma[x], u = float(uv[x & ~size_t(1)]) - 128, v = float(uv[x | 1]) - 128;
+            to[0] = level(l + 1.402f * v);
+            to[1] = level(l - 0.344f * u - 0.714f * v);
+            to[2] = level(l + 1.772f * u);
+        }
+    }
+    return rgb;
+}
+
+std::optional<Image> FieldPair::add(const CodedField &f, std::vector<uint8_t> rgb) {
     if (f.width <= 0 || f.height <= 0 || rgb.size() != size_t(f.width) * f.height * 3) return std::nullopt;
     const bool waiting = !rgb_.empty(), pair = f.second && f.ntsc == head_.ntsc && f.width == head_.width;
     std::optional<Image> out;
@@ -373,7 +402,7 @@ std::optional<Image> FieldPair::add(const JpegField &f, std::vector<uint8_t> rgb
     return out;
 }
 
-std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels) {
+std::vector<VideoLine> fieldLines(const CodedField &f, const std::vector<uint8_t> &levels) {
     std::vector<VideoLine> out;
     if (f.width <= 0 || f.height <= 0 || levels.size() != size_t(f.width) * f.height) return out;
     const int first = firstLine(f);

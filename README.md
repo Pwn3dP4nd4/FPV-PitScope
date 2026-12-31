@@ -438,7 +438,7 @@ arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels 
 Sharp 128 with about four fifths of them. On a board with an ESP32-P4 next to the C5 (Wireless-Tag WTDKP4C5-S1, with
 that firmware on both chips), Sharp has 256 pixels, and there is a third choice, **Detailed**: the P4 decodes the video
 itself, 526 pixels per line in full colour with every line, but only about 15 pictures per second fit through the
-board's USB. Enough to recognise a channel
+board's USB (about 19 on Windows, where they come in H.264). Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
 time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
