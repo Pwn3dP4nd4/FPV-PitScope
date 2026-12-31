@@ -436,8 +436,10 @@ YouTube) chooses **Sharp** (the default: 96 pixels per line, the OSD can be read
 each line is refreshed every other picture) or **Smooth** (every line, 40-48 pixels), and **Colour** (the default) or **Black and white**. With the
 [pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (this app's fork of ESPsoup) the lines
 arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels per line with almost every line,
-Sharp 128 with about four fifths of them. On a board with an ESP32-P4 next to the C5 (Wireless-Tag WTDKP4C5-S1, with
-that firmware on both chips), Sharp has 256 pixels, and there is a third choice, **Detailed**: the P4 decodes the video
+Sharp 128 with about four fifths of them. **Experimental:** on a board with an ESP32-P4 next to the C5 (Wireless-Tag
+WTDKP4C5-S1, with that firmware on both chips; there is no release for this board yet, it has to be
+[built](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Sharp has 256 pixels,
+and there is a third choice, **Detailed**: the P4 decodes the video
 itself, 526 pixels per line in full colour with every line, but only about 15 pictures per second fit through the
 board's USB (about 19 on Windows, where they come in H.264). Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
