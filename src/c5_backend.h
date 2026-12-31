@@ -46,7 +46,7 @@ public slots:
     void setScanChannels(const QVector<double> &, const QVector<double> &) override {}
     void watch(double freqMHz) override;
     void stop() override;
-    void setSharpVideo(bool on) override;  // viendo, se vuelve a pedir el video
+    void setVideoDetail(VideoDetail d) override;  // viendo, se vuelve a pedir el video
     void setColorVideo(bool on) override;  // igual, si cambia lo que se pide (sin VFMCOLOR, siempre sin color)
     void startSurvey(double loMHz, double hiMHz) override;
     void stopSurvey() override;
@@ -103,8 +103,12 @@ private:
     void sweepsArrived(const QByteArray &data);
     void finishScan();
     void videoArrived(const QByteArray &data);
-    bool jpegVideo() const { return jpeg_ && sharp_; }
-    void unpackField(c5::VideoFrame &f);  // un campo en JPEG, a sus lineas
+    // lo que se pide a la placa: con el puente, la detallada o los 256 px en JPEG; si no, las lineas del C5
+    bool fullVideo() const { return p4Color_ && detail_ == VideoDetail::Full; }
+    bool jpegVideo() const { return jpeg_ && detail_ != VideoDetail::Smooth && !fullVideo(); }
+    bool bridgeFailed();  // la placa no puede con lo pedido al puente: se pide lo siguiente (true)
+    void unpackField(c5::VideoFrame &f);  // un campo en JPEG gris, a sus lineas
+    void addColorField(const c5::JpegField &f);  // uno en color; con su pareja, a la ventana
     void showPicture(const c5::Image &g);
     void emitStatus();
     void emitSurvey();
@@ -124,12 +128,14 @@ private:
     bool compressed_ = false;     // y VFMZ: las lineas comprimidas (pitscope-c5)
     bool fast_ = false;           // y ademas VFMBS: mas pixeles por linea (c5::videoCommand)
     bool jpeg_ = false;           // delante hay un puente ESP32-P4 con P4JPEG: en nitido, 256 px en JPEG
-    bool sharp_ = true;           // setSharpVideo
+    bool p4Color_ = false;        // y con P4RAW, y el C5 con VFMRAW: la detallada
+    VideoDetail detail_ = VideoDetail::Sharp;
     bool colorWanted_ = true;     // setColorVideo
     bool colorVideo() const { return color_ && colorWanted_; }  // lo que se pide en el VFM
     c5::SweepReader reader_;
     c5::VideoReader videoReader_;
     c5::Picture picture_;
+    c5::FieldPair fields_;
     Watch watch_;
     QElapsedTimer lastStatus_;
     c5::Survey survey_;

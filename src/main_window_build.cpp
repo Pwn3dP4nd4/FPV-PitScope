@@ -356,7 +356,8 @@ void MainWindow::buildVideoSettings() {
     f.setPixelSize(22);
     videoSettings_->setFont(f);
     auto *menu = new QMenu(videoSettings_);
-    // dos opciones que se excluyen, marcada la primera si el .ini dice true; al elegir, se guarda y va a la radio
+    // en color o no: dos opciones que se excluyen, marcada la primera si el .ini dice true; al elegir, se guarda y va a
+    // la radio
     const auto choice = [this, menu](const char *key, QAction *&on, QAction *&off, const char *onName,
                                      const char *offName) {
         auto *group = new QActionGroup(menu);
@@ -374,7 +375,7 @@ void MainWindow::buildVideoSettings() {
             sendVideoSettings();
         });
     };
-    choice("video/c5Sharp", c5Sharp_, c5Smooth_, "c5Sharp", "c5Smooth");
+    buildPictureChoice(menu);
     menu->addSeparator();
     choice("video/c5Color", c5Color_, c5Mono_, "c5Color", "c5Mono");
     videoSettings_->setMenu(menu);
@@ -384,6 +385,38 @@ void MainWindow::buildVideoSettings() {
     fullScreenBtn_->setIcon(icons::make(icons::Kind::FullScreen, Qt::white));
     connect(fullScreenBtn_, &QToolButton::clicked, this, &MainWindow::toggleFullScreen);
     video_->setCornerWidgets({videoSettings_, fullScreenBtn_});
+}
+
+// la imagen de un C5, una de tres; al elegir, se guarda y va a la radio. La detallada, solo si la placa puede (onStatus)
+void MainWindow::buildPictureChoice(QMenu *menu) {
+    constexpr char kKey[] = "video/c5Picture";
+    // antes solo habia nitida o fluida, en su clave
+    const bool wasSharp = appSettings().value("video/c5Sharp", true).toBool();
+    const QString old = wasSharp ? QStringLiteral("sharp") : QStringLiteral("smooth");
+    const QString chosen = appSettings().value(kKey, old).toString();
+    auto *group = new QActionGroup(menu);
+    const auto option = [&](const char *name, const QString &value) {
+        QAction *a = menu->addAction(QString());
+        a->setObjectName(QLatin1String(name));
+        a->setCheckable(true);
+        a->setData(value);
+        a->setChecked(chosen == value);
+        group->addAction(a);
+        return a;
+    };
+    c5Full_ = option("c5Full", QStringLiteral("full"));
+    c5Sharp_ = option("c5Sharp", QStringLiteral("sharp"));
+    c5Smooth_ = option("c5Smooth", QStringLiteral("smooth"));
+    if (!group->checkedAction()) c5Sharp_->setChecked(true);
+    connect(group, &QActionGroup::triggered, this, [this, kKey](const QAction *a) {
+        appSettings().setValue(kKey, a->data());
+        sendVideoSettings();
+    });
+}
+
+VideoDetail MainWindow::pictureChosen() const {
+    if (c5Full_->isChecked()) return VideoDetail::Full;
+    return c5Smooth_->isChecked() ? VideoDetail::Smooth : VideoDetail::Sharp;
 }
 
 // modo desarrollador: velocidad de muestreo y ganancia
@@ -770,7 +803,11 @@ void MainWindow::retranslate() {
     rateLabel_->setText(tr("Sample rate"));
     videoSettings_->setToolTip(tr("Picture: Sharp has more detail (the OSD can be read), but not every line is "
                                   "refreshed in each picture; Smooth refreshes almost every line, with less detail. "
-                                  "Black and white leaves out the board's colour."));
+                                  "Black and white leaves out the board's colour.") +
+                               QLatin1Char('\n') +
+                               tr("Detailed, with an ESP32-P4 board only: 526 pixels per line, full colour and every "
+                                  "line, but about 15 pictures per second."));
+    c5Full_->setText(tr("Detailed"));
     c5Sharp_->setText(tr("Sharp"));
     c5Smooth_->setText(tr("Smooth"));
     c5Color_->setText(tr("Colour"));

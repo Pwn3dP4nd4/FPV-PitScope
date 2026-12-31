@@ -42,10 +42,15 @@ enum class RadioMode { Idle, Scan, Watch, Test, Unknown };
 // recibe el flujo del adaptador (y puede atascarse): viendo un canal o escaneando
 inline bool streaming(RadioMode m) { return m == RadioMode::Watch || m == RadioMode::Scan; }
 
+// La imagen de un ESP32-C5: fluida (casi todas las lineas), nitida (mas pixeles por linea) o detallada (la decodifica un
+// ESP32-P4 entre el C5 y el USB: en color y con todas las lineas, pero menos imagenes por segundo)
+enum class VideoDetail { Smooth, Sharp, Full };
+
 struct RadioStatus {
     bool open = false;
     bool usb3 = false;
     QString chip;
+    bool fullDetail = false;  // puede con VideoDetail::Full
     RadioMode mode = RadioMode::Idle;
     QString rxState, rxError;
     double watchMHz = 0;
@@ -163,8 +168,8 @@ public slots:
     virtual void stop() = 0;                  // volver a reposo (sin streaming)
     virtual void setWatchRate(int rateSel) { Q_UNUSED(rateSel); }  // 1 = 40 MS/s, 2 = 20 MS/s
     virtual void setGain(double db) { Q_UNUSED(db); }             // < 0 = AGC
-    // Solo el ESP32-C5: nitido (mas pixeles por linea, la mitad de las lineas) o fluido (todas); por defecto, nitido
-    virtual void setSharpVideo(bool on) { Q_UNUSED(on); }
+    // Solo el ESP32-C5; por defecto, nitido. Si la placa no puede con Full (RadioStatus::fullDetail), nitido
+    virtual void setVideoDetail(VideoDetail d) { Q_UNUSED(d); }
     // Solo el ESP32-C5: en color, si su firmware lo tiene (VFMCOLOR), o en blanco y negro; por defecto, en color
     virtual void setColorVideo(bool on) { Q_UNUSED(on); }
     virtual void record(double seconds, const QString &prefix) { Q_UNUSED(seconds); Q_UNUSED(prefix); }
