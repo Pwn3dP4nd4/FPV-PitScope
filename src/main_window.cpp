@@ -183,9 +183,10 @@ void MainWindow::startPendingVideo() {
 }
 
 void MainWindow::sendVideoSettings() {
-    const bool sharp = c5Sharp_->isChecked(), color = c5Color_->isChecked();
-    toVideo([sharp, color](Backend *b) {
-        b->setSharpVideo(sharp);
+    const VideoDetail detail = pictureChosen();
+    const bool color = c5Color_->isChecked();
+    toVideo([detail, color](Backend *b) {
+        b->setVideoDetail(detail);
         b->setColorVideo(color);
     });
 }
@@ -633,6 +634,7 @@ void MainWindow::pilotChannelChosen(const QString &was, const QString &now) {
 void MainWindow::onStatus(const RadioStatus &s) {
     const bool wasUnsupported = lastStatus_.unsupported;
     lastStatus_ = s;
+    c5Full_->setVisible(s.fullDetail || c5Full_->isChecked());  // elegida, se ve aunque la placa no pueda
     watching_ = s.mode == RadioMode::Watch ? s.watchMHz : 0;
     // Viendo una senal digital de la lista: sin imagen (no se decodifica), con un aviso en su lugar. Si el
     // decodificador analogico engancha, ahora hay video analogico en ese canal (la lista es de un escaneo anterior).

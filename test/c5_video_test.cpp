@@ -2,6 +2,7 @@
 // describe docs/espsoup-c5.md del firmware) y el montaje de las imagenes con sus lineas.
 //   c5_video_test        todos los casos; sale con 1 si alguno falla
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -267,10 +268,10 @@ void picture() {
     check(wrapped.size() == 1 && wrapped[0].px[size_t(kPx) + 3] == 0, "nivel 50 (un poco bajo el negro): negro");
 
     Picture n;
-    addLines(n, {{21, 32, 213}, {283, 32, 213}});
+    addLines(n, {{21, 32, 213}, {284, 32, 64}});
     const auto ntsc = addLines(n, {{1, 32, 64}});
     check(ntsc.size() == 1 && ntsc[0].height == 484, "NTSC: 484 filas");
-    check(ntsc.size() == 1 && ntsc[0].px[size_t(ntsc[0].width)] == 255, "linea 283: la segunda fila");
+    check(ntsc.size() == 1 && ntsc[0].px[size_t(ntsc[0].width)] == 0, "linea 284 (21 + 263): la segunda fila");
 
     Picture z;
     check(addLines(z, {{0, 0, 213}, {0, 0, 64}}).empty(), "sin sincronismo vertical (linea 0): nada");
@@ -335,14 +336,67 @@ void jpegFields() {
 
     std::vector<uint8_t> px;
     for (int row = 0; row < 240; ++row) px.insert(px.end(), 4, uint8_t(row == 239 ? 10 : 100 + row % 50));
-    const auto odd = fieldLines({4, 240, true, true, {}}, px);
-    check(odd.size() == 242 && odd.front().line == 283 && odd.back().line == 524 && odd[2].line == 285 &&
-              odd[2].px[0] == 100 && odd[3].px[0] == 101 && odd[2].flags == c5::kLineNtsc,
+    const auto odd = fieldLines({4, 240, true, true, false, {}}, px);
+    check(odd.size() == 242 && odd.front().line == 284 && odd.back().line == 525 && odd[1].line == 285 &&
+              odd[1].px[0] == 100 && odd[2].px[0] == 101 && odd[1].flags == c5::kLineNtsc,
           "NTSC: la fila 0 es la linea 285, con su numero");
-    check(odd[0].px == odd[2].px && odd[1].px == odd[2].px, "NTSC: las dos primeras lineas, que el puente no manda, como la 285");
+    check(odd[0].px == odd[1].px, "NTSC: la primera linea, que el puente no manda, como la 285");
     check(odd[241].px[0] == 40, "un nivel que el JPEG dejo muy bajo es negro, no el blanco que da la vuelta");
-    const auto pal = fieldLines({4, 288, false, false, {}}, std::vector<uint8_t>(4 * 288, 213));
+    const auto pal = fieldLines({4, 288, false, false, false, {}}, std::vector<uint8_t>(4 * 288, 213));
     check(pal.size() == 288 && pal.front().line == 23 && pal.back().line == 310, "PAL: lineas 23 a 310");
+}
+
+// Un campo en color del puente (VFJ con 8 en el estado, orden P4RAW): 544 px, y dos campos entrelazados son una imagen
+void colorFields() {
+    const std::string data("\xff\xd8\xff\xd9", 4);
+    VideoReader r;
+    const auto f = feedAll(r, vfl::jpegFrame(0, data, 240, 544, 12) + vfl::jpegFrame(1, data, 240, 544, 4), 7);
+    check(f.size() == 1 && f[0].field.colour && f[0].field.ntsc && f[0].field.width == 544 && r.badFrames() == 1,
+          "VFJ en color: 544 px; en gris, mas de 256 no los manda nadie");
+
+    // cada campo, de un color, con la fila 10 en blanco y los margenes de los lados (sin imagen) en rojo
+    const auto field = [](const JpegField &f, uint8_t blue, int margin) {
+        std::vector<uint8_t> px;
+        for (int row = 0; row < f.height; ++row)
+            for (int x = 0; x < f.width; ++x) {
+                const bool edge = x < margin || x >= f.width - margin;
+                const std::array<uint8_t, 3> rgb = edge        ? std::array<uint8_t, 3>{255, 0, 0}
+                                                   : row == 10 ? std::array<uint8_t, 3>{255, 255, 255}
+                                                               : std::array<uint8_t, 3>{0, 0, blue};
+                px.insert(px.end(), rgb.begin(), rgb.end());
+            }
+        return px;
+    };
+    const auto at = [](const Image &g, int row, int x) {
+        const uint8_t *p = &g.rgb[(size_t(row) * g.width + x) * 3];
+        return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const JpegField one{544, 240, false, true, true, {}}, two{544, 240, true, true, true, {}};
+    c5::FieldPair pair;
+    check(!pair.add(one, field(one, 100, 9)), "un campo solo aun no es una imagen");
+    const auto g = pair.add(two, field(two, 200, 9));
+    check(g && g->width == 526 && g->height == 484 && g->rgb.size() == size_t(526 * 484 * 3),
+          "dos campos NTSC: 484 filas, sin los margenes negros");
+    if (!g) return;
+    check(at(*g, 100, 0) == std::array<int, 3>{0, 0, 100} && at(*g, 101, 525) == std::array<int, 3>{0, 0, 200},
+          "entrelazados: las filas pares, del primero; las impares, del segundo");
+    // la fila 10 del primero es la linea 32 y la del segundo, la 295: las mismas filas que en gris (fieldLines)
+    check(at(*g, 22, 5)[0] == 255 && at(*g, 23, 5)[0] == 255 && at(*g, 24, 5)[0] == 0 && at(*g, 21, 5)[0] == 0,
+          "la linea 295, justo debajo de la 32");
+
+    check(!pair.add(one, field(one, 50, 9)), "la siguiente empieza de nuevo");
+    const auto alone = pair.add(one, field(one, 60, 9));
+    check(alone && at(*alone, 100, 5)[2] == 50 && at(*alone, 101, 5)[2] == 50,
+          "sin segundo campo (una camara que no entrelaza): la imagen, con cada fila repetida");
+
+    const JpegField pal1{544, 288, false, false, true, {}}, pal2{544, 288, true, false, true, {}};
+    c5::FieldPair other;
+    other.add(pal1, field(pal1, 10, 12));
+    const auto p = other.add(pal2, field(pal2, 20, 12));
+    check(p && p->width == 520 && p->height == 576 && at(*p, 0, 0)[2] == 10 && at(*p, 575, 519)[2] == 20,
+          "PAL: 576 filas");
+    check(!other.add(pal1, std::vector<uint8_t>(30)) && !other.add(pal2, field(pal2, 20, 12)),
+          "un campo de otro tamano no se usa, ni el segundo sin su primero");
 }
 
 int main() {
@@ -351,6 +405,7 @@ int main() {
     offset();
     compressed();
     jpegFields();
+    colorFields();
     picture();
     color();
     missingRows();

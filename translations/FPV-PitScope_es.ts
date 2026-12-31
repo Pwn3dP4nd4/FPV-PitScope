@@ -1858,6 +1858,14 @@ Toca para controlarla</translation>
         <translation>Muestreo</translation>
     </message>
     <message>
+        <source>Detailed, with an ESP32-P4 board only: 526 pixels per line, full colour and every line, but about 15 pictures per second.</source>
+        <translation>Detallada, solo con una placa con ESP32-P4: 526 píxeles por línea, a todo color y con todas las líneas, pero unas 15 imágenes por segundo.</translation>
+    </message>
+    <message>
+        <source>Detailed</source>
+        <translation>Detallada</translation>
+    </message>
+    <message>
         <source>Sharp</source>
         <translation>Nítida</translation>
     </message>

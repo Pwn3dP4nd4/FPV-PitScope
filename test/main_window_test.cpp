@@ -71,7 +71,7 @@ public:
     void watch(double mhz) override { watched << mhz; }
     void watchHdzero(double mhz) override { watchedHdz << mhz; }
     void stop() override { videoStops++; }
-    void setSharpVideo(bool on) override { sharp = on ? 1 : 0; }
+    void setVideoDetail(VideoDetail d) override { detail = d; }
     void setColorVideo(bool on) override { color = on ? 1 : 0; }
     void startSurvey(double, double) override {
         memoryAtStart = memory;
@@ -86,13 +86,15 @@ public:
         RadioStatus s;
         s.open = true;
         s.mode = RadioMode::Idle;
+        s.fullDetail = fullDetail;
         emit opened(true, QString());
         emit statusChanged(s);
     }
     QVector<double> watched, watchedHdz, toScan, toScanHdz;
     int scans = 0;
     int videoStops = 0;
-    int sharp = -1;  // lo ultimo de setSharpVideo (-1: nada)
+    std::optional<VideoDetail> detail;  // lo ultimo de setVideoDetail
+    bool fullDetail = false;            // una placa con el ESP32-P4
     int color = -1;  // lo ultimo de setColorVideo (-1: nada)
     bool asked = false;  // setUserAsked
     void setUserAsked(bool on) override { asked = on; }
@@ -777,6 +779,7 @@ void c5Picture() {
         check(!drive::find<QToolButton>(&w, "videoSettings")->isVisible(), "solo el RTL: sin engranaje en la imagen");
     }
     appSettings().remove("video/c5Sharp");
+    appSettings().remove("video/c5Picture");
     appSettings().remove("video/c5Color");
     FakeBackend c5;
     MainWindow w(nullptr, {&c5});
@@ -791,10 +794,12 @@ void c5Picture() {
           "viendo con el C5: el engranaje, sobre la imagen");
     check(sharp->isChecked() && !smooth->isChecked() && gear->menu()->actions().contains(sharp),
           "en su menu, nitida (por defecto)");
-    check(c5.sharp == 1, "al abrir, la imagen elegida va a la placa (nitida)");
+    check(c5.detail == VideoDetail::Sharp, "al abrir, la imagen elegida va a la placa (nitida)");
     smooth->trigger();
     check(smooth->isChecked() && !sharp->isChecked(), "fluida: marcada (una sola)");
-    check(c5.sharp == 0 && !appSettings().value("video/c5Sharp").toBool(), "fluida: a la placa, y se guarda");
+    check(c5.detail == VideoDetail::Smooth && appSettings().value("video/c5Picture").toString() == "smooth",
+          "fluida: a la placa, y se guarda");
+    check(!drive::find<QAction>(&w, "c5Full")->isVisible(), "sin el ESP32-P4 no se ofrece la detallada");
     check(!w.findChild<QComboBox *>(QStringLiteral("c5Picture")), "ya no hay desplegable en el lateral");
     // y en color (por defecto) o en blanco y negro, aparte de nitida o fluida
     auto *color = drive::find<QAction>(&w, "c5Color");
@@ -805,10 +810,47 @@ void c5Picture() {
     mono->trigger();
     check(mono->isChecked() && !color->isChecked() && smooth->isChecked(),
           "blanco y negro: marcado (uno solo), y sigue fluida");
-    check(c5.color == 0 && !appSettings().value("video/c5Color").toBool() && c5.sharp == 0,
+    check(c5.color == 0 && !appSettings().value("video/c5Color").toBool() && c5.detail == VideoDetail::Smooth,
           "blanco y negro: a la placa, y se guarda");
     appSettings().remove("video/c5Sharp");
+    appSettings().remove("video/c5Picture");
     appSettings().remove("video/c5Color");
+}
+
+// La placa con el ESP32-P4 tiene una mas: detallada. Y quien habia elegido fluida antes de que la hubiera, la conserva
+void c5FullDetail() {
+    appSettings().setValue("video/c5Sharp", false);
+    {
+        FakeBackend c5;
+        MainWindow w(nullptr, {&c5});
+        w.show();
+        go(w, "nav:video");
+        c5.connectAdapter();
+        check(c5.detail == VideoDetail::Smooth && drive::find<QAction>(&w, "c5Smooth")->isChecked(),
+              "la fluida elegida en una version anterior, se conserva");
+    }
+    FakeBackend c5;
+    c5.fullDetail = true;
+    {
+        MainWindow w(nullptr, {&c5});
+        w.show();
+        go(w, "nav:video");
+        c5.connectAdapter();
+        auto *full = drive::find<QAction>(&w, "c5Full");
+        check(full->isVisible() && !full->isChecked(), "con el ESP32-P4: se ofrece la detallada");
+        full->trigger();
+        check(full->isChecked() && !drive::find<QAction>(&w, "c5Smooth")->isChecked() && c5.detail == VideoDetail::Full,
+              "detallada: marcada (una sola) y a la placa");
+    }
+    FakeBackend plain;
+    MainWindow w(nullptr, {&plain});
+    w.show();
+    go(w, "nav:video");
+    plain.connectAdapter();
+    check(plain.detail == VideoDetail::Full && drive::find<QAction>(&w, "c5Full")->isVisible(),
+          "elegida, al volver a abrir se conserva, y se ve cual es aunque esta placa no pueda");
+    appSettings().remove("video/c5Sharp");
+    appSettings().remove("video/c5Picture");
 }
 
 // Solo un ESP32-C5, sin RTL8812BU (la version web): el analizador de 5,8 GHz y el video, y lo que se conecta es el C5
@@ -2464,6 +2506,7 @@ int main(int argc, char **argv) {
     mosaic();
     severalC5();
     c5Picture();
+    c5FullDetail();
     firmwareHelp();
     colourBlindOption();
     keyboard();

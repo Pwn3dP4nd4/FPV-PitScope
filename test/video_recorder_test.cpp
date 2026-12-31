@@ -1,5 +1,6 @@
 // Grabacion de video (src/video_recorder.cpp) con el codificador del sistema y fotogramas sinteticos, sin adaptador:
-// un MP4 con los fotogramas pedidos, un rato sin senal que se salta y una grabacion sin ningun fotograma.
+// un MP4 con los fotogramas pedidos, un rato sin senal que se salta, un receptor que da menos imagenes por segundo
+// que el video y una grabacion sin ningun fotograma.
 //   video_recorder_test        todos los casos; sale con 1 si alguno falla (sin codificador: no hay nada que probar)
 #include <QCoreApplication>
 #include <QDir>
@@ -29,9 +30,14 @@ void check(bool ok, const std::string &what) {
 // tope: en cuanto llega finished() se sigue
 constexpr int kWaitMs = 120000;
 
-// graba los fotogramas que da frames(i) (720x480, cada 1/59,94 s mas los huecos de gapAt) y espera a finished();
-// sin valor si no llega en kWaitMs
-std::optional<VideoRecorder::Result> record(const QString &path, int n, int gapAt = -1) {
+struct Source {
+    int gapAt = -1;       // un segundo sin senal antes de este fotograma
+    int period = 1;       // un fotograma cada tantos 1/59,94 s
+    qint64 jitterNs = 0;  // los impares llegan este rato tarde
+};
+
+// graba n fotogramas de 720x480 al ritmo de src y espera a finished(); sin valor si no llega en kWaitMs
+std::optional<VideoRecorder::Result> record(const QString &path, int n, const Source &src = {}) {
     VideoRecorder rec;
     std::optional<VideoRecorder::Result> out;
     QEventLoop loop;
@@ -45,9 +51,9 @@ std::optional<VideoRecorder::Result> record(const QString &path, int n, int gapA
     for (int i = 0; i < n; i++) {
         QImage img(720, 480, QImage::Format_RGBX8888);
         img.fill(QColor::fromHsv((i * 7) % 360, 200, 200));
-        if (i == gapAt) ns += 60 * frameNs;  // un segundo sin senal
-        rec.push(img, ns);
-        ns += frameNs;
+        if (i == src.gapAt) ns += 60 * frameNs;  // un segundo sin senal
+        rec.push(img, ns + (i % 2 ? src.jitterNs : 0));
+        ns += src.period * frameNs;
     }
     QElapsedTimer t;
     t.start();
@@ -71,13 +77,26 @@ int main(int argc, char **argv) {
     QTemporaryDir dir;
     {
         const QString path = dir.filePath(QStringLiteral("rec.mp4"));
-        const auto rec = record(path, 90, 45);
+        const auto rec = record(path, 90, {.gapAt = 45});
         check(rec.has_value(), "90 fotogramas: la grabacion acaba (finished)");
         const auto r = rec.value_or(VideoRecorder::Result{});
         check(r.ok && r.error.isEmpty(), "90 fotogramas: sin error");
         check(r.frames == 90, "90 fotogramas: los 90 escritos");
         check(r.seconds > 1.4 && r.seconds < 1.6, "el segundo sin senal se salta: ~1,5 s de video");
         check(QFileInfo(path).size() > 1000, "el MP4 existe y tiene algo");
+    }
+    {
+        // El C5 con el puente P4 da unas 15 imagenes por segundo: 18 s de grabacion quedaban en 3,7 s, acelerados
+        const auto r = record(dir.filePath(QStringLiteral("slow.mp4")), 30, {.period = 4})
+                           .value_or(VideoRecorder::Result{});
+        check(r.ok && r.frames == 30, "15 imagenes por segundo: las 30 escritas");
+        check(r.seconds > 1.9 && r.seconds < 2.1, "15 imagenes por segundo: 2 s grabados duran 2 s");
+    }
+    {
+        const auto r = record(dir.filePath(QStringLiteral("jitter.mp4")), 90, {.jitterNs = 14000000})
+                           .value_or(VideoRecorder::Result{});
+        check(r.ok && r.frames == 90, "llegada irregular: los 90 escritos");
+        check(r.seconds > 1.45 && r.seconds < 1.55, "llegada irregular: 1,5 s duran 1,5 s");
     }
     {
         const QString path = dir.filePath(QStringLiteral("empty.mp4"));

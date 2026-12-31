@@ -162,9 +162,15 @@ public:
     int sweeps() const;          // barridos del analizador completos
     double loHz() const { return grid_.lo_hz(); }
     std::vector<fpv::SurveyBin> spectrum() const;
+    // Los VTX en el aire (findVtx, por MHz): los de la memoria y los de los ultimos kRecentS. Solo con la memoria, uno
+    // que se enciende con el analisis en marcha tardaba en reconocerse el 90 % de ella (kVtxDuty): con 15 s, ~13 s
+    // (medido), y mientras tanto parecia una red WiFi.
+    std::vector<Vtx> vtx() const;
+    static constexpr double kRecentS = 3;  // ~un barrido del analizador (34 del C5)
 
 private:
     fpv::SurveyGrid grid_;
+    fpv::SurveyGrid recent_;  // lo mismo, con kRecentS de memoria: solo para vtx()
     int perSurvey_ = 1;
     bool band24_ = false;  // 2,4 GHz: el duty, como el del RTL8812BU (dutyLikeRtl)
     // por casilla, lineal: el pico del barrido del analizador en curso y el del anterior

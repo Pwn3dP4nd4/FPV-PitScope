@@ -240,6 +240,8 @@ int sweepsPerSurvey(int f0Mhz, int f1Mhz) {
 void Survey::reset(double loHz, int bins, int perSurvey) {
     if (bins > 0) grid_.reset(loHz, bins);
     else grid_.reset(), bins = fpv::SurveyGrid::kBins;
+    recent_.reset(grid_.lo_hz(), bins);
+    recent_.set_memory(kRecentS);
     perSurvey_ = std::max(1, perSurvey);
     band24_ = grid_.lo_hz() < 3e9;
     peak_.assign(size_t(bins), 0);
@@ -249,6 +251,7 @@ void Survey::reset(double loHz, int bins, int perSurvey) {
 void Survey::add(const Sweep &sweep, double tS) {
     for (const auto &st : surveySteps(sweep, grid_.lo_hz())) {
         grid_.merge(st, tS);
+        recent_.merge(st, tS);
         for (const auto &b : st.bins) {
             if (b.index < 0 || size_t(b.index) >= peak_.size()) continue;
             double &p = peak_[size_t(b.index)];
@@ -274,6 +277,19 @@ std::vector<fpv::SurveyBin> Survey::spectrum() const {
         const double p = std::max(peak_[size_t(i)], prevPeak_[size_t(i)]);
         if (p > 0) b.last_peak_db = static_cast<float>(10 * std::log10(p));  // ya sobre el suelo (floor 1)
     }
+    return out;
+}
+
+std::vector<Vtx> Survey::vtx() const {
+    auto out = findVtx(spectrum());
+    const size_t known = out.size();
+    for (const auto &r : findVtx(recent_.spectrum())) {
+        const bool same = std::any_of(out.begin(), out.begin() + long(known), [&r](const Vtx &v) {
+            return std::fabs(v.mhz - r.mhz) < (v.bwMhz + r.bwMhz) / 2;
+        });
+        if (!same) out.push_back(r);
+    }
+    std::sort(out.begin(), out.end(), [](const Vtx &a, const Vtx &b) { return a.mhz < b.mhz; });
     return out;
 }
 

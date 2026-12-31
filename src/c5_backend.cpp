@@ -133,11 +133,13 @@ void C5Backend::answered(const QString &reply) {
         return ask(Step::Caps);
     case Step::Caps:
         conn_.caps = reply;
-        jpeg_ = false;
+        jpeg_ = p4Color_ = false;
         // VFM256: el C5 habla por SDIO, asi que delante hay un puente. A otro C5 no se le pregunta: no contestaria
         return ask(reply.split(' ').contains(QStringLiteral("VFM256")) ? Step::Bridge : Step::FwOpt);
     case Step::Bridge:
         jpeg_ = reply.split(' ').contains(QStringLiteral("P4JPEG"));
+        p4Color_ = reply.split(' ').contains(QStringLiteral("P4RAW")) &&
+                   conn_.caps.split(' ').contains(QStringLiteral("VFMRAW"));
         KP_LOGI("c5: puente ESP32-P4: %s", reply.isEmpty() ? "no contesta" : qPrintable(reply));
         return ask(Step::FwOpt);
     case Step::FwOpt:
@@ -235,6 +237,7 @@ void C5Backend::emitStatus() {
     s.atMs = nowNs() / 1000000;  // como RadioBackend: el aviso de sintonia cuenta con ella sus 5 s
     s.open = ready();
     s.chip = QStringLiteral("esp32c5");
+    s.fullDetail = p4Color_;
     s.mode = job_ == Job::Video ? RadioMode::Watch : job_ == Job::Scan ? RadioMode::Scan : RadioMode::Idle;
     if (job_ == Job::Scan) {
         s.scanSteps = kScanSweeps;
@@ -270,7 +273,7 @@ void C5Backend::startScan() {
 }
 
 void C5Backend::finishScan() {
-    const auto vtx = c5::findVtx(survey_.spectrum());  // el mas fuerte, primero
+    const auto vtx = survey_.vtx();  // el mas fuerte, primero
     QVector<Pilot> pilots;
     for (const auto &v : vtx) {
         Pilot p;
@@ -296,29 +299,35 @@ void C5Backend::watch(double freqMHz) {
     watch_ = Watch{};
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
+    fields_ = c5::FieldPair{};
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
-    if (jpegVideo()) {
+    if (p4Color_ && !fullVideo()) send(QByteArray(c5::kBridgeColorOff) + '\n');
+    if (fullVideo()) {
+        send(QByteArray(c5::kBridgeColor) + '\n');
+        send(QByteArray(c5::kRawVideo) + '\n');
+    } else if (jpegVideo()) {
         send(QByteArray(c5::kUncompressedVideo) + '\n');
         send(QByteArray(c5::kBridgeJpeg) + '\n');
         send(QByteArray::fromStdString(c5::jpegVideoCommand(colorVideo())) + '\n');
     } else {
         if (compressed_) send(QByteArray(c5::kCompressedVideo) + '\n');
-        send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), sharp_, fast_)) + '\n');
+        send(QByteArray::fromStdString(c5::videoCommand(colorVideo(), detail_ != VideoDetail::Smooth, fast_)) + '\n');
     }
     KP_LOGI("c5: viendo %.1f MHz", freqMHz);
     emitStatus();
 }
 
-void C5Backend::setSharpVideo(bool on) {
-    if (sharp_ == on) return;
-    sharp_ = on;
+void C5Backend::setVideoDetail(VideoDetail d) {
+    if (detail_ == d) return;
+    detail_ = d;
     if (job_ == Job::Video) watch(watch_.mhz);
 }
 
 void C5Backend::setColorVideo(bool on) {
     const bool was = colorVideo();
     colorWanted_ = on;
-    if (colorVideo() != was && job_ == Job::Video) watch(watch_.mhz);
+    // en la detallada el color llega siempre: lo quita addColorField
+    if (colorVideo() != was && job_ == Job::Video && !fullVideo()) watch(watch_.mhz);
 }
 
 void C5Backend::stop() {
@@ -442,15 +451,12 @@ void C5Backend::videoArrived(const QByteArray &data) {
     auto frames = videoReader_.feed(data.constData(), size_t(data.size()));
     if (videoReader_.badFrames() > bad)
         KP_LOGW("c5: %d trama(s) de video con el CRC mal", videoReader_.badFrames() - bad);
-    if (job_ == Job::Video && jpegVideo() && videoReader_.error().rfind("vfm_", 0) == 0) {
-        KP_LOGW("c5: el video de 256 px no arranca (%s): sin JPEG hasta volver a conectar", videoReader_.error().c_str());
-        jpeg_ = false;
-        return watch(watch_.mhz);
-    }
+    if (job_ == Job::Video && bridgeFailed()) return watch(watch_.mhz);
     if (job_ != Job::Video || frames.empty()) return;  // nada, o lo que llega tras un STOP
     const unsigned st = watch_.st;
     for (auto &f : frames) {
-        if (!f.field.jpeg.empty()) unpackField(f);
+        if (f.field.colour) addColorField(f.field);
+        else if (!f.field.jpeg.empty()) unpackField(f);
         watch_.st = f.st;
         if (f.st & c5::kVideoLocked) {
             watch_.offMHz = c5::carrierOffsetMhz(f.tipKhz, f.blankKhz, watch_.mhz);
@@ -465,6 +471,35 @@ void C5Backend::videoArrived(const QByteArray &data) {
     }
     watchdog_->start(kVideoQuietMs);
     if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
+}
+
+bool C5Backend::bridgeFailed() {
+    const std::string &e = videoReader_.error();
+    if (fullVideo() && (e.rfind("vfmraw_", 0) == 0 || e.rfind("p4_", 0) == 0)) {
+        KP_LOGW("c5: la imagen detallada no arranca (%s): nitida hasta volver a conectar", e.c_str());
+        p4Color_ = false;
+        return true;
+    }
+    if (jpegVideo() && e.rfind("vfm_", 0) == 0) {
+        KP_LOGW("c5: el video de 256 px no arranca (%s): sin JPEG hasta volver a conectar", e.c_str());
+        jpeg_ = false;
+        return true;
+    }
+    return false;
+}
+
+void C5Backend::addColorField(const c5::JpegField &f) {
+    QImage img = QImage::fromData(f.jpeg.data(), int(f.jpeg.size()), "JPG");
+    if (!colorWanted_) img = std::move(img).convertToFormat(QImage::Format_Grayscale8);
+    img = std::move(img).convertToFormat(QImage::Format_RGB888);
+    if (img.width() != f.width || img.height() != f.height) {
+        KP_LOGW("c5: un campo en color que no se abre (%d bytes)", int(f.jpeg.size()));
+        return;
+    }
+    std::vector<uint8_t> rgb;
+    rgb.reserve(size_t(img.width()) * img.height() * 3);
+    for (int y = 0; y < img.height(); ++y) rgb.insert(rgb.end(), img.scanLine(y), img.scanLine(y) + img.width() * 3);
+    if (const auto g = fields_.add(f, std::move(rgb))) showPicture(*g);
 }
 
 void C5Backend::unpackField(c5::VideoFrame &f) {
@@ -507,9 +542,9 @@ void C5Backend::emitSurvey() {
     for (const auto &b : bins)
         d.bins.push_back(
             SpectrumPoint{b.mhz, b.mean_db, b.peak_db, b.duty, b.seq, b.last_peak_db, b.last_mean_db});
-    // lo que hay en el aire: los VTX analogicos por la forma de su espectro (sin comprobar su video, c5::findVtx)
+    // lo que hay en el aire: los VTX analogicos por la forma de su espectro (sin comprobar su video, c5::Survey::vtx)
     QString air, said;
-    for (const auto &v : c5::findVtx(bins)) {
+    for (const auto &v : survey_.vtx()) {
         Pilot p;
         p.freqMHz = v.mhz;
         p.snrDb = v.snrDb;

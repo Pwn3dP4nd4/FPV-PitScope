@@ -13,11 +13,12 @@ namespace {
 constexpr size_t kMaxLine = 1024;  // una linea de texto mas larga es basura: se tira
 constexpr size_t kMaxLines = 4096;  // lineas por trama: mas, la cabecera esta rota
 constexpr size_t kMaxPx = 256;      // lo mas que manda el firmware
+constexpr size_t kMaxColorPx = 1024;  // de un campo en color: 544, y sitio para mas
 constexpr size_t kRecord = 8;       // bytes de cada linea antes de sus pixeles
 constexpr int kBlank = 64, kWhite = 213;  // niveles del C5
 constexpr size_t kColorHead = 2;          // bytes de cada linea de color antes de sus U/V (las dos fases)
 constexpr size_t kZRecord = 7;            // bytes de cada linea comprimida antes de los suyos (len, el ultimo)
-constexpr size_t kMaxJpeg = 65536;        // lo que cabe en el puente (OUT_SIZE en su jpeg_enc.c)
+constexpr size_t kMaxJpeg = 98304;        // lo que cabe en el puente (JPEG_SIZE en su raw_video.c)
 constexpr size_t kZMaxLen = 255;          // len es un byte
 constexpr unsigned kZMaxK = 9, kZEscape = 20, kZEscapeBits = 10;
 // Sin color nuevo durante estas imagenes (~2 s), en grises: la camara dejo de mandar color o el C5 ya no lo calcula
@@ -40,11 +41,13 @@ constexpr int kBurstNominal = 32, kBurstMin = 8;
 constexpr int kStill = 12, kMoving = 36;
 constexpr int kReach = 4;  // filas que se miran arriba y abajo para rellenar una que no llego
 
-// Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 283-524 (484)
+// Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 284-525 (484). La
+// linea n + 263 va justo debajo de la n (medido con la placa y un VTX NTSC: la 285 encaja entre la 22 y la 23; con el
+// segundo campo desde la 283, una pareja de filas mas abajo, el OSD salia con dientes)
 struct Fields {
     int first1, first2, rows;
 };
-constexpr Fields kPal{23, 336, 576}, kNtsc{21, 283, 484};
+constexpr Fields kPal{23, 336, 576}, kNtsc{21, 284, 484};
 
 // La fila de una linea; -1 si no es activa
 int rowOf(int line, const Fields &f) {
@@ -255,13 +258,14 @@ void VideoReader::jpegHeader(const std::string &l) {
     int tip = 0, blank = 0;
     if (std::sscanf(l.c_str(), "VFJ %u %u %u %u %u %x %u %u %u %d %d %u", &seq, &us, &rows, &px, &missing, &crc, &quality,
                     &count, &state, &tip, &blank, &bytes) != 12 ||
-        px == 0 || px > kMaxPx || bytes == 0 || bytes > kMaxJpeg || rows != ((state & 4) ? 240u : 288u)) {
+        px == 0 || px > ((state & 8) ? kMaxColorPx : kMaxPx) || bytes == 0 || bytes > kMaxJpeg ||
+        rows != ((state & 4) ? 240u : 288u)) {
         bad_++;
         return;
     }
     wantPayload_ = true;
     kind_ = Kind::Jpeg;
-    field_ = JpegField{int(px), int(rows), bool(state & 2), bool(state & 4), {}};
+    field_ = JpegField{int(px), int(rows), bool(state & 2), bool(state & 4), bool(state & 8), {}};
     need_ = bytes;
     crc_ = crc;
     st_ = kVideoLocked | kVideoVLocked | (field_.ntsc ? kVideoNtsc : 0);  // sin enganche no manda campos
@@ -326,16 +330,55 @@ void VideoReader::line(const std::string &l) {
     }
 }
 
+namespace {
+
+// La primera linea activa de un campo, y la fila del campo del puente para una linea: en NTSC manda 240 filas (multiplo
+// de 8) desde la 22 y la 285, y aqui hay 242; las de los bordes, como su vecina
+int firstLine(const JpegField &f) {
+    const Fields &all = f.ntsc ? kNtsc : kPal;
+    return f.second ? all.first2 : all.first1;
+}
+int fieldRow(const JpegField &f, int line) {
+    const int row0 = f.ntsc ? (f.second ? 285 : 22) : firstLine(f);
+    return std::clamp(line - row0, 0, f.height - 1);
+}
+
+// Las columnas con imagen de un campo en color: 0,1 us por pixel, y una linea activa dura 52 us (PAL) o 52,6 (NTSC)
+int activePx(const JpegField &f) { return std::min(f.width, f.ntsc ? 526 : 520); }
+
+// Las filas de un campo, en las suyas de la imagen (offset 0: las pares; 1: las impares)
+void putRows(Image &g, const JpegField &f, const std::vector<uint8_t> &rgb, int offset) {
+    const int left = (f.width - g.width) / 2;
+    for (int row = offset; row < g.height; row += 2) {
+        const auto src = rgb.begin() + (ptrdiff_t(fieldRow(f, firstLine(f) + row / 2)) * f.width + left) * 3;
+        std::copy_n(src, g.width * 3, g.rgb.begin() + ptrdiff_t(row) * g.width * 3);
+    }
+}
+
+}  // namespace
+
+std::optional<Image> FieldPair::add(const JpegField &f, std::vector<uint8_t> rgb) {
+    if (f.width <= 0 || f.height <= 0 || rgb.size() != size_t(f.width) * f.height * 3) return std::nullopt;
+    const bool waiting = !rgb_.empty(), pair = f.second && f.ntsc == head_.ntsc && f.width == head_.width;
+    std::optional<Image> out;
+    if (waiting && (pair || !f.second)) {
+        out = Image{activePx(head_), (head_.ntsc ? kNtsc : kPal).rows, {}, {}};
+        out->rgb.resize(size_t(out->width) * out->height * 3);
+        putRows(*out, head_, rgb_, 0);
+        if (pair) putRows(*out, f, rgb, 1);
+        else putRows(*out, head_, rgb_, 1);
+    }
+    rgb_.clear();
+    if (!f.second) head_ = f, rgb_ = std::move(rgb);
+    return out;
+}
+
 std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels) {
     std::vector<VideoLine> out;
     if (f.width <= 0 || f.height <= 0 || levels.size() != size_t(f.width) * f.height) return out;
-    const Fields &all = f.ntsc ? kNtsc : kPal;
-    const int first = f.second ? all.first2 : all.first1;
-    // la linea de la fila 0: en NTSC el puente manda 240 filas (multiplo de 8) desde la 22 y la 285, y aqui hay 242
-    const int row0 = f.ntsc ? (f.second ? 285 : 22) : first;
-    for (int line = first; line < first + all.rows / 2; ++line) {
-        const int row = std::clamp(line - row0, 0, f.height - 1);  // las de los bordes, como su vecina
-        const auto src = levels.begin() + ptrdiff_t(row) * f.width;
+    const int first = firstLine(f);
+    for (int line = first; line < first + (f.ntsc ? kNtsc : kPal).rows / 2; ++line) {
+        const auto src = levels.begin() + ptrdiff_t(fieldRow(f, line)) * f.width;
         VideoLine l{line, f.ntsc ? kLineNtsc : uint8_t(0), {src, src + f.width}};
         // el puente ya deshizo la vuelta del blanco: un nivel bajo es negro que el JPEG hundio (luma)
         for (uint8_t &v : l.px) v = std::max(v, uint8_t(kWrapped));

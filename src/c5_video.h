@@ -17,9 +17,12 @@
 // En JPEG (placa WTDKP4C5-S1: un ESP32-P4 entre el C5 y el USB, firmware p4/ de pitscope-c5), en lugar de VFL: "VFJ
 // <seq> <t_us> <filas> <px> <filas que faltan> <crc32 hex> <calidad> <campo> <estado> <tip_khz> <blank_khz> <bytes>\n" y
 // un JPEG gris con un campo entero (estado: 2 segundo campo, 4 NTSC). Solo llega enganchado.
+// En color (la misma placa, ordenes P4RAW y VFMRAW: el C5 manda al P4 la fase de la senal y el P4 la decodifica), VFJ con
+// 8 mas en el estado: un JPEG en color de 544 px, ya con el negro en 0 y el blanco en 255. Los campos, por parejas.
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,6 +61,10 @@ constexpr char kCompressedVideo[] = "VFMZ 1";
 constexpr char kUncompressedVideo[] = "VFMZ 0";
 constexpr char kBridgeJpeg[] = "P4JPEG 800";
 std::string jpegVideoCommand(bool color);
+// Detallada, si el C5 tiene VFMRAW y el puente P4RAW: el P4 decodifica en color, con calidad 60 o mas; lo que no cabe a
+// 850 kB/s se quita en campos. Medido con la placa y un VTX NTSC en R6: 30 campos/s (15 imagenes) con el 99,7 % de las
+// lineas, a 0,81 MB/s. 102: donde toma el JPEG del P4 el Y, el U y el V (medido con barras de color)
+constexpr char kBridgeColor[] = "P4RAW 850 60 102", kBridgeColorOff[] = "P4RAW 0 0", kRawVideo[] = "VFMRAW";
 // "FREQ 5656" para ver la portadora de 5658 MHz: el LO, en los MHz enteros del canal menos kVideoLoBelowMhz
 int videoLoMhz(double carrierMhz);
 std::string tuneCommand(double carrierMhz);
@@ -85,11 +92,23 @@ struct ColorLine {
 };
 struct JpegField {
     int width = 0, height = 0;
-    bool second = false, ntsc = false;
+    bool second = false, ntsc = false, colour = false;
     std::vector<uint8_t> jpeg;
 };
 // Las lineas de un campo ya descomprimido (width x height niveles, como los de VFL), con su numero
 std::vector<VideoLine> fieldLines(const JpegField &f, const std::vector<uint8_t> &levels);
+struct Image;
+// Entrelaza los campos en color del puente, ya descomprimidos (R G B, width x height x 3), sin los margenes negros de los
+// lados. La imagen sale con el segundo campo; si otro primero llega antes (una camara que no entrelaza), la de ese campo
+// solo, con cada fila repetida
+class FieldPair {
+public:
+    std::optional<Image> add(const JpegField &f, std::vector<uint8_t> rgb);
+
+private:
+    JpegField head_;  // el primer campo, esperando al segundo (rgb_ vacio: ninguno)
+    std::vector<uint8_t> rgb_;
+};
 struct VideoFrame {
     unsigned st = 0;
     int tipKhz = 0, blankKhz = 0;  // los niveles del sincronismo y del negro (VFL/VFZ; en VFC, los de la anterior)
@@ -130,7 +149,7 @@ private:
 struct Image {
     int width = 0, height = 0;  // px x 576 (PAL) / 484 (NTSC)
     std::vector<uint8_t> px;
-    std::vector<uint8_t> rgb;  // width x height x 3; vacio: sin color (en grises)
+    std::vector<uint8_t> rgb;  // width x height x 3; vacio: sin color (en grises). FieldPair solo da este
 };
 
 // Monta las imagenes con las lineas que llegan: cada una en su fila por su numero. Una imagen se da al volver a

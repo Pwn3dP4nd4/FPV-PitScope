@@ -53,6 +53,18 @@ QByteArray jpegPictures(int n, int level) {
     return QByteArray::fromStdString(out);
 }
 
+// n imagenes NTSC en color, de un color cada una, como las del puente con P4RAW: por parejas de campos de 544 x 240
+QByteArray colorPictures(int n, QColor c) {
+    QImage field(544, 240, QImage::Format_RGB888);
+    field.fill(c);
+    QBuffer jpeg;
+    jpeg.open(QIODevice::WriteOnly);
+    field.save(&jpeg, "JPG", 90);
+    std::string out;
+    for (int i = 0; i < 2 * n; ++i) out += vfl::jpegFrame(i, jpeg.data().toStdString(), 240, 544, i % 2 ? 14 : 12);
+    return QByteArray::fromStdString(out);
+}
+
 // Un ESP32-C5 con ESPsoup en el otro lado del cable. Lo que contesta va llegando como por un puerto de verdad: despues,
 // en el bucle de eventos, un trozo cada vez. No se puede esperar a que llegue (como en el navegador)
 class FakeC5 : public SerialLink {
@@ -92,6 +104,8 @@ public:
     QByteArray bridge;  // la respuesta a P4? de un puente ESP32-P4 delante del C5 (vacia: no hay puente)
     QByteArray jvideo = jpegPictures(3, 213);
     bool noMemory = false;  // el C5 no puede con 256 px
+    QByteArray rawVideo = colorPictures(3, QColor(30, 60, 200));
+    bool noRaw = false;  // ni con VFMRAW
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
@@ -162,7 +176,8 @@ private:
         else if (line == "VFMZ 1") compressed_ = true, reply("OK\n");
         else if (line == "VFMZ 0") compressed_ = false, reply("OK\n");
         else if (line == "P4?" && !bridge.isEmpty()) reply(bridge + '\n');
-        else if (line.startsWith("P4JPEG ")) reply("OK\n");
+        else if (line.startsWith("P4JPEG ") || line.startsWith("P4RAW ")) reply("OK\n");
+        else if (line == "VFMRAW") reply(noRaw ? "ERR vfmraw_memory\n" : "OK VFMRAW 2048 24 3\n" + rawVideo);
         else if (line.startsWith("VFM 2 2 256 ") && noMemory) reply("ERR vfm_memory 9000\n");
         else if (line.startsWith("VFM 2 2 256 ")) reply("OK VFM 20000000 2 256 0 0 1 0 8192\n" + jvideo);
         else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + (compressed_ ? zvideo : video));
@@ -592,7 +607,7 @@ void watches() {
     check(count(link->sent, "VFMZ") == 0, "sin VFMZ en CAPS (ESPsoup): no se pide comprimido");
     // fluido: se pide otra vez el video, con 48 px
     const qsizetype before = link->sent.size();
-    b.setSharpVideo(false);
+    b.setVideoDetail(VideoDetail::Smooth);
     check(link->sent.back() == "STOP", "viendo, fluido: primero STOP, y lo demas espera a que la placa pare");
     check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM 2 2 48 0 0 1 900"}); },
                     1000),
@@ -602,13 +617,13 @@ void watches() {
           "viendo, fluido: siguen llegando imagenes (no se pierde la senal)");
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == RadioMode::Watch && seen.status.locked, "viendo, fluido: sigue enganchado");
-    b.setSharpVideo(true);
+    b.setVideoDetail(VideoDetail::Sharp);
     b.stop();
     check(link->sent.back() == "STOP", "parar: STOP a la placa");
     const qsizetype idle = link->sent.size();
-    b.setSharpVideo(false);
+    b.setVideoDetail(VideoDetail::Smooth);
     check(link->sent.size() == idle, "parado: cambiar la imagen no manda nada");
-    b.setSharpVideo(true);
+    b.setVideoDetail(VideoDetail::Sharp);
     check(seen.status.mode == RadioMode::Idle, "parar: estado en reposo");
     const int frames = seen.frames;
     b.watch(5658);
@@ -692,7 +707,7 @@ void watchesInColor() {
     check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM "}); }, 1000) &&
               link->sent.back() == "VFM 2 2 96 0 0 1 900",
           "viendo, en blanco y negro: VFM sin color");
-    b.setSharpVideo(false);
+    b.setVideoDetail(VideoDetail::Smooth);
     check(spinUntil([&] { return link->sent.back() == "VFM 2 2 48 0 0 1 900"; }, 1000),
           "en blanco y negro y fluido: 48 px (los 40 son para que quepa el color)");
     b.setColorVideo(true);
@@ -728,7 +743,7 @@ void watchesFast() {
     b.watch(5658);
     check(sentInOrder(link->sent, from, {"FREQ 5656", "VFMZ 1", "VFM 2 2 128 0 0 1 900 16 0 2"}),
           "con VFMBS: nitido a 128 px");
-    b.setSharpVideo(false);
+    b.setVideoDetail(VideoDetail::Smooth);
     check(spinUntil([&] { return link->sent.back() == "VFM 2 2 96 0 0 1 900 16 0 2"; }, 1000),
           "con VFMBS: fluido a 96 px");
 }
@@ -753,7 +768,7 @@ void watchesJpeg() {
           "puente P4: 720 x 484 y lo que manda (blanco), tambien arriba del todo");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("NTSC") && seen.status.offMHz.has_value(),
           "puente P4: enganchado, NTSC y cuanto se aparta el VTX");
-    b.setSharpVideo(false);
+    b.setVideoDetail(VideoDetail::Smooth);
     check(spinUntil([&] { return link->sent.back() == "VFM 2 2 96 0 0 1 900 16 0 2"; }, 1000) &&
               link->sent.at(link->sent.size() - 2) == "VFMZ 1",
           "puente P4, fluido: como sin puente");
@@ -783,6 +798,68 @@ void jpegThatDoesNotStart() {
     check(spinUntil([&] { return seen.frames >= 3; }, 3000) && link->sent.back() == "VFM 2 2 128 0 0 1 900 16 0 2" &&
               count(link->sent, "VFM 2 2 256") == 1,
           "el C5 no puede con 256 px: se ve comprimido por el C5, sin insistir");
+}
+
+const char kRawCaps[] = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ VFMBS VFM256 VFMRAW";
+const char kRawBridge[] = "P4 0.6.0 usb jtag caps P4JPEG P4RAW link_khz 40000";
+
+// Detallada, con la placa del ESP32-P4: el C5 le manda la senal casi como llega (VFMRAW) y el P4 la decodifica en color
+void watchesFullDetail() {
+    auto *link = new FakeC5;
+    link->caps = kRawCaps;
+    link->bridge = kRawBridge;
+    C5Backend b(link);
+    Seen seen(b);
+    check(openOk(b, seen) && seen.status.fullDetail, "puente con P4RAW: dice que puede con la detallada");
+    b.setVideoDetail(VideoDetail::Full);
+    const qsizetype from = link->sent.size();
+    b.watch(5658);
+    check(sentInOrder(link->sent, from, {"FREQ 5656", "P4RAW 850 60 102", "VFMRAW"}) &&
+              count(link->sent, "VFM 2 2 256") == 0,
+          "detallada: la decodifica el P4");
+    check(spinUntil([&] { return seen.frames >= 3; }, 3000), "detallada: llegan las imagenes, una por pareja de campos");
+    const QColor c = seen.frame.pixelColor(360, 240);
+    check(seen.frame.size() == QSize(720, 484) && c.blue() > 170 && c.red() < 60 && c.green() < 90, "detallada: en color");
+    check(seen.status.locked && seen.status.videoStd == QLatin1String("NTSC"), "detallada: enganchado y NTSC");
+
+    b.setColorVideo(false);
+    b.watch(5658);
+    const int before = seen.frames;
+    check(spinUntil([&] { return seen.frames >= before + 3; }, 3000) && seen.frame.pixelColor(360, 240).saturation() < 10 &&
+              link->sent.back() == "VFMRAW",
+          "detallada, en blanco y negro: el color lo quita la app");
+
+    const qsizetype back = link->sent.size();
+    b.setVideoDetail(VideoDetail::Sharp);
+    const QList<QByteArray> sharp{"STOP", "P4RAW 0 0", "VFMZ 0", "P4JPEG 800", "VFM 2 2 256 0 0 1 0"};
+    check(spinUntil([&] { return sentInOrder(link->sent, back, sharp); }, 1000),
+          "de detallada a nitida: el P4 deja de decodificar, y JPEG de 256 px");
+}
+
+// Elegida pero la placa no puede: la nitida
+void fullDetailThatCannot() {
+    auto *old = new FakeC5;
+    old->caps = kRawCaps;
+    old->bridge = "P4 0.3.0 usb jtag caps P4JPEG link_khz 40000";
+    C5Backend b(old);
+    Seen seen(b);
+    openOk(b, seen);
+    b.setVideoDetail(VideoDetail::Full);
+    b.watch(5658);
+    check(!seen.status.fullDetail && old->sent.back() == "VFM 2 2 256 0 0 1 0 16 0 2", "un puente sin P4RAW: la nitida");
+
+    auto *full = new FakeC5;
+    full->caps = kRawCaps;
+    full->bridge = kRawBridge;
+    full->noRaw = true;
+    C5Backend b2(full);
+    Seen seen2(b2);
+    openOk(b2, seen2);
+    b2.setVideoDetail(VideoDetail::Full);
+    b2.watch(5658);
+    check(spinUntil([&] { return seen2.frames >= 3; }, 3000) && count(full->sent, "VFMRAW") == 1 &&
+              !seen2.status.fullDetail,
+          "el C5 no puede con VFMRAW: la nitida, sin insistir");
 }
 
 // Sin VFMCOLOR, pedir color no cambia nada: el video sigue en blanco y negro, sin volver a pedirlo
@@ -857,6 +934,8 @@ int main(int argc, char **argv) {
     scans();
     watchesInColor();
     colorWithoutVfmColor();
+    watchesFullDetail();
+    fullDetailThatCannot();
     watchesCompressed();
     watchesFast();
     watchesJpeg();

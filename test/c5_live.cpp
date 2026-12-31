@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
     QObject::connect(&switcher, &QTimer::timeout, [&] {
         sharp = !sharp;
         say(QStringLiteral("cambio a %1 (%2 imagenes hasta ahora)").arg(sharp ? "nitido" : "fluido").arg(seen.frames));
-        c5.setSharpVideo(sharp);
+        c5.setVideoDetail(sharp ? VideoDetail::Sharp : VideoDetail::Smooth);
     });
     if (args.switchS > 0) switcher.start(args.switchS * 1000);
     QTimer::singleShot(args.seconds * 1000, &app, [&] {

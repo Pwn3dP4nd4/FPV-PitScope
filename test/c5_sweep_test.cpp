@@ -319,7 +319,7 @@ void vtx() {
     for (const auto &sw : feedAll(rf, rawFm)) {
         add(fm, sw);
         ++fmSweeps;
-        const auto fv = findVtx(fm.spectrum());
+        const auto fv = fm.vtx();
         fmOk += fv.size() == 1 && fv[0].name == "R1" && fv[0].snrDb > 45;
     }
     check(fmSweeps == 12 && fmOk == fmSweeps, "captura real, la portadora de R1 se mueve: R1 en todos los barridos (" +
@@ -336,6 +336,43 @@ void vtx() {
               rv[0].bwMhz >= kVtxMinBw && rv[0].bwMhz <= kVtxMaxBw,
           "captura real: un VTX, R1");
 }
+
+// un barrido del C5 con un VTX de 6 MHz en R6, o sin el
+Sweep sweepWithR6(bool on) {
+    Sweep sw;
+    for (int f = 5633; f <= 5942; f += int(kStepMhz)) {
+        Step st{double(f), std::vector<float>(kNfft, 0.f)};
+        for (int k = 0; on && k < kNfft; ++k)
+            if (std::fabs(f + (k - kNfft / 2) * kFsMhz / kNfft - 5843) < 3) st.db[k] = 35;
+        sw.steps.push_back(std::move(st));
+    }
+    return sw;
+}
+
+// Un VTX que se enciende o se apaga con el analisis en marcha, con la memoria del analizador a 15 s. Medido con la
+// placa: R6 tardaba ~13 s en reconocerse y mientras tanto parecia la red WiFi 169
+void vtxTurnsOn() {
+    constexpr double kSweepS = 0.09, kOnS = 30, kOffS = 60;
+    Survey s;
+    s.reset(fpv::SurveyGrid::kLo, 0, sweepsPerSurvey(5633, 5942));
+    s.setMemory(15);
+    double seen = -1, gone = -1;
+    bool early = false, steady = true;
+    for (double t = 0; t < kOffS + 20; t += kSweepS) {
+        s.add(sweepWithR6(t >= kOnS && t < kOffS), t);
+        const auto v = s.vtx();
+        const bool r6 = v.size() == 1 && v[0].name == "R6";
+        if (t < kOnS) early = early || !v.empty();
+        else if (t < kOffS && seen < 0) seen = r6 ? t - kOnS : -1;
+        else if (t < kOffS) steady = steady && r6;
+        else if (gone < 0 && v.empty()) gone = t - kOffS;
+    }
+    check(!early, "VTX apagado: ninguno");
+    check(seen >= 0 && seen <= 3, "VTX que se enciende: reconocido en 3 s (" + std::to_string(seen) + ")");
+    check(steady, "VTX encendido a mitad del analisis: uno solo, y sigue ahi");
+    check(gone >= 0 && gone <= 3, "VTX que se apaga: deja de estar en 3 s (" + std::to_string(gone) + ")");
+}
+
 // mhz,mean_db,peak_db,duty (radio_live --survey 2402 2482 --dump)
 std::vector<elrs::Bin> loadCsv(const std::string &path) {
     std::ifstream f(path);
@@ -404,6 +441,7 @@ int main() {
     survey();
     survey58();
     vtx();
+    vtxTurnsOn();
     elrs24();
     std::printf("%s\n", failures ? "HAY FALLOS" : "todo ok");
     return failures ? 1 : 0;

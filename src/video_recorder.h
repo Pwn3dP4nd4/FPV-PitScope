@@ -14,7 +14,7 @@
 // DVR: graba en MP4 los fotogramas decodificados. push() se llama desde el hilo del decodificador (derivacion
 // Backend::setFrameTap, antes del control de flujo de la GUI) y solo encola; la conversion a YUV y la
 // codificacion van en un hilo propio, asi el decodificador nunca espera. Un fotograma cada 1/59,94 s (NTSC), 1/50
-// (PAL) o 1/60 (HDZero); los ratos sin senal (sin fotogramas) se saltan.
+// (PAL) o 1/60 (HDZero); si llegan menos (el C5), se repite el ultimo; los ratos sin senal (sin fotogramas) se saltan.
 class VideoRecorder : public QObject {
     Q_OBJECT
 public:
@@ -51,10 +51,17 @@ private:
     void run();
     // ---- run(), por partes (hilo del grabador) ----
     struct Stats {  // para el log al acabar
-        int64_t lastPts = -1, gaps = 0;
+        int64_t lastPts = -1, gaps = 0, repeated = 0;
         double encSum = 0, encMax = 0;  // ms de convertir y codificar un fotograma
     };
     bool nextItem(Item &it);  // espera el siguiente fotograma; false: parando y la cola vacia
+    // Reloj del MP4: que numero de fotograma le toca a cada imagen segun cuando llego
+    struct Timeline {
+        qint64 startNs = 0, prevNs = 0;  // comienzo del tramo con senal; imagen anterior
+        int64_t startPts = 0;
+    };
+    // cuantas veces repetir la imagen anterior antes de escribir la que llego en ns
+    static int64_t repeatsBefore(qint64 ns, Timeline &t, Stats &st, const VideoEncoder::Params &p);
     void abortRecording();    // un error: la grabacion termina en el acto
     // al tamano del video (cambio de norma a mitad) y en RGBX
     static QImage fitFrame(QImage img, const VideoEncoder::Params &p);
