@@ -19,7 +19,7 @@
 // un JPEG gris con un campo entero (estado: 2 segundo campo, 4 NTSC). Solo llega enganchado.
 // En color (la misma placa, ordenes P4RAW y VFMRAW: el C5 manda al P4 la fase de la senal y el P4 la decodifica), VFJ con
 // 8 mas en el estado: un JPEG en color de 544 px, ya con el negro en 0 y el blanco en 255. Los campos, por parejas.
-// En H.264 (puente 0.7.0, orden P4H264), VFH: como el VFJ en color, con el QP maximo en lugar de la calidad y 16 mas en
+// En H.264 (puente 0.7.0, orden P4H264), VFH: como el VFJ en color, con el QP en lugar de la calidad y 16 mas en
 // el estado si es una imagen entera. Los primeros campos son un flujo y los segundos otro, cada uno predicho del suyo.
 #pragma once
 #include <cstddef>
