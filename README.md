@@ -7,10 +7,12 @@
 ![Demo of the app: recommended 5.8 GHz channels, race tracking, race report, ELRS 2.4 GHz advice and analog video](docs/img/demo.webp)
 
 FPV channel analyzer and race assistant for **Windows and Linux**, with a built-in **analog** 5.8 GHz video receiver. It
-uses an **RTL8812BU** USB WiFi adapter as an SDR (or, for the 5.8 GHz analyzer and analog video, an **ESP32-C5** board):
+connects to a **[RotorHazard](#rotorhazard)** timer and uses an **RTL8812BU** USB WiFi adapter as an SDR (or, for the 5.8 GHz analyzer and analog video, an **ESP32-C5** board):
 
 - **5.8 GHz analyzer:** recommends video channels for several pilots, and **race tracking** follows them. Save your
-  pilots and heats, or take them from a [RotorHazard](#rotorhazard) timer.
+  pilots and heats, or take them from RotorHazard.
+- **Connects to [RotorHazard](#rotorhazard):** takes the pilots and channels of the current heat, starts and stops race
+  tracking with the timer, and adds each pilot's laps to the race report (desktop app, with a plugin).
 - **2.4 GHz analyzer:** shows how busy the band is and suggests how to set up ELRS.
 - **Analog video:** NTSC and PAL, with snapshots and MP4 recording. **HDZero video** with its OSD
   (720p60, 540p and 1080p30, one antenna: [details](#hdzero)).
