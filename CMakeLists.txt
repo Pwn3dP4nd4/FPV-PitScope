@@ -132,6 +132,16 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 # serial_link_web.js, con --pre-js), y el adaptador, por src/radio_port_web.h
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
                src/serial_link.h)
+# los campos en H.264 del puente ESP32-P4, con el decodificador de Windows; sin el (Linux, web), siguen en JPEG
+if(WIN32)
+  set(KP_H264_SRC src/h264_decoder_mf.cpp)
+  set(KP_H264_LIBS mfplat mfuuid wmcodecdspuuid ole32)
+else()
+  set(KP_H264_SRC src/h264_decoder_none.cpp)
+  set(KP_H264_LIBS "")
+endif()
+target_sources(FPV-PitScope PRIVATE ${KP_H264_SRC} src/h264_decoder.h)
+target_link_libraries(FPV-PitScope PRIVATE ${KP_H264_LIBS})
 if(NOT EMSCRIPTEN)
   find_package(Qt6 QUIET COMPONENTS SerialPort)
   if(NOT TARGET Qt6::SerialPort)
@@ -336,9 +346,9 @@ endif()
 # C5Backend con un ESP32-C5 falso (contesta como ESPsoup, barridos de una captura real): --target c5_backend_test
 add_executable(c5_backend_test EXCLUDE_FROM_ALL test/c5_backend_test.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
                src/serial_link.h src/c5_sweep.cpp src/c5_video.cpp src/radio/survey.cpp src/channel_advisor.cpp
-               src/receivers.cpp)
+               src/receivers.cpp ${KP_H264_SRC})
 target_include_directories(c5_backend_test PRIVATE src)
-target_link_libraries(c5_backend_test PRIVATE Qt6::Gui fpv_dsp)
+target_link_libraries(c5_backend_test PRIVATE Qt6::Gui fpv_dsp ${KP_H264_LIBS})
 target_compile_definitions(c5_backend_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
 target_compile_options(c5_backend_test PRIVATE -Wall -Wextra)
 if(WIN32)
@@ -356,9 +366,9 @@ target_compile_options(web_radio_backend_test PRIVATE -Wall -Wextra)
 if(TARGET Qt6::SerialPort)
   add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
                  src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h src/c5_sweep.cpp src/c5_video.cpp
-                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp)
+                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp ${KP_H264_SRC})
   target_include_directories(c5_live PRIVATE src)
-  target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort fpv_dsp)
+  target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort fpv_dsp ${KP_H264_LIBS})
   target_compile_options(c5_live PRIVATE -Wall -Wextra)
 endif()
 

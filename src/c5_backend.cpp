@@ -31,6 +31,8 @@ constexpr int kEmitMs = 250;
 // viendo un canal, el C5 manda una trama cada ~16 ms (4 bloques de 8192 bytes a 20 MS/s, docs/espsoup-c5.md): sin
 // ninguna en este tiempo, no hay senal
 constexpr int kVideoQuietMs = 1000;
+// estos campos seguidos en H.264 sin sacar una imagen (~1 s, mas de una imagen entera): no hay forma, en JPEG
+constexpr int kMaxH264Failed = 40;
 // el desplazamiento del VTX vale si es de hace menos de esto (como el off_mhz del RTL8812BU, src/radio/radio.cpp)
 constexpr int kOffMaxAgeMs = 2500;
 // y se apunta en el registro al engancharse y luego cada tanto, con sus niveles: para comprobar el signo con un VTX
@@ -133,13 +135,14 @@ void C5Backend::answered(const QString &reply) {
         return ask(Step::Caps);
     case Step::Caps:
         conn_.caps = reply;
-        jpeg_ = p4Color_ = false;
+        jpeg_ = p4Color_ = h264_ = false;
         // VFM256: el C5 habla por SDIO, asi que delante hay un puente. A otro C5 no se le pregunta: no contestaria
         return ask(reply.split(' ').contains(QStringLiteral("VFM256")) ? Step::Bridge : Step::FwOpt);
     case Step::Bridge:
         jpeg_ = reply.split(' ').contains(QStringLiteral("P4JPEG"));
         p4Color_ = reply.split(' ').contains(QStringLiteral("P4RAW")) &&
                    conn_.caps.split(' ').contains(QStringLiteral("VFMRAW"));
+        h264_ = p4Color_ && reply.split(' ').contains(QStringLiteral("P4H264")) && H264Decoder::create(544, 240);
         KP_LOGI("c5: puente ESP32-P4: %s", reply.isEmpty() ? "no contesta" : qPrintable(reply));
         return ask(Step::FwOpt);
     case Step::FwOpt:
@@ -300,10 +303,11 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     fields_ = c5::FieldPair{};
+    h264Fields_ = H264Fields{};
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
     if (p4Color_ && !fullVideo()) send(QByteArray(c5::kBridgeColorOff) + '\n');
     if (fullVideo()) {
-        send(QByteArray(c5::kBridgeColor) + '\n');
+        send(QByteArray(fullCommand()) + '\n');
         send(QByteArray(c5::kRawVideo) + '\n');
     } else if (jpegVideo()) {
         send(QByteArray(c5::kUncompressedVideo) + '\n');
@@ -456,7 +460,7 @@ void C5Backend::videoArrived(const QByteArray &data) {
     const unsigned st = watch_.st;
     for (auto &f : frames) {
         if (f.field.colour) addColorField(f.field);
-        else if (!f.field.jpeg.empty()) unpackField(f);
+        else if (!f.field.data.empty()) unpackField(f);
         watch_.st = f.st;
         if (f.st & c5::kVideoLocked) {
             watch_.offMHz = c5::carrierOffsetMhz(f.tipKhz, f.blankKhz, watch_.mhz);
@@ -469,12 +473,19 @@ void C5Backend::videoArrived(const QByteArray &data) {
         }
         for (const auto &g : picture_.add(f)) showPicture(g);
     }
+    if (h264Failed()) return watch(watch_.mhz);
     watchdog_->start(kVideoQuietMs);
     if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
 }
 
 bool C5Backend::bridgeFailed() {
-    const std::string &e = videoReader_.error();
+    const std::string e = videoReader_.error();
+    if (fullVideo() && h264_ && e.rfind("p4_", 0) == 0) {
+        KP_LOGW("c5: el puente no puede con H.264 (%s): en JPEG hasta volver a conectar", e.c_str());
+        h264_ = false;
+        videoReader_ = c5::VideoReader{};  // sin este error: el siguiente ya es del JPEG
+        return true;
+    }
     if (fullVideo() && (e.rfind("vfmraw_", 0) == 0 || e.rfind("p4_", 0) == 0)) {
         KP_LOGW("c5: la imagen detallada no arranca (%s): nitida hasta volver a conectar", e.c_str());
         p4Color_ = false;
@@ -488,12 +499,13 @@ bool C5Backend::bridgeFailed() {
     return false;
 }
 
-void C5Backend::addColorField(const c5::JpegField &f) {
-    QImage img = QImage::fromData(f.jpeg.data(), int(f.jpeg.size()), "JPG");
+void C5Backend::addColorField(const c5::CodedField &f) {
+    if (f.h264 && !h264Fields_.gate.pass(f)) return;  // se perdio uno: hasta la siguiente imagen entera
+    QImage img = f.h264 ? unpackH264(f) : QImage::fromData(f.data.data(), int(f.data.size()), "JPG");
     if (!colorWanted_) img = std::move(img).convertToFormat(QImage::Format_Grayscale8);
     img = std::move(img).convertToFormat(QImage::Format_RGB888);
     if (img.width() != f.width || img.height() != f.height) {
-        KP_LOGW("c5: un campo en color que no se abre (%d bytes)", int(f.jpeg.size()));
+        KP_LOGW("c5: un campo en color que no se abre (%d bytes)", int(f.data.size()));
         return;
     }
     std::vector<uint8_t> rgb;
@@ -502,11 +514,31 @@ void C5Backend::addColorField(const c5::JpegField &f) {
     if (const auto g = fields_.add(f, std::move(rgb))) showPicture(*g);
 }
 
+QImage C5Backend::unpackH264(const c5::CodedField &f) {
+    H264Fields &h = h264Fields_;
+    if (h.width != f.width || h.height != f.height) {  // el primero, o cambio la norma
+        for (auto &d : h.decoder) d = H264Decoder::create(f.width, f.height);
+        h.width = f.width;
+        h.height = f.height;
+    }
+    const auto &d = h.decoder[f.second];
+    const auto rgb = c5::nv12ToRgb(d ? d->decode(f.data) : std::vector<uint8_t>{}, f.width, f.height);
+    h.failed = rgb.empty() ? h.failed + 1 : 0;
+    return rgb.empty() ? QImage{} : QImage(rgb.data(), f.width, f.height, f.width * 3, QImage::Format_RGB888).copy();
+}
+
+bool C5Backend::h264Failed() {
+    if (!h264_ || h264Fields_.failed < kMaxH264Failed) return false;
+    KP_LOGW("c5: Windows no descomprime los campos en H.264: en JPEG hasta volver a conectar");
+    h264_ = false;
+    return true;
+}
+
 void C5Backend::unpackField(c5::VideoFrame &f) {
-    const QImage img = QImage::fromData(f.field.jpeg.data(), int(f.field.jpeg.size()), "JPG")
+    const QImage img = QImage::fromData(f.field.data.data(), int(f.field.data.size()), "JPG")
                            .convertToFormat(QImage::Format_Grayscale8);
     if (img.width() != f.field.width || img.height() != f.field.height) {
-        KP_LOGW("c5: un campo en JPEG que no se abre (%d bytes)", int(f.field.jpeg.size()));
+        KP_LOGW("c5: un campo en JPEG que no se abre (%d bytes)", int(f.field.data.size()));
         return;
     }
     std::vector<uint8_t> levels;

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -19,6 +20,7 @@
 
 #include "c5_backend.h"
 #include "c5_vfl.h"
+#include "h264_decoder.h"
 #include "serial_link.h"
 
 namespace {
@@ -65,6 +67,35 @@ QByteArray colorPictures(int n, QColor c) {
     return QByteArray::fromStdString(out);
 }
 
+// Un fichero de test/data en H.264, en sus imagenes: cada una acaba con su trozo de tipo 1 (predicha) o 5 (entera)
+std::vector<std::string> h264Pictures(const char *file) {
+    std::ifstream f(file, std::ios::binary);
+    const std::string raw((std::istreambuf_iterator<char>(f)), {}), mark("\0\0\1", 3);
+    std::vector<std::string> out;
+    size_t from = 0;
+    for (size_t at = raw.find(mark); at != std::string::npos;) {
+        const int type = raw[at + 3] & 31;
+        const size_t next = raw.find(mark, at + 3);
+        const size_t end = next == std::string::npos ? raw.size() : raw[next - 1] ? next : next - 1;  // con 3 ceros o 2
+        if (type == 1 || type == 5) out.push_back(raw.substr(from, end - from)), from = end;
+        at = next;
+    }
+    return out;
+}
+
+// p4_predicted.h264 (campos de 544 x 240 rojos, verdes y azules, predichos menos el primero), en los dos flujos del
+// puente
+QByteArray h264Video() {
+    std::string out;
+    int seq = 0;
+    for (const auto &p : h264Pictures(KP_TEST_DATA "/p4_predicted.h264"))
+        for (unsigned second : {0u, 2u}) {
+            out += vfl::h264Frame(seq, p, 240, 544, 12u + second + (seq < 2 ? 16u : 0u));
+            ++seq;
+        }
+    return QByteArray::fromStdString(out);
+}
+
 // Un ESP32-C5 con ESPsoup en el otro lado del cable. Lo que contesta va llegando como por un puerto de verdad: despues,
 // en el bucle de eventos, un trozo cada vez. No se puede esperar a que llegue (como en el navegador)
 class FakeC5 : public SerialLink {
@@ -106,6 +137,8 @@ public:
     bool noMemory = false;  // el C5 no puede con 256 px
     QByteArray rawVideo = colorPictures(3, QColor(30, 60, 200));
     bool noRaw = false;  // ni con VFMRAW
+    QByteArray hVideo = h264Video();  // lo de VFMRAW tras un P4H264
+    bool noH264 = false;  // el puente dice que lo tiene, pero falla
 
     void open() override {
         QTimer::singleShot(0, this, [this] {  // como en el navegador: despues
@@ -176,8 +209,11 @@ private:
         else if (line == "VFMZ 1") compressed_ = true, reply("OK\n");
         else if (line == "VFMZ 0") compressed_ = false, reply("OK\n");
         else if (line == "P4?" && !bridge.isEmpty()) reply(bridge + '\n');
-        else if (line.startsWith("P4JPEG ") || line.startsWith("P4RAW ")) reply("OK\n");
-        else if (line == "VFMRAW") reply(noRaw ? "ERR vfmraw_memory\n" : "OK VFMRAW 2048 24 3\n" + rawVideo);
+        else if (line.startsWith("P4H264 ") && noH264) reply("ERR p4_memory\n");
+        else if (line.startsWith("P4H264 ")) h264_ = true, reply("OK\n");
+        else if (line.startsWith("P4JPEG ") || line.startsWith("P4RAW ")) h264_ = false, reply("OK\n");
+        else if (line == "VFMRAW") reply(noRaw ? "ERR vfmraw_memory\n" : "OK VFMRAW 2048 24 3\n" + (h264_ ? hVideo
+                                                                                                    : rawVideo));
         else if (line.startsWith("VFM 2 2 256 ") && noMemory) reply("ERR vfm_memory 9000\n");
         else if (line.startsWith("VFM 2 2 256 ")) reply("OK VFM 20000000 2 256 0 0 1 0 8192\n" + jvideo);
         else if (line.startsWith("VFM ")) reply("OK VFM 20000000 2 48 0 0 1 900000 8192\n" + (compressed_ ? zvideo : video));
@@ -186,6 +222,7 @@ private:
     static constexpr int kLostAfterStopMs = 50;
     QElapsedTimer stopped_;
     bool streaming_ = false;
+    bool h264_ = false;  // la ultima orden al puente fue P4H264
     bool running_ = false;  // slowSweeps: un barrido en marcha
     bool deaf_ = false;     // parado a medias: lo que llegue antes de su END SWEEP se pierde
     bool compressed_ = false;  // recibio VFMZ 1
@@ -836,6 +873,82 @@ void watchesFullDetail() {
           "de detallada a nitida: el P4 deja de decodificar, y JPEG de 256 px");
 }
 
+const char kH264Bridge[] = "P4 0.7.0 usb jtag caps P4JPEG P4RAW P4H264 link_khz 40000";
+
+// Detallada con un puente que da H.264: en H.264 donde el sistema lo descomprime (Windows); donde no, en JPEG
+void watchesH264() {
+    auto *link = new FakeC5;
+    link->caps = kRawCaps;
+    link->bridge = kH264Bridge;
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.setVideoDetail(VideoDetail::Full);
+    b.watch(5658);
+    if (!H264Decoder::create(544, 240)) {
+        check(count(link->sent, "P4H264") == 0 && count(link->sent, "P4RAW 850 60 102") == 1,
+              "sin decodificador: en JPEG");
+        return;
+    }
+    check(count(link->sent, "P4H264 400 40 102") == 1 && link->sent.back() == "VFMRAW", "la detallada, en H.264");
+    check(spinUntil([&] { return seen.frames >= 6; }, 3000), "H.264: una imagen por pareja de campos, al momento");
+    const QColor c = seen.frame.pixelColor(360, 240);
+    check(seen.frame.size() == QSize(720, 484) && c.blue() > 240 && c.red() < 15 && c.green() < 15,
+          "H.264: la ultima, predicha, con su color");
+    check(count(link->sent, "VFMRAW") == 1, "H.264: sin volver a pedirlo");
+
+    // de vuelta tras otra vista: empieza de cero, por las imagenes enteras
+    b.setVideoDetail(VideoDetail::Sharp);
+    b.setVideoDetail(VideoDetail::Full);
+    const int before = seen.frames;
+    check(spinUntil([&] { return seen.frames >= before + 6; }, 3000), "H.264: otra vez, tambien");
+}
+
+// El H.264 falla (en el puente, o lo que manda no se puede descomprimir): la detallada en JPEG, sin insistir
+void h264ThatCannot() {
+    if (!H264Decoder::create(544, 240)) return;
+    for (const bool garbage : {false, true}) {
+        auto *link = new FakeC5;
+        link->caps = kRawCaps;
+        link->bridge = kH264Bridge;
+        link->noH264 = !garbage;
+        std::string junk;
+        for (int i = 0; i < 80; ++i)
+            junk += vfl::h264Frame(i, std::string(200, 'x'), 240, 544, 28u + 2u * unsigned(i % 2));
+        if (garbage) link->hVideo = QByteArray::fromStdString(junk);
+        C5Backend b(link);
+        Seen seen(b);
+        openOk(b, seen);
+        b.setVideoDetail(VideoDetail::Full);
+        b.watch(5658);
+        const auto inJpeg = [&] { return seen.frames >= 3 && count(link->sent, "P4RAW 850 60 102") == 1; };
+        check(spinUntil(inJpeg, 3000) && count(link->sent, "P4H264") == 1 && seen.status.fullDetail,
+              garbage ? "H.264 que no se descomprime: en JPEG" : "el puente no puede con H.264: en JPEG");
+    }
+}
+
+// Las barras de color que comprimio el ESP32-P4 de verdad (P4BARS 102 h264, 2026-12-31): blanco, amarillo... azul,
+// negro
+void barsFromTheBoard() {
+    const auto d = H264Decoder::create(544, 240);
+    if (!d) return;
+    const auto pictures = h264Pictures(KP_TEST_DATA "/p4_bars.h264");
+    check(pictures.size() == 1, "las barras: una imagen");
+    const std::string &p = pictures.at(0);
+    const auto rgb = c5::nv12ToRgb(d->decode({p.begin(), p.end()}), 544, 240);
+    check(rgb.size() == 544 * 240 * 3, "las barras del ESP32-P4: se descomprimen, la primera ya sale");
+    if (rgb.empty()) return;
+    // al 75 %: 191 o 0 de cada color, y de cada uno, en que barras (la primera, blanca, a la derecha)
+    constexpr unsigned kOn[3] = {0b00110011, 0b00001111, 0b01010101};
+    int worst = 0;
+    for (int bar = 0; bar < 8; ++bar)
+        for (int c = 0; c < 3; ++c) {
+            const int got = rgb[size_t(120 * 544 + bar * 68 + 34) * 3 + size_t(c)], want = kOn[c] >> bar & 1 ? 191 : 0;
+            worst = std::max(worst, std::abs(got - want));
+        }
+    check(worst <= 6, "las barras del ESP32-P4: sus colores (se apartan " + std::to_string(worst) + ")");
+}
+
 // Elegida pero la placa no puede: la nitida
 void fullDetailThatCannot() {
     auto *old = new FakeC5;
@@ -935,6 +1048,9 @@ int main(int argc, char **argv) {
     watchesInColor();
     colorWithoutVfmColor();
     watchesFullDetail();
+    watchesH264();
+    h264ThatCannot();
+    barsFromTheBoard();
     fullDetailThatCannot();
     watchesCompressed();
     watchesFast();

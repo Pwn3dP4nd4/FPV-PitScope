@@ -178,15 +178,20 @@ inline std::string zPalPictures(int n, uint8_t level, unsigned st = 3) {
     return out;
 }
 
-// Un campo en JPEG (VFJ, puente ESP32-P4 de pitscope-c5, orden P4JPEG): "VFJ seq t_us filas px faltan crc calidad campo
-// estado tip blank bytes" y sus bytes
-inline std::string jpegFrame(int seq, const std::string &jpeg, int rows, int px, unsigned state = 0, bool goodCrc = true) {
+// Un campo comprimido: en JPEG (VFJ, puente ESP32-P4 de pitscope-c5, orden P4JPEG): "VFJ seq t_us filas px faltan crc
+// calidad campo estado tip blank bytes" y sus bytes
+inline std::string jpegFrame(int seq, const std::string &jpeg, int rows, int px, unsigned state = 0,
+                             bool goodCrc = true, char kind = 'J') {
     uint32_t crc = c5::crc32(reinterpret_cast<const uint8_t *>(jpeg.data()), jpeg.size());
     if (!goodCrc) crc ^= 1;
     char head[128];
-    std::snprintf(head, sizeof head, "VFJ %d 123456 %d %d 0 %08x 80 %d %u -2100 350 %zu\n", seq, rows, px, crc, seq & 255,
-                  state, jpeg.size());
+    std::snprintf(head, sizeof head, "VF%c %d 123456 %d %d 0 %08x 80 %d %u -2100 350 %zu\n", kind, seq, rows, px, crc,
+                  seq & 255, state, jpeg.size());
     return head + jpeg;
+}
+// En H.264 (VFH, orden P4H264); 16 en el estado: una imagen entera
+inline std::string h264Frame(int seq, const std::string &data, int rows, int px, unsigned state, bool goodCrc = true) {
+    return jpegFrame(seq, data, rows, px, state, goodCrc, 'H');
 }
 
 }  // namespace vfl

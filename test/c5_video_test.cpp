@@ -325,7 +325,7 @@ void jpegFields() {
     const auto f = feedAll(r, bytes, 7);
     check(f.size() == 3 && r.badFrames() == 1, "VFJ: los campos con el CRC bien (2 de 3) y el color de entre medias");
     if (f.size() != 3) return;
-    check(std::string(f[0].field.jpeg.begin(), f[0].field.jpeg.end()) == data && f[0].field.width == 256 &&
+    check(std::string(f[0].field.data.begin(), f[0].field.data.end()) == data && f[0].field.width == 256 &&
               f[0].field.height == 240 && f[0].field.second && f[0].field.ntsc,
           "VFJ: el JPEG tal cual, su tamano, segundo campo y NTSC");
     check(f[0].st == 7 && f[0].tipKhz == -2100 && f[0].blankKhz == 350 && f[2].st == 3 && !f[2].field.second,
@@ -346,6 +346,44 @@ void jpegFields() {
     check(pal.size() == 288 && pal.front().line == 23 && pal.back().line == 310, "PAL: lineas 23 a 310");
 }
 
+// Los campos en H.264 (VFH): si se pierde uno, los dos flujos esperan a su siguiente imagen entera
+void h264Fields() {
+    const auto passes = [](const std::string &bytes) {
+        VideoReader r;
+        c5::H264Gate gate;
+        std::string out;
+        for (const auto &f : feedAll(r, bytes, 9)) out += f.field.h264 && gate.pass(f.field) ? 'x' : '.';
+        return out;
+    };
+    const auto field = [](int seq, bool key, bool good = true) {
+        return vfl::h264Frame(seq, "\nVFJ", 240, 544, 12u + 2u * unsigned(seq % 2) + (key ? 16u : 0u), good);
+    };
+    std::string whole, broken, late;
+    for (int i = 0; i < 6; ++i) whole += field(i, i < 2);
+    for (int i = 0; i < 10; ++i) broken += field(i, i < 2 || i == 6 || i == 7, i != 3);
+    for (int i = 5; i < 10; ++i) late += field(i, i == 8 || i == 9);
+    check(passes(whole) == "xxxxxx", "VFH: todos valen si no falta ninguno");
+    check(passes(broken) == "xxx..xxxx", "VFH: tras perder uno, ninguno hasta las imagenes enteras");
+    check(passes(late) == "...xx", "VFH: empezando a medias, desde las enteras");
+    VideoReader grey;
+    check(feedAll(grey, vfl::h264Frame(0, "ab", 240, 544, 4), 9).empty() && grey.badFrames() == 1,
+          "VFH en gris: no los hay");
+}
+
+// Los colores del H.264: negro en 0 y blanco en 255
+void nv12Colours() {
+    const auto rgb = [](uint8_t y, uint8_t u, uint8_t v) {
+        const auto px = c5::nv12ToRgb({y, y, y, y, u, v}, 2, 2);
+        return px.size() == 12 ? std::array<int, 3>{px[9], px[10], px[11]} : std::array<int, 3>{-1, -1, -1};
+    };
+    const auto near = [](std::array<int, 3> a, std::array<int, 3> b) {
+        return std::abs(a[0] - b[0]) < 3 && std::abs(a[1] - b[1]) < 3 && std::abs(a[2] - b[2]) < 3;
+    };
+    check(near(rgb(0, 128, 128), {0, 0, 0}) && near(rgb(255, 128, 128), {255, 255, 255}), "NV12: el negro y el blanco");
+    check(near(rgb(76, 85, 255), {254, 0, 0}) && near(rgb(29, 255, 107), {0, 0, 254}), "NV12: el rojo y el azul");
+    check(c5::nv12ToRgb({1, 2, 3}, 2, 2).empty(), "NV12 que no es de ese tamano: nada");
+}
+
 // Un campo en color del puente (VFJ con 8 en el estado, orden P4RAW): 544 px, y dos campos entrelazados son una imagen
 void colorFields() {
     const std::string data("\xff\xd8\xff\xd9", 4);
@@ -355,7 +393,7 @@ void colorFields() {
           "VFJ en color: 544 px; en gris, mas de 256 no los manda nadie");
 
     // cada campo, de un color, con la fila 10 en blanco y los margenes de los lados (sin imagen) en rojo
-    const auto field = [](const JpegField &f, uint8_t blue, int margin) {
+    const auto field = [](const CodedField &f, uint8_t blue, int margin) {
         std::vector<uint8_t> px;
         for (int row = 0; row < f.height; ++row)
             for (int x = 0; x < f.width; ++x) {
@@ -371,7 +409,7 @@ void colorFields() {
         const uint8_t *p = &g.rgb[(size_t(row) * g.width + x) * 3];
         return std::array<int, 3>{p[0], p[1], p[2]};
     };
-    const JpegField one{544, 240, false, true, true, {}}, two{544, 240, true, true, true, {}};
+    const CodedField one{544, 240, false, true, true, {}}, two{544, 240, true, true, true, {}};
     c5::FieldPair pair;
     check(!pair.add(one, field(one, 100, 9)), "un campo solo aun no es una imagen");
     const auto g = pair.add(two, field(two, 200, 9));
@@ -389,7 +427,7 @@ void colorFields() {
     check(alone && at(*alone, 100, 5)[2] == 50 && at(*alone, 101, 5)[2] == 50,
           "sin segundo campo (una camara que no entrelaza): la imagen, con cada fila repetida");
 
-    const JpegField pal1{544, 288, false, false, true, {}}, pal2{544, 288, true, false, true, {}};
+    const CodedField pal1{544, 288, false, false, true, {}}, pal2{544, 288, true, false, true, {}};
     c5::FieldPair other;
     other.add(pal1, field(pal1, 10, 12));
     const auto p = other.add(pal2, field(pal2, 20, 12));
@@ -406,6 +444,8 @@ int main() {
     compressed();
     jpegFields();
     colorFields();
+    h264Fields();
+    nv12Colours();
     picture();
     color();
     missingRows();
