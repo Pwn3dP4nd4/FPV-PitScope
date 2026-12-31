@@ -267,10 +267,10 @@ void picture() {
     check(wrapped.size() == 1 && wrapped[0].px[size_t(kPx) + 3] == 0, "nivel 50 (un poco bajo el negro): negro");
 
     Picture n;
-    addLines(n, {{21, 32, 213}, {283, 32, 213}});
+    addLines(n, {{21, 32, 213}, {284, 32, 64}});
     const auto ntsc = addLines(n, {{1, 32, 64}});
     check(ntsc.size() == 1 && ntsc[0].height == 484, "NTSC: 484 filas");
-    check(ntsc.size() == 1 && ntsc[0].px[size_t(ntsc[0].width)] == 255, "linea 283: la segunda fila");
+    check(ntsc.size() == 1 && ntsc[0].px[size_t(ntsc[0].width)] == 0, "linea 284 (21 + 263): la segunda fila");
 
     Picture z;
     check(addLines(z, {{0, 0, 213}, {0, 0, 64}}).empty(), "sin sincronismo vertical (linea 0): nada");
@@ -336,10 +336,10 @@ void jpegFields() {
     std::vector<uint8_t> px;
     for (int row = 0; row < 240; ++row) px.insert(px.end(), 4, uint8_t(row == 239 ? 10 : 100 + row % 50));
     const auto odd = fieldLines({4, 240, true, true, {}}, px);
-    check(odd.size() == 242 && odd.front().line == 283 && odd.back().line == 524 && odd[2].line == 285 &&
-              odd[2].px[0] == 100 && odd[3].px[0] == 101 && odd[2].flags == c5::kLineNtsc,
+    check(odd.size() == 242 && odd.front().line == 284 && odd.back().line == 525 && odd[1].line == 285 &&
+              odd[1].px[0] == 100 && odd[2].px[0] == 101 && odd[1].flags == c5::kLineNtsc,
           "NTSC: la fila 0 es la linea 285, con su numero");
-    check(odd[0].px == odd[2].px && odd[1].px == odd[2].px, "NTSC: las dos primeras lineas, que el puente no manda, como la 285");
+    check(odd[0].px == odd[1].px, "NTSC: la primera linea, que el puente no manda, como la 285");
     check(odd[241].px[0] == 40, "un nivel que el JPEG dejo muy bajo es negro, no el blanco que da la vuelta");
     const auto pal = fieldLines({4, 288, false, false, {}}, std::vector<uint8_t>(4 * 288, 213));
     check(pal.size() == 288 && pal.front().line == 23 && pal.back().line == 310, "PAL: lineas 23 a 310");

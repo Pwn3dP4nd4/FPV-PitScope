@@ -40,11 +40,13 @@ constexpr int kBurstNominal = 32, kBurstMin = 8;
 constexpr int kStill = 12, kMoving = 36;
 constexpr int kReach = 4;  // filas que se miran arriba y abajo para rellenar una que no llego
 
-// Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 283-524 (484)
+// Lineas activas de cada campo (ITU): PAL 23-310 y 336-623 (576 filas); NTSC 21-262 y 284-525 (484). La
+// linea n + 263 va justo debajo de la n (medido con la placa y un VTX NTSC: la 285 encaja entre la 22 y la 23; con el
+// segundo campo desde la 283, una pareja de filas mas abajo, el OSD salia con dientes)
 struct Fields {
     int first1, first2, rows;
 };
-constexpr Fields kPal{23, 336, 576}, kNtsc{21, 283, 484};
+constexpr Fields kPal{23, 336, 576}, kNtsc{21, 284, 484};
 
 // La fila de una linea; -1 si no es activa
 int rowOf(int line, const Fields &f) {
