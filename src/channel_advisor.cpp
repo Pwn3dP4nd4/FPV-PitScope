@@ -17,6 +17,10 @@ constexpr float kBurstWeight = 20;     // dB si lo pisan rafagas todo el tiempo 
 constexpr double kSpacingCost = 1.0;   // dB por MHz por debajo de la separacion ideal
 constexpr double kSpreadCost = 40;     // dB*MHz: 1 dB a 40 MHz, 0.5 dB a 80 MHz (separar mas, si se puede)
 constexpr float kImdCost = 3;          // dB por producto de intermodulacion encima de otro canal
+// Las mezclas de tres (f1 + f2 - f3) solo desempatan: con todas las bandas se evitan sin acercar a nadie (4 pilotos:
+// E4 F1 A2 E8 en lugar de E4 F1 B7 E8). Desde ~0.2 dB, 4 en Raceband pasarian de R1 R3 R6 R8, a 74 MHz o mas, a
+// R1 R2 R6 R8, con dos a 37 (calculado con la banda limpia)
+constexpr float kTripleCost = 0.1f;
 constexpr double kImdReach = 4;        // MHz: un producto a menos de esto de un canal analogico lo afecta
 constexpr float kInfeasible = 1000;    // separacion por debajo de la minima
 // Una red WiFi suma por estar ahi aunque ahora calle: 0.25 dB por dB de pico sobre kWifiCostFrom, hasta 6 dB (un
@@ -84,18 +88,62 @@ float pair_cost(const Candidate &a, const Candidate &b, bool *close) {
     return spread + static_cast<float>((ideal - d) * kSpacingCost);
 }
 
-// 2*f1 - f2 de cada par de analogicos elegidos sobre otro canal elegido c (analogico: cerca de la portadora;
-// HDZero: dentro de su ancho). Solo pares analogicos: una portadora FM concentra el producto en pocos MHz; el de
-// una senal digital se reparte como ruido sobre tres veces su ancho y, en la rejilla de 37 MHz, saldria en casi
-// cualquier combinacion sin decir nada util.
-int imd_hits(const std::vector<const Candidate *> &set, const Candidate &c) {
-    const double reach = c.hdzero ? width(c) / 2 : kImdReach;
+// Quien puede mezclarse: los analogicos elegidos y los ajenos que ya estan en el aire. Solo analogicos: una portadora
+// FM concentra el producto en pocos MHz; el de una senal digital se reparte como ruido sobre tres veces su ancho y, en
+// la rejilla de 37 MHz, saldria en casi cualquier combinacion sin decir nada util.
+struct Emitter {
+    double mhz = 0;
+    const Candidate *chosen = nullptr;  // nullptr: ajeno
+    const Signal *foreign = nullptr;    // nullptr: elegido
+};
+
+std::vector<Emitter> emitters(const std::vector<const Candidate *> &set, const std::vector<Signal> &seen) {
+    std::vector<Emitter> out;
+    out.reserve(set.size() + seen.size());
+    for (const auto *c : set)
+        if (!c->hdzero) out.push_back(Emitter{c->mhz, c, nullptr});
+    // sin mirar su SNR: el de un dron volando va y viene (medido: de 52 a 13 dB), y la eleccion iria con el
+    for (const auto &s : seen)
+        if (!s.digital()) out.push_back(Emitter{s.mhz, nullptr, &s});
+    return out;
+}
+
+// La mezcla de dos (2*a - b) que cae mas cerca de c (analogico: junto a la portadora; HDZero: dentro de su ancho), y
+// cuantas caen. La de dos ajenos no cuenta: ya esta en el aire, y en el espectro medido.
+struct PairMix {
     int hits = 0;
-    for (const auto *a : set)
-        for (const auto *b : set) {
-            if (a == b || a == &c || b == &c || a->hdzero || b->hdzero) continue;
-            if (std::fabs(2 * a->mhz - b->mhz - c.mhz) < reach) hits++;
+    double off = 0;  // MHz de la mas cercana a c
+    const Emitter *a = nullptr, *b = nullptr;
+};
+PairMix pair_mix(const std::vector<Emitter> &on, const Candidate &c) {
+    const double reach = c.hdzero ? width(c) / 2 : kImdReach;
+    PairMix m;
+    for (const auto &a : on)
+        for (const auto &b : on) {
+            if (&a == &b || a.chosen == &c || b.chosen == &c || (a.foreign && b.foreign)) continue;
+            const double off = std::fabs(2 * a.mhz - b.mhz - c.mhz);
+            if (off >= reach) continue;
+            if (!m.hits++ || off < m.off) m.off = off, m.a = &a, m.b = &b;
         }
+    return m;
+}
+
+// Cuantas mezclas de tres (a + b - d) caen en el analogico c, con al menos un elegido entre los tres
+int triple_hits(const std::vector<Emitter> &on, const Candidate &c) {
+    if (c.hdzero) return 0;  // en sus 27 MHz caeria alguna casi siempre
+    int hits = 0;
+    for (size_t i = 0; i < on.size(); i++) {
+        if (on[i].chosen == &c) continue;
+        for (size_t j = i + 1; j < on.size(); j++) {
+            if (on[j].chosen == &c) continue;
+            const double at = on[i].mhz + on[j].mhz - c.mhz;  // donde tendria que estar el tercero
+            const bool foreign = on[i].foreign && on[j].foreign;
+            for (size_t k = 0; k < on.size(); k++) {
+                if (std::fabs(on[k].mhz - at) >= kImdReach || k == i || k == j) continue;
+                if (on[k].chosen != &c && !(foreign && on[k].foreign)) hits++;
+            }
+        }
+    }
     return hits;
 }
 
@@ -103,16 +151,23 @@ struct Search {
     const std::vector<Rating> &all;  // analogicos y HDZero juntos
     int need_a, need_h;              // total de cada sistema, fijados incluidos
     const std::vector<int> &fixed;   // indices en all de los fijados: van siempre al principio de cada eleccion
+    const std::vector<Signal> &seen;  // los ajenos en el aire
 
-    float total(const std::vector<int> &pick) const {
+    // limit: el coste a batir. Lo que ya no baja de el sin la intermodulacion (que solo suma) se devuelve sin ella: es
+    // lo mas lento de la busqueda y casi todas las elecciones se descartan antes
+    float total(const std::vector<int> &pick, float limit = std::numeric_limits<float>::max()) const {
         float t = 0;
         for (size_t i = 0; i < pick.size(); i++) {
             t += all[pick[i]].cost;
             for (size_t j = i + 1; j < pick.size(); j++) t += pair_cost(all[pick[i]].ch, all[pick[j]].ch, nullptr);
         }
+        if (t >= limit) return t;
         std::vector<const Candidate *> set;
         for (int i : pick) set.push_back(&all[i].ch);
-        for (const auto *c : set) t += kImdCost * static_cast<float>(imd_hits(set, *c));
+        const std::vector<Emitter> on = emitters(set, seen);
+        for (const auto *c : set)
+            t += kImdCost * static_cast<float>(pair_mix(on, *c).hits) +
+                 kTripleCost * static_cast<float>(triple_hits(on, *c));
         return t;
     }
 
@@ -134,7 +189,7 @@ struct Search {
                 if (!fits(pick, i)) continue;
                 auto p = pick;
                 p.push_back(i);
-                const float t = total(p);
+                const float t = total(p, bt);
                 if (t < bt) {
                     bt = t;
                     best = i;
@@ -156,7 +211,7 @@ struct Search {
                     if (std::find(pick.begin(), pick.end(), i) != pick.end()) continue;
                     auto p = pick;
                     p[k] = i;
-                    const float t = total(p);
+                    const float t = total(p, cur);
                     if (t < cur - 1e-3f) {
                         cur = t;
                         pick = p;
@@ -445,18 +500,19 @@ Fixed place_pinned(std::vector<Rating> &all, const std::vector<Candidate> &pinne
 
 // la mejor eleccion (indices en all, los fijados primero): una busqueda voraz desde cada candidato libre, la de menos
 // coste total, y luego mejorada cambiando de uno en uno
-std::vector<int> best_choice(const std::vector<Rating> &all, int n_analog, int n_hdzero, const std::vector<int> &fixed) {
+std::vector<int> best_choice(const std::vector<Rating> &all, int n_analog, int n_hdzero, const std::vector<int> &fixed,
+                             const std::vector<Signal> &seen) {
     if (static_cast<int>(fixed.size()) == n_analog + n_hdzero) return fixed;  // no falta ninguno
     // canales de bandas distintas en la misma frecuencia son candidatos distintos: la separacion minima impide
     // elegir dos a la vez
-    Search s{all, n_analog, n_hdzero, fixed};
+    Search s{all, n_analog, n_hdzero, fixed, seen};
     std::vector<int> best;
     float bt = std::numeric_limits<float>::max();
     for (int st = 0; st < static_cast<int>(all.size()); st++) {
         if (!s.fits(fixed, st)) continue;
         auto p = s.greedy(st);
         if (static_cast<int>(p.size()) < n_analog + n_hdzero) continue;
-        const float t = s.total(p);
+        const float t = s.total(p, bt);
         if (t < bt) {
             bt = t;
             best = p;
@@ -467,10 +523,17 @@ std::vector<int> best_choice(const std::vector<Rating> &all, int n_analog, int n
     return best;
 }
 
+std::string emitter_name(const Emitter &e) {
+    const std::string &name = e.chosen ? e.chosen->name : e.foreign->name;
+    return name.empty() ? std::to_string(std::lround(e.mhz)) + " MHz" : name;
+}
+
 // la recomendacion: cada elegido con sus notas; complete = false si dos estan por debajo de la separacion minima
-void fill_picks(Advice &out, const std::vector<Rating> &all, const std::vector<int> &best, size_t n_fixed) {
+void fill_picks(Advice &out, const std::vector<Rating> &all, const std::vector<int> &best, size_t n_fixed,
+                const std::vector<Signal> &seen) {
     std::vector<const Candidate *> set;
     for (int i : best) set.push_back(&all[i].ch);
+    const std::vector<Emitter> on = emitters(set, seen);
     out.complete = true;
     for (size_t k = 0; k < best.size(); k++) {
         const int i = best[k];
@@ -483,7 +546,7 @@ void fill_picks(Advice &out, const std::vector<Rating> &all, const std::vector<i
                 if (pair_cost(all[i].ch, all[j].ch, &close) >= kInfeasible) out.complete = false;
             }
         if (close) pk.notes.push_back(Note::TooClose);
-        if (imd_hits(set, *set[k]) > 0) pk.notes.push_back(Note::Imd);
+        if (const PairMix m = pair_mix(on, *set[k]); m.hits) pk.imd = Imd{emitter_name(*m.a), emitter_name(*m.b)};
         if (all[i].busy >= 0) pk.notes.push_back(Note::Busy);
         if (all[i].coverage < 0.9f) pk.notes.push_back(Note::Partial);
         out.worst_db = std::max(out.worst_db, all[i].noise_db);
@@ -511,7 +574,7 @@ Advice advise(const std::vector<Bin> &bins, const std::vector<Signal> &seen, con
         out.complete = true;
         return out;
     }
-    fill_picks(out, all, best_choice(all, n_analog, n_hdzero, fixed.idx), fixed.idx.size());
+    fill_picks(out, all, best_choice(all, n_analog, n_hdzero, fixed.idx, seen), fixed.idx.size(), seen);
     return out;
 }
 

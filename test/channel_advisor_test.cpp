@@ -541,6 +541,82 @@ int main() {
         for (const auto &p : a.picks) notes = notes || has(p, Note::TooClose);
         check(!notes, "con sitio de sobra: los buscados respetan la separacion ideal con los fijados");
     }
+    // ---- intermodulacion: con lo que ya esta en el aire y de tres emisoras ----
+    {
+        // 2*R2 - R1 = R3 (5732): el aviso dice de quien viene
+        const auto a = advise(flat(), {}, analog("R"), {}, 3, 0, nullptr, {kR1, kR2, Candidate{"R3", 5732, false}});
+        const Pick *r3 = find(a, "R3"), *r2 = find(a, "R2");
+        check(r3 && r3->imd && r3->imd->twice == "R2" && r3->imd->minus == "R1", "R1 y R2 caen en R3, y dice cuales");
+        check(r2 && !r2->imd, "en R2 no cae ninguna");
+    }
+    {
+        // un ajeno en R3 (5732) y un piloto en R1 (5658): 2*R3 - R1 = R5 (5806)
+        const Signal other{5732, 0, VideoSystem::Analog, "R3", 25};
+        const Candidate r5{"R5", 5806, false}, r6{"R6", 5843, false};
+        const auto a = advise(flat(), {other}, analog("R"), {}, 2, 0, nullptr, {kR1, r5});
+        const Pick *p = find(a, "R5");
+        check(p && p->imd && p->imd->twice == "R3" && p->imd->minus == "R1", "un ajeno en el aire: tambien se avisa");
+        const auto quiet = advise(flat(), {}, analog("R"), {}, 2, 0, nullptr, {kR1, r5});
+        check(find(quiet, "R5") && !find(quiet, "R5")->imd, "sin el ajeno, R5 queda limpio");
+        // sin nombre de canal: su frecuencia
+        const Signal unnamed{5733.4, 0, VideoSystem::Analog, "", 25};
+        const auto u = advise(flat(), {unnamed}, analog("R"), {}, 2, 0, nullptr, {kR1, r5});
+        check(find(u, "R5") && find(u, "R5")->imd && find(u, "R5")->imd->twice == "5733 MHz",
+              "un ajeno sin canal: sale su frecuencia");
+        // y el que se busca se aparta: entre R5 y R6 (algo mas sucio) gana R5, salvo que le caiga la mezcla
+        auto b = flat();
+        add_block(b, 5833, 5853, 2.f, 3, 0);
+        const auto alone = advise(b, {}, {r5, r6}, {}, 2, 0, nullptr, {kR1});
+        const auto with = advise(b, {other}, {r5, r6}, {}, 2, 0, nullptr, {kR1});
+        check(find(alone, "R5"), "sin ajeno: R5, mas limpio");
+        check(find(with, "R6"), "con el ajeno en R3: R6, porque en R5 cae la mezcla");
+    }
+    {
+        // dos ajenos (R1 y R3) solos: su mezcla en R5 ya esta en el espectro medido, no se cuenta otra vez
+        const Candidate r5{"R5", 5806, false};
+        const std::vector<Signal> others = {{5658, 0, VideoSystem::Analog, "R1", 25},
+                                            {5732, 0, VideoSystem::Analog, "R3", 25}};
+        const auto a = advise(flat(), others, analog("R"), {}, 1, 0, nullptr, {r5});
+        check(find(a, "R5") && !find(a, "R5")->imd, "la mezcla de dos ajenos ya se mide: no se avisa");
+        // una senal digital reparte el producto como ruido: no cuenta
+        const Signal dig{5732, 27, VideoSystem::HDZero, "R3", 25};
+        const auto d = advise(flat(), {dig}, analog("R"), {}, 2, 0, nullptr, {kR1, r5});
+        check(find(d, "R5") && !find(d, "R5")->imd, "un ajeno HDZero no hace intermodulacion");
+    }
+    {
+        // tres emisoras (f1 + f2 - f3): con sitio se evitan; en Raceband, no a costa de acercar a los pilotos
+        const auto mixes = [](const Advice &a) {
+            int n = 0;
+            const auto &p = a.picks;
+            const auto f = [&p](size_t i) { return p[i].r.ch.mhz; };
+            for (size_t c = 0; c < p.size(); c++)
+                for (size_t i = 0; i < p.size(); i++)
+                    for (size_t j = i + 1; j < p.size(); j++)
+                        for (size_t k = 0; k < p.size(); k++) {
+                            if (i == c || j == c || k == c || k == i || k == j) continue;
+                            if (std::fabs(f(i) + f(j) - f(k) - f(c)) < 4) n++;
+                        }
+            return n;
+        };
+        const auto all4 = advise(flat(), {}, analog("ABEFR"), {}, 4, 0);
+        const auto all5 = advise(flat(), {}, analog("ABEFR"), {}, 5, 0);
+        std::printf("  4 en ABEFR: %s; 5: %s\n", list(all4).c_str(), list(all5).c_str());
+        check(all4.complete && mixes(all4) == 0, "4 en todas las bandas: sin mezclas de tres");
+        check(all5.complete && mixes(all5) == 0, "5 en todas las bandas: sin mezclas de tres");
+        const auto r4 = advise(flat(), {}, analog("R"), {}, 4, 0);
+        check(find(r4, "R1") && find(r4, "R3") && find(r4, "R6") && find(r4, "R8"),
+              "4 en Raceband: siguen R1 R3 R6 R8, bien separados");
+    }
+    {
+        // el peor caso, con ajenos: se recalcula en el hilo de la GUI
+        const std::vector<Signal> others = {{5645, 0, VideoSystem::Analog, "", 25}, {5700, 0, VideoSystem::Analog, "", 25},
+                                            {5790, 0, VideoSystem::Analog, "", 25}, {5900, 0, VideoSystem::Analog, "", 25}};
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto a = advise(flat(), others, analog("ABEFRL"), hdz(), 8, 8);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::printf("  8 + 8 en ABEFRL con 4 ajenos: %.0f ms (%s)\n", ms, list(a).c_str());
+        check(ms < 150, "peor caso con ajenos en menos de 150 ms");
+    }
     {
         // peor caso con fijados: no puede ser mas lento que sin ellos
         const Candidate h3{"R3", 5732, true, kHdzBw}, h6{"R6", 5843, true, kHdzBw};
