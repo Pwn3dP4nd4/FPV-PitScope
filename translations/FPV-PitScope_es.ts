@@ -3516,7 +3516,7 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>HDZero can only be on the channels in this colour (R, L, E1, F1, F2, F4): on those both analog and HDZero are looked for, with a scan step centred on each channel so its 27 MHz signal is seen whole.</source>
-        <translation>HDZero solo puede estar en los canales de este color (R, L, E1, F1, F2, F4): en ellos se buscan el analógico y HDZero, con un paso del escaneo centrado en cada canal para ver entera su señal de 27 MHz.</translation>
+        <translation>HDZero solo puede estar en los canales de este color (R, L, E1, F1, F2, F4): en ellos se busca vídeo analógico y HDZero, con un paso del escaneo centrado en cada canal para ver entera su señal de 27 MHz.</translation>
     </message>
     <message>
         <source>All</source>
@@ -3528,7 +3528,7 @@ Conéctalo y pulsa &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>On the channels in %1purple&lt;/span&gt; both analog and HDZero are looked for.</source>
-        <translation>En los canales en %1morado&lt;/span&gt; se buscan el analógico y HDZero.</translation>
+        <translation>En los canales en %1morado&lt;/span&gt; se busca vídeo analógico y HDZero.</translation>
     </message>
     <message>
         <source>Only analog. Tick it and the channels HDZero can be on turn %1purple&lt;/span&gt;.</source>
