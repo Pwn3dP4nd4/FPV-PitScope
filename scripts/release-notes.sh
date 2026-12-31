@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Notas de la release de una etiqueta: docs/release-notes/<etiqueta>.md (escritas a mano en la PR que sube la version:
 # "## What's new in vX" y "## Novedades de vX", cada punto «**Titulo.** frase para el usuario» y uno ultimo con lo
-# probado; lo que falta por probar va en la PR, no aqui) y, debajo, como instalarla. La app ensena este texto entero en «Novedades» del aviso de version.
+# probado, sin lo que falta por probar) y, debajo, como instalarla. La app ensena este texto entero en «Novedades» del aviso de version.
 # Sale con error si faltan: sin ellas la release saldria con una lista de PR (lo que daba --generate-notes).
 #   scripts/release-notes.sh v0.21.0 [propietario/repo]   (las notas, por la salida)
 #   scripts/release-notes.sh --check                      (que esten las de la version de CMakeLists.txt)
