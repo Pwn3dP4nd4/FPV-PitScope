@@ -7,12 +7,12 @@
 ![Demo de la app: canales de 5,8 GHz recomendados, seguimiento de la carrera, informe, consejos para ELRS en 2,4 GHz y vídeo analógico](docs/img/demo-es.webp)
 
 Analizador de canales y asistente de carreras FPV para **Windows y Linux**, con un receptor de vídeo **analógico** de
-5,8 GHz integrado. Se conecta a un cronometrador **[RotorHazard](#rotorhazard)** y usa un adaptador WiFi USB **RTL8812BU** como SDR (o, para el analizador de 5,8 GHz y el vídeo
-analógico, una placa **ESP32-C5**):
+5,8 GHz integrado. Usa un adaptador WiFi USB **RTL8812BU** como SDR (o, para el analizador de 5,8 GHz y el vídeo
+analógico, una placa **ESP32-C5**), y se puede conectar a un cronometrador **[RotorHazard](#rotorhazard)**:
 
 - **Analizador de 5,8 GHz:** recomienda canales de vídeo para varios pilotos; el **seguimiento de carrera** los vigila.
   Guarda tus pilotos y mangas, o los toma de RotorHazard.
-- **Se conecta a [RotorHazard](#rotorhazard):** toma los pilotos y canales de la manga actual, empieza y para el
+- **Se puede conectar a [RotorHazard](#rotorhazard):** toma los pilotos y canales de la manga actual, empieza y para el
   seguimiento a la vez que el cronometrador y añade las vueltas de cada piloto al informe (app de escritorio, con un
   plugin).
 - **Analizador de 2,4 GHz:** muestra lo ocupada que está la banda y sugiere cómo configurar ELRS.
