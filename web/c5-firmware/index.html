@@ -44,7 +44,7 @@
   </main>
   <script type="module">
     import {ESPLoader, Transport} from './esptool.js';
-    import {kChip, kEspressifVid, texts, readManifest, loadImages, md5BySize, backupName} from './installer.js';
+    import {kChip, kEspressifVid, texts, readManifest, loadImages, md5BySize, backupName, restartChip} from './installer.js';
 
     const t = texts(navigator.language);
     const $ = (id) => document.getElementById(id);
@@ -118,7 +118,7 @@
             status(t('writing', {f: release.parts[i].name, p}));
           },
         });
-        await loader.after('hard_reset');
+        await restartChip(loader);
         progress(-1);
         status(t('done', {v: release.version}), 'ok');
       } catch (e) {

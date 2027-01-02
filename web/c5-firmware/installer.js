@@ -115,6 +115,14 @@ export function md5BySize(parts) {
   };
 }
 
+// Arranca lo grabado, con un pulso de RTS. El after('hard_reset') de esptool-js 0.7.1 solo lo suelta: sin activarlo
+// antes, el chip se queda en el modo de grabacion (visto en la WTDKP4C5-S1)
+export async function restartChip(loader) {
+  await loader.transport.setRTS(true);
+  await new Promise((r) => setTimeout(r, 200));
+  await loader.transport.setRTS(false);
+}
+
 export function backupName(date = new Date()) {
   const d = date.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
   return `esp32c5-backup-${d}.bin`;
