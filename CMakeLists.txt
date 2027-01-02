@@ -145,6 +145,10 @@ else()
   set(KP_H264_LIBS "")
 endif()
 target_sources(FPV-PitScope PRIVATE ${KP_H264_SRC} src/h264_decoder.h)
+if(EMSCRIPTEN)  # el video se amplia con esto y no con Qt; con SIMD (Chrome y Edge lo tienen desde 2021)
+  target_sources(FPV-PitScope PRIVATE src/smooth_scale.cpp src/smooth_scale.h)
+  set_source_files_properties(src/smooth_scale.cpp PROPERTIES COMPILE_OPTIONS "-O3;-msimd128")
+endif()
 target_link_libraries(FPV-PitScope PRIVATE ${KP_H264_LIBS})
 if(NOT EMSCRIPTEN)
   find_package(Qt6 QUIET COMPONENTS SerialPort)
@@ -511,6 +515,11 @@ add_executable(pilot_log_test EXCLUDE_FROM_ALL test/pilot_log_test.cpp src/pilot
                src/race_record.cpp src/race_record.h)
 target_include_directories(pilot_log_test PRIVATE src)
 target_link_libraries(pilot_log_test PRIVATE Qt6::Gui fpv_dsp)
+
+# El video suavizado de la web, contra lo que pinta Qt: --target smooth_scale_test
+add_executable(smooth_scale_test EXCLUDE_FROM_ALL test/smooth_scale_test.cpp src/smooth_scale.cpp src/smooth_scale.h)
+target_include_directories(smooth_scale_test PRIVATE src)
+target_link_libraries(smooth_scale_test PRIVATE Qt6::Gui)
 
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)
