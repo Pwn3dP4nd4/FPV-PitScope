@@ -20,14 +20,15 @@
 #   scripts/web-offline-test.py [dist/web]
 # Antes: scripts/build-wasm.sh, scripts/build-web-radio.sh y scripts/package-web.sh.
 # Con SHOTS=carpeta, guarda alli las capturas del manifiesto (narrow.png y wide.png; van en web/screenshots).
-# El navegador: CHROME (por defecto, chromium o google-chrome), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
+# El navegador: CHROME (por defecto, google-chrome o chromium), con CHROME_ARGS de mas (la CI: --no-sandbox, que en
 # Ubuntu 24.04 el sandbox de Chrome no arranca). Habla con el por CDP con un websocket minimo de la biblioteca
 # estandar, para no instalar nada.
 import base64, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist', 'web')
-CHROME = os.environ.get('CHROME') or shutil.which('chromium') or shutil.which('google-chrome')
+# Antes Chrome: el Chromium de la CI no trae H.264, y sim_p4 lo necesita
+CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 PORT, DBG = 8767, 9333
 SIM = os.environ.get('SIM')
 SHOTS = os.environ.get('SHOTS')  # una carpeta: guarda ahi las capturas del manifiesto (sim_board)
