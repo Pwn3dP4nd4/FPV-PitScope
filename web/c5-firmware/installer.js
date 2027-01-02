@@ -6,7 +6,7 @@
 // escrita, la placa calcula su MD5 y se compara con el del manifiesto. Modo, frecuencia y tamano de flash en "keep":
 // esptool-js no toca la cabecera del bootloader (si la tocara, el MD5 ya no seria el de la release).
 //
-// Las funciones puras (texto, manifiesto, comprobaciones) se exportan para c5-installer-test.
+// La placa con un ESP32-P4 delante, en p4board.js. Lo de aqui y lo de alli lo prueba scripts/c5-installer-test.mjs.
 
 export const kEspressifVid = 0x303a;  // el USB nativo del C5 (USB Serial/JTAG)
 export const kChip = 'ESP32-C5';
@@ -31,6 +31,33 @@ const kTexts = {
     failed: 'It did not work: {e}. Unplug the board, plug it in again and retry.',
     cancelled: 'No board was chosen.',
     back: 'Back to FPV-PitScope',
+    board: 'Board',
+    boardC5: 'ESP32-C5 with native USB',
+    boardP4: 'Wireless-Tag WTDKP4C5-S1 (ESP32-C5 and ESP32-P4)',
+    introP4: 'The firmware of both chips of the WTDKP4C5-S1: analyzer, scan and analog video in full colour. Close ' +
+      'FPV-PitScope and connect the board by USB-C J1.\n\nThe first time you also need a serial adapter on the UART ' +
+      'of the C5 (J7); this page tells you when. After that, the USB-C is enough. Tested on version 1V3 with the ' +
+      'N16R32X module.',
+    versionP4: 'Firmware: ESP32-C5 {c5}, ESP32-P4 {p4}',
+    backupP4: 'Download a backup of each chip that is written by esptool first (a few minutes)',
+    adapter: 'Choose the adapter and install',
+    looking: 'Looking at what the board has…',
+    connectingP4: 'Connecting to the ESP32-P4… (if it does not answer, hold its BOOT button, press and release EN)',
+    connectingC5: 'Connecting to the ESP32-C5… (if it does not answer, the adapter does not restart it: hold the BOOT ' +
+      'button of the C5, touch C5_EN to GND for an instant (J2, pins 5 and 6), release BOOT and press the button again)',
+    otherChip: 'This is a {c}, not the {w}: nothing was written.',
+    oldP4: 'This board has an ESP32-P4 older than v3.0 (module N16R32): there is no firmware for it yet. Nothing was ' +
+      'written.',
+    needAdapter: 'The ESP32-C5 of this board cannot update itself yet. Nothing was written. Leave the USB-C ' +
+      'connected, connect a 3.3 V serial adapter to the UART of the C5 (J7: GND to pin 1, TX to pin 4, RX to pin 5; ' +
+      'not its power) and press "{b}".',
+    restarting: 'Restarting the board…',
+    updatingC5: 'Updating the ESP32-C5: {p} %. Do not unplug the board.',
+    c5Stopped: 'The ESP32-C5 stopped the update ({e}) and keeps the firmware it had. Try again.',
+    c5Back: 'The new firmware of the ESP32-C5 did not answer, so the board went back to the previous one. Try again.',
+    noBridge: 'Everything was written, but the board does not answer. Unplug it, plug it in again and press ' +
+      '"Connect and install" to check it.',
+    doneP4: 'Done: the board has ESP32-C5 {c5} and ESP32-P4 {p4}. Open FPV-PitScope and connect.',
     source: 'Source code and releases',
   },
   es: {
@@ -53,6 +80,33 @@ const kTexts = {
     failed: 'No ha funcionado: {e}. Desenchufa la placa, vuelve a enchufarla y reinténtalo.',
     cancelled: 'No se ha elegido ninguna placa.',
     back: 'Volver a FPV-PitScope',
+    board: 'Placa',
+    boardC5: 'ESP32-C5 con USB nativo',
+    boardP4: 'Wireless-Tag WTDKP4C5-S1 (ESP32-C5 y ESP32-P4)',
+    introP4: 'El firmware de los dos chips de la WTDKP4C5-S1: analizador, escaneo y vídeo analógico a todo color. ' +
+      'Cierra FPV-PitScope y conecta la placa por el USB-C J1.\n\nLa primera vez hace falta también un adaptador ' +
+      'serie en la UART del C5 (J7); esta página te avisa cuándo. Después basta el USB-C. Probado en la versión ' +
+      '1V3 con el módulo N16R32X.',
+    versionP4: 'Firmware: ESP32-C5 {c5}, ESP32-P4 {p4}',
+    backupP4: 'Descargar antes una copia de cada chip que se grabe con esptool (unos minutos)',
+    adapter: 'Elegir el adaptador e instalar',
+    looking: 'Mirando qué tiene la placa…',
+    connectingP4: 'Conectando con el ESP32-P4… (si no contesta, mantén pulsado su botón BOOT y pulsa y suelta EN)',
+    connectingC5: 'Conectando con el ESP32-C5… (si no contesta, el adaptador no lo reinicia: mantén pulsado el botón ' +
+      'BOOT del C5, une un instante C5_EN con GND (J2, pines 5 y 6), suelta BOOT y vuelve a pulsar el botón)',
+    otherChip: 'Esto es un {c}, no el {w}: no se ha escrito nada.',
+    oldP4: 'Esta placa lleva un ESP32-P4 anterior al v3.0 (módulo N16R32): aún no hay firmware para él. No se ha ' +
+      'escrito nada.',
+    needAdapter: 'El ESP32-C5 de esta placa todavía no sabe actualizarse solo. No se ha escrito nada. Deja el USB-C ' +
+      'conectado, conecta un adaptador serie de 3,3 V a la UART del C5 (J7: GND al pin 1, TX al 4 y RX al 5; su ' +
+      'alimentación, no) y pulsa «{b}».',
+    restarting: 'Reiniciando la placa…',
+    updatingC5: 'Actualizando el ESP32-C5: {p} %. No desenchufes la placa.',
+    c5Stopped: 'El ESP32-C5 ha parado la actualización ({e}) y conserva el firmware que tenía. Reinténtalo.',
+    c5Back: 'El firmware nuevo del ESP32-C5 no ha contestado y la placa ha vuelto al anterior. Reinténtalo.',
+    noBridge: 'Está todo escrito, pero la placa no contesta. Desenchúfala, vuelve a enchufarla y pulsa «Conectar ' +
+      'e instalar» para comprobarla.',
+    doneP4: 'Hecho: la placa tiene ESP32-C5 {c5} y ESP32-P4 {p4}. Abre FPV-PitScope y conecta.',
     source: 'Código fuente y versiones',
   },
 };
@@ -65,9 +119,11 @@ export function texts(language) {
 
 // Lo que se escribe, leido de fw/manifest.json (tools/espsoup_release.py del fork): version, ajustes de flash y las
 // partes con su direccion, tamano, SHA256 y MD5. Lanza un Error si falta algo o no cuadra.
-export function readManifest(m) {
-  const v = m && m.variants && m.variants.esp32c5;
-  if (!v || v.chip !== kChip) throw new Error('no ESP32-C5 variant');
+export function readManifest(m) { return readVariant(m && m.variants && m.variants.esp32c5, kChip); }
+
+// La parte de un chip
+export function readVariant(v, chip) {
+  if (!v || v.chip !== chip) throw new Error(`no ${chip} variant`);
   if (typeof v.version !== 'string' || !v.version) throw new Error('no version');
   if (!Array.isArray(v.parts) || !v.parts.length) throw new Error('no images');
   const parts = v.parts.map((p) => {
@@ -123,7 +179,7 @@ export async function restartChip(loader) {
   await loader.transport.setRTS(false);
 }
 
-export function backupName(date = new Date()) {
+export function backupName(date = new Date(), board = 'esp32c5') {
   const d = date.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
-  return `esp32c5-backup-${d}.bin`;
+  return `${board}-backup-${d}.bin`;
 }

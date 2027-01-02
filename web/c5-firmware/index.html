@@ -21,6 +21,11 @@
              padding: 10px 18px; cursor: pointer; }
     button:disabled { opacity: 0.5; cursor: default; }
     progress { width: 100%; height: 14px; margin-top: 12px; }
+    #boards { align-items: center; }
+    #intro { white-space: pre-line; }
+    select { font: inherit; color: inherit; background: #2a2e37; border: 1px solid #4a5060; border-radius: 6px;
+             padding: 6px 8px; min-width: 0; }
+    [hidden] { display: none !important; }
     #status { min-height: 1.5em; white-space: pre-wrap; }
     .error { color: #ff8f8f; }
     .ok { color: #8fe3a0; }
@@ -31,10 +36,14 @@
 <body>
   <main>
     <header><img src="../icons/app-256.png" alt=""><h1 id="title"></h1></header>
+    <label id="boards" hidden><span id="boardText"></span>
+      <select id="board"><option value="c5" id="boardC5"></option><option value="p4" id="boardP4"></option></select>
+    </label>
     <p id="intro"></p>
     <p id="version"></p>
     <label><input type="checkbox" id="backup"> <span id="backupText"></span></label>
     <button id="install" disabled></button>
+    <button id="adapter" hidden></button>
     <progress id="progress" max="100" value="0" hidden></progress>
     <p id="status"></p>
     <footer>
@@ -45,11 +54,13 @@
   <script type="module">
     import {ESPLoader, Transport} from './esptool.js';
     import {kChip, kEspressifVid, texts, readManifest, loadImages, md5BySize, backupName, restartChip} from './installer.js';
+    import {BoardError, installBoard, readBoardManifest} from './p4board.js';
 
     const t = texts(navigator.language);
     const $ = (id) => document.getElementById(id);
-    for (const [id, key] of [['title', 'title'], ['intro', 'intro'], ['backupText', 'backup'], ['install', 'install'],
-                             ['back', 'back'], ['source', 'source']])
+    for (const [id, key] of [['title', 'title'], ['install', 'install'], ['adapter', 'adapter'], ['back', 'back'],
+                             ['source', 'source'], ['boardText', 'board'], ['boardC5', 'boardC5'],
+                             ['boardP4', 'boardP4']])
       $(id).textContent = t(key);
     document.documentElement.lang = navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
     const status = (text, cls = '') => { $('status').textContent = text; $('status').className = cls; };
@@ -61,12 +72,31 @@
       return new Uint8Array(await r.arrayBuffer());
     };
 
-    let release = null;
+    let release = null, p4Release = null;
     try {
       release = readManifest(await (await fetch('fw/manifest.json')).json());
-      $('version').textContent = t('version', {v: release.version});
+      // la placa con ESP32-P4, si la release fijada la lleva (desde la v0.7.1-pitscope.4)
+      const r = await fetch('fw/manifest-wtdkp4c5-s1.json');
+      if (r.ok) p4Release = readBoardManifest(await r.json());
     } catch (e) {
+      release = null;
       status(t('badManifest', {e: e.message}), 'error');
+    }
+    const p4Board = () => $('board').value === 'p4';
+    function showBoard() {
+      const v = p4Board() ? {c5: p4Release.c5.version, p4: p4Release.p4.version} : {v: release.version};
+      $('intro').textContent = t(p4Board() ? 'introP4' : 'intro');
+      $('version').textContent = t(p4Board() ? 'versionP4' : 'version', v);
+      $('backupText').textContent = t(p4Board() ? 'backupP4' : 'backup');
+      $('adapter').hidden = true;
+      if ('serial' in navigator) status('');
+    }
+    if (release) {
+      $('boards').hidden = !p4Release;
+      // .../c5-firmware/#wtdkp4c5-s1: la pagina con esa placa elegida
+      if (p4Release && location.hash === '#wtdkp4c5-s1') $('board').value = 'p4';
+      $('board').addEventListener('change', showBoard);
+      showBoard();
     }
     if (!('serial' in navigator)) status(t('noSerial'), 'error');
     else if (release) $('install').disabled = false;
@@ -130,7 +160,49 @@
         $('install').disabled = false;
       }
     }
-    $('install').addEventListener('click', install);
+
+    // La placa con ESP32-P4: por el USB-C y, si su C5 aun no sabe actualizarse, con el adaptador (segundo boton)
+    let boardPort = null;
+    async function installP4(withAdapter) {
+      let adapter = null;
+      try {
+        if (withAdapter) adapter = await navigator.serial.requestPort();
+        else boardPort = await navigator.serial.requestPort({filters: [{usbVendorId: kEspressifVid}]});
+      } catch (e) {
+        return status(t('cancelled'));
+      }
+      const busy = (on) => { for (const id of ['install', 'adapter', 'board', 'backup']) $(id).disabled = on; };
+      busy(true);
+      const transports = new Map();
+      try {
+        const result = await installBoard({
+          serial: navigator.serial,
+          loader(port) {
+            const transport = new Transport(port);
+            // 460800: lo probado con el adaptador en J7; por el USB-C no cuenta
+            const loader = new ESPLoader({transport, baudrate: 460800});
+            transports.set(loader, transport);
+            return loader;
+          },
+          async disconnect(loader) { try { await transports.get(loader).disconnect(); } catch (e) {} },
+          fetchBytes, progress, backup: $('backup').checked,
+          status: (key, values) => status(t(key, values)),
+          save: (bytes, chip) => save(bytes, backupName(new Date(), 'wtdkp4c5-s1-' + chip)),
+        }, p4Release, boardPort, adapter);
+        progress(-1);
+        $('adapter').hidden = result !== 'adapter';
+        if (result === 'adapter') status(t('needAdapter', {b: t('adapter')}));
+        else status(t('doneP4', {c5: p4Release.c5.version, p4: p4Release.p4.version}), 'ok');
+      } catch (e) {
+        console.error(e);
+        progress(-1);
+        status(e instanceof BoardError ? t(e.key, e.values) : t('failed', {e: e.message || e}), 'error');
+      } finally {
+        busy(false);
+      }
+    }
+    $('install').addEventListener('click', () => (p4Board() ? installP4(false) : install()));
+    $('adapter').addEventListener('click', () => installP4(true));
   </script>
 </body>
 </html>

@@ -131,7 +131,7 @@ SPY = '''window.spy = {persist: 0};
 
 # El instalador del firmware del C5 (web/c5-firmware), sin red: sale de la cache, lee la release (la version en la
 # pagina, las imagenes con su SHA256) y rechaza un manifiesto o una imagen que no son los suyos. Sin placa: el
-# flasheo con esptool-js se prueba a mano con el adaptador
+# flasheo con esptool-js se prueba a mano con el adaptador, y lo demas en scripts/c5-installer-test.mjs
 INSTALLER = '''(async () => {
   const m = await import('./installer.js'), out = {};
   out.version = document.getElementById('version').textContent;
@@ -149,6 +149,13 @@ INSTALLER = '''(async () => {
   const flip = async (n) => { const d = await get(n); d[100] ^= 1; return d; };
   out.damaged = await bad(() => m.loadImages(rel.parts, flip));
   out.es = m.texts('es-ES')('version', {v: '1'});
+  // la placa con ESP32-P4: se ofrece si la release la lleva, con las imagenes de los dos chips
+  out.boards = !document.getElementById('boards').hidden;
+  const p4 = await fetch('fw/manifest-wtdkp4c5-s1.json');
+  if (p4.ok) {
+    const both = (await import('./p4board.js')).readBoardManifest(await p4.json());
+    out.p4 = (await m.loadImages([...both.p4.parts, ...both.c5.parts], get)).length;
+  }
   return JSON.stringify(out); })()'''
 
 
@@ -168,6 +175,9 @@ def c5_installer(ws, url):
           'SHA256 does not match' in r.get('damaged', ''),
           'instalador: rechaza otro chip, solapes e imagenes danadas', r)
     check(r.get('es') == 'Firmware 1', 'instalador: textos en espanol', r)
+    has_p4 = os.path.isfile(os.path.join(DIST, 'c5-firmware', 'fw', 'manifest-wtdkp4c5-s1.json'))
+    check(r.get('boards') == has_p4 and r.get('p4') == (8 if has_p4 else None),
+          'instalador: la WTDKP4C5-S1 se ofrece solo si la release la lleva, con sus imagenes', r)
     ws.send('Page.navigate', {'url': url})
     until(ws, STATE, lambda s: s['app'] == 'block')
 

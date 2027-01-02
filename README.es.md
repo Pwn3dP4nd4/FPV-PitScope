@@ -447,8 +447,8 @@ cada una se renueva una imagen de cada dos) o **Fluida** (todas las líneas, de 
 [firmware pitscope-c5](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (el fork de ESPsoup de esta app) las
 líneas llegan comprimidas y la placa da para más píxeles: Fluida tiene 96 píxeles por línea y casi todas las
 líneas, Nítida 128 y unas cuatro quintas partes de ellas. **Experimental:** en una placa con un ESP32-P4 junto al
-C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips; para esta placa aún no hay versión publicada y hay que
-[compilarlo](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Nítida tiene 256
+C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips, que lo graba el
+[instalador web](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/#wtdkp4c5-s1)), Nítida tiene 256
 píxeles, y hay una tercera opción,
 **Detallada**: el propio P4 decodifica el vídeo, a 526 píxeles por línea, a todo color y con todas las líneas. Con
 vídeo NTSC y el firmware actual, unas 30 imágenes por segundo en Windows, donde llegan en H.264, y unas 18 en Linux,
@@ -484,7 +484,12 @@ descargar antes una copia de toda la flash, comprueba las imágenes antes de esc
 Luego, el paso 3. El instalador necesita Web Serial, así que no funciona en Chrome en Android: flashea la placa desde
 un ordenador (basta una vez).
 
-O con esptool:
+Para la **Wireless-Tag WTDKP4C5-S1** (versión 1V3, módulo N16R32X), elígela en *Placa* en esa misma página y conéctala
+por el USB-C J1. La primera vez, el ESP32-C5 necesita además un adaptador serie en su UART (J7), y la página avisa
+cuándo. Desde entonces los dos chips se actualizan solo por el USB-C; si el firmware nuevo del C5 no contesta, la placa
+vuelve al que tenía.
+
+O con esptool, para una placa con solo un ESP32-C5:
 
 1. Descarga los ficheros de la [última versión](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` y `flash_args`) en una carpeta.

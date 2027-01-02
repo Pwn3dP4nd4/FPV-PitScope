@@ -44,12 +44,12 @@ if ! (pinned && cd "$FW" && sha256sum -c --quiet SHA256SUMS 2>/dev/null); then
     (cd "$FW" && sha256sum -c --quiet SHA256SUMS)
 fi
 mkdir -p "$OUT/c5-firmware/fw"
-cp "$ROOT"/web/c5-firmware/index.html "$ROOT"/web/c5-firmware/installer.js "$OUT/c5-firmware/"
+cp "$ROOT"/web/c5-firmware/{index.html,installer.js,p4board.js} "$OUT/c5-firmware/"
 cp "$ROOT"/third_party/esptool-js/esptool.js "$OUT/c5-firmware/"
 cp "$ROOT"/third_party/esptool-js/LICENSE "$OUT/c5-firmware/esptool-js-LICENSE.txt"
-# lo que lee el instalador (manifest.json y las imagenes) y lo que dice de donde sale (README.md, con el commit
+# lo que lee el instalador (los manifiestos y las imagenes) y lo que dice de donde sale (README.md, con el commit
 # del codigo, y SHA256SUMS); flash_args sobra
-cp "$FW"/manifest.json "$FW"/SHA256SUMS "$FW"/README.md "$FW"/*.bin "$OUT/c5-firmware/fw/"
+cp "$FW"/manifest*.json "$FW"/SHA256SUMS "$FW"/README.md "$FW"/*.bin "$OUT/c5-firmware/fw/"
 
 # La version: un resumen de todos los ficheros. Cambia con cualquier cambio (tambien sin commit), y asi el service
 # worker es otro, se instala y guarda los nuevos en su propia cache
