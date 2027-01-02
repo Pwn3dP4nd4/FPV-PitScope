@@ -443,8 +443,9 @@ Sharp 128 with about four fifths of them. **Experimental:** on a board with an E
 WTDKP4C5-S1, with that firmware on both chips; there is no release for this board yet, it has to be
 [built](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Sharp has 256 pixels,
 and there is a third choice, **Detailed**: the P4 decodes the video
-itself, 526 pixels per line in full colour with every line, but only about 15 pictures per second fit through the
-board's USB (about 19 on Windows, where they come in H.264). Enough to recognise a channel
+itself, 526 pixels per line in full colour with every line. With NTSC video and the current firmware, about
+30 pictures per second on Windows, where they come in H.264, and about 18 on Linux, limited by the board's USB.
+Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
 time: starting the
 analyzer stops the video. In the desktop app, Video uses the adapter and, if it is not plugged in, the board; with both
