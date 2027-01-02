@@ -133,10 +133,13 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
                src/h264_fields.cpp src/h264_fields.h
                src/serial_link.h)
-# los campos en H.264 del puente ESP32-P4, con el decodificador de Windows; sin el (Linux, web), siguen en JPEG
+# los campos en H.264 del puente ESP32-P4, con el decodificador de Windows o el del navegador; en Linux, siguen en JPEG
 if(WIN32)
   set(KP_H264_SRC src/h264_decoder_mf.cpp)
   set(KP_H264_LIBS mfplat mfuuid wmcodecdspuuid ole32)
+elseif(EMSCRIPTEN)
+  set(KP_H264_SRC src/h264_decoder_web.cpp)  # y su JavaScript, h264_decoder_web.js (--pre-js)
+  set(KP_H264_LIBS "")
 else()
   set(KP_H264_SRC src/h264_decoder_none.cpp)
   set(KP_H264_LIBS "")
@@ -155,7 +158,7 @@ if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h
                  src/web_save.cpp src/web_save.h src/radio_port_web.cpp src/radio_port_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
-  foreach(js serial_link_web radio_port_web)
+  foreach(js serial_link_web radio_port_web h264_decoder_web)
     target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js")
     set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js)
   endforeach()

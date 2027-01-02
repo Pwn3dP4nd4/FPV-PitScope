@@ -806,7 +806,7 @@ void MainWindow::retranslate() {
                                   "Black and white leaves out the board's colour.") +
                                QLatin1Char('\n') +
                                tr("Detailed, with an ESP32-P4 board only: 526 pixels per line, full colour and every "
-                                  "line. With NTSC video, about 30 pictures per second on Windows and 18 elsewhere."));
+                                  "line. With NTSC video, about 30 pictures per second (18 on Linux)."));
     c5Full_->setText(tr("Detailed"));
     c5Sharp_->setText(tr("Sharp"));
     c5Smooth_->setText(tr("Smooth"));

@@ -1858,8 +1858,8 @@ Toca para controlarla</translation>
         <translation>Muestreo</translation>
     </message>
     <message>
-        <source>Detailed, with an ESP32-P4 board only: 526 pixels per line, full colour and every line. With NTSC video, about 30 pictures per second on Windows and 18 elsewhere.</source>
-        <translation>Detallada, solo con una placa con ESP32-P4: 526 píxeles por línea, a todo color y con todas las líneas. Con vídeo NTSC, unas 30 imágenes por segundo en Windows y 18 en los demás.</translation>
+        <source>Detailed, with an ESP32-P4 board only: 526 pixels per line, full colour and every line. With NTSC video, about 30 pictures per second (18 on Linux).</source>
+        <translation>Detallada, solo con una placa con ESP32-P4: 526 píxeles por línea, a todo color y con todas las líneas. Con vídeo NTSC, unas 30 imágenes por segundo (18 en Linux).</translation>
     </message>
     <message>
         <source>Detailed</source>

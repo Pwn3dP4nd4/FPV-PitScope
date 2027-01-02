@@ -13,6 +13,7 @@
 #   7. en espanol, los textos de la pagina y el progreso de la carga (MB), y el error si no llega el .wasm.
 #   8. lo que guarda la app: en Android se comparte; en un ordenador, o si compartir falla, se descarga.
 #   9. con una placa ESP32-C5 simulada, la app la abre, mide (Start) y ve el piloto.
+#      Con un ESP32-P4 delante, Detallada llega en H.264: la descomprime el navegador y se ve.
 #  10. el manifiesto: capturas para instalarla y el acceso directo al instalador del firmware.
 #  11. el adaptador, en la primera visita (sin aislar): al elegirlo, la pagina se recarga una vez, aislada, y lo abre.
 #  12. con SIM=grabacion.cs16 (FM en R4), la app con el receptor simulado: lo abre, mide y evita el piloto.
@@ -411,12 +412,26 @@ SIM_BOARD = r"""window.sim = {cmds: [], log: [], sweeps: 0};
     out.set(head); out.set(data, head.length);
     return out;
   };
+  // un campo NTSC del ESP32-P4 en H.264 (test/c5_vfl.h, h264Frame): las barras de color, siempre una imagen entera
+  let fields = null, seq = 0;
+  const field = () => {
+    const data = Uint8Array.from(atob(window.simP4), (c) => c.charCodeAt(0)), k = seq++;
+    const head = enc.encode(`VFH ${k} 123456 240 544 0 ${crc32(data).toString(16)} 40 ${k & 255} ${28 + 2 * (k % 2)} ` +
+                            `-2100 350 ${data.length}\n`);
+    const out = new Uint8Array(head.length + data.length);
+    out.set(head); out.set(data, head.length);
+    send(out);
+  };
   const reply = (line) => {
     window.sim.cmds.push(line);
     const w = line.split(' ');
-    if (w[0] === 'STOP') { clearTimeout(sweeping); sweeping = null; }
+    if (w[0] === 'STOP') { clearTimeout(sweeping); sweeping = null; clearInterval(fields); }
     else if (w[0] === 'INFO') send(enc.encode('C5SDR sim\n'));
-    else if (w[0] === 'CAPS') send(enc.encode('CAPS SWEEP\n'));
+    else if (w[0] === 'CAPS')
+      send(enc.encode(window.simP4 ? 'CAPS SWEEP DEMODFM VFMCOLOR VFMZ VFMBS VFM256 VFMRAW\n' : 'CAPS SWEEP\n'));
+    else if (line === 'P4?') send(enc.encode('P4 0.8.1 usb caps P4JPEG P4RAW P4H264 link_khz 40000\n'));
+    else if (/^(FREQ|VFMZ|P4)/.test(line)) send(enc.encode('OK\n'));
+    else if (line === 'VFMRAW') { send(enc.encode('OK VFMRAW 2048 24 3\n')); fields = setInterval(field, 1000 / 60); }
     else if (w[0] === 'FWOPT?') send(enc.encode('FWOPT sim\n'));
     else if (w[0] === 'GAIN') send(enc.encode('OK\n'));
     else if (w[0] === 'SWEEP') {
@@ -452,9 +467,9 @@ APP_ELEMENTS = """(function all(root) { let out = [];
   return out; })(document.querySelector('#screen'))"""
 
 
-def press(ws, label):  # el primer boton de la app con ese nombre (expresion regular); cuantos hay
-    return evaluate(ws, f"""(() => {{ const b = {APP_ELEMENTS}.filter((e) => e.tagName === 'BUTTON' &&
-      /{label}/.test(e.getAttribute('aria-label') || e.textContent));
+def press(ws, label):  # el primer boton (o casilla) con ese nombre (expresion regular); cuantos hay
+    return evaluate(ws, f"""(() => {{ const b = {APP_ELEMENTS}.filter((e) =>
+      (e.tagName === 'BUTTON' || e.type === 'checkbox') && /{label}/.test(e.getAttribute('aria-label') || e.textContent));
       if (b.length) b[0].click(); return JSON.stringify(b.length); }})()""")
 
 
@@ -633,6 +648,45 @@ def sim_board(ws, url):
     ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': added})
 
 
+# Lo que pinta la app: cuantos puntos hay de cada una de las barras de color (al 75 %), sobre todo lo demas
+COLOURS = f"""(async () => {{
+  const canvas = {APP_ELEMENTS}.filter((e) => e.tagName === 'CANVAS').sort((a, b) => b.width - a.width)[0];
+  if (!canvas) return JSON.stringify([]);
+  const c = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+  c.drawImage(canvas, 0, 0);
+  const p = c.getImageData(0, 0, canvas.width, canvas.height).data, n = Array(8).fill(0);
+  for (let i = 0; i < p.length; i += 4) {{
+    const on = [0, 1, 2].map((k) => Math.abs(p[i + k] - 191) < 16 ? 1 : p[i + k] < 16 ? 0 : 9);
+    if (!on.includes(9)) n[on[0] * 4 + on[1] * 2 + on[2]]++;
+  }}
+  return JSON.stringify(n);
+}})()"""
+
+
+# La placa con el ESP32-P4 y la imagen detallada elegida: Scan encuentra el piloto y pasa a verlo
+def sim_p4(ws, url):
+    with open(os.path.join(ROOT, 'test', 'data', 'p4_bars.h264'), 'rb') as f:
+        bars = base64.b64encode(f.read()).decode()
+    picture = "localStorage.setItem('qt-v0-FPV--PitScope-FPV--PitScope-video/c5Picture', 'full');"  # QSettings
+    added = [ws.send('Page.addScriptToEvaluateOnNewDocument', {'source': s})['result']['identifier']
+             for s in (f"window.simP4 = '{bars}'; {picture}", SIM_BOARD)]
+    ws.send('Page.navigate', {'url': url})
+    seen = 'JSON.stringify(window.sim ? {cmds: window.sim.cmds, log: window.sim.log.slice(-25)} : {})'
+    until(ws, seen, lambda s: 'GAIN' in ' '.join(s.get('cmds', [])), 60)
+    press(ws, 'Screen Reader')
+    time.sleep(2)
+    press(ws, '^Video$')
+    press(ws, '^Scan')
+    s = until(ws, seen, lambda s: 'VFMRAW' in s.get('cmds', []), 40)
+    check('P4H264 400 40 102' in s.get('cmds', []) and 'VFMRAW' in s['cmds'],
+          'placa con ESP32-P4: Detallada, en H.264', s)
+    n = until(ws, COLOURS, lambda n: n and min(n) > 1000, 15)
+    s = evaluate(ws, seen)
+    check(n and min(n) > 1000, 'placa con ESP32-P4: el navegador la descomprime y se ven las barras', dict(s, n=n))
+    check('P4RAW 850 60 102' not in s['cmds'], 'placa con ESP32-P4: sin pasar a JPEG', s)
+    for a in added: ws.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': a})
+
+
 if not CHROME:
     sys.exit('Falta Chromium o Chrome (CHROME=...)')
 # lo que guarda el service worker: todo menos sw.js, y cada carpeta con index.html tambien por su nombre ("./" se
@@ -769,6 +823,7 @@ try:
     page_texts(ws, url)
     saving(ws, url)
     sim_board(ws, url)
+    sim_p4(ws, url)
     if SIM: sim_adapter(ws, url, newest)
     manifest()
 finally:

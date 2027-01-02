@@ -451,8 +451,8 @@ C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips, que lo graba el
 [instalador web](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/#wtdkp4c5-s1)), Nítida tiene 256
 píxeles, y hay una tercera opción,
 **Detallada**: el propio P4 decodifica el vídeo, a 526 píxeles por línea, a todo color y con todas las líneas. Con
-vídeo NTSC y el firmware actual, unas 30 imágenes por segundo en Windows, donde llegan en H.264, y unas 18 en Linux,
-porque no caben más por el USB de la placa. Basta para
+vídeo NTSC y el firmware actual, unas 30 imágenes por segundo en Windows y en el navegador, donde llegan en H.264, y
+unas 18 en Linux, porque no caben más por el USB de la placa. Basta para
 reconocer
 un canal y un dron, no para volar con él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace
 una cosa cada vez: al
