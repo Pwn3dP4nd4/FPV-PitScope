@@ -64,12 +64,12 @@ constexpr char kUncompressedVideo[] = "VFMZ 0";
 constexpr char kBridgeJpeg[] = "P4JPEG 800";
 std::string jpegVideoCommand(bool color);
 // Detallada, si el C5 tiene VFMRAW y el puente P4RAW: el P4 decodifica en color, con calidad 60 o mas; lo que no cabe a
-// 850 kB/s se quita en campos. Medido con la placa y un VTX NTSC en R6: 30 campos/s (15 imagenes) con el 99,7 % de las
-// lineas, a 0,81 MB/s. 102: donde toma el JPEG del P4 el Y, el U y el V (medido con barras de color)
+// 850 kB/s se quita en campos. Medido con la placa y un VTX NTSC en R6 (puente 0.8): 35-38 campos/s (17-19 imagenes),
+// con todas las lineas, a 0,94 MB/s. 102: donde toma el JPEG del P4 el Y, el U y el V (medido con barras de color)
 constexpr char kBridgeColor[] = "P4RAW 850 60 102", kBridgeColorOff[] = "P4RAW 0 0", kRawVideo[] = "VFMRAW";
 // Lo mismo en H.264, si el puente tiene P4H264 y aqui hay con que descomprimirlo (H264Decoder): la mitad de datos.
-// Medido igual: 38 campos/s con el 99,4 % de las lineas, a 0,41 MB/s, y el JPEG de esos datos sale a bloques. 40: el QP
-// que no pasa
+// Medido igual: 59,7 campos/s (30 imagenes) con todas las lineas, a 0,42 MB/s (38 con el
+// puente 0.7), y el JPEG de esos datos sale a bloques. 40: el QP que no pasa
 constexpr char kBridgeH264[] = "P4H264 400 40 102";
 // "FREQ 5656" para ver la portadora de 5658 MHz: el LO, en los MHz enteros del canal menos kVideoLoBelowMhz
 int videoLoMhz(double carrierMhz);

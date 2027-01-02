@@ -450,8 +450,9 @@ líneas, Nítida 128 y unas cuatro quintas partes de ellas. **Experimental:** en
 C5 (Wireless-Tag WTDKP4C5-S1, con ese firmware en los dos chips; para esta placa aún no hay versión publicada y hay que
 [compilarlo](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Nítida tiene 256
 píxeles, y hay una tercera opción,
-**Detallada**: el propio P4 decodifica el vídeo, a 526 píxeles por línea, a todo color y con todas las líneas, pero por
-el USB de la placa solo caben unas 15 imágenes por segundo (unas 19 en Windows, donde llegan en H.264). Basta para
+**Detallada**: el propio P4 decodifica el vídeo, a 526 píxeles por línea, a todo color y con todas las líneas. Con
+vídeo NTSC y el firmware actual, unas 30 imágenes por segundo en Windows, donde llegan en H.264, y unas 18 en Linux,
+porque no caben más por el USB de la placa. Basta para
 reconocer
 un canal y un dron, no para volar con él. *Escanear* barre la banda y muestra el piloto más fuerte. La placa hace
 una cosa cada vez: al
