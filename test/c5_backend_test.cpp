@@ -899,6 +899,8 @@ const char kH264Bridge[] = "P4 0.7.0 usb jtag caps P4JPEG P4RAW P4H264 link_khz 
 
 // Detallada con un puente que da H.264: en H.264 donde el sistema lo descomprime (Windows); donde no, en JPEG
 void watchesH264() {
+    // el primero, antes de abrir: Windows lo carga entonces, y en la CI tardo 5 s (openOk espera 3)
+    const auto decoder = H264Decoder::create(544, 240);
     auto *link = new FakeC5;
     link->caps = kRawCaps;
     link->bridge = kH264Bridge;
@@ -907,7 +909,7 @@ void watchesH264() {
     openOk(b, seen);
     b.setVideoDetail(VideoDetail::Full);
     b.watch(5658);
-    if (!H264Decoder::create(544, 240)) {
+    if (!decoder) {
         check(count(link->sent, "P4H264") == 0 && count(link->sent, "P4RAW 850 60 102") == 1,
               "sin decodificador: en JPEG");
         return;
