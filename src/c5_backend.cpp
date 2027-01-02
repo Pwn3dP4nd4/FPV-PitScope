@@ -31,8 +31,6 @@ constexpr int kEmitMs = 250;
 // viendo un canal, el C5 manda una trama cada ~16 ms (4 bloques de 8192 bytes a 20 MS/s, docs/espsoup-c5.md): sin
 // ninguna en este tiempo, no hay senal
 constexpr int kVideoQuietMs = 1000;
-// estos campos seguidos en H.264 sin sacar una imagen (~1 s, mas de una imagen entera): no hay forma, en JPEG
-constexpr int kMaxH264Failed = 40;
 // el desplazamiento del VTX vale si es de hace menos de esto (como el off_mhz del RTL8812BU, src/radio/radio.cpp)
 constexpr int kOffMaxAgeMs = 2500;
 // y se apunta en el registro al engancharse y luego cada tanto, con sus niveles: para comprobar el signo con un VTX
@@ -303,7 +301,11 @@ void C5Backend::watch(double freqMHz) {
     watch_.mhz = freqMHz;
     picture_ = c5::Picture{};
     fields_ = c5::FieldPair{};
-    h264Fields_ = H264Fields{};
+    h264Fields_ = std::make_unique<H264Fields>(H264Decoder::create, [this](const c5::CodedField &f, const auto &nv12) {
+        const auto rgb = c5::nv12ToRgb(nv12, f.width, f.height);
+        const QImage img(rgb.data(), f.width, f.height, f.width * 3, QImage::Format_RGB888);
+        addColorField(f, rgb.empty() ? QImage{} : img.copy());
+    });
     send(QByteArray::fromStdString(c5::tuneCommand(freqMHz)) + '\n');
     if (p4Color_ && !fullVideo()) send(QByteArray(c5::kBridgeColorOff) + '\n');
     if (fullVideo()) {
@@ -459,7 +461,9 @@ void C5Backend::videoArrived(const QByteArray &data) {
     if (job_ != Job::Video || frames.empty()) return;  // nada, o lo que llega tras un STOP
     const unsigned st = watch_.st;
     for (auto &f : frames) {
-        if (f.field.colour) addColorField(f.field);
+        const auto &coded = f.field;
+        if (coded.h264) h264Fields_->add(coded);
+        else if (coded.colour) addColorField(coded, QImage::fromData(coded.data.data(), int(coded.data.size()), "JPG"));
         else if (!f.field.data.empty()) unpackField(f);
         watch_.st = f.st;
         if (f.st & c5::kVideoLocked) {
@@ -499,13 +503,11 @@ bool C5Backend::bridgeFailed() {
     return false;
 }
 
-void C5Backend::addColorField(const c5::CodedField &f) {
-    if (f.h264 && !h264Fields_.gate.pass(f)) return;  // se perdio uno: hasta la siguiente imagen entera
-    QImage img = f.h264 ? unpackH264(f) : QImage::fromData(f.data.data(), int(f.data.size()), "JPG");
+void C5Backend::addColorField(const c5::CodedField &f, QImage img) {
     if (!colorWanted_) img = std::move(img).convertToFormat(QImage::Format_Grayscale8);
     img = std::move(img).convertToFormat(QImage::Format_RGB888);
     if (img.width() != f.width || img.height() != f.height) {
-        KP_LOGW("c5: un campo en color que no se abre (%d bytes)", int(f.data.size()));
+        KP_LOGW("c5: un campo en color que no se abre (%s, el %u)", f.h264 ? "H.264" : "JPEG", f.seq);
         return;
     }
     std::vector<uint8_t> rgb;
@@ -514,22 +516,9 @@ void C5Backend::addColorField(const c5::CodedField &f) {
     if (const auto g = fields_.add(f, std::move(rgb))) showPicture(*g);
 }
 
-QImage C5Backend::unpackH264(const c5::CodedField &f) {
-    H264Fields &h = h264Fields_;
-    if (h.width != f.width || h.height != f.height) {  // el primero, o cambio la norma
-        for (auto &d : h.decoder) d = H264Decoder::create(f.width, f.height);
-        h.width = f.width;
-        h.height = f.height;
-    }
-    const auto &d = h.decoder[f.second];
-    const auto rgb = c5::nv12ToRgb(d ? d->decode(f.data) : std::vector<uint8_t>{}, f.width, f.height);
-    h.failed = rgb.empty() ? h.failed + 1 : 0;
-    return rgb.empty() ? QImage{} : QImage(rgb.data(), f.width, f.height, f.width * 3, QImage::Format_RGB888).copy();
-}
-
 bool C5Backend::h264Failed() {
-    if (!h264_ || h264Fields_.failed < kMaxH264Failed) return false;
-    KP_LOGW("c5: Windows no descomprime los campos en H.264: en JPEG hasta volver a conectar");
+    if (!h264_ || !h264Fields_->failed()) return false;
+    KP_LOGW("c5: el sistema no descomprime los campos en H.264: en JPEG hasta volver a conectar");
     h264_ = false;
     return true;
 }

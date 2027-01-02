@@ -44,7 +44,10 @@ public:
         return h;
     }
 
-    std::vector<uint8_t> decode(const std::vector<uint8_t> &data) override {
+    void decode(const std::vector<uint8_t> &data, Done done) override { done(pictureOf(data)); }
+
+private:
+    std::vector<uint8_t> pictureOf(const std::vector<uint8_t> &data) {
         IMFSample *in = sampleWith(data);
         const HRESULT h = in ? mft_->ProcessInput(0, in, 0) : E_OUTOFMEMORY;
         release(in);
@@ -55,7 +58,6 @@ public:
         return picture;
     }
 
-private:
     HRESULT lowLatency() {  // sin esto se guarda varias imagenes antes de dar la primera
         static const GUID kLowLatency = {STATIC_CODECAPI_AVLowLatencyMode};
         IMFAttributes *attr = nullptr;
