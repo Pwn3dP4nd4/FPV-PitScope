@@ -111,7 +111,7 @@ const kTexts = {
   },
 };
 
-// Los textos en el idioma del navegador (espanol o, si no, ingles), con {x} sustituidos
+// Los textos en un idioma (espanol o, si no, ingles), con {x} sustituidos
 export function texts(language) {
   const t = kTexts[String(language || '').toLowerCase().startsWith('es') ? 'es' : 'en'];
   return (key, values = {}) => t[key].replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? ''));
