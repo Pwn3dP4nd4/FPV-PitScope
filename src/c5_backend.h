@@ -9,7 +9,7 @@
 
 #include "c5_sweep.h"
 #include "c5_video.h"
-#include "h264_decoder.h"
+#include "h264_fields.h"
 #include "serial_link.h"
 
 class QFile;
@@ -111,8 +111,8 @@ private:
     bool jpegVideo() const { return jpeg_ && detail_ != VideoDetail::Smooth && !fullVideo(); }
     bool bridgeFailed();  // la placa no puede con lo pedido al puente: se pide lo siguiente (true)
     void unpackField(c5::VideoFrame &f);  // un campo en JPEG gris, a sus lineas
-    void addColorField(const c5::CodedField &f);  // uno en color; con su pareja, a la ventana
-    QImage unpackH264(const c5::CodedField &f);   // nula: no se pudo
+    // uno en color (nula: no se abrio); con su pareja, a la ventana
+    void addColorField(const c5::CodedField &f, QImage img);
     bool h264Failed();  // no sale ninguna imagen de los campos en H.264: se piden en JPEG (true)
     void showPicture(const c5::Image &g);
     void emitStatus();
@@ -135,15 +135,7 @@ private:
     bool jpeg_ = false;           // delante hay un puente ESP32-P4 con P4JPEG: en nitido, 256 px en JPEG
     bool p4Color_ = false;        // y con P4RAW, y el C5 con VFMRAW: la detallada
     bool h264_ = false;           // y con P4H264, y aqui se puede descomprimir: la detallada, en H.264
-    // Los campos en H.264 del video en curso: que campos valen, el decodificador de cada flujo (se crean con el primer
-    // campo, para su tamano) y los seguidos que no se pudieron descomprimir
-    struct H264Fields {
-        c5::H264Gate gate;
-        std::unique_ptr<H264Decoder> decoder[2];
-        int width = 0, height = 0;
-        int failed = 0;
-    };
-    H264Fields h264Fields_;
+    std::unique_ptr<H264Fields> h264Fields_;  // los del video en curso
     VideoDetail detail_ = VideoDetail::Sharp;
     bool colorWanted_ = true;     // setColorVideo
     bool colorVideo() const { return color_ && colorWanted_; }  // lo que se pide en el VFM

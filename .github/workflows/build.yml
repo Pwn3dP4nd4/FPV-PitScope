@@ -244,6 +244,10 @@ jobs:
           # En wasm la radio va mas despacio y se le juntan bancos en la cola: fallos que en nativo no salen
           timeout 240 node --experimental-wasm-jspi build/web-radio/wasm/radio_stream_test.js "$RUNNER_TEMP/fm.cs16"
           timeout 240 node scripts/web-radio-test.mjs "$RUNNER_TEMP/fm.cs16"
+      - name: H.264 del ESP32-P4 con el decodificador del navegador
+        env:
+          CHROME_ARGS: --no-sandbox  # como abajo
+        run: timeout 120 node scripts/web-h264-test.mjs
       - name: Empaquetar (pagina, manifiesto, iconos, service worker)
         run: scripts/package-web.sh
       - name: Sin red y al actualizarse (Chrome headless)

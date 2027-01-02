@@ -131,16 +131,24 @@ target_link_libraries(FPV-PitScope PRIVATE Qt6::Widgets fpv_dsp ${KP_WIFI_LIBS})
 # y no decia por que (paso el 2026-12-15). En la web, por Web Serial o WebUSB (src/serial_link_web.h; su JavaScript,
 # serial_link_web.js, con --pre-js), y el adaptador, por src/radio_port_web.h
 set(KP_C5_SRC src/c5_backend.cpp src/c5_backend.h src/c5_sweep.cpp src/c5_sweep.h src/c5_video.cpp src/c5_video.h
+               src/h264_fields.cpp src/h264_fields.h
                src/serial_link.h)
-# los campos en H.264 del puente ESP32-P4, con el decodificador de Windows; sin el (Linux, web), siguen en JPEG
+# los campos en H.264 del puente ESP32-P4, con el decodificador de Windows o el del navegador; en Linux, siguen en JPEG
 if(WIN32)
   set(KP_H264_SRC src/h264_decoder_mf.cpp)
   set(KP_H264_LIBS mfplat mfuuid wmcodecdspuuid ole32)
+elseif(EMSCRIPTEN)
+  set(KP_H264_SRC src/h264_decoder_web.cpp)  # y su JavaScript, h264_decoder_web.js (--pre-js)
+  set(KP_H264_LIBS "")
 else()
   set(KP_H264_SRC src/h264_decoder_none.cpp)
   set(KP_H264_LIBS "")
 endif()
 target_sources(FPV-PitScope PRIVATE ${KP_H264_SRC} src/h264_decoder.h)
+if(EMSCRIPTEN)  # el video se amplia con esto y no con Qt; con SIMD (Chrome y Edge lo tienen desde 2021)
+  target_sources(FPV-PitScope PRIVATE src/smooth_scale.cpp src/smooth_scale.h)
+  set_source_files_properties(src/smooth_scale.cpp PROPERTIES COMPILE_OPTIONS "-O3;-msimd128")
+endif()
 target_link_libraries(FPV-PitScope PRIVATE ${KP_H264_LIBS})
 if(NOT EMSCRIPTEN)
   find_package(Qt6 QUIET COMPONENTS SerialPort)
@@ -154,7 +162,7 @@ if(EMSCRIPTEN)
   target_sources(FPV-PitScope PRIVATE ${KP_C5_SRC} src/radio/survey.cpp src/serial_link_web.cpp src/serial_link_web.h
                  src/web_save.cpp src/web_save.h src/radio_port_web.cpp src/radio_port_web.h)
   target_compile_definitions(FPV-PitScope PRIVATE KP_WITH_C5=1)
-  foreach(js serial_link_web radio_port_web)
+  foreach(js serial_link_web radio_port_web h264_decoder_web)
     target_link_options(FPV-PitScope PRIVATE "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js")
     set_property(TARGET FPV-PitScope APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/${js}.js)
   endforeach()
@@ -343,10 +351,20 @@ if(WIN32)
   target_link_options(c5_video_test PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
+# Los campos en H.264 del puente, en orden, con decodificadores falsos: --target h264_fields_test
+add_executable(h264_fields_test EXCLUDE_FROM_ALL test/h264_fields_test.cpp src/h264_fields.cpp src/h264_fields.h
+               src/h264_decoder.h src/c5_video.cpp src/c5_sweep.cpp src/radio/survey.cpp src/channel_advisor.cpp)
+target_include_directories(h264_fields_test PRIVATE src)
+target_link_libraries(h264_fields_test PRIVATE fpv_dsp)
+target_compile_options(h264_fields_test PRIVATE -Wall -Wextra)
+if(WIN32)
+  target_link_options(h264_fields_test PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # C5Backend con un ESP32-C5 falso (contesta como ESPsoup, barridos de una captura real): --target c5_backend_test
 add_executable(c5_backend_test EXCLUDE_FROM_ALL test/c5_backend_test.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
                src/serial_link.h src/c5_sweep.cpp src/c5_video.cpp src/radio/survey.cpp src/channel_advisor.cpp
-               src/receivers.cpp ${KP_H264_SRC})
+               src/receivers.cpp src/h264_fields.cpp ${KP_H264_SRC})
 target_include_directories(c5_backend_test PRIVATE src)
 target_link_libraries(c5_backend_test PRIVATE Qt6::Gui fpv_dsp ${KP_H264_LIBS})
 target_compile_definitions(c5_backend_test PRIVATE KP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/test/data")
@@ -366,7 +384,8 @@ target_compile_options(web_radio_backend_test PRIVATE -Wall -Wextra)
 if(TARGET Qt6::SerialPort)
   add_executable(c5_live EXCLUDE_FROM_ALL test/c5_live.cpp src/backend.h src/c5_backend.cpp src/c5_backend.h
                  src/serial_link.h src/serial_link_qt.cpp src/serial_link_qt.h src/c5_sweep.cpp src/c5_video.cpp
-                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp ${KP_H264_SRC})
+                 src/radio/survey.cpp src/channel_advisor.cpp src/receivers.cpp src/radio_status.cpp
+                 src/h264_fields.cpp ${KP_H264_SRC})
   target_include_directories(c5_live PRIVATE src)
   target_link_libraries(c5_live PRIVATE Qt6::Gui Qt6::SerialPort fpv_dsp ${KP_H264_LIBS})
   target_compile_options(c5_live PRIVATE -Wall -Wextra)
@@ -496,6 +515,11 @@ add_executable(pilot_log_test EXCLUDE_FROM_ALL test/pilot_log_test.cpp src/pilot
                src/race_record.cpp src/race_record.h)
 target_include_directories(pilot_log_test PRIVATE src)
 target_link_libraries(pilot_log_test PRIVATE Qt6::Gui fpv_dsp)
+
+# El video suavizado de la web, contra lo que pinta Qt: --target smooth_scale_test
+add_executable(smooth_scale_test EXCLUDE_FROM_ALL test/smooth_scale_test.cpp src/smooth_scale.cpp src/smooth_scale.h)
+target_include_directories(smooth_scale_test PRIVATE src)
+target_link_libraries(smooth_scale_test PRIVATE Qt6::Gui)
 
 # Tema de la interfaz (sistema, claro, oscuro), sin pantalla: --target theme_test
 add_executable(theme_test EXCLUDE_FROM_ALL test/theme_test.cpp src/theme.cpp src/theme.h src/app_settings.h)

@@ -12,6 +12,9 @@
 #include "backend.h"  // Backend::gatedFrames
 #include "log.h"
 #include "picture_size.h"
+#ifdef Q_OS_WASM
+#include "smooth_scale.h"
+#endif
 
 qint64 perf_now_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -161,12 +164,18 @@ QRect VideoWidget::drawFrame(QPainter &p) {
     }
     // Sobrebarrido: como un televisor, fuera los bordes (inicio/fin de linea, medias lineas arriba/abajo)
     const QRectF src = sourceRect();
-    // En el navegador, sin suavizar: alli Qt escala por software y sin SIMD, y suavizando cada imagen costaba 27-44 ms
-    // (medido: 919x867, ESP32-C5 a 30 imagenes/s): se pintaban 11-24 de 30 y la lectura del puerto se paraba hasta
-    // 150 ms. Sin suavizar, ~9 ms y se pintan todas. Las imagenes del C5 ya llegan ampliadas suavizando (720 de ancho)
-#ifndef Q_OS_WASM
-    p.setRenderHint(QPainter::SmoothPixmapTransform);
+#ifdef Q_OS_WASM
+    // Alli Qt suaviza sin SIMD: 27-44 ms por imagen (medido: 919x867, ESP32-C5 a 30 imagenes/s), y la lectura del
+    // puerto se paraba. Con smoothScaled, a los puntos de la pantalla, y aqui solo se copia
+    const double dpr = devicePixelRatioF();
+    QImage scaled = smoothScaled(frame_, src, (QSizeF(r.size()) * dpr).toSize());
+    if (!scaled.isNull()) {
+        scaled.setDevicePixelRatio(dpr);
+        p.drawImage(r.topLeft(), scaled);
+        return r;
+    }
 #endif
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(QRectF(r), frame_, src);
     return r;
 }

@@ -444,7 +444,8 @@ WTDKP4C5-S1, with that firmware on both chips, which the
 [web installer](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/#wtdkp4c5-s1) writes), Sharp has 256 pixels,
 and there is a third choice, **Detailed**: the P4 decodes the video
 itself, 526 pixels per line in full colour with every line. With NTSC video and the current firmware, about
-30 pictures per second on Windows, where they come in H.264, and about 18 on Linux, limited by the board's USB.
+30 pictures per second on Windows and in the browser, where they come in H.264, and about 18 on Linux, limited by
+the board's USB.
 Enough to recognise a channel
 and a quad, not to fly with. *Scan* sweeps the band and shows the strongest pilot. The board does one thing at a
 time: starting the

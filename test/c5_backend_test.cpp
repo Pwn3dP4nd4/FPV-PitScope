@@ -935,7 +935,9 @@ void barsFromTheBoard() {
     const auto pictures = h264Pictures(KP_TEST_DATA "/p4_bars.h264");
     check(pictures.size() == 1, "las barras: una imagen");
     const std::string &p = pictures.at(0);
-    const auto rgb = c5::nv12ToRgb(d->decode({p.begin(), p.end()}), 544, 240);
+    std::vector<uint8_t> nv12;
+    d->decode({p.begin(), p.end()}, [&](std::vector<uint8_t> out) { nv12 = std::move(out); });
+    const auto rgb = c5::nv12ToRgb(nv12, 544, 240);
     check(rgb.size() == 544 * 240 * 3, "las barras del ESP32-P4: se descomprimen, la primera ya sale");
     if (rgb.empty()) return;
     // al 75 %: 191 o 0 de cada color, y de cada uno, en que barras (la primera, blanca, a la derecha)
