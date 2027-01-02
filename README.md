@@ -440,8 +440,8 @@ each line is refreshed every other picture) or **Smooth** (every line, 40-48 pix
 [pitscope-c5 firmware](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware) (this app's fork of ESPsoup) the lines
 arrive compressed and the board keeps up with more pixels: Smooth has 96 pixels per line with almost every line,
 Sharp 128 with about four fifths of them. **Experimental:** on a board with an ESP32-P4 next to the C5 (Wireless-Tag
-WTDKP4C5-S1, with that firmware on both chips; there is no release for this board yet, it has to be
-[built](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/blob/pitscope/docs/p4-bridge.md)), Sharp has 256 pixels,
+WTDKP4C5-S1, with that firmware on both chips, which the
+[web installer](https://pwn3dp4nd4.com/FPV-PitScope/c5-firmware/#wtdkp4c5-s1) writes), Sharp has 256 pixels,
 and there is a third choice, **Detailed**: the P4 decodes the video
 itself, 526 pixels per line in full colour with every line. With NTSC video and the current firmware, about
 30 pictures per second on Windows, where they come in H.264, and about 18 on Linux, limited by the board's USB.
@@ -476,7 +476,12 @@ download a backup of the whole flash first, checks the images before writing and
 Then go to step 3. The installer needs Web Serial, so it does not work in Chrome on Android: flash the board from a
 computer (once is enough).
 
-Or with esptool:
+For the **Wireless-Tag WTDKP4C5-S1** (version 1V3, module N16R32X), choose it under *Board* in the same page and connect
+it by USB-C J1. The first time the ESP32-C5 also needs a serial adapter on its UART (J7), and the page says when. From
+then on both chips are updated through the USB-C alone; if the new firmware of the C5 does not answer, the board goes
+back to the one it had.
+
+Or with esptool, for a board with only an ESP32-C5:
 
 1. Download the files of the [latest release](https://github.com/Pwn3dP4nd4/fpvpitscope-c5-firmware/releases/latest)
    (`bootloader.bin`, `partition-table.bin`, `pitscope-c5-firmware-*-esp32c5.bin` and `flash_args`) into one folder.
