@@ -625,6 +625,7 @@ void watches() {
     spinUntil([&] { return seen.status.locked; }, 1000);
     check(seen.status.mode == RadioMode::Watch && seen.status.watchMHz == 5658, "estado: viendo 5658");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("PAL"), "estado: enganchado, PAL");
+    check(!seen.status.colour, "estado: sin color, el C5 solo manda el brillo");
     // el desplazamiento, como el off_mhz del RTL8812BU (aviso de sintonia): con tip 0 y blank 1400 kHz sobre el LO
     // (5656), el centro en 5658,45
     check(seen.status.offMHz && std::fabs(*seen.status.offMHz - 0.45) < 0.01,
@@ -738,12 +739,15 @@ void watchesInColor() {
     const QRgb px = seen.frame.pixel(360, 288);
     check(seen.frame.size() == QSize(720, 576) && qRed(px) > qGreen(px) + 60,
           "con color: 720 x 576, y del color que manda el C5 (V > 0: rojo)");
+    check(spinUntil([&] { return seen.status.colour; }, 1000), "con color: el estado lo dice (el titulo, sin B/W)");
     // en blanco y negro, aunque la placa tenga color: se pide otra vez el video, sin el color
     const qsizetype before = link->sent.size();
+    link->video = QByteArray::fromStdString(vfl::palPictures(4, 139));  // sin pedirlo, la placa no manda color
     b.setColorVideo(false);
     check(spinUntil([&] { return sentInOrder(link->sent, before, {"STOP", "FREQ 5656", "VFM "}); }, 1000) &&
               link->sent.back() == "VFM 2 2 96 0 0 1 900",
           "viendo, en blanco y negro: VFM sin color");
+    check(spinUntil([&] { return seen.status.locked && !seen.status.colour; }, 1000), "y el estado, en blanco y negro");
     b.setVideoDetail(VideoDetail::Smooth);
     check(spinUntil([&] { return link->sent.back() == "VFM 2 2 48 0 0 1 900"; }, 1000),
           "en blanco y negro y fluido: 48 px (los 40 son para que quepa el color)");
@@ -840,6 +844,21 @@ void jpegThatDoesNotStart() {
 const char kRawCaps[] = "CAPS SPEC SWEEP DEMODFM GAIN VFMCOLOR VFMZ VFMBS VFM256 VFMRAW";
 const char kRawBridge[] = "P4 0.6.0 usb jtag caps P4JPEG P4RAW link_khz 40000";
 
+// Una camara en blanco y negro en la detallada: el P4 manda sus campos en color, pero grises
+void fullDetailOfMonoCamera() {
+    auto *link = new FakeC5;
+    link->caps = kRawCaps;
+    link->bridge = kRawBridge;
+    link->rawVideo = colorPictures(3, QColor(90, 90, 90));
+    C5Backend b(link);
+    Seen seen(b);
+    openOk(b, seen);
+    b.setVideoDetail(VideoDetail::Full);
+    b.watch(5658);
+    const bool shown = spinUntil([&] { return seen.frames >= 3 && seen.status.locked; }, 3000);
+    check(shown && !seen.status.colour, "detallada, camara en blanco y negro: el estado lo dice");
+}
+
 // Detallada, con la placa del ESP32-P4: el C5 le manda la senal casi como llega (VFMRAW) y el P4 la decodifica en color
 void watchesFullDetail() {
     auto *link = new FakeC5;
@@ -858,6 +877,7 @@ void watchesFullDetail() {
     const QColor c = seen.frame.pixelColor(360, 240);
     check(seen.frame.size() == QSize(720, 484) && c.blue() > 170 && c.red() < 60 && c.green() < 90, "detallada: en color");
     check(seen.status.locked && seen.status.videoStd == QLatin1String("NTSC"), "detallada: enganchado y NTSC");
+    check(spinUntil([&] { return seen.status.colour; }, 1000), "detallada: el estado dice que es en color");
 
     b.setColorVideo(false);
     b.watch(5658);
@@ -865,6 +885,8 @@ void watchesFullDetail() {
     check(spinUntil([&] { return seen.frames >= before + 3; }, 3000) && seen.frame.pixelColor(360, 240).saturation() < 10 &&
               link->sent.back() == "VFMRAW",
           "detallada, en blanco y negro: el color lo quita la app");
+    check(spinUntil([&] { return seen.status.locked && !seen.status.colour; }, 1000),
+          "detallada, en blanco y negro: el estado lo dice");
 
     const qsizetype back = link->sent.size();
     b.setVideoDetail(VideoDetail::Sharp);
@@ -877,6 +899,8 @@ const char kH264Bridge[] = "P4 0.7.0 usb jtag caps P4JPEG P4RAW P4H264 link_khz 
 
 // Detallada con un puente que da H.264: en H.264 donde el sistema lo descomprime (Windows); donde no, en JPEG
 void watchesH264() {
+    // el primero, antes de abrir: Windows lo carga entonces, y en la CI tardo 5 s (openOk espera 3)
+    const auto decoder = H264Decoder::create(544, 240);
     auto *link = new FakeC5;
     link->caps = kRawCaps;
     link->bridge = kH264Bridge;
@@ -885,7 +909,7 @@ void watchesH264() {
     openOk(b, seen);
     b.setVideoDetail(VideoDetail::Full);
     b.watch(5658);
-    if (!H264Decoder::create(544, 240)) {
+    if (!decoder) {
         check(count(link->sent, "P4H264") == 0 && count(link->sent, "P4RAW 850 60 102") == 1,
               "sin decodificador: en JPEG");
         return;
@@ -1050,6 +1074,7 @@ int main(int argc, char **argv) {
     watchesInColor();
     colorWithoutVfmColor();
     watchesFullDetail();
+    fullDetailOfMonoCamera();
     watchesH264();
     h264ThatCannot();
     barsFromTheBoard();

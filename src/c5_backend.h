@@ -80,6 +80,7 @@ private:
         QElapsedTimer offLogged;  // la ultima vez que se apunto en el registro (kOffLogMs)
         QElapsedTimer since;  // desde la primera imagen
         int pictures = 0;
+        bool colour = false;  // la ultima imagen
     };
     static QByteArray command(Step step);   // la orden de un paso de la apertura
     static std::string replyKey(Step step);  // la primera palabra de su respuesta

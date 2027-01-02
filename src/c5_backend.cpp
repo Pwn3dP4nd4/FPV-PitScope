@@ -249,6 +249,7 @@ void C5Backend::emitStatus() {
         s.locked = watch_.st & c5::kVideoLocked;
         s.lock = s.locked ? 1 : 0;
         if (s.locked) s.videoStd = watch_.st & c5::kVideoNtsc ? QStringLiteral("NTSC") : QStringLiteral("PAL");
+        s.colour = watch_.colour;
         if (s.locked && watch_.offMHz && watch_.offAt.elapsed() < kOffMaxAgeMs) s.offMHz = watch_.offMHz;
         const qint64 ms = watch_.since.isValid() ? watch_.since.elapsed() : 0;
         if (ms > 0) s.fps = watch_.pictures * 1000.0 / ms;
@@ -460,6 +461,7 @@ void C5Backend::videoArrived(const QByteArray &data) {
     if (job_ == Job::Video && bridgeFailed()) return watch(watch_.mhz);
     if (job_ != Job::Video || frames.empty()) return;  // nada, o lo que llega tras un STOP
     const unsigned st = watch_.st;
+    const bool colour = watch_.colour;
     for (auto &f : frames) {
         const auto &coded = f.field;
         if (coded.h264) h264Fields_->add(coded);
@@ -479,7 +481,7 @@ void C5Backend::videoArrived(const QByteArray &data) {
     }
     if (h264Failed()) return watch(watch_.mhz);
     watchdog_->start(kVideoQuietMs);
-    if (watch_.st != st || lastStatus_.elapsed() >= kEmitMs) emitStatus();
+    if (watch_.st != st || watch_.colour != colour || lastStatus_.elapsed() >= kEmitMs) emitStatus();
 }
 
 bool C5Backend::bridgeFailed() {
@@ -545,6 +547,8 @@ void C5Backend::showPicture(const c5::Image &g) {
     const QImage small = g.rgb.empty()
                              ? QImage(g.px.data(), g.width, g.height, g.width, QImage::Format_Grayscale8)
                              : QImage(g.rgb.data(), g.width, g.height, g.width * 3, QImage::Format_RGB888);
+    // en la detallada siempre llega R G B: sin rafaga (camara en blanco y negro) o en blanco y negro, gris exacto
+    watch_.colour = !small.allGray();
     const QImage img = small.scaled(720, g.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                            .convertToFormat(QImage::Format_RGBX8888);
     const qint64 ns = nowNs();
